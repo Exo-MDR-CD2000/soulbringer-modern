@@ -171,7 +171,7 @@ release/                   built release zips (not committed; GitHub Actions att
 
 [Semantic versioning](https://semver.org). The version is `SBM_VERSION` in `src/soulbringer_modern.c`; development builds carry a `-dev` suffix, test builds a pre-release suffix such as `-beta.1`. Every change is listed in [CHANGELOG.md](CHANGELOG.md) under the next version.
 
-Builds are made by GitHub Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml)): every push to `main` and every pull request is built and tested, and the zip is kept as a workflow artifact. To release, set `SBM_VERSION` and push the tag `v<SBM_VERSION>` (e.g. `v0.2.0-beta.1`): the workflow builds the zip and creates a **draft** release with it (a pre-release if the version has a suffix), with the matching CHANGELOG section as notes, ready to publish on GitHub.
+Builds are made by GitHub Actions ([`.github/workflows/build.yml`](.github/workflows/build.yml)): every push to `main` and every pull request is built and tested, and the zip is kept as a workflow artifact. To release, set `SBM_VERSION` and push the tag `v<SBM_VERSION>` (e.g. `v0.2.0-beta.1`): the workflow builds the zip and creates a **draft** release with it (a pre-release if the version has a suffix), ready to publish on GitHub. Its notes are `docs/release-notes/<SBM_VERSION>.md` (short: install, major changes, known issues; write it before tagging), always with a link to the full CHANGELOG; without that file the notes are just the install steps and the link.
 
 ## Legal
 

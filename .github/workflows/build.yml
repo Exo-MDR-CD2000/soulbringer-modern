@@ -1,7 +1,8 @@
 # Builds D3d7Lib.dll, runs the offline tests and packages the release zip.
 # - every push to main and every pull request: build + tests, zip kept as a workflow artifact
 # - a pushed tag vX.Y.Z (or vX.Y.Z-beta.N): the same, then a DRAFT GitHub release with the zip
-#   (marked pre-release when the version has a suffix); publish it on GitHub after a look
+#   (marked pre-release when the version has a suffix); publish it on GitHub after a look.
+#   Release notes: docs/release-notes/<version>.md, written before tagging (see the README, Versioning)
 # The tag must equal SBM_VERSION in src/soulbringer_modern.c (with a leading v).
 # Tests that need game data (fonts, executables) are skipped here: run them locally with SBM_GAME_DIR.
 name: Build
@@ -69,15 +70,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VER: ${{ steps.ver.outputs.version }}
         run: |
-          BASE=${VER%%-*}   # 0.2.0-beta.1 -> 0.2.0: the CHANGELOG section that holds its changes
-          {
-            echo "Extract the zip into your Soulbringer folder (the one with SoulbringeVC.exe) and run install.bat."
-            echo "The game must already run on your PC (most systems need DDrawCompat). See the README for details."
-            echo
-            awk -v v="$BASE" '
-              /^## / { if (on) exit; if (index($0, "## " v " ") == 1 || $0 == "## " v) { on = 1; next } }
-              on' CHANGELOG.md
-          } > notes.md
+          # Notes: docs/release-notes/<version>.md if it exists (short, hand-written: install, major
+          # changes, known issues), else install steps and a link to the CHANGELOG at this tag.
+          LOG="https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/CHANGELOG.md"
+          if [ -f "docs/release-notes/$VER.md" ]; then
+            cp "docs/release-notes/$VER.md" notes.md
+          else
+            {
+              echo "## Install"
+              echo "1. Extract the zip into your Soulbringer folder (the one with \`SoulbringeVC.exe\`)."
+              echo "2. Run \`install.bat\`. Run \`uninstall.bat\` to restore the original renderer."
+              echo
+              echo "The game must already run on your PC (most systems need [DDrawCompat](https://github.com/narzoul/DDrawCompat))."
+              echo
+              echo "Full list of changes: [CHANGELOG.md]($LOG)"
+            } > notes.md
+          fi
+          grep -q "CHANGELOG.md" notes.md || printf '\nFull list of changes: [CHANGELOG.md](%s)\n' "$LOG" >> notes.md
           PRE=""
           case "$VER" in *-*) PRE="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" "release/SoulbringerModern-$VER.zip" \
