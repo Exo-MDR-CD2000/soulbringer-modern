@@ -19,7 +19,7 @@ Fixes that make **Soulbringer** (Gremlin Interactive / Infogrames, 2000) play pr
 | ✅ | Readable text everywhere: the game lays out all its text at a larger size itself (lines wrap, boxes grow), with one size for all text and optional sizes by category (menus, screens, in-game) and by screen or area (main menu, options, conversations, HUD labels, messages…). | 0.2.0-beta.1 |
 | ✅ | Every game font redrawn sharp in the game's own colours (`[Fonts] All=Sharp`): names, tooltips and journal from Soulbringer Text, menus and conversations from Soulbringer Uncial, interface text and combat numbers from Montserrat ExtraBold, credits from Soulbringer Credits. Per font: `Original`, an alternative (Cardo, MedievalSharp), or a font file of your own for names and menus. | 0.2.0-beta.1 |
 | 🔜 | Conversation screen layout. | planned (0.2) |
-| 🔜 | EAX 2.0 environmental audio through [DSOAL](https://github.com/kcat/dsoal) (the game ships EAX data, but it can't be used on modern Windows). | planned, last |
+| 🔜 | EAX 2.0 environmental audio through [DSOAL](https://github.com/kcat/dsoal): the game's own EAX turns on by itself with DSOAL's `dsound.dll` and `dsoal-aldrv.dll` in the game folder (keep the launcher's EAX option off); a 10-second message after the start says whether EAX is on (`[Audio] EaxNotice`). Bundling DSOAL is next. | in progress (0.5) |
 
 Cutscenes keep their original 4:3 pillarboxed presentation.
 
@@ -96,6 +96,9 @@ All=Sharp        ; every game font redrawn sharp | Original
 Names=           ; per font, empty = follow All: Names, Tooltips, Journal, Menu, Interface, Numbers, Credits
                  ; (a name such as Cardo or MedievalSharp, Original, or for Names / Menu a .ttf file of your own)
 
+[Audio]
+EaxNotice=1      ; 10-second message whether EAX is on (with DSOAL in the game folder)
+
 [Debug]
 Log=0            ; 1 = write SoulbringerModern_<exe>_<pid>.log (developers only)
 AutoCapture=1    ; with Log=1: capture every new screen automatically (F9 forces one)
@@ -147,6 +150,7 @@ src/hover_log.inc          debug log: cursor, tooltips/labels, text, world under
 src/dinput_mouse.inc       in-game DirectInput mouse: HUD mouse mapping, clicks for the log
 src/screenshot.inc         debug: F11 screenshot paired with a frame capture
 src/font_places.inc        per-place fonts: copies of a shared font per place ([Debug] FontPlaces)
+src/eax_notice.inc         EAX check: the game's EAX state, log line, 10-second message from a texture of its own
 src/text_decode.inc        debug log: drawn text decoded back into words (from the game's fonts)
 src/font_probe.inc         debug log: font texture pages and surfaces (read only, HD fonts research)
 src/font_pages.inc         HD fonts: larger font pages with redrawn glyphs (plain C, shared with tests/fonts/)

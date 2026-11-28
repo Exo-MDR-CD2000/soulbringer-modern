@@ -1441,13 +1441,24 @@ def menu_font_tests():
         print('       ' + e)
     return 1 if errs else 0
 
+def eax_notice_test(cc):
+    """src/eax_notice.inc, plain-C part: message per EAX state, 10 s with a fade, box and text pixels, quad."""
+    import tempfile
+    exe = os.path.join(tempfile.gettempdir(), 'sbm_test_eax_notice' + ('.exe' if os.name == 'nt' else ''))
+    subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(ROOT, 'tests', 'eax', 'test_eax_notice.c'), '-I' + os.path.join(ROOT, 'src')])
+    r = subprocess.run([exe], capture_output=True, text=True)
+    ok = r.returncode == 0 and 'EAX NOTICE PASSED' in r.stdout
+    print(('ok   ' if ok else 'FAIL ') + 'eax notice: "EAX 2.0 on (DSOAL)" / "DSOAL found, but EAX is off" / nothing without DSOAL; 10 s, fading over the last 0.6 s; box and text pixels; quad centred at the top, scaled with the screen height')
+    if not ok: print(r.stdout)
+    return 0 if ok else 1
+
 def main():
     logs = sys.argv[1:] or sorted(glob.glob(os.path.join(ROOT, 'tests', 'data', '*.log')))
     import tempfile
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe)
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc)
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

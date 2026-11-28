@@ -81,6 +81,8 @@ Clicks recorded with the fix (`hud mouse: real (x,y), game cursor (x,y)` after a
 
 The harness can also run the debug-log code (`G 1` in its input), which prints hover events for recorded frames on stderr.
 
+EAX notice (`src/eax_notice.inc`, plain-C part, `tests/eax/test_eax_notice.c`, run by the replay suite): the message per state (EAX on with or without DSOAL, DSOAL but EAX off, nothing without DSOAL), 10 s with a fade over the last 0.6 s that never brightens, box and text pixels (white at the coverage over a 70 % black box, clipped at the texture edge), and the quad (centred at the top, 1:1 at 2160 px high, half at 1080, alpha in the vertex colour, flat-UI depth). Not covered offline: the texture slot, GDI and drawing in game.
+
 ## Reading a debug log
 
 ```sh

@@ -30,6 +30,7 @@ typedef void*          FARPROC;
 __declspec(dllimport) HMODULE WINAPI LoadLibraryA(const char*);
 __declspec(dllimport) FARPROC WINAPI GetProcAddress(HMODULE, const char*);
 __declspec(dllimport) DWORD   WINAPI GetModuleFileNameA(HMODULE, char*, DWORD);
+__declspec(dllimport) HMODULE WINAPI GetModuleHandleA(const char*);
 __declspec(dllimport) HANDLE  WINAPI CreateFileA(const char*, DWORD, DWORD, void*, DWORD, DWORD, HANDLE);
 __declspec(dllimport) BOOL    WINAPI WriteFile(HANDLE, const void*, DWORD, DWORD*, void*);
 __declspec(dllimport) BOOL    WINAPI ReadFile(HANDLE, void*, DWORD, DWORD*, void*);
@@ -97,6 +98,7 @@ static int     g_cfgTipFont;    /* [Fonts] Tooltips: tooltip font hbut: 1 Soulbr
 static int     g_cfgCredFont;   /* [Fonts] Credits: 1 = cred (credits, GAME OVER) from the bundled Soulbringer Credits, 0 = the game's */
 static int     g_cfgNumFont;    /* [Fonts] Numbers: 1 = combat numbers numr/numg redrawn (Montserrat ExtraBold), 0 = the game's digits */
 static int     g_cfgUiFont;     /* [Fonts] Interface: 1 = interface fonts 16xY/16xB/16xX redrawn (Montserrat ExtraBold), 0 = the game's pixel font */
+static int     g_cfgEaxNotice = 1; /* [Audio] EaxNotice: 10-second message whether EAX is on (eax_notice.inc) */
 static int     g_cfgFontPageScale; /* [Debug] FontPageScale: 0 = the largest text size /100 rounded up (always 4 with redrawn fonts) */
 static int     g_fpgK;          /* font page scale while the larger font pages are on, 0 = off (font_hd.inc) */
 static void    fpg_config(void);   /* font_hd.inc: the redraw choices from the [Fonts] settings */
@@ -342,6 +344,7 @@ static void init(void) {
            [Text], [Text.Menus], [Text.Screens], [Text.Game]: text sizes (ts_key in font_places.inc)
            [Fonts]     All = Sharp | Original, and per font: Names, Tooltips, Journal, Menu,
                        Interface, Numbers, Credits (empty = follow All)
+           [Audio]     EaxNotice (a 10-second message whether EAX is on, eax_notice.inc)
            [Debug]     Log, AutoCapture, ScreenshotKey, Stock, and the troubleshooting switches
                        TextHook, HudMouse, ConversationPortraitHold, FontPlaces, FontPageScale */
         char t[300];
@@ -366,6 +369,7 @@ static void init(void) {
         g_cfgPortraitHold = (int)GetPrivateProfileIntA("Debug", "ConversationPortraitHold", 1, ini);
         g_cfgFontPlaces = (int)GetPrivateProfileIntA("Debug", "FontPlaces", 0, ini);
         g_cfgFontPageScale = (int)GetPrivateProfileIntA("Debug", "FontPageScale", 0, ini);
+        g_cfgEaxNotice = (int)GetPrivateProfileIntA("Audio", "EaxNotice", 1, ini);
         {
             /* MaxAspect: "0"/"off"/"none", "16:9", "21:9", "64/27", "2.39" ... */
             float a = 0, b = 0, frac = 0; int i2, part = 0;
@@ -1306,6 +1310,7 @@ static int g_tdCur = -1;     /* decoded batch of the AddTri being called */
 #include "font_probe.inc"
 #include "font_pages.inc"
 #include "font_hd.inc"
+#include "eax_notice.inc"
 
 void __cdecl hook_pre(DWORD* frame) {
     int idx = (int)frame[0];
@@ -1322,6 +1327,8 @@ void __cdecl hook_pre(DWORD* frame) {
         if (idx == IDX_CreateTexture || idx == IDX_OverWriteTexture) fpg_hook(idx, frame);
     }
 
+    en_hook(idx, a, caller);                            /* EAX notice: texture of its own, state of the game's EAX */
+    if (idx == IDX_EndFrame) en_frame();
     process_pending();
     if (idx == IDX_DestroyAllTextures) g_barHave = 0;    /* remembered HUD material is gone */
     if (g_cfgLog) fp_probe(idx, a);

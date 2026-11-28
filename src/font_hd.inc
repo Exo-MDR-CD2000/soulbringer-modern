@@ -647,14 +647,14 @@ static __attribute__((noinline)) void fpg_hook(int idx, DWORD* frame) {
  * with IDirect3DDevice7::Load (device [orig+0x21FC8], vtable +0xAC), as
  * OverWriteTexture does itself (0x1000E8B5). */
 typedef long (WINAPI *d3d_load_t)(void* dev, void* dst, void* dstPoint, void* src, void* srcRect, DWORD flags);
-static __attribute__((noinline)) void fpg_write_page(int slot) {
+static __attribute__((noinline)) void fpg_write_pixels(int slot, const DWORD* px, int side) {
     const unsigned char* o = (const unsigned char*)g_orig;
     const unsigned char* rec = fp_slot(slot);
     const unsigned char* obj = readable(o + 0x786CC, 4) ? *(const unsigned char* const*)(o + 0x786CC) : 0;
     void* surf = fp_surface(rec);
     unsigned char d[SD_SIZE];
     unsigned char* bits;
-    int side = FPG_SIDE * g_fpgK, y, pitch, ci;
+    int y, pitch, ci;
     long hr;
     if (!surf) { LOG("font redraw: slot %02X no surface\r\n", slot); return; }
     memset(d, 0, SD_SIZE); *(DWORD*)d = SD_SIZE;
@@ -667,7 +667,7 @@ static __attribute__((noinline)) void fpg_write_page(int slot) {
         ((dds_unlock_t)FP_VT(surf, DDS7_Unlock))(surf, 0);
         return;
     }
-    for (y = 0; y < side; y++) memcpy(bits + y * pitch, g_fpgPage + y * side, side * 4);
+    for (y = 0; y < side; y++) memcpy(bits + y * pitch, px + y * side, side * 4);
     ((dds_unlock_t)FP_VT(surf, DDS7_Unlock))(surf, 0);
     /* refresh the video-memory copy, if the slot has one */
     ci = *(const int*)(rec + 0x60);
@@ -684,6 +684,7 @@ static __attribute__((noinline)) void fpg_write_page(int slot) {
         LOG("font redraw: slot %02X written, cached copy %d refreshed (Load %08X)\r\n", slot, ci, (DWORD)hr);
     }
 }
+static void fpg_write_page(int slot) { fpg_write_pixels(slot, g_fpgPage, FPG_SIDE * g_fpgK); }
 
 /* every renderer call while the larger font pages are on: redraw the pages uploaded by the previous call */
 static void fpg_tick(void) {
