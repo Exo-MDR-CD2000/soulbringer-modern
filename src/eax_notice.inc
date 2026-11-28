@@ -155,10 +155,13 @@ static void en_hook(int idx, const DWORD* a, DWORD caller) {
     if (idx == IDX_CreateTexture && a[0] == EN_SLOT) { g_enCreated = 0; g_enFilled = 0; LOG("eax notice: the game uses texture slot %02X itself - no message\r\n", EN_SLOT); g_cfgEaxNotice = 0; return; }
     if (idx == IDX_DestroyAllTextures) { g_enCreated = 0; g_enFilled = 0; }
     if (idx == IDX_AddTri && caller == TEXT_CALLER) { g_enBucket = a[0]; g_enA3 = a[3]; g_enHaveText = 1; }
-    if (idx == IDX_EndTextureCreation && g_enMsg && !g_enCreated && g_enHaveDesc && fpg_renderer_ok() && !fp_slot(EN_SLOT)) {
+    /* the game creates its textures once, at the start, before the first frame - before the message is
+       known (DEVLOG: the first build waited for the message and never got its texture): create it now */
+    if (idx == IDX_EndTextureCreation && !g_enCreated && g_enHaveDesc && fpg_renderer_ok() && !fp_slot(EN_SLOT)) {
         typedef long (__cdecl *CreateFn)(DWORD, DWORD*);
-        ((CreateFn)g_fn[IDX_CreateTexture])(EN_SLOT, g_enDesc);   /* inside the game's texture creation: gets a cached copy at its end */
+        long r = ((CreateFn)g_fn[IDX_CreateTexture])(EN_SLOT, g_enDesc);   /* inside the game's texture creation: gets a cached copy at its end */
         g_enCreated = 1;
+        LOG("eax notice: texture slot %02X created (%ld)\r\n", EN_SLOT, r);
     }
 }
 
