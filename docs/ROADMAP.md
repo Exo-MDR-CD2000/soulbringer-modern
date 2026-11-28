@@ -145,7 +145,7 @@ Findings so far:
 
 Plan:
 - [x] Static analysis: EAX start-up, per-sound EAX interface, listener/buffer setters, region table and its files, `opteax` options widget (2026-11-28)
-- [x] EAX check (2026-11-28, `src/eax_notice.inc`): reads the game's EAX flag, version and region and which `dsound.dll` is loaded; log line (`eax:`), 10-second message at the top of the screen (`[Audio] EaxNotice`); to confirm in game together with the DSOAL test
+- [x] EAX check (2026-11-28, `src/eax_notice.inc`): reads the game's EAX flag, version and region and which `dsound.dll` is loaded; log line (`eax:`), 10-second message at the top of the screen (`[Debug] EaxNotice`); confirmed in game 2026-11-28: EAX 2.0 on with DSOAL, regions change, message shown
 - [ ] Test [DSOAL](https://github.com/kcat/dsoal) (`dsound.dll` + OpenAL Soft as `dsoal-aldrv.dll`) in the game folder with `DSOAL_LOGLEVEL=3`. Confirm the game sets EAX properties.
 - [ ] If EAX isn't switched on automatically: the gate is settings bit `0x1000` (`[0x3671FC0]`, clear in both exes) and the QuerySupport in `0x698AF0`; `opteax` is an options-menu widget (`0x655717`), to check in game
 - [ ] Bundle DSOAL and OpenAL Soft in the installer (LGPL: include license texts and a link to their source), with an ini setting to turn them off

@@ -19,7 +19,7 @@ Fixes that make **Soulbringer** (Gremlin Interactive / Infogrames, 2000) play pr
 | ✅ | Readable text everywhere: the game lays out all its text at a larger size itself (lines wrap, boxes grow), with one size for all text and optional sizes by category (menus, screens, in-game) and by screen or area (main menu, options, conversations, HUD labels, messages…). | 0.2.0-beta.1 |
 | ✅ | Every game font redrawn sharp in the game's own colours (`[Fonts] All=Sharp`): names, tooltips and journal from Soulbringer Text, menus and conversations from Soulbringer Uncial, interface text and combat numbers from Montserrat ExtraBold, credits from Soulbringer Credits. Per font: `Original`, an alternative (Cardo, MedievalSharp), or a font file of your own for names and menus. | 0.2.0-beta.1 |
 | 🔜 | Conversation screen layout. | planned (0.2) |
-| 🔜 | EAX 2.0 environmental audio through [DSOAL](https://github.com/kcat/dsoal): the game's own EAX turns on by itself with DSOAL's `dsound.dll` and `dsoal-aldrv.dll` in the game folder (keep the launcher's EAX option off); a 10-second message after the start says whether EAX is on (`[Audio] EaxNotice`). Bundling DSOAL is next. | in progress (0.5) |
+| 🔜 | EAX 2.0 environmental audio through [DSOAL](https://github.com/kcat/dsoal): the game's own EAX turns on by itself with DSOAL's `dsound.dll` and `dsoal-aldrv.dll` in the game folder (keep the launcher's EAX option off); a 10-second message after the start says whether EAX is on (`[Debug] EaxNotice`). Bundling DSOAL is next. | in progress (0.5) |
 
 Cutscenes keep their original 4:3 pillarboxed presentation.
 
@@ -96,9 +96,6 @@ All=Sharp        ; every game font redrawn sharp | Original
 Names=           ; per font, empty = follow All: Names, Tooltips, Journal, Menu, Interface, Numbers, Credits
                  ; (a name such as Cardo or MedievalSharp, Original, or for Names / Menu a .ttf file of your own)
 
-[Audio]
-EaxNotice=1      ; 10-second message whether EAX is on (with DSOAL in the game folder)
-
 [Debug]
 Log=0            ; 1 = write SoulbringerModern_<exe>_<pid>.log (developers only)
 AutoCapture=1    ; with Log=1: capture every new screen automatically (F9 forces one)
@@ -106,6 +103,7 @@ ScreenshotKey=F11 ; with Log=1: screenshot (Screenshots\ in the game folder) plu
 Stock=0          ; 1 = every enhancement off (the game as shipped), for reference screenshots
 TextHook=1       ; troubleshooting: 0 = the game's own text layout (only cursor tooltips are stretched)
 HudMouse=1       ; troubleshooting: 0 = HUD clicks as if the HUD were still stretched
+EaxNotice=1      ; with DSOAL in the game folder: show for 10 s whether EAX is on ("EAX 2.0 on (DSOAL)")
 ConversationPortraitHold=1 ; troubleshooting: 0 = the game's own portrait drawing (flickers at each line)
 FontPlaces=0     ; developers: 1 = "place:" lines in the log name the code behind every new text
 ```

@@ -1,4 +1,4 @@
-/* eax_notice.inc - is EAX on? A log line and a 10-second message on screen ([Audio] EaxNotice).
+/* eax_notice.inc - is EAX on? A log line and a 10-second message on screen ([Debug] EaxNotice).
  *
  * The no-EAX exe keeps the game's whole EAX 2.0 path (DEVLOG 2026-11-28 "EAX mapped"): at the
  * sound start it asks DirectSound for EAX 2.0 listener properties (0x698AF0) and, if a
@@ -186,7 +186,7 @@ static __attribute__((noinline)) void en_frame(void) {
         g_enDsoal = en_dsoal(path, sizeof path);
         g_enState = en_state(on, g_enDsoal);
         g_enMsg = g_cfgEaxNotice ? en_text(g_enState, ver, g_enDsoal) : 0;
-        LOG("eax notice: %s\r\n", g_enMsg ? g_enMsg : g_cfgEaxNotice ? "nothing to show (no DSOAL)" : "off ([Audio] EaxNotice=0)");
+        LOG("eax notice: %s\r\n", g_enMsg ? g_enMsg : g_cfgEaxNotice ? "nothing to show (no DSOAL)" : "off ([Debug] EaxNotice=0)");
     }
     if (g_cfgLog && on && region != g_enLastRegion) { LOG("eax: region %d\r\n", region); g_enLastRegion = region; }
     if (!g_enMsg || !g_enCreated) return;

@@ -23,11 +23,10 @@ SETTINGS
                  [Text.Screens] and [Text.Game] (0 = follow the level above)
     [Fonts]      All = Sharp (every game font redrawn sharp) or Original,
                  and optionally one choice per font
-    [Audio]      EaxNotice (1 = with DSOAL in the game folder, show for 10
-                 seconds whether EAX is on)
     [Debug]      Log (developer log, leave at 0; with Log=1 F11 saves a
                  screenshot to the Screenshots folder), Stock, and
-                 troubleshooting switches
+                 troubleshooting switches; EaxNotice = 1: with DSOAL
+                 in the game folder, show for 10 seconds whether EAX is on
   Settings files from earlier 0.2.0 development builds are not read any
   more: replace yours with the one in this zip.
 
