@@ -107,7 +107,7 @@ The ini is organised by area: `[Display]`, `[Interface]`, `[Text]` + `[Text.Menu
 5. 0.2.0 release
 6. 0.3 stability: document `patch.dll`; frame cap is DDrawCompat's job (game runs too fast above 60 FPS; finding the per-frame steps is a possible proxy fix, interpolation is out of scope: ROADMAP); alt-tab
 7. Polish
-8. EAX via DSOAL: last
+8. EAX via DSOAL: **moved up by the user 2026-11-28: next, after the 0.2.0-beta.1 release** (static map in DEVLOG "EAX mapped in the no-EAX exe"; next: a session with DSOAL in the game folder)
 9. HUD skins: someday (roadmap "Later")
 
 ## Versioning and releases

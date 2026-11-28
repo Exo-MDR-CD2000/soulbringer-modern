@@ -1159,3 +1159,28 @@ Every repo file on the PC compared with the working copy (sizes; all equal). Lef
 **Release notes shortened (user, same day):** the full 0.2.0 CHANGELOG section was too long for the release page. Notes now come from `docs/release-notes/<version>.md` (hand-written: install, major changes, known issues), always ending with a link to `CHANGELOG.md` at the tag; without the file, only the install steps and the link. The published 0.2.0-beta.1 notes were edited by hand to the same text (`docs/release-notes/0.2.0-beta.1.md`).
 
 **Node 20 warning fixed (same day):** GitHub warned that `actions/checkout@v4`, `setup-python@v5` and `upload-artifact@v4` target Node.js 20 (deprecated, forced onto Node 24). Moved to `checkout@v7`, `setup-python@v7`, `upload-artifact@v7` (all `runs.using: node24`); their breaking changes (fork checkout for `pull_request_target`, removed `pip-install` input, ESM) do not touch this workflow.
+
+## 2026-11-28: EAX mapped in the no-EAX exe (static analysis; next focus: EAX via DSOAL)
+
+**User:** EAX next (moved ahead of 0.3/0.4). Does the launcher's EAX option do anything?
+
+**Launcher:** `EAX=1` in `GOG\SoulBringer\LauncherConfig.ini` starts `SoulbringeVC.exe` instead of `SoulbringeVCnoeax.exe`. That exe imports `EAX.DLL!EAXDirectSoundCreate` (IAT `0x6B6020`) statically; `EAX.DLL` (Creative, not shipped) is not on the user's PC, so Windows cannot start it. It also imports `DDRAW.DLL` directly, bypassing GOG's `patch.dll`. Not a usable route.
+
+**The no-EAX exe keeps all of the EAX code.** The only difference found: at `0x698001` the EAX exe calls `EAXDirectSoundCreate`, the no-EAX exe `DirectSoundCreate` (thunk `0x69D500`, IAT `0x6B6014`). The sound system start (`0x6959B0`, called once from `0x67BEA6` with flags `[arg+8] = 0x8000` in both exes) is identical:
+
+| What | Where |
+|---|---|
+| Sound settings flags (copied from the start-up argument) | `[0x3671FC0]`; bit `0x1000` = no EAX (clear in both exes) |
+| Sound state flags | `[0x3671FC4]`: bit 0 = EAX on, bit 1 = another feature (set at `0x696219`, cleared at `0x69C610`) |
+| EAX start-up | `0x698AF0`, called from `0x696137` if settings bit `0x1000` is clear: QueryInterface of the listener object `[0x3671FE8]` for `IKsPropertySet` (`0x6B6358`) into `[0x3672758]`, `QuerySupport(DSPROPSETID_EAX20_ListenerProperties` `0x36AA4A4`, property 1 = ALLPARAMETERS); if GET and SET are supported (`& 3 == 3`): state bit 0 on, `[0x3672740] = 2` (EAX version) |
+| EAX shutdown | `0x698AA0` (from the sound shutdown, `0x6954F6`): releases `[0x3672758]`, clears bit 0 |
+| Per sound | sound creation (`0x696C13`…): with the 3D flag (`+0x128` bit 8) the 3D buffer (`+0x118`, `IID_IDirectSound3DBuffer` `0x6B6368`) and, if EAX is on, its `IKsPropertySet` (`+0x13C`, `0x696DDB`) |
+| Listener setters | `0x698090(props)`: one `IKsPropertySet::Set` per EAX 2.0 listener property, fields holding `0xFFF0BDC1` skipped (= "unset"); `0x698030(env)`: property 0xB (environment preset), no direct caller found |
+| Buffer setters | `0x6985D0` … (`DSPROPSETID_EAX20_BufferProperties` `0x36AA4B4`), no direct caller found |
+| Region table | `0x34FA15C`, 0x3C bytes per region (one listener property block), regions 0–6; current region `[0x34FA158]` (set at `0x54C5D7` from level data, clamped setter `0x491460`); `0x491400` (called from 14 screen loops) applies the current region once when it changes, or region 0 while `[0x357DB9C]` is set (set by every menu screen) |
+| Region data files | loaded at start-up (`0x67BC37`, just before the sound start: `eax` + `.dat`, `fopen` `0x4551D8`, into the table); developer console commands `loadeax` (reload, `0x4914A0`, answers "Ok.") and `eax` (`0x497954`/`0x497988`). A second loader `0x4916A0` ("Dodgy eax file", "EAX data file not found") has no caller found (`eax.dat` 16 KB, `custeax.dat`: possibly unused) |
+| Options menu | `opteax` is the name of an options-screen widget (`0x655717`, layout code): an EAX switch in the in-game options, to look at in game |
+
+**Conclusion:** with a DirectSound that supports EAX 2.0 through `IKsPropertySet` (DSOAL), the no-EAX exe should switch EAX on by itself: no patch expected. To confirm in game (DSOAL log): the QuerySupport at start-up, listener sets on region changes, and what the `opteax` option does. Region data loaded at start-up: which files exactly (eax0–6 or one) to confirm with the log.
+
+**Plan** (ROADMAP 0.5, now next): 1. session with DSOAL (`dsound.dll` + `dsoal-aldrv.dll` in the game folder, DSOAL logging on): EAX detected, region changes logged, listening check; 2. only if needed, a proxy patch; 3. bundle DSOAL + OpenAL Soft (LGPL texts, source links), install/uninstall, `[Audio] EAX` switch; 4. debug-log lines for the EAX state and region; docs.

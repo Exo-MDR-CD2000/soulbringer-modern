@@ -135,15 +135,18 @@ Order agreed 2026-11-21: layout first, then HUD input (it depends on where the H
 - [ ] In-game settings menu (user, 2026-11-28): opened with a function key, changes Soulbringer Modern settings on the fly. Probably no separate program: the DLL can draw an overlay or open its own window. Text sizes apply when the game loads a font, and it reloads fonts per screen, so most should apply on the next screen; the `[Text]` settings are already one table (`ts_key`) the menu can list. Settings launcher outside the game as the fallback
 - [ ] (Optional, large) HD texture option that upscales on the player's own PC
 
-## 0.5: Audio, EAX via DSOAL (last)
+## 0.5: Audio, EAX via DSOAL (next: moved up by the user 2026-11-28, before 0.3 and 0.4)
+Static map done 2026-11-28 (DEVLOG "EAX mapped in the no-EAX exe"): the no-EAX exe keeps all the EAX code and switches EAX on by itself when DirectSound supports EAX 2.0 (`0x698AF0`); the launcher's `EAX=1` exe cannot start without Creative's `EAX.DLL`.
+
 Findings so far:
 - The game ships EAX 2.0 reverb data per region: `data\eax.dat`, `eax0.dat`–`eax6.dat`, `custeax.dat`.
 - `SoulbringeVC.exe` (the launcher's `EAX=1` build) imports Creative's `EAX.DLL`, which isn't shipped, and it bypasses GOG's `patch.dll`. Not usable as is.
 - `SoulbringeVCnoeax.exe` still contains EAX 2.0 code through the standard DirectSound `IKsPropertySet` route (listener property set at `0x36AA4A4`, buffer property set at `0x36AA4B4`, setters around `0x698030`). Modern Windows DirectSound offers no EAX, so it's presumably inactive.
 
 Plan:
+- [x] Static analysis: EAX start-up, per-sound EAX interface, listener/buffer setters, region table and its files, `opteax` options widget (2026-11-28)
 - [ ] Test [DSOAL](https://github.com/kcat/dsoal) (`dsound.dll` + OpenAL Soft as `dsoal-aldrv.dll`) in the game folder with `DSOAL_LOGLEVEL=3`. Confirm the game sets EAX properties.
-- [ ] If EAX isn't switched on automatically, find the option gate (`opteax`, around `0x655717`) and patch it from the proxy
+- [ ] If EAX isn't switched on automatically: the gate is settings bit `0x1000` (`[0x3671FC0]`, clear in both exes) and the QuerySupport in `0x698AF0`; `opteax` is an options-menu widget (`0x655717`), to check in game
 - [ ] Bundle DSOAL and OpenAL Soft in the installer (LGPL: include license texts and a link to their source), with an ini setting to turn them off
 
 ## 1.0
