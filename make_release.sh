@@ -7,6 +7,8 @@
 #   SoulbringerModern/fonts/        Cardo-Bold.ttf, Montserrat-ExtraBold.ttf, SoulbringerUncial-Regular.ttf (Eagle Lake, lining figures), MedievalSharp-Regular.ttf, SoulbringerText-Regular.ttf (names, tooltips, journal), SoulbringerCredits-Regular.ttf (credits, GAME OVER), with their OFL texts (HD fonts)
 #   SoulbringerModern/dsoal/        DSOAL dsound.dll + OpenAL Soft dsoal-aldrv.dll (EAX, third_party/dsoal), licences, README.md;
 #                                   install.bat copies the two DLLs into the game folder
+#   SoulbringerModern/ddrawcompat/  DDrawCompat ddraw.dll (third_party/ddrawcompat), LICENSE.txt (0BSD), README.md;
+#                                   install.bat copies ddraw.dll into the game folder if there is none
 set -e
 cd "$(dirname "$0")"
 sh ./build.sh
@@ -22,6 +24,8 @@ cp dist/fonts/Cardo-Bold.ttf dist/fonts/Cardo-OFL.txt dist/fonts/Montserrat-Extr
 mkdir -p "$OUT/SoulbringerModern/dsoal/Documentation"
 cp third_party/dsoal/dsound.dll third_party/dsoal/dsoal-aldrv.dll third_party/dsoal/README.md "$OUT/SoulbringerModern/dsoal/"
 cp third_party/dsoal/Documentation/*.txt "$OUT/SoulbringerModern/dsoal/Documentation/"   # licences travel with the files (LGPL)
+mkdir -p "$OUT/SoulbringerModern/ddrawcompat"
+cp third_party/ddrawcompat/ddraw.dll third_party/ddrawcompat/LICENSE.txt third_party/ddrawcompat/README.md "$OUT/SoulbringerModern/ddrawcompat/"
 cp dist/install.bat dist/uninstall.bat dist/SoulbringerModern.ini "$OUT/"
 sed 's/\r*$/\r/' dist/README.txt > "$OUT/README.txt"   # CRLF once, whether the checkout has LF or CRLF
 (cd "$OUT" && "${PYTHON:-python3}" -c "import zipfile,os;z=zipfile.ZipFile('../SoulbringerModern-$VER.zip','w',zipfile.ZIP_DEFLATED);[z.write(os.path.join(r,f),os.path.relpath(os.path.join(r,f),'.')) for r,_,fs in os.walk('.') for f in fs];z.close()")

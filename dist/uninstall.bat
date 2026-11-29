@@ -8,7 +8,15 @@ echo.
 call :restore "."
 call :restore "data\Stealth\Render"
 if exist "data\Stealth\Render\SoulbringerModern.ini" del "data\Stealth\Render\SoulbringerModern.ini"
-rem DSOAL: only if install.bat put it there (marker); a dsound.dll of the player's own stays
+rem bundled tools: only if install.bat put them there (marker); the player's own copies stay
+if exist "SoulbringerModern\ddrawcompat.installed" (
+    if exist "ddraw.dll" del "ddraw.dll"
+    del "SoulbringerModern\ddrawcompat.installed"
+    echo   ddraw.dll removed ^(DDrawCompat^). Most systems need it to run the game:
+    echo   put a DDrawCompat ddraw.dll back if the game no longer starts.
+) else (
+    if exist "ddraw.dll" echo   ddraw.dll was not installed by Soulbringer Modern - left alone
+)
 if exist "SoulbringerModern\dsoal.installed" (
     if exist "dsound.dll" del "dsound.dll"
     if exist "dsoal-aldrv.dll" del "dsoal-aldrv.dll"

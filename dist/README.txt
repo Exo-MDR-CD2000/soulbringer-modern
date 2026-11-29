@@ -6,8 +6,10 @@ INSTALL
   2. Run install.bat
   3. Play as usual.
 
-  The game must already run on your PC (most systems need DDrawCompat's
-  ddraw.dll in the game folder). Choose your native resolution in the launcher.
+  Most systems need DDrawCompat to run the game: install.bat puts the
+  bundled DDrawCompat v0.7.2 (ddraw.dll) in the game folder if there is none
+  yet; a ddraw.dll you already have is kept. Without it: "install.bat noddraw".
+  Choose your native resolution in the launcher.
 
   EAX (reverb that changes with the place): install.bat also copies DSOAL's
   dsound.dll and dsoal-aldrv.dll into the game folder; the game then turns
@@ -16,8 +18,9 @@ INSTALL
   Soulbringer Modern's is left alone. Without EAX: run "install.bat noeax".
 
 UNINSTALL
-  Run uninstall.bat. The original renderer is restored, and DSOAL's two
-  DLLs are removed if install.bat put them there.
+  Run uninstall.bat. The original renderer is restored, and DDrawCompat and
+  DSOAL are removed if install.bat put them there (files you had before
+  install.bat are never removed).
 
 SETTINGS
   Edit SoulbringerModern.ini (each option is explained inside):
@@ -64,6 +67,11 @@ FONTS
   an upscaled outline version of the game's text font (names, tooltips,
   journal) made for this project, SIL Open Font License 1.1
   (SoulbringerText-OFL.txt), used by [Fonts] Names, Tooltips and Journal.
+
+DDRAWCOMPAT
+  SoulbringerModern\ddrawcompat\ddraw.dll is DDrawCompat v0.7.2 by narzoul,
+  unmodified, BSD Zero Clause License (LICENSE.txt next to it):
+  https://github.com/narzoul/DDrawCompat
 
 DSOAL
   SoulbringerModern\dsoal\dsound.dll is DSOAL and dsoal-aldrv.dll is

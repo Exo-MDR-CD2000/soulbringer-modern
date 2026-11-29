@@ -26,7 +26,7 @@ Cutscenes keep their original 4:3 pillarboxed presentation.
 ## Requirements
 
 - Soulbringer from **GOG** or **Steam**. Both stores ship the same build, which includes GOG's 2012 compatibility patch (`patch.dll`) and the modern resolution list.
-- The game must already start and run on your PC. Most systems need **[DDrawCompat](https://github.com/narzoul/DDrawCompat)** (`ddraw.dll` in the game folder). Soulbringer Modern runs alongside it.
+- Most systems need **[DDrawCompat](https://github.com/narzoul/DDrawCompat)** to run the game (`ddraw.dll` in the game folder). It is bundled: `install.bat` puts DDrawCompat v0.7.2 in the game folder if there is no `ddraw.dll` there yet; a `ddraw.dll` you already have is kept. Soulbringer Modern runs alongside it.
 - Pick your monitor's native resolution in the game launcher.
 
 Supported game files (checked automatically; the patch is skipped if the code doesn't match):
@@ -56,7 +56,7 @@ Check the DDrawCompat documentation for the exact syntax for your version.
 
 The installer renames the game's renderer `D3d7Lib.dll` to `D3d7Lib_orig.dll` and puts the Soulbringer Modern `D3d7Lib.dll` in its place. It does this both in the game folder and in `data\Stealth\Render`.
 
-For EAX it also copies DSOAL's `dsound.dll` and `dsoal-aldrv.dll` (bundled in `SoulbringerModern\dsoal\`) into the game folder. If the folder already has a `dsound.dll` that isn't Soulbringer Modern's, it is left alone. To install without EAX, run `install.bat noeax`. Nothing else is changed.
+If the game folder has no `ddraw.dll` yet, it also copies the bundled DDrawCompat there (`install.bat noddraw` leaves it out). For EAX it also copies DSOAL's `dsound.dll` and `dsoal-aldrv.dll` (bundled in `SoulbringerModern\dsoal\`) into the game folder. If the folder already has a `dsound.dll` that isn't Soulbringer Modern's, it is left alone. To install without EAX, run `install.bat noeax`. Nothing else is changed.
 
 ## Known issues
 
@@ -69,7 +69,7 @@ For EAX it also copies DSOAL's `dsound.dll` and `dsoal-aldrv.dll` (bundled in `S
 
 ## Uninstall
 
-Run **`uninstall.bat`** in the game folder. It restores the original `D3d7Lib.dll` files and removes DSOAL's two DLLs if `install.bat` put them there.
+Run **`uninstall.bat`** in the game folder. It restores the original `D3d7Lib.dll` files and removes DDrawCompat and DSOAL if `install.bat` put them there (files you had before are never removed).
 
 ## Settings
 
@@ -158,6 +158,7 @@ src/font_hd.inc            HD fonts in the game: larger A8R8G8B8 font textures, 
 dist/fonts/                Cardo-Bold.ttf, Montserrat-ExtraBold.ttf, EagleLake-Regular.ttf (source of SoulbringerUncial-Regular.ttf), MedievalSharp-Regular.ttf, SoulbringerText-Regular.ttf + licences (SIL OFL), shipped for the font redraws
 tools/ui_font_preview.py   interface font redraw: offline pages and previews (runs the DLL's drawing code)
 dist/                      files shipped in the release zip (installer, ini)
+third_party/ddrawcompat/   DDrawCompat v0.7.2 (32-bit ddraw.dll, unmodified, 0BSD) with its licence; see its README.md
 third_party/dsoal/         DSOAL + OpenAL Soft (32-bit DLLs, unmodified, LGPL) with their licences; see its README.md
 tests/                     replay regression test + recorded frame captures
 tools/sbm_log.py           reads a debug log: events, before/after pictures
@@ -190,6 +191,6 @@ This project contains **no game code, art, or data**. It only works with a legal
 - [Montserrat](https://github.com/JulietaUla/Montserrat) by the Montserrat Project Authors (SIL Open Font License), ExtraBold instance bundled for the redrawn interface font.
 - [Eagle Lake](https://fonts.google.com/specimen/Eagle+Lake) by Astigmatic (Brian J. Bonislawsky) and [MedievalSharp](https://fonts.google.com/specimen/MedievalSharp) by wmk69 (SIL Open Font License), bundled for the redrawn menu font; Eagle Lake as "Soulbringer Uncial", modified with lining figures (`tools/make_menu_font.py`).
 - **Soulbringer Text** (`SoulbringerText-Regular.ttf`): an upscaled outline version of the game's text font (names, tooltips, journal), made for this project and released under the SIL Open Font License.
-- [DDrawCompat](https://github.com/narzoul/DDrawCompat) by narzoul, which keeps the game running on modern Windows.
+- [DDrawCompat](https://github.com/narzoul/DDrawCompat) by narzoul (BSD Zero Clause License), which keeps the game running on modern Windows; v0.7.2 bundled unmodified (`third_party/ddrawcompat/`).
 - [DSOAL](https://github.com/kcat/dsoal) and [OpenAL Soft](https://github.com/kcat/openal-soft) by Chris Robinson (kcat) and contributors (GNU LGPL), bundled unmodified for EAX; licences, versions and source in `third_party/dsoal/` and on each release.
 - GOG for the 2012 compatibility patch shipped with the game.

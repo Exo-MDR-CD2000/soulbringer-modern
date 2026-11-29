@@ -122,6 +122,7 @@ Order agreed 2026-11-21: layout first, then HUD input (it depends on where the H
 - [ ] Docs, full replay test pass, in-game check of every HUD layout, release zip
 
 ## 0.3: Stability and compatibility
+- [x] DDrawCompat bundled (2026-11-28, v0.7.2, `third_party/ddrawcompat/`, installed only where the game folder has no `ddraw.dll`)
 - [ ] Document what GOG's `patch.dll` already fixes: `Config.ini` defaults, `SkipAiFix`/`SkipAiFix2`, `FrameLength`, input options
 - [ ] Frame rate: the game is reported to run too fast above 60 FPS. The cap is left to DDrawCompat (a requirement), not to this mod; see "Frame rate" in the README. Document the recommended setting, and confirm whether anything in the game or `patch.dll` already limits it (about 63 FPS was measured with DDrawCompat's `FpsLimiter = off`).
   - **Note only, not planned (user, 2026-11-27):** high frame rates are not pursued unless a fix turns out possible without a decompilation, or a proper decompilation exists. Notes for that day:

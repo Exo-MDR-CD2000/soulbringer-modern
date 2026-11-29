@@ -28,7 +28,8 @@ Target exe: `SoulbringeVCnoeax.exe` (GOG build, also sold on Steam). All address
 | `src/screenshot.inc` | debug: `ScreenshotKey` (F11) saves a BMP to `Screenshots\` plus a frame capture of the same frame; GDI loaded at runtime |
 | `src/gen_stubs.py`, `src/exports.txt`, `src/imports/*.def` | export stubs and import libs (no Windows SDK) |
 | `dist/` | install/uninstall scripts, ini, README.txt shipped in the zip |
-| `third_party/dsoal/` | DSOAL `dsound.dll` + OpenAL Soft `dsoal-aldrv.dll` (Win32, unmodified, LGPL; user's decision 2026-11-28 to commit them), `Documentation/` (licences, version files with the commit ids), `README.md` (version, SHA-256, how to update); packed by `make_release.sh`, installed by `install.bat` (marker `SoulbringerModern\dsoal.installed`; never overwrite a foreign `dsound.dll`), source attached to releases by the workflow; replay test "dsoal bundle" |
+| `third_party/ddrawcompat/` | DDrawCompat v0.7.2 `ddraw.dll` (Win32, unmodified, 0BSD; user's decision 2026-11-28), `LICENSE.txt`, `README.md` (version, SHA-256, how to update); packed into `SoulbringerModern\ddrawcompat\`, installed by `install.bat` only where the game folder has no `ddraw.dll` (marker `SoulbringerModern\ddrawcompat.installed`; `noddraw`) |
+| `third_party/dsoal/` | DSOAL `dsound.dll` + OpenAL Soft `dsoal-aldrv.dll` (Win32, unmodified, LGPL; user's decision 2026-11-28 to commit them), `Documentation/` (licences, version files with the commit ids), `README.md` (version, SHA-256, how to update); packed by `make_release.sh`, installed by `install.bat` (marker `SoulbringerModern\dsoal.installed`; a `dsound.dll` already there, even an identical one, is the player's: never replaced or removed), source attached to releases by the workflow; replay test "dsoal bundle" |
 | `tests/replay/` | harness (includes `ui_layout.inc`) + `replay.py` |
 | `tests/data/` | recorded sessions (coordinates and IDs only, no game assets) |
 | `tools/sbm_log.py` | log reader |
