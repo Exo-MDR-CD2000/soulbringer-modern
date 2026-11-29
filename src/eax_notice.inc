@@ -117,15 +117,16 @@ static int en_dsoal(char* path, int n) {
     return GetModuleHandleA("dsoal-aldrv.dll") != 0;
 }
 
-/* the message's pixels: box + text from GDI (Montserrat ExtraBold, bundled; else Segoe UI / Arial) */
+/* the message's pixels: box + text from GDI in Soulbringer Credits (the user's upscale of the game's
+   credits font, bundled, OFL; user's choice 2026-11-28, was Montserrat ExtraBold); else Segoe UI / Arial */
 static const char* const en_faces[2] = { "Segoe UI", "Arial" };
 static __attribute__((noinline)) int en_render(const char* msg) {
     static unsigned char cov[FPG_MAXW * FPG_MAXW];
     char path[700]; FrCtx c; int added, i, pen, w = 0, base = EN_PAD + EN_EM * 9 / 10;
     if (!fr_load()) return 0;
-    wsprintfA(path, "%sSoulbringerModern\\fonts\\Montserrat-ExtraBold.ttf", g_dir);
+    wsprintfA(path, "%sSoulbringerModern\\fonts\\SoulbringerCredits-Regular.ttf", g_dir);
     added = fr_AddFontResourceExA(path, 0x10 /*FR_PRIVATE*/, 0);
-    if (!fr_open_face(&c, "Montserrat ExtraBold", 800, en_faces, 2) && !c.dc) { if (added) fr_RemoveFontResourceExA(path, 0x10, 0); return 0; }
+    if (!fr_open_face(&c, "Soulbringer Credits", 400, en_faces, 2) && !c.dc) { if (added) fr_RemoveFontResourceExA(path, 0x10, 0); return 0; }
     for (i = 0, pen = 0; msg[i]; i++) { FpgMet m; if (fr_met(&c, EN_EM, (unsigned char)msg[i], &m)) pen += m.adv; }
     w = pen + 2 * EN_PAD; if (w > EN_SIDE) w = EN_SIDE;
     memset(g_enPix, 0, sizeof g_enPix);
