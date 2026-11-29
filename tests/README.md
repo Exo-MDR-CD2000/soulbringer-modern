@@ -83,6 +83,8 @@ The harness can also run the debug-log code (`G 1` in its input), which prints h
 
 EAX notice (`src/eax_notice.inc`, plain-C part, `tests/eax/test_eax_notice.c`, run by the replay suite): the message per state (EAX on with or without DSOAL, DSOAL but EAX off, nothing without DSOAL), 10 s with a fade over the last 0.6 s that never brightens, box and text pixels (white at the coverage over a 70 % black box, clipped at the texture edge), and the quad (centred at the top, 1:1 at 2160 px high, half at 1080, alpha in the vertex colour, flat-UI depth). Not covered offline: the texture slot, GDI and drawing in game.
 
+DSOAL bundle (`third_party/dsoal/`, replay test "dsoal bundle"): both DLLs present, 32-bit and with the SHA-256 named in its README.md; the six licence files; the commit ids on line 3 of the version files (the release workflow attaches the source of those commits); `make_release.sh` packs the DLLs and licences; `install.bat` uses the marker, the foreign-`dsound.dll` check and `noeax`; `uninstall.bat` checks the marker. The batch files themselves were run on a fake game folder (2026-11-28: clean install, reinstall, uninstall, a foreign `dsound.dll` kept on install and uninstall, `noeax`).
+
 ## Reading a debug log
 
 ```sh

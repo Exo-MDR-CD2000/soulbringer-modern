@@ -28,6 +28,12 @@ if "%INSTALLED%"=="0" (
     goto :fail
 )
 
+if /i "%~1"=="noeax" (
+    echo   EAX: DSOAL not installed ^(install.bat noeax^)
+) else (
+    call :install_dsoal
+)
+
 if not exist "SoulbringerModern.ini" (
     echo NOTE: SoulbringerModern.ini not found, defaults will be used.
 )
@@ -62,6 +68,26 @@ if exist "SoulbringerModern.ini" if not "%DIR%"=="." (
 )
 echo   %DIR%\D3d7Lib.dll  installed
 set INSTALLED=1
+exit /b 0
+
+rem ---- DSOAL (EAX): its dsound.dll and OpenAL driver next to the game exe. A dsound.dll that
+rem      Soulbringer Modern did not put there (no marker, different file) is left alone.
+:install_dsoal
+if not exist "SoulbringerModern\dsoal\dsound.dll" (
+    echo   EAX: SoulbringerModern\dsoal is missing - DSOAL not installed
+    exit /b 0
+)
+if exist "dsound.dll" if not exist "SoulbringerModern\dsoal.installed" (
+    fc /b "dsound.dll" "SoulbringerModern\dsoal\dsound.dll" >nul 2>&1 || (
+        echo   EAX: the game folder already has a dsound.dll that is not Soulbringer Modern's.
+        echo        It was left alone. To use the bundled DSOAL, remove it and run install.bat again.
+        exit /b 0
+    )
+)
+copy /y "SoulbringerModern\dsoal\dsound.dll" "dsound.dll" >nul || (echo ERROR: could not copy dsound.dll & exit /b 0)
+copy /y "SoulbringerModern\dsoal\dsoal-aldrv.dll" "dsoal-aldrv.dll" >nul || (echo ERROR: could not copy dsoal-aldrv.dll & exit /b 0)
+echo installed by Soulbringer Modern install.bat>"SoulbringerModern\dsoal.installed"
+echo   dsound.dll, dsoal-aldrv.dll  installed ^(DSOAL: EAX environmental audio^)
 exit /b 0
 
 :fail

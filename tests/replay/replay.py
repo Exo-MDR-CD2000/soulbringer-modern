@@ -1452,13 +1452,43 @@ def eax_notice_test(cc):
     if not ok: print(r.stdout)
     return 0 if ok else 1
 
+def dsoal_bundle_test():
+    """third_party/dsoal: the bundled DSOAL files are the ones its README names (SHA-256), 32-bit, with every
+    licence and the version files (commit ids for the source on the release); packed and installed."""
+    import hashlib, re, struct
+    d = os.path.join(ROOT, 'third_party', 'dsoal'); errs = []
+    readme = open(os.path.join(d, 'README.md'), encoding='utf-8').read()
+    for name in ('dsound.dll', 'dsoal-aldrv.dll'):
+        p = os.path.join(d, name)
+        if not os.path.exists(p): errs.append(name + ' missing'); continue
+        b = open(p, 'rb').read()
+        if hashlib.sha256(b).hexdigest() not in readme: errs.append(name + ': SHA-256 not the one in README.md')
+        pe = struct.unpack_from('<I', b, 0x3c)[0]
+        if struct.unpack_from('<H', b, pe + 4)[0] != 0x14c: errs.append(name + ' is not 32-bit')
+    for lic in ('DSOAL-License.txt', 'DSOAL-License_fmt.txt', 'OpenALSoft-License.txt', 'OpenALSoft-License_Apache-2.0.txt',
+                'OpenALSoft-License_BSD-3-Clause.txt', 'OpenALSoft-License_PFFFT.txt'):
+        if not os.path.exists(os.path.join(d, 'Documentation', lic)): errs.append(lic + ' missing')
+    for v in ('DSOAL-Version.txt', 'OpenALSoft-Version.txt'):
+        lines = open(os.path.join(d, 'Documentation', v), encoding='utf-8').read().splitlines()
+        if len(lines) < 3 or not re.fullmatch(r'[0-9a-f]{40}', lines[2].strip()) or lines[2].strip() not in readme:
+            errs.append(v + ': no commit id on line 3, or not in README.md')
+    mk = open(os.path.join(ROOT, 'make_release.sh'), encoding='utf-8').read()
+    if 'third_party/dsoal/dsound.dll' not in mk or 'third_party/dsoal/Documentation' not in mk: errs.append('make_release.sh does not pack DSOAL with its licences')
+    ins = open(os.path.join(ROOT, 'dist', 'install.bat'), encoding='utf-8').read()
+    un = open(os.path.join(ROOT, 'dist', 'uninstall.bat'), encoding='utf-8').read()
+    if 'dsoal.installed' not in ins or 'fc /b' not in ins or 'noeax' not in ins: errs.append('install.bat: DSOAL install without the marker, the foreign-dsound check or noeax')
+    if 'dsoal.installed' not in un: errs.append('uninstall.bat removes DSOAL without checking the marker')
+    print(('ok   ' if not errs else 'FAIL ') + 'dsoal bundle: dsound.dll + dsoal-aldrv.dll as named in third_party/dsoal/README.md (SHA-256, 32-bit), 6 licences, commit ids; packed by make_release.sh; install.bat/uninstall.bat with marker, foreign dsound.dll kept, noeax')
+    for e in errs: print('       ' + e)
+    return 1 if errs else 0
+
 def main():
     logs = sys.argv[1:] or sorted(glob.glob(os.path.join(ROOT, 'tests', 'data', '*.log')))
     import tempfile
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc)
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc) + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

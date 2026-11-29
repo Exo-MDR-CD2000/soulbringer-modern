@@ -87,7 +87,16 @@ jobs:
             } > notes.md
           fi
           grep -q "CHANGELOG.md" notes.md || printf '\nFull list of changes: [CHANGELOG.md](%s)\n' "$LOG" >> notes.md
+          # the bundled DSOAL / OpenAL Soft (third_party/dsoal) are LGPL: their exact source goes on the
+          # release too, from the commits named in their version files (third line)
+          DSOAL_C=$(sed -n 3p third_party/dsoal/Documentation/DSOAL-Version.txt | tr -d '\r ')
+          ALS_C=$(sed -n 3p third_party/dsoal/Documentation/OpenALSoft-Version.txt | tr -d '\r ')
+          case "$DSOAL_C$ALS_C" in *[!0-9a-f]*|"") echo "::error::commit ids not found in third_party/dsoal/Documentation"; exit 1 ;; esac
+          curl -fsSL -o "DSOAL-source-$DSOAL_C.zip" "https://github.com/kcat/dsoal/archive/$DSOAL_C.zip"
+          curl -fsSL -o "OpenALSoft-source-$ALS_C.zip" "https://github.com/kcat/openal-soft/archive/$ALS_C.zip"
+          printf '\nBundled: [DSOAL](https://github.com/kcat/dsoal/tree/%s) and [OpenAL Soft](https://github.com/kcat/openal-soft/tree/%s) (GNU LGPL; their source is attached below).\n' "$DSOAL_C" "$ALS_C" >> notes.md
           PRE=""
           case "$VER" in *-*) PRE="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" "release/SoulbringerModern-$VER.zip" \
+            "DSOAL-source-$DSOAL_C.zip" "OpenALSoft-source-$ALS_C.zip" \
             --draft $PRE --title "Soulbringer Modern $VER" --notes-file notes.md

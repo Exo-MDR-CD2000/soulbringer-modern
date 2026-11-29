@@ -9,8 +9,15 @@ INSTALL
   The game must already run on your PC (most systems need DDrawCompat's
   ddraw.dll in the game folder). Choose your native resolution in the launcher.
 
+  EAX (reverb that changes with the place): install.bat also copies DSOAL's
+  dsound.dll and dsoal-aldrv.dll into the game folder; the game then turns
+  its own EAX on, and a message after the start says "EAX 2.0 on (DSOAL)".
+  Keep the launcher's EAX option off. An existing dsound.dll that is not
+  Soulbringer Modern's is left alone. Without EAX: run "install.bat noeax".
+
 UNINSTALL
-  Run uninstall.bat. The original renderer is restored.
+  Run uninstall.bat. The original renderer is restored, and DSOAL's two
+  DLLs are removed if install.bat put them there.
 
 SETTINGS
   Edit SoulbringerModern.ini (each option is explained inside):
@@ -57,5 +64,13 @@ FONTS
   an upscaled outline version of the game's text font (names, tooltips,
   journal) made for this project, SIL Open Font License 1.1
   (SoulbringerText-OFL.txt), used by [Fonts] Names, Tooltips and Journal.
+
+DSOAL
+  SoulbringerModern\dsoal\dsound.dll is DSOAL and dsoal-aldrv.dll is
+  OpenAL Soft, by Chris Robinson (kcat) and contributors, unmodified, GNU
+  LGPL (licences in SoulbringerModern\dsoal\Documentation, versions in its
+  README.md). Their source code is attached to every Soulbringer Modern
+  release and at https://github.com/kcat/dsoal and
+  https://github.com/kcat/openal-soft
 
 Source, documentation and issues: see the project's GitHub page.

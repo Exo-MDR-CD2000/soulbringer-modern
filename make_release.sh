@@ -5,6 +5,8 @@
 #   SoulbringerModern/D3d7Lib.dll   <- kept in a subfolder so extracting never
 #                                      overwrites the game's original renderer
 #   SoulbringerModern/fonts/        Cardo-Bold.ttf, Montserrat-ExtraBold.ttf, SoulbringerUncial-Regular.ttf (Eagle Lake, lining figures), MedievalSharp-Regular.ttf, SoulbringerText-Regular.ttf (names, tooltips, journal), SoulbringerCredits-Regular.ttf (credits, GAME OVER), with their OFL texts (HD fonts)
+#   SoulbringerModern/dsoal/        DSOAL dsound.dll + OpenAL Soft dsoal-aldrv.dll (EAX, third_party/dsoal), licences, README.md;
+#                                   install.bat copies the two DLLs into the game folder
 set -e
 cd "$(dirname "$0")"
 sh ./build.sh
@@ -16,6 +18,10 @@ cp build/D3d7Lib.dll "$OUT/SoulbringerModern/"
 mkdir -p "$OUT/SoulbringerModern/fonts"
 cp dist/fonts/Cardo-Bold.ttf dist/fonts/Cardo-OFL.txt dist/fonts/Montserrat-ExtraBold.ttf dist/fonts/Montserrat-OFL.txt \
    dist/fonts/SoulbringerUncial-Regular.ttf dist/fonts/SoulbringerUncial-OFL.txt dist/fonts/MedievalSharp-Regular.ttf dist/fonts/MedievalSharp-OFL.txt dist/fonts/SoulbringerText-Regular.ttf dist/fonts/SoulbringerText-OFL.txt dist/fonts/SoulbringerCredits-Regular.ttf dist/fonts/SoulbringerCredits-OFL.txt "$OUT/SoulbringerModern/fonts/"   # HD fonts (SIL OFL: licence travels with the font)
+# DSOAL (EAX), third_party/dsoal: kept in a subfolder like the DLL; install.bat copies the two DLLs into the game folder
+mkdir -p "$OUT/SoulbringerModern/dsoal/Documentation"
+cp third_party/dsoal/dsound.dll third_party/dsoal/dsoal-aldrv.dll third_party/dsoal/README.md "$OUT/SoulbringerModern/dsoal/"
+cp third_party/dsoal/Documentation/*.txt "$OUT/SoulbringerModern/dsoal/Documentation/"   # licences travel with the files (LGPL)
 cp dist/install.bat dist/uninstall.bat dist/SoulbringerModern.ini "$OUT/"
 sed 's/\r*$/\r/' dist/README.txt > "$OUT/README.txt"   # CRLF once, whether the checkout has LF or CRLF
 (cd "$OUT" && "${PYTHON:-python3}" -c "import zipfile,os;z=zipfile.ZipFile('../SoulbringerModern-$VER.zip','w',zipfile.ZIP_DEFLATED);[z.write(os.path.join(r,f),os.path.relpath(os.path.join(r,f),'.')) for r,_,fs in os.walk('.') for f in fs];z.close()")

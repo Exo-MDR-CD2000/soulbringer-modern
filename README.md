@@ -19,7 +19,7 @@ Fixes that make **Soulbringer** (Gremlin Interactive / Infogrames, 2000) play pr
 | ✅ | Readable text everywhere: the game lays out all its text at a larger size itself (lines wrap, boxes grow), with one size for all text and optional sizes by category (menus, screens, in-game) and by screen or area (main menu, options, conversations, HUD labels, messages…). | 0.2.0-beta.1 |
 | ✅ | Every game font redrawn sharp in the game's own colours (`[Fonts] All=Sharp`): names, tooltips and journal from Soulbringer Text, menus and conversations from Soulbringer Uncial, interface text and combat numbers from Montserrat ExtraBold, credits from Soulbringer Credits. Per font: `Original`, an alternative (Cardo, MedievalSharp), or a font file of your own for names and menus. | 0.2.0-beta.1 |
 | 🔜 | Conversation screen layout. | planned (0.2) |
-| 🔜 | EAX 2.0 environmental audio through [DSOAL](https://github.com/kcat/dsoal): the game's own EAX turns on by itself with DSOAL's `dsound.dll` and `dsoal-aldrv.dll` in the game folder (keep the launcher's EAX option off); a 10-second message after the start says whether EAX is on (`[Debug] EaxNotice`). Bundling DSOAL is next. | in progress (0.5) |
+| ✅ | **EAX 2.0 environmental audio** (reverb that changes with the place) through [DSOAL](https://github.com/kcat/dsoal), bundled: `install.bat` puts DSOAL's `dsound.dll` and `dsoal-aldrv.dll` in the game folder and the game turns its own EAX on (keep the launcher's EAX option off). A 10-second message after the start confirms it ("EAX 2.0 on (DSOAL)", `[Debug] EaxNotice`). | 0.2.0-dev |
 
 Cutscenes keep their original 4:3 pillarboxed presentation.
 
@@ -54,7 +54,9 @@ Check the DDrawCompat documentation for the exact syntax for your version.
 3. Run **`install.bat`**.
 4. Start the game as usual.
 
-The installer renames the game's renderer `D3d7Lib.dll` to `D3d7Lib_orig.dll` and puts the Soulbringer Modern `D3d7Lib.dll` in its place. It does this both in the game folder and in `data\Stealth\Render`. Nothing else is changed.
+The installer renames the game's renderer `D3d7Lib.dll` to `D3d7Lib_orig.dll` and puts the Soulbringer Modern `D3d7Lib.dll` in its place. It does this both in the game folder and in `data\Stealth\Render`.
+
+For EAX it also copies DSOAL's `dsound.dll` and `dsoal-aldrv.dll` (bundled in `SoulbringerModern\dsoal\`) into the game folder. If the folder already has a `dsound.dll` that isn't Soulbringer Modern's, it is left alone. To install without EAX, run `install.bat noeax`. Nothing else is changed.
 
 ## Known issues
 
@@ -67,7 +69,7 @@ The installer renames the game's renderer `D3d7Lib.dll` to `D3d7Lib_orig.dll` an
 
 ## Uninstall
 
-Run **`uninstall.bat`** in the game folder. It restores the original `D3d7Lib.dll` files.
+Run **`uninstall.bat`** in the game folder. It restores the original `D3d7Lib.dll` files and removes DSOAL's two DLLs if `install.bat` put them there.
 
 ## Settings
 
@@ -156,6 +158,7 @@ src/font_hd.inc            HD fonts in the game: larger A8R8G8B8 font textures, 
 dist/fonts/                Cardo-Bold.ttf, Montserrat-ExtraBold.ttf, EagleLake-Regular.ttf (source of SoulbringerUncial-Regular.ttf), MedievalSharp-Regular.ttf, SoulbringerText-Regular.ttf + licences (SIL OFL), shipped for the font redraws
 tools/ui_font_preview.py   interface font redraw: offline pages and previews (runs the DLL's drawing code)
 dist/                      files shipped in the release zip (installer, ini)
+third_party/dsoal/         DSOAL + OpenAL Soft (32-bit DLLs, unmodified, LGPL) with their licences; see its README.md
 tests/                     replay regression test + recorded frame captures
 tools/sbm_log.py           reads a debug log: events, before/after pictures
 tools/font_surface.py      renders and checks the font surface dumps
@@ -188,4 +191,5 @@ This project contains **no game code, art, or data**. It only works with a legal
 - [Eagle Lake](https://fonts.google.com/specimen/Eagle+Lake) by Astigmatic (Brian J. Bonislawsky) and [MedievalSharp](https://fonts.google.com/specimen/MedievalSharp) by wmk69 (SIL Open Font License), bundled for the redrawn menu font; Eagle Lake as "Soulbringer Uncial", modified with lining figures (`tools/make_menu_font.py`).
 - **Soulbringer Text** (`SoulbringerText-Regular.ttf`): an upscaled outline version of the game's text font (names, tooltips, journal), made for this project and released under the SIL Open Font License.
 - [DDrawCompat](https://github.com/narzoul/DDrawCompat) by narzoul, which keeps the game running on modern Windows.
+- [DSOAL](https://github.com/kcat/dsoal) and [OpenAL Soft](https://github.com/kcat/openal-soft) by Chris Robinson (kcat) and contributors (GNU LGPL), bundled unmodified for EAX; licences, versions and source in `third_party/dsoal/` and on each release.
 - GOG for the 2012 compatibility patch shipped with the game.
