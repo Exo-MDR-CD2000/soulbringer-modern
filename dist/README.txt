@@ -8,7 +8,10 @@ INSTALL
 
   Most systems need DDrawCompat to run the game: install.bat puts the
   bundled DDrawCompat v0.7.2 (ddraw.dll) in the game folder if there is none
-  yet; a ddraw.dll you already have is kept. Without it: "install.bat noddraw".
+  yet; a ddraw.dll you already have is kept. Its settings file,
+  DDrawCompat.ini (every setting at its default, commented out), is added if
+  there is none. The game runs too fast above 60 FPS: in DDrawCompat.ini set
+  FpsLimiter = flipend(60). Without DDrawCompat: "install.bat noddraw".
   Choose your native resolution in the launcher.
 
   EAX (reverb that changes with the place): install.bat also copies DSOAL's

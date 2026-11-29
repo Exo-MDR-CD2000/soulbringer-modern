@@ -5,6 +5,7 @@
 | File | What | Licence |
 |---|---|---|
 | `ddraw.dll` | DDrawCompat v0.7.2, 32-bit, unmodified | BSD Zero Clause (0BSD): `LICENSE.txt` |
+| `DDrawCompat.ini` | DDrawCompat's sample settings file (`Tools/DDrawCompat.ini` at tag `v0.7.2`, unmodified): every setting with its default, all commented out | 0BSD |
 | `LICENSE.txt` | the licence, from the repository at tag `v0.7.2` | |
 
 0BSD allows use, copying and distribution for any purpose without conditions; the licence and the credit in the README are kept as a courtesy.
@@ -16,11 +17,11 @@
 
 ## Settings
 
-DDrawCompat reads an optional `DDrawCompat.ini` in the game folder (none is shipped). The one setting the README recommends is a frame limit, `FpsLimiter = flipend(60)` (the game runs too fast above 60 FPS); see DDrawCompat's own documentation for the syntax of your version.
+DDrawCompat's release does not include its settings file (it lives in the repository's `Tools` folder), so it is shipped here: `install.bat` copies `DDrawCompat.ini` into the game folder if there is none, and never replaces or removes one. Unmodified: every line is commented out, so DDrawCompat's defaults apply until a setting is uncommented. The one setting the README recommends is a frame limit, `FpsLimiter = flipend(60)` (the game runs too fast above 60 FPS). DDrawCompat reads its settings once, when the game starts, from these files in order, each later one overriding the earlier ones (`Config/Parser.cpp`): `%PROGRAMDATA%\DDrawCompat\DDrawCompat.ini`, `%LOCALAPPDATA%\DDrawCompat\DDrawCompat.ini`, `DDrawCompat.ini` in the game folder, `DDrawCompat-<exe>.ini` in the game folder, and the file its in-game overlay (Shift+F11) saves.
 
 ## Updating
 
 1. Download a new release from <https://github.com/narzoul/DDrawCompat/releases> (the plain `.zip`, not the debug builds).
-2. Replace `ddraw.dll` (32-bit) and `LICENSE.txt`.
+2. Replace `ddraw.dll` (32-bit), `LICENSE.txt` and `DDrawCompat.ini` (from the repository's `Tools` folder at the new tag).
 3. Update the version, commit and SHA-256 above (the replay test checks the SHA-256 against the file).
 4. Test in game: start, main menu, gameplay, alt-tab.

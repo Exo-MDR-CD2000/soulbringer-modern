@@ -39,7 +39,7 @@ Supported game files (checked automatically; the patch is skipped if the code do
 
 ### Frame rate
 
-The game is reported to run too fast above 60 FPS. Soulbringer Modern doesn't limit the frame rate; use DDrawCompat's limiter instead. In `DDrawCompat.ini` set:
+The game is reported to run too fast above 60 FPS. Soulbringer Modern doesn't limit the frame rate; use DDrawCompat's limiter instead. `install.bat` puts DDrawCompat's settings file, `DDrawCompat.ini`, in the game folder if there is none (DDrawCompat's own sample: every setting at its default, commented out). In it, uncomment and set:
 
 ```ini
 FpsLimiter = flipend(60)
@@ -56,7 +56,7 @@ Check the DDrawCompat documentation for the exact syntax for your version.
 
 The installer renames the game's renderer `D3d7Lib.dll` to `D3d7Lib_orig.dll` and puts the Soulbringer Modern `D3d7Lib.dll` in its place. It does this both in the game folder and in `data\Stealth\Render`.
 
-If the game folder has no `ddraw.dll` yet, it also copies the bundled DDrawCompat there (`install.bat noddraw` leaves it out). For EAX it also copies DSOAL's `dsound.dll` and `dsoal-aldrv.dll` (bundled in `SoulbringerModern\dsoal\`) into the game folder. If the folder already has a `dsound.dll` that isn't Soulbringer Modern's, it is left alone. To install without EAX, run `install.bat noeax`. Nothing else is changed.
+If the game folder has no `ddraw.dll` yet, it also copies the bundled DDrawCompat there, and its settings file `DDrawCompat.ini` if there is none (`install.bat noddraw` leaves it out). For EAX it also copies DSOAL's `dsound.dll` and `dsoal-aldrv.dll` (bundled in `SoulbringerModern\dsoal\`) into the game folder. If the folder already has a `dsound.dll` that isn't Soulbringer Modern's, it is left alone. To install without EAX, run `install.bat noeax`. Nothing else is changed.
 
 ## Known issues
 

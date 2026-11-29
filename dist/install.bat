@@ -90,6 +90,11 @@ if not exist "SoulbringerModern\ddrawcompat\ddraw.dll" (
     echo   DDrawCompat: SoulbringerModern\ddrawcompat is missing - not installed
     exit /b 0
 )
+rem its settings file (DDrawCompat's own sample: every setting at its default, commented out),
+rem only if the game folder has none; a settings file is never replaced or removed
+if not exist "DDrawCompat.ini" if exist "SoulbringerModern\ddrawcompat\DDrawCompat.ini" (
+    copy /y "SoulbringerModern\ddrawcompat\DDrawCompat.ini" "DDrawCompat.ini" >nul && echo   DDrawCompat.ini  installed ^(DDrawCompat's settings, all at their defaults^)
+)
 if exist "ddraw.dll" if not exist "SoulbringerModern\ddrawcompat.installed" (
     fc /b "ddraw.dll" "SoulbringerModern\ddrawcompat\ddraw.dll" >nul 2>&1 && (
         echo   DDrawCompat: the same ddraw.dll is already in the game folder - kept as yours

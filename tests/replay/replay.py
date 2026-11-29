@@ -1489,6 +1489,11 @@ def dsoal_bundle_test():
         if struct.unpack_from('<H', b, struct.unpack_from('<I', b, 0x3c)[0] + 4)[0] != 0x14c: errs.append('ddraw.dll is not 32-bit')
     if not open(os.path.join(dd, 'LICENSE.txt'), encoding='utf-8').read().startswith('Permission to use, copy, modify, and/or distribute'): errs.append('ddrawcompat/LICENSE.txt is not the 0BSD text')
     if 'third_party/ddrawcompat/ddraw.dll' not in mk or 'third_party/ddrawcompat/LICENSE.txt' not in mk: errs.append('make_release.sh does not pack DDrawCompat with its licence')
+    ini = open(os.path.join(dd, 'DDrawCompat.ini'), encoding='utf-8').read().splitlines()
+    if len(ini) < 50 or any(l.strip() and not l.startswith('#') for l in ini) or not any('FpsLimiter' in l for l in ini):
+        errs.append('ddrawcompat/DDrawCompat.ini is not the sample (every setting commented out)')
+    if 'third_party/ddrawcompat/DDrawCompat.ini' not in mk: errs.append('make_release.sh does not pack DDrawCompat.ini')
+    if 'if not exist "DDrawCompat.ini"' not in ins or 'DDrawCompat.ini' in un: errs.append('install.bat must copy DDrawCompat.ini only where there is none, uninstall.bat must never remove it')
     if 'ddrawcompat.installed' not in ins or 'noddraw' not in ins or 'ddrawcompat.installed' not in un: errs.append('install/uninstall.bat: DDrawCompat without the marker or noddraw')
     if ins.count('kept as yours') < 2: errs.append('install.bat: a file the player already had (identical) must be kept as theirs, not adopted')
     print(('ok   ' if not errs else 'FAIL ') + 'third-party bundle: DSOAL (dsound.dll, dsoal-aldrv.dll, 6 licences, commit ids) and DDrawCompat (ddraw.dll, 0BSD) as named in their READMEs (SHA-256, 32-bit); packed by make_release.sh; install.bat/uninstall.bat with markers, files the player already had kept, noeax/noddraw')
