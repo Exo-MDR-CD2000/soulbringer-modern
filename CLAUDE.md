@@ -88,7 +88,7 @@ The ini is organised by area: `[Display]`, `[Interface]`, `[Text]` + `[Text.Menu
 
 ## Testing on the user's PC
 
-- Test folder: `C:\Users\ExoJag\Documents\soulbringer-testfiles\` (a copy of the game). Mirror of this repo: `...\soulbringer-testfiles\soulbringer-modern\`.
+- Test folder: `C:\Users\ExoJag\Documents\soulbringer-testfiles\` (a copy of the game): only for deploying builds and reading logs, screenshots and captures. The one real repo is `C:\Users\ExoJag\Documents\soulbringer-github\soulbringer-modern\`. Ignore the old repo copies in the test folder (`soulbringer-testfiles\soulbringer-modern\` and the 2026-11-28 snapshot `soulbringer-modern-upload\`): they are out of date, so never read, edit or build there.
 - Deploy `build/D3d7Lib.dll` to **both** the game root and `data\Stealth\Render\` (next to `D3d7Lib_orig.dll`). The game must be closed (the DLL is locked while it runs).
 - Copy through a **new, uniquely named** staged file each time (a reused name can send a stale copy), then **re-stage and compare SHA-1** of both deployed copies.
 - Logs appear in the game root as `SoulbringerModern_<exe>_<pid>.log`; the largest recent one is the real session (small ones are launcher/probe loads).
