@@ -158,3 +158,12 @@ The font slot's record `+0x50` points at list entry 3 (code 4), which confirms t
 | Text: glyph flush per text object | `0x42B024`, called from `0x635462`; list at `[[0x1E4CFBC]+4]+8`, next at `+0x510` |
 | Game text files | `lang\english\*.uni` (UTF-16) |
 | DirectInput (`DirectInputCreateA`, version 0x700) | object `[0x3673628]`; device wrappers `[0x367361C]`, `[0x3673620]`, device at wrapper+8 |
+
+## Texture creation and the proxy's own texture (2026-11-28)
+
+- **The game creates its textures once, at start-up, before the first frame:** `BeginTextureCreation` (from `0x6788C1`), ~113 `CreateTexture` calls (`0x678A5C`, `0x678ACC`), `EndTextureCreation` (from `0x678BB4`); `DestroyAllTextures` at shutdown. A slot gets its cached video-memory copy (record `+0x60`) only at `EndTextureCreation`, so a texture of the proxy's own must be created **inside** the game's creation (the proxy calls `CreateTexture` itself just before forwarding the game's `EndTextureCreation`). Waiting until the first frame is too late: the first EAX-message build did that and never got its texture.
+- **Slot `0xF0`** is used by Soulbringer Modern for the EAX message (`src/eax_notice.inc`): 1024 x 1024 A8R8G8B8 from a copy of the font-page descriptor; the game never uses it (the proxy checks and gives up if the game ever creates `0xF0`). Filled through the font redraw's path: the renderer's own upload of a transparent page, then the surface written directly and `IDirect3DDevice7::Load` (`fpg_write_pixels`, font_hd.inc).
+
+## Text quads with material 0 (2026-11-30)
+
+- In wrapped text (`0x432094` draw paragraph) the game adds a glyph for every **space**. A space's font record has **material 0** (no texture) and zero height, but the glyph flush (`0x42B024`) adds −1/32 and +1/32 to the corners (global offsets `0x3678450`…), so it reaches the renderer as a quad 1/16 px tall in its own text batch with material 0. Direct3D 7 samples pixel centres at integer coordinates, so the quad straddling a pixel row is drawn as a **1 px line** (as wide as the space: 4 px at the original size, 8 px at 200 %). Soulbringer Modern collapses such quads to zero area (`[Debug] HideSpaceQuads`, docs/TEXT_SPACE_LINES.md).

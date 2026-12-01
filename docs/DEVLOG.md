@@ -1272,3 +1272,11 @@ Level 4 logs grow ~65 MB per minute or two; level 3 (Trace) does not show the se
 ## 2026-12-01: 0.2.0-beta.2
 
 **User:** bump the version and release through GitHub Actions. `SBM_VERSION` 0.2.0-beta.2 (a test build: 0.2.0 waits for the playthrough items); CHANGELOG markers *(after beta.1)* -> *(beta.2)*; release notes `docs/release-notes/0.2.0-beta.2.md`; tag `v0.2.0-beta.2` -> draft pre-release with the zip and the DSOAL / OpenAL Soft source (first release to carry them).
+
+## 2026-12-01: intro cutscene, Ellis takes the wrong path (on hold)
+
+**User:** after the dialogue with the ferryman Ellis (the key, at the start), the player walks on as usual, but Ellis walks around his shack and in through the door; he should walk beside the player and then through the door. Seen with DDrawCompat **without** Soulbringer Modern (so not caused by the mod); correct on the user's laptop with dgVoodoo2 and a fan DirectX patch (the mod not installed there). Capping the frame rate at 60 with DDrawCompat did not fix it.
+
+**Known so far:** GOG's `patch.dll` reads `%APPDATA%\GOG\SoulBringer\Config.ini` (absent on the user's PC, so all defaults): `[Video]` ScaleMode, WindowWidth, WindowHeight, FrameLength, Windowed; `[Input]` WrapInput, ReverseMouse, ArrowCamera, MouseCamera, MouseMulti, BackgroundKeyboard, BackgroundMouse; `[Misc]` SkipIntro, PassThrough, **SkipAiFix, SkipAiFix2** (UTF-16 strings at `0x16380`…`0x165E8`). It references `datai.dll` (the game's AI module), pins the process to one CPU (`SetProcessAffinityMask`) and has its own timing (`timeGetTime`, `Sleep`). Suspects: GOG's AI fixes (the fan patch may not apply them), frame rates below 60 (the game was made for 2000-era PCs; try a 30 FPS cap), the fan patch, the machine.
+
+**Planned tests** (on hold, user): first the mod with DDrawCompat on the laptop (separates setup from machine); then on one machine, one change at a time, a new game each: `Config.ini` `[Misc]` `SkipAiFix=1`; `SkipAiFix2=1`; `FpsLimiter = flipend(30)`. Open questions: which fan patch it was and what it replaces. If it is in the game's logic: log Ellis's position per frame in both cases (read-only, from the proxy), find where the routes split, trace the deciding code (scripted waypoint, collision or pathfinding, likely in `ai.dll`, not yet mapped).

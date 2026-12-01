@@ -18,6 +18,7 @@ Priorities: first a correct widescreen picture, then a UI that fits it, then eve
 > - wrapping and boxes at the larger size (Phase 4), multi-line panels, hover labels staying next to their world object
 > - stack-count size (needs a per-pool-entry size), interface font own metrics if the spacing looks too wide
 > - ~~white lines above/below wrapped text~~: fixed 2026-11-30 (`[Debug] HideSpaceQuads`, report [`TEXT_SPACE_LINES.md`](TEXT_SPACE_LINES.md)), confirmed in game 2026-12-01; letter spacing of the interface font (own metrics) in the same report, section 7
+> - **Intro cutscene: Ellis walks around his shack** instead of beside the player to its door (user, 2026-12-01). Not caused by Soulbringer Modern: it happens with DDrawCompat alone; correct with dgVoodoo2 + a fan DirectX patch on the user's laptop; a 60 FPS cap did not fix it. Suspects: GOG's AI fixes (`SkipAiFix`/`SkipAiFix2` in `%APPDATA%\GOG\SoulBringer\Config.ini`), lower frame rates (try 30), the fan patch. On hold until the user's laptop test with the mod (DEVLOG 2026-12-01, "Ellis")
 > - HUD: naming the column icons, the locked bottom-right orb, the click trade-off in the world strips beside the HUD, recording a session with HUD/world/menu clicks
 > - conversation portrait-flicker fix: experimental and **off by default** since 2026-11-30 (user: needs more testing and debugging; `[Debug] ConversationPortraitHold=1` turns it on); check against videos of the original
 > - parked by the user: credits screen layout, quit dialog sizing; the long "Q" tail of Soulbringer Uncial in "Quit"
@@ -81,8 +82,8 @@ Order agreed 2026-11-21: layout first, then HUD input (it depends on where the H
 - [x] Phase 3 (in game): session with `TextHook=1` (checklist in `tests/README.md`): letters correct, tooltips drawn larger by the game, no crash
 - [ ] Phase 4: wrapping and boxes at the larger size
   - [x] Labels broken onto two lines by the game's auto-fit once enlarged (options menu, stats page, HUD column): one-line box from the game's own layout (2026-11-26, build `73ab083c`; to confirm in game)
-  - [x] Save-list date cut with "..." in its box (another mechanism): the 200 px limit at `0x645ED4` grows with the text size (2026-11-26, build `93bd4461`; to confirm in game)
-  - [x] Main-menu copyright line back at the bottom right (`0x666143`, 2026-11-26; to confirm in game)
+  - [x] Save-list date cut with "..." in its box (another mechanism): the 200 px limit at `0x645ED4` grows with the text size (2026-11-26, build `93bd4461`; confirmed in game)
+  - [x] Main-menu copyright line back at the bottom right (`0x666143`, 2026-11-26; confirmed in game)
   - [x] Interface font 16xY/16xB/16xX redrawn in layers from Montserrat ExtraBold into the original rectangles (`[UI] InterfaceFont`, 2026-11-26, build `8a8da356`; to check in game, then the default)
   - [ ] Interface font: own metrics (tighter spacing) if the original advances look too wide
   - [x] Menu font magc redrawn from Eagle Lake (default) or MedievalSharp into its own cells (`[UI] MenuFont`, 2026-11-26; confirmed in game; open: Eagle Lake's long "Q" tail leaves a gap in "Quit"); Eagle Lake's old-style digits made lining ("Soulbringer Uncial", build `48ec9c47`)
