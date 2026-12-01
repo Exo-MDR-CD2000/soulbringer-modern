@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/banner.png" alt="Soulbringer Modern" width="100%"></p>
+
 # Soulbringer Modern
 
 Makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) play properly on modern Windows PCs and widescreen monitors. It's a mod, not a source port: a small drop-in DLL for your own copy of the game. The game's files are not modified.
@@ -106,6 +108,7 @@ $env:DSOAL_LOGLEVEL = '4'; $env:DSOAL_LOGFILE = "$PWD\dsoal.log"; .\Soulbringer.
 - Build: **LLVM** (clang, lld-link, llvm-dlltool) and **Python 3**; no Visual Studio or Windows SDK. `./build.sh` (or `build.cmd`) gives `build/D3d7Lib.dll`; `./make_release.sh` packs the zip.
 - Tests: `python3 tests/replay/replay.py` (needs a C compiler; set `CC=clang` on Windows). See [tests/README.md](tests/README.md).
 - Every push is built and tested by GitHub Actions; a version tag `v<version>` creates a draft release.
+- The banner is original artwork: `docs/branding/banner.svg`, rendered by `tools/render_branding.py` ([docs/branding/README.md](docs/branding/README.md)).
 - How it works and everything found so far: [CLAUDE.md](CLAUDE.md) (overview and rules), [docs/DEVLOG.md](docs/DEVLOG.md) (findings, addresses), [docs/RENDERER_API.md](docs/RENDERER_API.md), [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Supported game files (checked by the mod before it patches anything):
@@ -126,5 +129,6 @@ This project contains **no game code, art or data** and only works with a legall
 - Inspired by [requiem-modern](https://github.com/xkaliva0/requiem-modern).
 - [DDrawCompat](https://github.com/narzoul/DDrawCompat) by narzoul (BSD Zero Clause License), bundled unmodified.
 - [DSOAL](https://github.com/kcat/dsoal) and [OpenAL Soft](https://github.com/kcat/openal-soft) by Chris Robinson (kcat) and contributors (GNU LGPL), bundled unmodified; licences and source with each release.
+- Banner: original artwork drawn for this project (no game art), lettered in Soulbringer Uncial and Soulbringer Text.
 - Fonts (SIL Open Font License): [Cardo](https://scholarsfonts.net/cardofnt.html) by David J. Perry; [Montserrat](https://github.com/JulietaUla/Montserrat) by the Montserrat Project Authors; [Eagle Lake](https://fonts.google.com/specimen/Eagle+Lake) by Astigmatic (Brian J. Bonislawsky), bundled as "Soulbringer Uncial" with lining figures; [MedievalSharp](https://fonts.google.com/specimen/MedievalSharp) by wmk69; **Soulbringer Text** and **Soulbringer Credits**, upscaled versions of the game's own fonts made for this project.
 - GOG for the 2012 compatibility patch shipped with the game.

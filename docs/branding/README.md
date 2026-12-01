@@ -1,0 +1,12 @@
+# Branding
+
+Original artwork made for Soulbringer Modern. It contains no artwork from the game: the night sky, the gold pipe frame with its blue orbs, the pentacle emblem, the sword and the jetty are drawn from scratch, in the spirit of the game's look.
+
+| File | What it is |
+|---|---|
+| `../banner.png` | README banner, 2560 × 640 (shown at 1280 × 320) |
+| `banner.svg` | Banner source, 1280 × 320. The lettering uses the project's own bundled fonts (SIL Open Font License, `dist/fonts`): **Soulbringer Uncial** for the title and **Soulbringer Text** for the tagline |
+
+To change the banner, edit `banner.svg`, then run `python tools/render_branding.py` from the repository folder (Windows, with Microsoft Edge and Pillow): it renders the SVG with headless Edge, loading the two fonts from `dist/fonts` (no internet connection needed), and writes `docs/banner.png`. Check the result before committing it.
+
+The README shows the PNG rather than the SVG because GitHub does not load custom fonts in SVG images: the title would fall back to a default font.

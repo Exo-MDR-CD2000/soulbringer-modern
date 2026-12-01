@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 0 1280 320">
+  <!-- Soulbringer Modern README banner. Original artwork drawn from scratch (no game images):
+       a snowy night sky, a gold tubular frame with blue orbs, a pentacle emblem and a sword.
+       Text: Soulbringer Uncial (title) and Soulbringer Text (tagline), the project's bundled
+       SIL OFL fonts (dist/fonts); rendered to docs/banner.png by tools/render_branding.py. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#07080f"/><stop offset="0.55" stop-color="#140d12"/><stop offset="1" stop-color="#2a130b"/>
+    </linearGradient>
+    <radialGradient id="warm" cx="0.2" cy="0.55" r="0.75">
+      <stop offset="0" stop-color="#5a2a10" stop-opacity="0.55"/><stop offset="1" stop-color="#5a2a10" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="moon" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#cfd8ff" stop-opacity="0.35"/><stop offset="1" stop-color="#cfd8ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff1a8"/><stop offset="0.45" stop-color="#e8c24a"/><stop offset="1" stop-color="#a8761c"/>
+    </linearGradient>
+    <linearGradient id="goldText" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff3a0"/><stop offset="0.55" stop-color="#f0cf3c"/><stop offset="1" stop-color="#c8901e"/>
+    </linearGradient>
+    <linearGradient id="pipeH" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5c3f10"/><stop offset="0.3" stop-color="#f6dd86"/><stop offset="0.55" stop-color="#c99a32"/><stop offset="1" stop-color="#4a300a"/>
+    </linearGradient>
+    <linearGradient id="pipeV" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5c3f10"/><stop offset="0.3" stop-color="#f6dd86"/><stop offset="0.55" stop-color="#c99a32"/><stop offset="1" stop-color="#4a300a"/>
+    </linearGradient>
+    <radialGradient id="orb" cx="0.38" cy="0.32" r="0.7">
+      <stop offset="0" stop-color="#c9f2ff"/><stop offset="0.25" stop-color="#3fb4e8"/><stop offset="0.7" stop-color="#0b4b84"/><stop offset="1" stop-color="#05213f"/>
+    </radialGradient>
+    <radialGradient id="orbGlow">
+      <stop offset="0" stop-color="#3fb4e8" stop-opacity="0.5"/><stop offset="1" stop-color="#3fb4e8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="emblemGlow">
+      <stop offset="0" stop-color="#f0c84a" stop-opacity="0.32"/><stop offset="0.6" stop-color="#c8701e" stop-opacity="0.12"/><stop offset="1" stop-color="#c8701e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="blade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6c7688"/><stop offset="0.48" stop-color="#e6ecf6"/><stop offset="0.52" stop-color="#9aa6ba"/><stop offset="1" stop-color="#4a5262"/>
+    </linearGradient>
+    <linearGradient id="bladeGlow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fd4ff" stop-opacity="0"/><stop offset="0.5" stop-color="#7fd4ff" stop-opacity="0.35"/><stop offset="1" stop-color="#7fd4ff" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- a joint of the gold pipe frame: a collar with a blue orb -->
+    <g id="joint">
+      <circle r="30" fill="url(#orbGlow)"/>
+      <circle r="17" fill="url(#gold)" stroke="#4a300a" stroke-width="1.5"/>
+      <circle r="11.5" fill="url(#orb)" stroke="#2a1a06" stroke-width="1"/>
+      <ellipse cx="-3.5" cy="-4" rx="3.5" ry="2.4" fill="#ffffff" opacity="0.75"/>
+    </g>
+    <!-- a band around a pipe -->
+    <g id="bandH"><rect x="-6" y="-10" width="12" height="20" rx="2" fill="url(#pipeV)" stroke="#4a300a" stroke-width="1"/></g>
+    <g id="bandV"><rect x="-10" y="-6" width="20" height="12" rx="2" fill="url(#pipeH)" stroke="#4a300a" stroke-width="1"/></g>
+    <!-- a snowflake -->
+    <circle id="flake" r="1.6" fill="#f2f4ff"/>
+  </defs>
+
+  <!-- night sky, a warm glow on the left, a faint moon -->
+  <rect width="1280" height="320" fill="url(#sky)"/>
+  <rect width="1280" height="320" fill="url(#warm)"/>
+  <circle cx="1080" cy="78" r="120" fill="url(#moon)"/>
+  <circle cx="1080" cy="78" r="26" fill="#e9ecff" opacity="0.16"/>
+
+  <!-- distant hills and a jetty silhouette -->
+  <path d="M0 262 C 140 236, 260 250, 380 240 S 620 226, 760 244 S 1000 230, 1120 246 S 1240 238, 1280 242 L1280 320 L0 320 Z" fill="#0d0a0c"/>
+  <path d="M0 280 C 180 268, 360 276, 520 270 S 900 262, 1280 274 L1280 320 L0 320 Z" fill="#070608"/>
+  <g fill="#050405">
+    <rect x="890" y="262" width="300" height="7"/>
+    <rect x="910" y="258" width="6" height="40"/><rect x="980" y="258" width="6" height="42"/><rect x="1050" y="258" width="6" height="44"/><rect x="1120" y="258" width="6" height="46"/><rect x="1184" y="258" width="6" height="48"/>
+  </g>
+
+  <!-- the emblem: a pentacle in a gold ring, with a glow -->
+  <g transform="translate(160 160)">
+    <circle r="118" fill="url(#emblemGlow)"/>
+    <circle r="78" fill="#120a08" opacity="0.75"/>
+    <circle r="78" fill="none" stroke="url(#gold)" stroke-width="7"/>
+    <circle r="66" fill="none" stroke="#c99a32" stroke-width="1.5" opacity="0.8"/>
+    <path d="M0 -64 L37.6 51.8 L-60.9 -19.8 L60.9 -19.8 L-37.6 51.8 Z" fill="none" stroke="url(#gold)" stroke-width="5" stroke-linejoin="round"/>
+    <circle r="9" fill="url(#orb)" stroke="#2a1a06" stroke-width="1"/>
+    <!-- small studs on the ring -->
+    <g fill="url(#gold)" stroke="#4a300a" stroke-width="0.8">
+      <circle cy="-78" r="5"/><circle cx="74.2" cy="-24.1" r="5"/><circle cx="45.8" cy="63.1" r="5"/><circle cx="-45.8" cy="63.1" r="5"/><circle cx="-74.2" cy="-24.1" r="5"/>
+    </g>
+  </g>
+
+  <!-- the sword, behind the title on the right -->
+  <g transform="translate(1092 168) rotate(-58) scale(0.82)" opacity="0.92">
+    <rect x="-14" y="-170" width="28" height="330" fill="url(#bladeGlow)"/>
+    <path d="M-7 -150 L0 -172 L7 -150 L7 120 L-7 120 Z" fill="url(#blade)" stroke="#2c3240" stroke-width="1"/>
+    <rect x="-1" y="-140" width="2" height="250" fill="#ffffff" opacity="0.45"/>
+    <path d="M-44 120 Q 0 108 44 120 L 44 130 Q 0 120 -44 130 Z" fill="url(#gold)" stroke="#4a300a" stroke-width="1"/>
+    <circle cx="-46" cy="125" r="6" fill="url(#orb)"/><circle cx="46" cy="125" r="6" fill="url(#orb)"/>
+    <rect x="-5" y="130" width="10" height="46" rx="3" fill="#3a1d10" stroke="#1a0c06" stroke-width="1"/>
+    <g stroke="#6a3a1c" stroke-width="2"><line x1="-5" y1="140" x2="5" y2="146"/><line x1="-5" y1="152" x2="5" y2="158"/><line x1="-5" y1="164" x2="5" y2="170"/></g>
+    <circle cy="184" r="9" fill="url(#gold)" stroke="#4a300a" stroke-width="1"/>
+  </g>
+
+  <!-- falling snow -->
+  <g opacity="0.85">
+    <use href="#flake" x="34" y="40"/><use href="#flake" x="92" y="270" transform="scale(1)"/><use href="#flake" x="250" y="30"/><use href="#flake" x="318" y="214"/>
+    <use href="#flake" x="402" y="66"/><use href="#flake" x="455" y="288"/><use href="#flake" x="520" y="22"/><use href="#flake" x="566" y="140"/>
+    <use href="#flake" x="610" y="246"/><use href="#flake" x="672" y="52"/><use href="#flake" x="725" y="198"/><use href="#flake" x="760" y="30"/>
+    <use href="#flake" x="812" y="122"/><use href="#flake" x="846" y="282"/><use href="#flake" x="902" y="64"/><use href="#flake" x="948" y="210"/>
+    <use href="#flake" x="1002" y="36"/><use href="#flake" x="1046" y="150"/><use href="#flake" x="1098" y="240"/><use href="#flake" x="1140" y="44"/>
+    <use href="#flake" x="1188" y="176"/><use href="#flake" x="1232" y="96"/><use href="#flake" x="1250" y="262"/><use href="#flake" x="286" y="120"/>
+  </g>
+  <g opacity="0.45">
+    <use href="#flake" x="58" y="150" transform="translate(58 150) scale(0.6) translate(-58 -150)"/><use href="#flake" x="372" y="150"/><use href="#flake" x="492" y="190"/>
+    <use href="#flake" x="642" y="112"/><use href="#flake" x="782" y="226"/><use href="#flake" x="872" y="20"/><use href="#flake" x="1162" y="120"/><use href="#flake" x="1214" y="22"/>
+  </g>
+
+  <!-- the lettering -->
+  <g font-family="'Soulbringer Uncial', 'Palatino Linotype', serif">
+    <text x="300" y="150" font-size="96" fill="#1a0c04" opacity="0.7" transform="translate(3 4)">Soulbringer</text>
+    <text x="300" y="150" font-size="96" fill="url(#goldText)" stroke="#5a3608" stroke-width="1.2">Soulbringer</text>
+    <text x="306" y="206" font-size="44" fill="#e9eefc" letter-spacing="15">MODERN</text>
+  </g>
+  <text x="304" y="250" font-family="'Soulbringer Text', 'Palatino Linotype', serif" font-size="24" fill="#e8d6b4">Widescreen · sharp fonts · EAX audio · for the 2000 classic</text>
+
+  <!-- the gold pipe frame with orb joints -->
+  <g>
+    <rect x="12" y="8" width="1256" height="14" rx="7" fill="url(#pipeH)" stroke="#3a2608" stroke-width="1"/>
+    <rect x="12" y="298" width="1256" height="14" rx="7" fill="url(#pipeH)" stroke="#3a2608" stroke-width="1"/>
+    <rect x="8" y="12" width="14" height="296" rx="7" fill="url(#pipeV)" stroke="#3a2608" stroke-width="1"/>
+    <rect x="1258" y="12" width="14" height="296" rx="7" fill="url(#pipeV)" stroke="#3a2608" stroke-width="1"/>
+    <use href="#bandH" x="320" y="15"/><use href="#bandH" x="960" y="15"/><use href="#bandH" x="320" y="305"/><use href="#bandH" x="960" y="305"/>
+    <use href="#bandV" x="15" y="160"/><use href="#bandV" x="1265" y="160"/>
+    <use href="#joint" x="15" y="15"/><use href="#joint" x="1265" y="15"/><use href="#joint" x="15" y="305"/><use href="#joint" x="1265" y="305"/>
+    <use href="#joint" x="640" y="15"/><use href="#joint" x="640" y="305"/>
+  </g>
+</svg>
