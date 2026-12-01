@@ -1,6 +1,6 @@
 # Notes: giving the game 4 GB of address space (large-address-aware)
 
-Written 2026-12-01. Status: **write-up only. Not planned, nothing changed, nothing tested.** The user's decision (2026-12-01): document how it would be done; the HD texture work ([`HD_TEXTURES_PLAN.md`](HD_TEXTURES_PLAN.md)) stays within the game's 2 GB and builds on what the Nexus texture mod has proven. This file is for the day memory becomes the limit.
+Written 2026-12-01. Status: **write-up only. Not planned, nothing changed, nothing tested.** The user's decision (2026-12-01): document how it would be done; the HD texture work ([`TEXTURE_LOADER_PLAN.md`](TEXTURE_LOADER_PLAN.md)) stays within the game's 2 GB and builds on what the Nexus texture mod has proven. This file is for the day memory becomes the limit.
 
 ---
 
@@ -117,7 +117,7 @@ Exit check: the same session without crashes or visible differences, with the lo
 
 ### 5.3 What it would gain
 
-Roughly 2 GB more for textures: e.g. full-colour (A8R8G8B8) HD surfaces for every enlarged slot (~436 MB at 1024²), a larger texture cache, or 2048² for selected textures (HD_TEXTURES_PLAN section 5). Measure first: the HD texture plan's phase 0 logs how close the game gets to 2 GB. If it stays well below, this is not needed.
+Roughly 2 GB more for textures: e.g. full-colour (A8R8G8B8) HD surfaces for every enlarged slot (~436 MB at 1024²), a larger texture cache, or 2048² for selected textures (TEXTURE_LOADER_PLAN section 5). Measure first: the HD texture plan's phase 0 logs how close the game gets to 2 GB. If it stays well below, this is not needed.
 
 ---
 
