@@ -1254,3 +1254,5 @@ Level 4 logs grow ~65 MB per minute or two; level 3 (Trace) does not show the se
 ## 2026-12-01: docs pass
 
 **User:** update all docs; CHANGELOG broken down by category; README simplified with updated install instructions. CHANGELOG rewritten by category (new features, fixes, changes, bundled software, developer tools, build and tests, known issues) for 0.2.0, 0.1.1 and 0.1.0, with the current setting names (the 0.2.0-dev names are mapped in this log, 2026-11-28). README cut down to what a player needs (features, requirements, install, EAX, frame rate, settings overview, troubleshooting, known issues), with the developer details moved to a short section pointing at CLAUDE.md, tests/README.md and docs/.
+
+**Correction (user, 2026-12-01):** the 2026-11-20 play-test note "Cutscenes still play pillarboxed at 4:3" means the **pre-rendered videos (FMV, Bink)** only. Cutscenes played in the game engine (e.g. the opening cutscene on the jetty) use the widescreen projection like gameplay, with the conversation layout for their dialogue. README wording fixed accordingly.

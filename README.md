@@ -16,7 +16,7 @@ Makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) play properly on 
 - **Larger mouse cursor**, an optional **aspect-ratio cap** for ultrawide screens.
 - Bundled **[DDrawCompat](https://github.com/narzoul/DDrawCompat)**, which most PCs need to run the game at all.
 
-Cutscenes keep their original 4:3 picture.
+The pre-rendered videos (FMV) keep their original 4:3 picture with black bars; cutscenes played in the game engine are widescreen like the rest of the game.
 
 ## Requirements
 
