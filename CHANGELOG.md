@@ -73,6 +73,7 @@ All unmodified, with their licences, in the release zip's `SoulbringerModern\` f
 - Fonts (SIL Open Font License): Soulbringer Text, Soulbringer Uncial, Soulbringer Credits, Montserrat ExtraBold, MedievalSharp, Cardo Bold. Loaded for the game only; nothing is installed in Windows.
 
 ### Developer tools
+- **HD textures, measuring** (`[Debug] TextureLog`, `TextureDump`; nothing on screen changes): a log line per new texture the game uploads (the hash an HD pack names it by), how each texture is drawn (menus/HUD or world), memory use, the graphics card's texture size limit; `TextureDump` saves every texture once for making an HD pack; `tools/texture_classes.py` sorts the game's textures into interface and world and checks a session against an HD pack.
 - **Debug log** (`[Debug] Log=1`, one file per session):
   - automatic capture of every new screen (`AutoCapture`), F9 for a full frame capture;
   - hover events (every tooltip and label with its geometry and words), click events (also the game's DirectInput clicks in gameplay) with an `aim:` line per HUD click;

@@ -240,12 +240,48 @@ Fixes shortcoming 8, and is the groundwork for HUD skins (ROADMAP "Later").
 
 | Phase | What | Exit check |
 |---|---|---|
-| **0. Measuring build** (log only, nothing changed) | Per upload: slot, source format, size, FNV-1a hash, in the pack or not; uploads per slot over time; `DestroyAllTextures`/`CreateTexture` after start-up; D3D7 maximum texture size; largest free address block at start-up, after loading a save and after a few areas; whether the slots' video-memory copies and the renderer's conversion buffer take address space (section 4.5 rule 5); per hash, drawn as 2D UI or 3D (`texture class:` lines). Offline: `tools/texture_classes.py` makes `textures_interface.txt` from the game's file names | One session with the pack in the game folder: hashes match the pack (coverage per area), upload counts known, memory headroom known, the interface list agrees with what was drawn as UI (differences fixed by hand); options A/B, the cache default and the reserve decided with the user |
+| **0. Measuring build** (log only, nothing changed). **Done 2026-12-01** (two sessions, results in section 6a): `src/texture_log.inc` (`[Debug] TextureLog`, `TextureDump`), `tools/texture_classes.py` (`--log`, `--pack`: the pack needn't be in the game folder) | Per upload: slot, source format, size, FNV-1a hash, in the pack or not; uploads per slot over time; `DestroyAllTextures`/`CreateTexture` after start-up; D3D7 maximum texture size; largest free address block at start-up, after loading a save and after a few areas; whether the slots' video-memory copies and the renderer's conversion buffer take address space (section 4.5 rule 5); per hash, drawn as 2D UI or 3D (`texture class:` lines). Offline: `tools/texture_classes.py` makes `textures_interface.txt` from the game's file names | One session with the pack in the game folder: hashes match the pack (coverage per area), upload counts known, memory headroom known, the interface list agrees with what was drawn as UI (differences fixed by hand); options A/B, the cache default and the reserve decided with the user |
 | **1. Parity with the Nexus mod** | Option A (every candidate 4×), section 4.4 lookups with the index, file data passed directly, option C for uploads without HD, font slots and `0xF0` excluded, `[Textures] Interface` / `World` with the interface list (section 4.3a), `CacheMB` | In game: the same HD textures as with the Nexus mod (screenshots side by side at the jetty, Ellis's shack, a town, menus), HD fonts unchanged; `Interface=1 World=0` gives HD menus and HUD over the original world, `Interface=0 World=1` the other way round, both off = the original game; no crash over a long session; memory peak logged and below the Nexus mod's |
 | **2. Memory** | Section 4.5 in full: fixed file pool with least-recently-used replacement, the reserve check before enlarging, the slot map (option B) as the default, fail-soft paths, `memory:` lines and a plot in `tools/sbm_log.py` | **Soak test:** a session of 2+ hours (several areas, menus, conversations, saves and loads, alt-tab), the free address space flat after the first visit to each area, no allocation by the proxy after start-up (counted in the log), no crash. Plus a forced low-memory session (`TextureReserveMB` set very high) showing the limited mode and the originals |
 | **3. Full colour** | A8R8G8B8 surfaces for HD slots, palette conversion, `hd_32\` | 8-bit and 16-bit pack textures look the same or better (no change in colours expected for 16-bit), 32-bit test texture with soft alpha drawn correctly |
 | **4. Tools** | `TextureDump`, `tools/texture_tool.py` (the dump can come earlier: OWN_TEXTURE_PACK_PLAN phase 2) | dump → PNG → back to a pack file that the game loads |
 | **5. Release** | README (where to get the pack, credit to its author, the two mods can't be combined), CHANGELOG, ini comments, tests/README checklist | the usual release steps |
+
+### 6a. Phase 0 results: first session (2026-12-01, pid 24740, 15 minutes, 3840 × 2160, DDrawCompat)
+
+| What | Measured |
+|---|---|
+| Slots | 113 created at start-up, all ordinary 8-bit or 16-bit 256²; **none created later**; none uploaded more than 3 times in a second (no animated slots) |
+| Uploads | 745 uploads, **378 distinct textures** (149 8-bit, 229 16-bit); **367 repeats** (half of all uploads bring back a picture seen before) |
+| **Hashes vs the Nexus pack** | **333 of 378 in the pack (88 %)**: 8-bit 136 of 149, 16-bit 197 of 229. The in-game hash is the pack's name: the lookup works |
+| Direct3D 7 device (DDrawCompat) | textures 1 × 1 up to **16384 × 16384**, aspect ratio up to 16384, no power-of-two or square-only rule |
+| Palettes | one palette for every 8-bit texture of the session |
+| Draw classes | 71 textures drawn flat only, 98 world only, the rest mixed; `tpage65`-`72` are world effects (glows, fire), not HUD: only `tpage73`-`77` are the HUD bar; `tpage71` is drawn flat. 78 of the textures seen come from no file in `data\` (built at load time) |
+| Draw functions | `AddTri` (89 million calls) and `AddTriToOrderTable` (about 1 million, the depth-sorted 3D list; counted as world since this build, which the first session lacked: ~200 textures were drawn only there) |
+| Dump | 378 textures and 1 palette, 39 MB; every file hashes back to its name |
+
+**Memory** (`memory:` lines; free address space of the 2 GB, largest free block):
+
+| When | Free | Largest block |
+|---|---|---|
+| `BeginTextureCreation` | 1151 MB (committed 767) | 960 MB |
+| `EndTextureCreation` (113 system-memory surfaces made) | 1119 MB (committed **+30 MB**) | 928 MB |
+| the call after (their video-memory copies made) | 1082 MB (committed **+18 MB**) | 891 MB |
+| during play, 15 minutes, every 60 s and after each upload burst | 1041-1050 MB, flat | 840-849 MB |
+
+The second session (pid 2280, 16 minutes) gave the same committed steps (+30 MB, +18 MB) but a free-space drop of only 4 MB at the copies (the first session's 37 MB was mostly the heap reserving address space, which varies from run to run): **committed memory is the measure to use**.
+
+What it means (corrected after the second session; a first reading that put 4× at ~1.1 GB counted our font pages as game slots):
+- The +30 MB of surfaces are **our 4 HD font pages** (1024² × 32-bit = 4 MB each, 16 MB) plus **the game's 109 ordinary slots: 13.6 MB, exactly their pixels** (256² × 16-bit = 128 KB each, no overhead).
+- The video-memory copies add up to 18 MB inside the game's process. How much of it is the font pages' copies (16 MB if they are inside too) and how much the ordinary slots' is not separable from these lines; so an enlarged slot costs its surface and **up to** as much again for its copy.
+- **At 4× every ordinary slot**: 109 × 2 MB = 218 MB of surfaces, and between ~0 and 218 MB of copies: **218-436 MB**, against ~1,040 MB free during play. It fits, with 600 MB or more left. Full colour (phase 3) doubles that: 436-872 MB, which would be tight: there, only the slots that get an HD texture (option B) and the reserve (section 4.5 rule 2) matter.
+- Phase 1 measures the real number itself: its `memory:` lines around the texture creation show what the enlarged slots cost.
+- The game itself does not leak: free memory stayed flat in both sessions.
+- Half the uploads are repeats: a cache of recently used HD files saves reading them again (the 64 MB default holds 32 16-bit textures).
+
+**Second session** (pid 2280, with the `AddTriToOrderTable` classes): 715 uploads, 335 distinct, 380 repeats; 238 textures now classified (78 flat, 156 world, 4 mixed). Both sessions together: **414 distinct textures, 369 in the Nexus pack (89 %)**; 8-bit 155 of 168, 16-bit 214 of 246. The dump holds 414 textures.
+
+**The renderer's double-size flag cannot enlarge a slot.** `TextureSizeTest` (desc `+0x30` bit `0x20`) had no effect in the second session (`surface 256` for every slot): the size routine `0x1000F800` returns a square power-of-two size unchanged and only doubles other sizes (RENDERER_API "Textures"). Every game slot is 256², so the flag does nothing; the setting was removed. Larger surfaces need a larger descriptor (as the font pages and the Nexus mod do), and option C's smaller source in a larger surface needs the record write described in section 4.3.
 
 ---
 
@@ -266,9 +302,9 @@ Fixes shortcoming 8, and is the groundwork for HUD skins (ROADMAP "Later").
 
 ## 8. Open questions
 
-1. Does the game ever create texture slots after start-up (level change, video, credits)? (phase 0)
-2. How often is the same picture uploaded again? (cache default)
-3. What maximum texture size does the D3D7 device report through DDrawCompat on the user's PC?
+1. Does the game ever create texture slots after start-up (level change, video, credits)? Not in the first session (section 6a); a longer one (credits, videos) still to check.
+2. How often is the same picture uploaded again? Half of all uploads (367 of 745, section 6a): the cache is worth having.
+3. What maximum texture size does the D3D7 device report through DDrawCompat on the user's PC? 16384 x 16384, no power-of-two or square rule (section 6a).
 4. How much of the game does the Nexus pack cover? Partly answered (section 2.4): menus, HUD, item pictures and many texture pages from `data\`; the other ~2,630 files are textures the game builds at load time (level data), so their coverage is known only from a session with the measuring build. Who made it, and would they mind Soulbringer Modern reading their format (courtesy, credit in the README)?
 5. Are there game textures larger than 256² or in other formats that a pack would want to replace (the start-up list measured only 256² code 1 and code 4)?
 6. Is option C's write into the renderer's slot record safe across the renderer's own reloads (`DestroyAllTextures`, alt-tab with lost surfaces)?

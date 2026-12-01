@@ -1551,6 +1551,29 @@ def eax_notice_test(cc):
     if not ok: print(r.stdout)
     return 0 if ok else 1
 
+def texture_log_test(cc):
+    """src/texture_log.inc, plain-C part (HD textures phase 0): FNV-1a 64 (the pack's file names, checked
+    against Python's own hash), names, bytes per pixel, the pack index, the table of textures seen, draw
+    classes, memory sums, which slots are followed (never the font pages or 0xF0); the imports it needs."""
+    import tempfile
+    exe = os.path.join(tempfile.gettempdir(), 'sbm_test_texture_log' + ('.exe' if os.name == 'nt' else ''))
+    subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(ROOT, 'tests', 'textures', 'test_texture_log.c'), '-I' + os.path.join(ROOT, 'src')])
+    r = subprocess.run([exe], capture_output=True, text=True)
+    errs = [] if r.returncode == 0 and 'TEXTURE LOG PASSED' in r.stdout else [l for l in r.stdout.splitlines() if l.startswith('FAIL')] or ['test program failed']
+    h = 0xcbf29ce484222325
+    for i in range(65536):
+        h = ((h ^ ((i * 31 + 7) & 0xFF)) * 0x100000001b3) & 0xFFFFFFFFFFFFFFFF
+    if f'HASH64K {h:016x}' not in r.stdout: errs.append(f'hash of the 64 KB buffer differs from Python\'s ({h:016x})')
+    defs = open(os.path.join(ROOT, 'src', 'imports', 'kernel32.def'), encoding='utf-8').read()
+    for imp in ('FindFirstFileA@8', 'FindNextFileA@8', 'FindClose@4', 'CreateDirectoryA@8', 'VirtualQuery@12'):
+        if imp not in defs: errs.append('kernel32.def lacks ' + imp)
+    ini = open(os.path.join(ROOT, 'dist', 'SoulbringerModern.ini'), encoding='utf-8').read()
+    for key in ('TextureLog=0', 'TextureDump=0'):
+        if key not in ini: errs.append('dist/SoulbringerModern.ini lacks [Debug] ' + key)
+    print(('ok   ' if not errs else 'FAIL ') + 'texture log: FNV-1a 64 as the pack names it (test vectors, and the same as Python), names, bpp, pack index (3,220 names), textures seen, draw classes, memory sums, font pages and 0xF0 never followed; imports and [Debug] keys')
+    for e in errs: print('       ' + e)
+    return 1 if errs else 0
+
 def dsoal_bundle_test():
     """third_party/dsoal: the bundled DSOAL files are the ones its README names (SHA-256), 32-bit, with every
     licence and the version files (commit ids for the source on the release); packed and installed."""
@@ -1609,7 +1632,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc) + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc) + texture_log_test(cc) + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

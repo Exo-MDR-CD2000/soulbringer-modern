@@ -100,6 +100,8 @@ static int     g_cfgNumFont;    /* [Fonts] Numbers: 1 = combat numbers numr/numg
 static int     g_cfgUiFont;     /* [Fonts] Interface: 1 = interface fonts 16xY/16xB/16xX redrawn (Montserrat ExtraBold), 0 = the game's pixel font */
 static int     g_cfgHideSpaceQuads = 1; /* [Debug] HideSpaceQuads: collapse the game's space quads (material-0 text, 1 px lines; docs/TEXT_SPACE_LINES.md) */
 static int     g_cfgEaxNotice = 1; /* [Debug] EaxNotice: 10-second message whether EAX is on (eax_notice.inc) */
+static int     g_cfgTexLog, g_cfgTexDump; /* [Debug] TextureLog, TextureDump: HD textures phase 0 (texture_log.inc) */
+static void    tl_config(const char* ini);   /* texture_log.inc */
 static int     g_cfgFontPageScale; /* [Debug] FontPageScale: 0 = the largest text size /100 rounded up (always 4 with redrawn fonts) */
 static int     g_fpgK;          /* font page scale while the larger font pages are on, 0 = off (font_hd.inc) */
 static void    fpg_config(void);   /* font_hd.inc: the redraw choices from the [Fonts] settings */
@@ -372,6 +374,7 @@ static void init(void) {
         g_cfgHideSpaceQuads = (int)GetPrivateProfileIntA("Debug", "HideSpaceQuads", 1, ini);
         g_cfgFontPageScale = (int)GetPrivateProfileIntA("Debug", "FontPageScale", 0, ini);
         g_cfgEaxNotice = (int)GetPrivateProfileIntA("Debug", "EaxNotice", 1, ini);
+        tl_config(ini);            /* TextureLog, TextureDump */
         {
             /* MaxAspect: "0"/"off"/"none", "16:9", "21:9", "64/27", "2.39" ... */
             float a = 0, b = 0, frac = 0; int i2, part = 0;
@@ -496,6 +499,9 @@ static void init(void) {
                                   g_cfgTipFont < 3 ? (g_cfgTextHook ? " (hbut redrawn into its own cells)" : " (hbut redrawn in its original rectangles: TextHook is off)") : "");
             if (g_cfgNameFont) LOG("name font: %s (mgrn/mred redrawn into their own cells)\r\n", g_cfgNameFont == 1 ? "Soulbringer Text" : g_cfgNameFace);
             if (g_cfgNameFont == 2) LOG("name font: from %s (face \"%s\", weight %d)\r\n", g_cfgNameFile, g_cfgNameFace, g_cfgNameWeight);
+            if (g_cfgTexLog || g_cfgTexDump)
+                LOG("textures: measuring (HD textures phase 0):%s%s\r\n", g_cfgTexLog ? (g_cfgLog ? " TextureLog" : " TextureLog (needs Log=1 for its lines)") : "",
+                    g_cfgTexDump ? " TextureDump" : "");
         }
         else LOG("widescreen: skipped for this process\r\n");
     }
@@ -1150,6 +1156,8 @@ static void ui_draw_quad(DWORD bucket, DWORD mat, DWORD a3, const float* v6) {
     ((CommitTriFn)g_fn[IDX_CommitTri])(bucket, mat, 2);
 }
 
+static void tl_draw(const Pending* p);   /* texture_log.inc */
+static int  g_tlOn;
 static void process_pending(void) {
     int i, k;
     for (i = 0; i < g_npend; i++) {
@@ -1158,6 +1166,7 @@ static void process_pending(void) {
         Stat* s = g_pend[i].s;
         if (n <= 0 || n > 100000 || !readable(v, (DWORD)n * 32)) continue;
         cap_verts(&g_pend[i]);
+        if (g_tlOn) tl_draw(&g_pend[i]);
         if ((g_uiOn || g_cfgLog) && g_pend[i].idx == IDX_AddTri) ui_record(&g_pend[i]);
         if (!s) continue;
         s->verts += n;
@@ -1313,6 +1322,7 @@ static int g_tdCur = -1;     /* decoded batch of the AddTri being called */
 #include "font_pages.inc"
 #include "font_hd.inc"
 #include "eax_notice.inc"
+#include "texture_log.inc"
 
 void __cdecl hook_pre(DWORD* frame) {
     int idx = (int)frame[0];
@@ -1322,12 +1332,13 @@ void __cdecl hook_pre(DWORD* frame) {
 
     if (!g_inited) init();
     frame[0] = (DWORD)g_fn[idx];
-    if (!g_cfgLog && !g_uiOn && !g_fpgK) return;       /* nothing to do: pure pass-through */
+    if (!g_cfgLog && !g_uiOn && !g_fpgK && !g_tlOn) return;   /* nothing to do: pure pass-through */
     if (GetCurrentThreadId() != g_mainThread) return;   /* pass through untouched */
     if (g_fpgK) {                                       /* HD font pages: redraws of the previous upload, argument swaps */
         fpg_tick();
         if (idx == IDX_CreateTexture || idx == IDX_OverWriteTexture) fpg_hook(idx, frame);
     }
+    tl_hook(idx, frame);                                /* HD textures phase 0: measuring and dump (font slots and 0xF0 left alone) */
 
     en_hook(idx, a, caller);                            /* EAX notice: texture of its own, state of the game's EAX */
     if (idx == IDX_EndFrame) en_frame();
@@ -1453,6 +1464,7 @@ BOOL WINAPI DllMain(HMODULE h, DWORD reason, void* r) {
        nothing runs any more and memory may already be gone: leave it. */
     if (reason == 0) di_unhook();   /* the vtable lives in dinput.dll: never leave it pointing at this DLL */
     if (reason == 0 && r == 0) { restore_widescreen(); tx_uninstall(); }
+    if (reason == 0 && g_inited) tl_unload();       /* texture counts, classes and memory; closes the dump index */
     if (reason == 0) { if (g_inited && g_cfgLog) { fp_summary(); dump_window("unload"); LOG("\r\nunloading\r\n"); flush(); if (g_log != (HANDLE)-1) { CloseHandle(g_log); g_log = (HANDLE)-1; } } }
     return 1;
 }

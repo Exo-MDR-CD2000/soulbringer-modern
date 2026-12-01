@@ -22,3 +22,8 @@ GetLocalTime@4
 GetPrivateProfileStringA@24
 VirtualAlloc@16
 SetFilePointer@16
+FindFirstFileA@8
+FindNextFileA@8
+FindClose@4
+CreateDirectoryA@8
+VirtualQuery@12

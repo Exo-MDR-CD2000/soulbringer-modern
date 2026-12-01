@@ -198,6 +198,22 @@ The plan's step table is the source; these are the in-game parts.
 3. To see the reverb settings themselves, DSOAL's log at level **4** (`DSOAL_LOGLEVEL=4`, `DSOAL_LOGFILE=<path>`; DSOAL adds 1 to the value, so 3 = Trace shows only `BufferProp::QuerySupport`, 4 = Debug adds `BufferProp::Set`), optionally `ALSOFT_LOGLEVEL=3`, `ALSOFT_LOGFILE=<path>`. Load a save and walk between two places with different reverb (outdoors, a building), 1-2 minutes: the file grows ~65 MB in that time.
 4. Expect: `BufferProp::QuerySupport(DSPROPSETID_EAX20_ListenerProperties, 0x1, …)` on the real device; after every `eax: region N` in our log, `BufferProp::Set(DSPROPSETID_EAX20_ListenerProperties, 0x8000000b …)` with a data pointer `0x34FA15C + N x 0x3C`; `Listener3D::CommitDeferredSettings` within the next frame; no `err:`/`warn:`/`fixme:` lines about EAX. (DEVLOG 2026-11-30, session 30896.)
 
+## Session checklist: HD textures, phase 0 (measuring build; `docs/TEXTURE_LOADER_PLAN.md` section 6)
+
+Nothing on screen changes. In `SoulbringerModern.ini` `[Debug]`: `Log=1`, `TextureLog=1`, `TextureDump=1`. No HD pack has to be in the game folder: the hashes are compared with the pack wherever it is, offline.
+1. Start the game; main menu, options, back.
+2. Load a save; open the inventory, the journal, the map, the character screen; close them.
+3. Walk through two or three areas (an indoor and an outdoor one), talk to someone, fight once if one comes up.
+4. Save, load, alt-tab out and back; 15-20 minutes in all; quit through the menu (the unload writes the final counts).
+
+Check in the log: `textures: Direct3D 7 device … texture size … .. W x H`, `textures: N slots created`, the three `memory:` lines around the texture creation, `texture: new <hash> …` lines, `texture class:` lines, `memory: … every 60 s` and `after N uploads` lines, the final `textures: unload: …` line; `texture: slot … created after start-up` and `uploaded … within a second` lines if the game does either. The dump: `SoulbringerModern\texture_dump\` with `<hash>.raw` files, `index.txt` and `palette_*.raw`.
+
+Offline:
+```
+python tools/texture_classes.py --game <game folder> --log <session log> --pack <folder with the pack's hd\ and hd_b16\>
+```
+prints how many uploaded textures the pack has (8-bit, 16-bit), the disagreements between the file-name classes and how the textures were drawn, and (with `--write dist/textures_interface.txt`) writes the interface list.
+
 ## Session checklist: other resolutions (deferred)
 
 Not now: the current focus is 3840×2160 at 16:9 (see ROADMAP "Later: resolution pass"). Everything above has been play-tested at 3840×2160 only. For each of 1920×1080, 2560×1440 and a 16:10 mode (e.g. 1920×1200), set the resolution in the game launcher, keep `Log=1`, and do a short session (F11 on each):
