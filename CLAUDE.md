@@ -46,7 +46,7 @@ Target exe: `SoulbringeVCnoeax.exe` (GOG build, also sold on Steam). All address
 | `docs/ROADMAP.md` | plan and agreed order |
 | `docs/TEXT_SCALING_PLAN.md` | detailed plan for step 3 (readable text): findings, design, phases, tests, risks |
 | `docs/HD_FONTS_PLAN.md` | legible letters: redraw `phil`/`hbut` (Cardo), the interface font (Montserrat ExtraBold) and `magc` (Eagle Lake) into larger font pages; step table with the user's input per step (living plan) |
-| `docs/TEXT_SPACE_LINES.md` | report (2026-11-30): white lines above/below wrapped text = the game's space quads (material 0, 1/16 px tall), proposed fix (collapse material-0 text quads, `[Debug] HideSpaceQuads`), how to go back; letter-spacing analysis (interface font in original rectangles) |
+| `docs/TEXT_SPACE_LINES.md` | report (2026-11-30): white lines above/below wrapped text = the game's space quads (material 0, 1/16 px tall), fix implemented (collapse material-0 text quads in `ui_flush`, `[Debug] HideSpaceQuads=1`, test "space quads"), how to go back; letter-spacing analysis (interface font in original rectangles) |
 
 ## Build and test
 

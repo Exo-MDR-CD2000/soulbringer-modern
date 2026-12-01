@@ -1186,6 +1186,51 @@ def player_portrait_tests(exe):
           + ('' if not errs else ':\n       ' + '\n       '.join(errs)))
     return 1 if errs else 0
 
+def space_quad_tests(exe):
+    """The game's space characters (docs/TEXT_SPACE_LINES.md): in wrapped text it adds a glyph for each
+    space with material 0 (no texture) and zero height; the flush's -1/32 / +1/32 corners make it 1/16 px
+    tall and Direct3D 7 draws a 1 px line. Session 14812 capture 24, batch 32: six 8.063 x 0.063 quads
+    above the lines of the map description. With [Debug] HideSpaceQuads=1 (default) every material-0
+    text triangle has zero area; a real letter (material 0x50) beside them keeps its corners and
+    texels; with HideSpaceQuads=0 the space quads are drawn as the game wrote them."""
+    spaces = [(2812.969, 548.969), (2860.969, 548.969), (3040.969, 548.969), (2299.969, 580.969), (2401.969, 612.969), (2408.969, 612.969)]
+    def quad(x0, y0, x1, y1, tu=0.1, tv=0.1):
+        pts = ((x0, y0), (x1, y0), (x1, y1), (x0, y0), (x1, y1), (x0, y1))
+        return [f'{x} {y} 0.0001 0.99999 {tu} {tv}' for x, y in pts]
+    def run(hide):
+        f = ['S 3840 2160', 'H 2', 'A 0', 'L 1', 'T 100', 'Q 0 0 0', f'SQ {hide}', 'F']
+        f += ['b 0042B0BC 0 36'] + sum((quad(x, y, x + 8.063, y + 0.063) for x, y in spaces), [])
+        f += ['b 0042B0BC 50 6'] + quad(2316.969, 556.969, 2333.031, 577.031, 0.5, 0.25)
+        f += ['R', 'e']
+        out = subprocess.run([exe], input='\n'.join(f) + '\n', capture_output=True, text=True).stdout.split('\n')
+        blocks, i = [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); blocks.append([tuple(map(float, l.split())) for l in out[i + 1:i + 1 + n]]); i += n + 1
+            else:
+                i += 1
+        return blocks
+    def area(q):
+        (x0, y0), (x1, y1), (x2, y2) = [(p[0], p[1]) for p in q]
+        return abs((x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)) / 2
+    errs = []
+    b = run(1)
+    if len(b) < 2 or len(b[0]) != 36:
+        errs.append(f'expected the 36 space vertices and the letter back, got {[len(x) for x in b]}')
+    else:
+        tris = [b[0][k:k + 3] for k in range(0, 36, 3)]
+        if any(area(t) > 0 for t in tris):
+            errs.append(f'HideSpaceQuads=1: {sum(area(t) > 0 for t in tris)} of 12 space triangles still have an area')
+        if [(p[0], p[1]) for p in b[1]] != [(x, y) for x, y in ((2316.969, 556.969), (2333.031, 556.969), (2333.031, 577.031), (2316.969, 556.969), (2333.031, 577.031), (2316.969, 577.031))]:
+            errs.append('the letter beside the spaces was changed')
+    b0 = run(0)
+    if len(b0) < 1 or len(b0[0]) != 36 or not all(area(b0[0][k:k + 3]) > 0 for k in range(0, 36, 3)):
+        errs.append('HideSpaceQuads=0: the space quads should be drawn as the game wrote them (1/16 px tall)')
+    print(f"{'ok  ' if not errs else 'FAIL'} space quads: the 6 space quads of session 14812 capture 24 (8.063 x 0.063, material 0) collapsed to zero area, "
+          f"the letter beside them unchanged; HideSpaceQuads=0 leaves them as the game drew them"
+          + ('' if not errs else ':' + '\n' + '       ' + ('\n' + '       ').join(errs)))
+    return 1 if errs else 0
+
 def street_talk_tests(exe):
     """Street talk (guards, passers-by: no letterbox; ui_layout.inc 2026-11-27), numbers from session
     28448 capture 11 (4K): the dialogue box (0x456ABD, 1200-2163 x 334-602) is drawn before the
@@ -1560,7 +1605,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc) + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc) + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

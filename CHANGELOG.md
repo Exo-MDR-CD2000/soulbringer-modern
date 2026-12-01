@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0 (in progress; pre-release 0.2.0-beta.1)
+- **Fixed: thin white lines above and below wrapped text** (item and map descriptions; user, 2026-11-30): the game draws each space as a 1-pixel line (also in the original game, half as wide; doubled by the larger text). They are now hidden; `[Debug] HideSpaceQuads=0` shows them again. Report: `docs/TEXT_SPACE_LINES.md`.
 - **Fixed: the player's own portrait was still stretched** (user, 2026-11-30, seen in the opening cutscene): when the player character speaks, the portrait sits on the left with the dialogue box to its right; it is now square at the top left (mirroring the NPC's at the top right) and the box and its text move with it.
 - **Conversation portrait flicker fix is now experimental and off by default** (2026-11-30): it needs more testing and debugging; `[Debug] ConversationPortraitHold=1` turns it on. Without it the portrait flickers for a frame at each new line, as the game draws it.
 - **EAX confirmed in game** (2026-11-30): with the bundled DSOAL the game sends each region's EAX 2.0 reverb settings and DSOAL applies them through OpenAL Soft (checked with DSOAL's own log); the README explains how to check it yourself.

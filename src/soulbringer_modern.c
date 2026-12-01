@@ -98,6 +98,7 @@ static int     g_cfgTipFont;    /* [Fonts] Tooltips: tooltip font hbut: 1 Soulbr
 static int     g_cfgCredFont;   /* [Fonts] Credits: 1 = cred (credits, GAME OVER) from the bundled Soulbringer Credits, 0 = the game's */
 static int     g_cfgNumFont;    /* [Fonts] Numbers: 1 = combat numbers numr/numg redrawn (Montserrat ExtraBold), 0 = the game's digits */
 static int     g_cfgUiFont;     /* [Fonts] Interface: 1 = interface fonts 16xY/16xB/16xX redrawn (Montserrat ExtraBold), 0 = the game's pixel font */
+static int     g_cfgHideSpaceQuads = 1; /* [Debug] HideSpaceQuads: collapse the game's space quads (material-0 text, 1 px lines; docs/TEXT_SPACE_LINES.md) */
 static int     g_cfgEaxNotice = 1; /* [Debug] EaxNotice: 10-second message whether EAX is on (eax_notice.inc) */
 static int     g_cfgFontPageScale; /* [Debug] FontPageScale: 0 = the largest text size /100 rounded up (always 4 with redrawn fonts) */
 static int     g_fpgK;          /* font page scale while the larger font pages are on, 0 = off (font_hd.inc) */
@@ -345,7 +346,7 @@ static void init(void) {
            [Fonts]     All = Sharp | Original, and per font: Names, Tooltips, Journal, Menu,
                        Interface, Numbers, Credits (empty = follow All)
            [Debug]     Log, AutoCapture, ScreenshotKey, Stock, and the troubleshooting switches
-                       TextHook, HudMouse, EaxNotice, FontPlaces, FontPageScale,
+                       TextHook, HudMouse, HideSpaceQuads, EaxNotice, FontPlaces, FontPageScale,
                        and the experimental ConversationPortraitHold (off by default) */
         char t[300];
         int sharp;
@@ -368,6 +369,7 @@ static void init(void) {
         g_cfgHudMouse = (int)GetPrivateProfileIntA("Debug", "HudMouse", 1, ini);
         g_cfgPortraitHold = (int)GetPrivateProfileIntA("Debug", "ConversationPortraitHold", 0, ini);   /* experimental: off unless set */
         g_cfgFontPlaces = (int)GetPrivateProfileIntA("Debug", "FontPlaces", 0, ini);
+        g_cfgHideSpaceQuads = (int)GetPrivateProfileIntA("Debug", "HideSpaceQuads", 1, ini);
         g_cfgFontPageScale = (int)GetPrivateProfileIntA("Debug", "FontPageScale", 0, ini);
         g_cfgEaxNotice = (int)GetPrivateProfileIntA("Debug", "EaxNotice", 1, ini);
         {
@@ -416,7 +418,7 @@ static void init(void) {
 
         if (g_cfgStock) {          /* reference screenshots of the unmodified game: override every enhancement */
             g_cfgWide = 0; g_cfgLayout = 0; g_cfgMaxAspect = 0; g_cfgCursor = 100;
-            g_cfgHudMouse = 0; g_cfgTextHook = 0; g_cfgFontPlaces = 0; g_cfgUiFont = 0; g_cfgNumFont = 0; g_cfgCredFont = 0; g_cfgMenuFont = 0; g_cfgNameFont = 0; g_cfgTipFont = 3; g_cfgJournalFont = 3;
+            g_cfgHudMouse = 0; g_cfgTextHook = 0; g_cfgFontPlaces = 0; g_cfgHideSpaceQuads = 0; g_cfgUiFont = 0; g_cfgNumFont = 0; g_cfgCredFont = 0; g_cfgMenuFont = 0; g_cfgNameFont = 0; g_cfgTipFont = 3; g_cfgJournalFont = 3;
         }
         g_cfgFontPages = g_cfgUiFont || g_cfgNumFont || g_cfgCredFont || g_cfgMenuFont || g_cfgNameFont || g_cfgTipFont < 3 || g_cfgJournalFont < 3;
         if (g_cfgCursor < 50) g_cfgCursor = 50; if (g_cfgCursor > 600) g_cfgCursor = 600;
@@ -1257,7 +1259,7 @@ __attribute__((noinline)) static void dump_capture(void) {
     float sx = 640.0f / (W > 0 ? W : 640.0f), sy = 480.0f / (H > 0 ? H : 480.0f);
     LOG("\r\n%%%%%%%%%%%%%%%% FRAME CAPTURE %d: %d calls%s, screen %d x %d, fingerprint %08X, %s. Units: screen px, [canvas 640x480] %%%%%%%%%%%%%%%%\r\n",
         g_marker, g_ncap, g_capDropped ? " (TRUNCATED)" : "", *EXE_SCREEN_W, *EXE_SCREEN_H, g_curSig, g_mode == 1 ? "menu" : "game");
-    LOG("layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouched, * mixed;  S stretched, G rigid, C cursor, D 3D model\r\n");
+    LOG("layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouched, * mixed;  S stretched, G rigid, C cursor, D 3D model, Z space quad hidden\r\n");
     for (i = 0; i < g_ncap; i++) {
         Cap* c = &g_cap[i];
         if (!c->n) {

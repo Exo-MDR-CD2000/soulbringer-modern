@@ -47,7 +47,7 @@ static int SW = 3840, SH = 2160;
 static int g_gameCur[4]; static unsigned char g_rdrag;
 #define EXE_CURSOR (g_gameCur)
 #define EXE_RDRAG  (&g_rdrag)
-static int g_cfgHudMouse = 1, g_cfgText = 100, g_cfgPortraitHold = 1;
+static int g_cfgHudMouse = 1, g_cfgText = 100, g_cfgPortraitHold = 1, g_cfgHideSpaceQuads = 1;
 static int g_harnessLive = 0;    /* "V 1": tooltips take the game cursor (C) as anchor, as the DLL does */
 #define UI_LIVE_CURSOR g_harnessLive
 static int g_cfgLog = 0, g_cfgAuto = 0, g_cfgCursor = 200, g_uiOn = 1, g_cfgHud = 1, g_cfgLayout = 1;
@@ -191,7 +191,8 @@ static float* bufs[MAXB]; static int ns[MAXB];
 int main(void) {
     char t[8]; int nv = 0, nb = 0;
     while (scanf("%7s", t) == 1) {
-        if (t[0] == 'S') { if (scanf("%d %d", &SW, &SH) != 2) return 1; }
+        if (!strcmp(t, "SQ")) { if (scanf("%d", &g_cfgHideSpaceQuads) != 1) return 1; }   /* [Debug] HideSpaceQuads */
+        else if (t[0] == 'S') { if (scanf("%d %d", &SW, &SH) != 2) return 1; }
         else if (t[0] == 'H') { if (scanf("%d", &g_cfgHud) != 1) return 1; }
         else if (t[0] == 'A') { if (scanf("%f", &g_cfgMaxAspect) != 1) return 1; }
         else if (t[0] == 'G') { if (scanf("%d", &g_harnessLog) != 1) return 1; g_cfgLog = g_harnessLog; }

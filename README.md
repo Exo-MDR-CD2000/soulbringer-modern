@@ -117,6 +117,7 @@ ScreenshotKey=F11 ; with Log=1: screenshot (Screenshots\ in the game folder) plu
 Stock=0          ; 1 = every enhancement off (the game as shipped), for reference screenshots
 TextHook=1       ; troubleshooting: 0 = the game's own text layout (only cursor tooltips are stretched)
 HudMouse=1       ; troubleshooting: 0 = HUD clicks as if the HUD were still stretched
+HideSpaceQuads=1 ; troubleshooting: 0 = the game's own drawing of spaces in wrapped text (thin lines above the text)
 EaxNotice=1      ; with DSOAL in the game folder: show for 10 s whether EAX is on ("EAX 2.0 on (DSOAL)")
 ConversationPortraitHold=0 ; experimental: 1 = draw the last NPC portrait in the frames the game skips (the flicker at each line); needs more testing
 FontPlaces=0     ; developers: 1 = "place:" lines in the log name the code behind every new text

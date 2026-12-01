@@ -17,7 +17,7 @@ Priorities: first a correct widescreen picture, then a UI that fits it, then eve
 > - naming session for the remaining text places, and putting them into `[Text.*]` items (Phase 5b steps 3–4 rest: in-game save/load list, journal tabs, inventory, combo screen; the quit dialog now follows `[Text.Menus] All`)
 > - wrapping and boxes at the larger size (Phase 4), multi-line panels, hover labels staying next to their world object
 > - stack-count size (needs a per-pool-entry size), interface font own metrics if the spacing looks too wide
-> - white lines above/below wrapped text (map and item descriptions): the game's space characters drawn as 1 px lines; report and proposed fix in [`TEXT_SPACE_LINES.md`](TEXT_SPACE_LINES.md) (2026-11-30), not implemented yet; letter spacing of the interface font (own metrics) in the same report, section 7
+> - ~~white lines above/below wrapped text~~: fixed 2026-11-30 (`[Debug] HideSpaceQuads`, report [`TEXT_SPACE_LINES.md`](TEXT_SPACE_LINES.md)), to confirm in game; letter spacing of the interface font (own metrics) in the same report, section 7
 > - HUD: naming the column icons, the locked bottom-right orb, the click trade-off in the world strips beside the HUD, recording a session with HUD/world/menu clicks
 > - conversation portrait-flicker fix: experimental and **off by default** since 2026-11-30 (user: needs more testing and debugging; `[Debug] ConversationPortraitHold=1` turns it on); check against videos of the original
 > - parked by the user: credits screen layout, quit dialog sizing; the long "Q" tail of Soulbringer Uncial in "Quit"

@@ -632,6 +632,14 @@ static void ui_flush(void) {
                 float x = e[k*8], y = e[k*8+1];
                 if (x < ax) ax = x; if (x > bx) bx = x; if (y < ay) ay = y; if (y > by) by = y;
             }
+            if (c == C_TEXT && g_ui[i].mat == 0 && g_cfgHideSpaceQuads) {
+                /* the game's space characters: material 0 (no glyph) and zero height, but the glyph flush's
+                   -1/32 / +1/32 corners make them 1/16 px tall, and Direct3D 7 draws that as a 1 px line above
+                   each line of wrapped text (docs/TEXT_SPACE_LINES.md): give every triangle zero area */
+                for (k = 1; k < 6; k++) { e[k*8] = e[0]; e[k*8+1] = e[1]; }   /* this quad's 6 vertices only */
+                ui_note(&g_ui[i], '-', 'Z');
+                continue;
+            }
             w = bx - ax; h = by - ay;
             cursor = c == C_SPRITE && n == 6 && w > 31.5f && w < 32.5f && h > 31.5f && h < 32.5f;
             rigid  = c == C_TEXT || cursor || (c == C_SPRITE && n == 6 && w - h < 1.0f && h - w < 1.0f);

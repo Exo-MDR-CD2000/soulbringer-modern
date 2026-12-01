@@ -47,7 +47,7 @@ KNOWN ISSUES
   Development build, tested at 3840x2160 (16:9). Fixed panels such as the
   options menu can cut off text that is too large.
   See the project's GitHub page. If something looks wrong, try in this
-  order: [Debug] HudMouse=0, [Fonts] All=Original, [Debug] TextHook=0,
+  order: [Debug] HideSpaceQuads=0, [Debug] HudMouse=0, [Fonts] All=Original, [Debug] TextHook=0,
   [Interface] Hud=stretched, [Interface] Layout=0.
 
 FONTS
