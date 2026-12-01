@@ -47,6 +47,7 @@ Target exe: `SoulbringeVCnoeax.exe` (GOG build, also sold on Steam). All address
 | `docs/TEXT_SCALING_PLAN.md` | detailed plan for step 3 (readable text): findings, design, phases, tests, risks |
 | `docs/HD_FONTS_PLAN.md` | legible letters: redraw `phil`/`hbut` (Cardo), the interface font (Montserrat ExtraBold) and `magc` (Eagle Lake) into larger font pages; step table with the user's input per step (living plan) |
 | `docs/TEXT_SPACE_LINES.md` | report (2026-11-30): white lines above/below wrapped text = the game's space quads (material 0, 1/16 px tall), fix implemented (collapse material-0 text quads in `ui_flush`, `[Debug] HideSpaceQuads=1`, test "space quads"), how to go back; letter-spacing analysis (interface font in original rectangles) |
+| `docs/WINDOWS_XP.md` | notes (2026-12-01, to revisit): could the mod run on XP; PE headers and imports of our DLL, DDrawCompat, DSOAL/OpenAL Soft and the game; what it would take (`-subsystem:windows,5.01`, installer skips the bundled tools on XP); test checklist; open questions. Not tested |
 
 ## Build and test
 

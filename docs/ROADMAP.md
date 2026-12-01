@@ -168,6 +168,10 @@ Ideas kept for after 1.0. Not being worked on.
 - [ ] A sensible `TextScale` default per resolution (200% suits 4K; likely too big at 1080p): input for `TextScale=auto` (text plan section 5)
 - [ ] Wider than 16:10 (21:9, 32:9): not a focus. Covered by the offline 21:9 checks and by `MaxAspect`; collect any reports
 
+**Windows XP (to revisit, user 2026-12-01)**: notes in [`WINDOWS_XP.md`](WINDOWS_XP.md). Our DLL uses nothing XP lacks but declares Vista (6.0) in its header (lld-link default); DDrawCompat and DSOAL cannot run on XP (and XP does not need them). Not tested.
+- [ ] Link with `-subsystem:windows,5.01`; installer skips DDrawCompat/DSOAL on XP; optional "EAX 2.0 on (hardware)" message
+- [ ] Test on XP SP3 (real hardware preferred), checklist in the notes
+
 **HUD skins (texture replacement)**: users replace the HUD artwork with their own graphics; the layout (positions of bars, buttons, slots) stays the game's.
 - Every texture passes through the renderer when loaded (`BeginTextureCreation`, `CreateTexture`, `OverWriteTexture`, `EndTextureCreation`), so the proxy can swap images there without touching the game's data files (art is stored in the game's own formats, e.g. `data\*.b16`).
 - Planned shape: a dump setting writes every UI texture to a folder with a stable ID (pixel hash); artists edit them, possibly at higher resolution, into `SoulbringerModern\skins\<name>\`; `HudSkin=<name>` in the ini loads them.
