@@ -22,6 +22,7 @@ The pre-rendered videos (FMV) keep their original 4:3 picture with black bars; c
 
 - Soulbringer from **GOG** or **Steam** (both ship the same build, with GOG's 2012 compatibility patch).
 - A Windows PC (tested on Windows 10).
+- For EAX: the **Microsoft Visual C++ 2015-2022 Redistributable, x86 (32-bit)**, also on 64-bit Windows: most gaming PCs have it. If it is missing, `install.bat` says so and installs everything except DSOAL; get it from [Microsoft](https://aka.ms/vs/17/release/vc_redist.x86.exe) and run `install.bat` again. It is not included with this mod.
 
 ## Install
 
@@ -37,6 +38,7 @@ The pre-rendered videos (FMV) keep their original 4:3 picture with black bars; c
 What `install.bat` does:
 - puts Soulbringer Modern's renderer in place (the game's own is kept as `D3d7Lib_orig.dll`), in the game folder and in `data\Stealth\Render`;
 - adds **DDrawCompat** (`ddraw.dll` and its settings file `DDrawCompat.ini`) and **DSOAL** (`dsound.dll`, `dsoal-aldrv.dll`) to the game folder, **only where there are none yet**. Files you already have are never replaced or removed.
+- installs DSOAL only if the 32-bit Visual C++ runtime it needs is on the PC (without it the game would not start); otherwise it shows an error with the download link.
 
 Options: `install.bat noddraw` leaves DDrawCompat out, `install.bat noeax` leaves DSOAL out (both can be combined). Run them from a command prompt or PowerShell in the game folder (in PowerShell: `.\install.bat noeax`).
 

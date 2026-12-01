@@ -124,6 +124,34 @@ if exist "dsound.dll" if not exist "SoulbringerModern\dsoal.installed" (
     echo        It was left alone. To use the bundled DSOAL, remove it and run install.bat again.
     exit /b 0
 )
+rem      DSOAL needs Microsoft's Visual C++ 2015-2022 runtime, 32-bit (x86); it is not shipped with this
+rem      mod. The game is a 32-bit program, so it needs the 32-bit runtime on 64-bit Windows too: there it
+rem      is in SysWOW64, on 32-bit Windows in System32. Without it dsound.dll cannot load, and the game
+rem      (which links DirectSound directly) would not start: DSOAL is then not installed, and one that an
+rem      earlier install.bat put here is removed. SBM_RUNTIME_DIR (if set) replaces the folder: for tests.
+set "RTDIR=%WINDIR%\System32"
+if exist "%WINDIR%\SysWOW64\" set "RTDIR=%WINDIR%\SysWOW64"
+if defined SBM_RUNTIME_DIR set "RTDIR=%SBM_RUNTIME_DIR%"
+set "RTMISSING="
+for %%R in (msvcp140.dll vcruntime140.dll msvcp140_atomic_wait.dll ucrtbase.dll) do if not exist "!RTDIR!\%%R" set "RTMISSING=!RTMISSING! %%R"
+if defined RTMISSING (
+    echo.
+    echo   ERROR - EAX: DSOAL was NOT installed. It needs the Microsoft Visual C++ 2015-2022
+    echo        Redistributable ^(x86, 32-bit^), which is missing on this PC
+    echo        ^(not found in !RTDIR!:!RTMISSING!^).
+    echo        Without it the game would not start with DSOAL. The game runs without EAX.
+    echo        To get EAX: install vc_redist.x86.exe from Microsoft
+    echo          https://aka.ms/vs/17/release/vc_redist.x86.exe
+    echo        ^(the x86 one, also on 64-bit Windows^), then run install.bat again.
+    if exist "SoulbringerModern\dsoal.installed" (
+        if exist "dsound.dll" del "dsound.dll"
+        if exist "dsoal-aldrv.dll" del "dsoal-aldrv.dll"
+        del "SoulbringerModern\dsoal.installed"
+        echo        The DSOAL that an earlier install.bat put here was removed, so the game starts.
+    )
+    echo.
+    exit /b 0
+)
 copy /y "SoulbringerModern\dsoal\dsound.dll" "dsound.dll" >nul || (echo ERROR: could not copy dsound.dll & exit /b 0)
 copy /y "SoulbringerModern\dsoal\dsoal-aldrv.dll" "dsoal-aldrv.dll" >nul || (echo ERROR: could not copy dsoal-aldrv.dll & exit /b 0)
 echo installed by Soulbringer Modern install.bat>"SoulbringerModern\dsoal.installed"

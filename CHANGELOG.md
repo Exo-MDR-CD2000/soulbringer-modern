@@ -57,6 +57,7 @@ Test builds: **0.2.0-beta.1** (2026-11-28, on the Releases page). Items marked *
   - tooltips near a menu's edge stay inside the menu;
   - no small tooltip flashing at the HUD's old position while the mouse moves.
 - **No ghost HUD in the world**: where the world now shows through the old stretched HUD area (beside the bar, left of the column), the game no longer finds its HUD there (no second "Compass" tooltip).
+- **Installer: DSOAL could stop the game from starting** on a PC without the 32-bit Visual C++ 2015-2022 runtime (the game links DirectSound directly) *(after beta.1)*. `install.bat` now checks for the runtime (`SysWOW64` on 64-bit Windows, `System32` on 32-bit), installs DSOAL only if it is there, otherwise shows an error with Microsoft's download link; a DSOAL it installed earlier is removed then. The runtime is not shipped with the mod.
 - **Installer**: a `ddraw.dll` or `dsound.dll` that was already in the game folder is always kept as yours, also when it is identical to the bundled one, and never removed by `uninstall.bat` *(after beta.1)*.
 
 ### Changes

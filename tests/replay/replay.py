@@ -1594,6 +1594,10 @@ def dsoal_bundle_test():
     if 'third_party/ddrawcompat/DDrawCompat.ini' not in mk: errs.append('make_release.sh does not pack DDrawCompat.ini')
     if 'if not exist "DDrawCompat.ini"' not in ins or 'DDrawCompat.ini' in un: errs.append('install.bat must copy DDrawCompat.ini only where there is none, uninstall.bat must never remove it')
     if 'ddrawcompat.installed' not in ins or 'noddraw' not in ins or 'ddrawcompat.installed' not in un: errs.append('install/uninstall.bat: DDrawCompat without the marker or noddraw')
+    for need in ('msvcp140.dll', 'vcruntime140.dll', 'msvcp140_atomic_wait.dll', 'ucrtbase.dll', 'SysWOW64', 'https://aka.ms/vs/17/release/vc_redist.x86.exe'):
+        if need not in ins: errs.append(f'install.bat: the Visual C++ runtime check lacks {need}')
+    if ins.find('RTMISSING') > ins.find('copy /y "SoulbringerModern\dsoal\dsound.dll"'):
+        errs.append('install.bat: the runtime check must come before DSOAL is copied')
     if ins.count('kept as yours') < 2: errs.append('install.bat: a file the player already had (identical) must be kept as theirs, not adopted')
     print(('ok   ' if not errs else 'FAIL ') + 'third-party bundle: DSOAL (dsound.dll, dsoal-aldrv.dll, 6 licences, commit ids) and DDrawCompat (ddraw.dll, 0BSD) as named in their READMEs (SHA-256, 32-bit); packed by make_release.sh; install.bat/uninstall.bat with markers, files the player already had kept, noeax/noddraw')
     for e in errs: print('       ' + e)

@@ -11,7 +11,7 @@ These files make the game's own EAX 2.0 work on modern Windows. They are **not**
 ## Requirements
 
 - **Windows 7 SP1 or later** in practice (no official minimum; the DLLs use Vista-only functions and the Visual C++ runtime below).
-- **The Microsoft Visual C++ 2015-2022 Redistributable, 32-bit (x86)**: `MSVCP140.dll`, `VCRUNTIME140.dll`, `MSVCP140_ATOMIC_WAIT.dll`. **Not shipped.** Without it `dsound.dll` cannot load, and since the game links DirectSound directly, the game does not start. Most gaming PCs have it; options to handle a PC without it: [docs/WINDOWS_XP.md](../../docs/WINDOWS_XP.md), section 5b.
+- **The Microsoft Visual C++ 2015-2022 Redistributable, 32-bit (x86)**: `MSVCP140.dll`, `VCRUNTIME140.dll`, `MSVCP140_ATOMIC_WAIT.dll`. **Not shipped** (user's decision, 2026-12-01). Without it `dsound.dll` cannot load, and since the game links DirectSound directly, the game does not start. So `install.bat` checks for the four runtime files (`msvcp140.dll`, `vcruntime140.dll`, `msvcp140_atomic_wait.dll`, `ucrtbase.dll`) in `SysWOW64` (64-bit Windows) or `System32` (32-bit) and installs DSOAL only when they are there; otherwise it prints an error with <https://aka.ms/vs/17/release/vc_redist.x86.exe> and removes a DSOAL it had installed before.
 
 ## Version
 

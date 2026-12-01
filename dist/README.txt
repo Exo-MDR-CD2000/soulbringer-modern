@@ -22,6 +22,10 @@ INSTALL
   its own EAX on, and a message after the start says "EAX 2.0 on (DSOAL)".
   Keep the launcher's EAX option off. An existing dsound.dll that is not
   Soulbringer Modern's is left alone. Without EAX: run "install.bat noeax".
+  DSOAL needs the Microsoft Visual C++ 2015-2022 Redistributable, x86
+  (32-bit), also on 64-bit Windows; it is not included. If it is missing,
+  install.bat says so and leaves DSOAL out; install it from
+  https://aka.ms/vs/17/release/vc_redist.x86.exe and run install.bat again.
 
 UNINSTALL
   Run uninstall.bat. The original renderer is restored, and DDrawCompat and
