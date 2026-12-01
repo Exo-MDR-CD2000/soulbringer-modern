@@ -67,6 +67,18 @@ If the game folder has no `ddraw.dll` yet, it also copies the bundled DDrawCompa
 - **0.2.0-beta.1, resolutions:** development targets 3840×2160 (16:9) and only that has been play-tested. The layout, HUD clicks and tooltips are computed from the screen size and checked offline at 16:9, 16:10 and 21:9; an in-game pass at 1080p, 1440p and 16:10 is planned for later. Aspect ratios wider than 16:10 (21:9, 32:9) are not a focus: they should work, or use `MaxAspect` to cap them.
 - **Upgrade from 0.1.0:** 0.1.0 could crash on some PCs because the game loads its renderer twice. Install 0.1.1 or later. Just run the new `install.bat` over the old version.
 
+### Checking that EAX works
+
+- **On screen:** for 10 seconds after the game starts, the top of the screen says "EAX 2.0 on (DSOAL)" (`[Debug] EaxNotice=1`, the default). "DSOAL found, but EAX is off" means DSOAL is there but the game did not turn EAX on; without DSOAL nothing is shown.
+- **Soulbringer Modern's log** (`[Debug] Log=1`): `eax: on, version 2.0; DirectSound: …\dsound.dll (DSOAL, …)` at the start and `eax: region N` whenever the reverb region changes.
+- **DSOAL's own log**, to see every reverb setting the game sends: start the launcher from PowerShell with DSOAL's logging switched on. It must be level **4** (level 3 shows the EAX check but not the settings), and the file grows by tens of MB per minute, so keep the session short:
+
+```powershell
+$env:DSOAL_LOGLEVEL = '4'; $env:DSOAL_LOGFILE = "$PWD\dsoal.log"; .\Soulbringer.exe
+```
+
+  (run it in the game folder). Each region change shows `BufferProp::Set (…)->(DSPROPSETID_EAX20_ListenerProperties, …)` lines.
+
 ## Uninstall
 
 Run **`uninstall.bat`** in the game folder. It restores the original `D3d7Lib.dll` files and removes DDrawCompat and DSOAL if `install.bat` put them there (files you had before are never removed).

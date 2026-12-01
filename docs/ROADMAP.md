@@ -136,7 +136,7 @@ Order agreed 2026-11-21: layout first, then HUD input (it depends on where the H
 - [ ] In-game settings menu (user, 2026-11-28): opened with a function key, changes Soulbringer Modern settings on the fly. Probably no separate program: the DLL can draw an overlay or open its own window. Text sizes apply when the game loads a font, and it reloads fonts per screen, so most should apply on the next screen; the `[Text]` settings are already one table (`ts_key`) the menu can list. Settings launcher outside the game as the fallback
 - [ ] (Optional, large) HD texture option that upscales on the player's own PC
 
-## 0.5: Audio, EAX via DSOAL (next: moved up by the user 2026-11-28, before 0.3 and 0.4)
+## 0.5: Audio, EAX via DSOAL (done 2026-11-30, moved ahead of 0.3/0.4 by the user)
 Static map done 2026-11-28 (DEVLOG "EAX mapped in the no-EAX exe"): the no-EAX exe keeps all the EAX code and switches EAX on by itself when DirectSound supports EAX 2.0 (`0x698AF0`); the launcher's `EAX=1` exe cannot start without Creative's `EAX.DLL`.
 
 Findings so far:
@@ -148,7 +148,8 @@ Plan:
 - [x] Static analysis: EAX start-up, per-sound EAX interface, listener/buffer setters, region table and its files, `opteax` options widget (2026-11-28)
 - [x] EAX check (2026-11-28, `src/eax_notice.inc`): reads the game's EAX flag, version and region and which `dsound.dll` is loaded; log line (`eax:`), 10-second message at the top of the screen (`[Debug] EaxNotice`); confirmed in game 2026-11-28: EAX 2.0 on with DSOAL, regions change, message shown
 - [x] Test [DSOAL](https://github.com/kcat/dsoal) (`dsound.dll` + OpenAL Soft as `dsoal-aldrv.dll`) in the game folder: done 2026-11-30 with `DSOAL_LOGLEVEL=4` (session 30896): the game finds EAX 2.0, sends each region's listener settings from its region table on every region change, DSOAL accepts them into OpenAL Soft and they are applied at the next frame's 3D commit (DEVLOG "EAX proven end to end")
-- [ ] If EAX isn't switched on automatically: the gate is settings bit `0x1000` (`[0x3671FC0]`, clear in both exes) and the QuerySupport in `0x698AF0`; `opteax` is an options-menu widget (`0x655717`), to check in game
+- [x] ~~If EAX isn't switched on automatically~~: not needed, the game switches it on by itself with DSOAL (confirmed in game 2026-11-28/30; the gate would be settings bit `0x1000` of `[0x3671FC0]` and the QuerySupport in `0x698AF0`)
+- [ ] Optional: the in-game options entry `opteax` (`0x655717`): what it shows and does with DSOAL; a listening comparison with and without `dsound.dll` (user)
 - [x] Bundle DSOAL and OpenAL Soft (2026-11-28, user's choice: committed in `third_party/dsoal/`): 32-bit DLLs, licences, version files; packed into `SoulbringerModern\dsoal\`; `install.bat` installs them (marker `SoulbringerModern\dsoal.installed`, a foreign `dsound.dll` left alone, `install.bat noeax` to skip), `uninstall.bat` removes them; the release workflow attaches the source of both commits. Opt-out is `noeax` rather than an ini setting (the DLLs are loaded by the game before any setting could matter)
 
 ## 1.0

@@ -110,7 +110,7 @@ The ini is organised by area: `[Display]`, `[Interface]`, `[Text]` + `[Text.Menu
 5. 0.2.0 release
 6. 0.3 stability: document `patch.dll`; frame cap is DDrawCompat's job (game runs too fast above 60 FPS; finding the per-frame steps is a possible proxy fix, interpolation is out of scope: ROADMAP); alt-tab
 7. Polish
-8. EAX via DSOAL: **moved up by the user 2026-11-28: next, after the 0.2.0-beta.1 release** (static map in DEVLOG "EAX mapped in the no-EAX exe"; next: a session with DSOAL in the game folder)
+8. EAX via DSOAL: **done 2026-11-30** (moved up by the user 2026-11-28): DSOAL and DDrawCompat bundled in `third_party/`, EAX check `[Debug] EaxNotice`, proven end to end with a DSOAL level-4 log (DEVLOG "EAX proven end to end"). Optional leftovers in ROADMAP 0.5. Next: back to the 0.2 playthrough items and the 0.2.0 release
 9. HUD skins: someday (roadmap "Later")
 
 ## Versioning and releases

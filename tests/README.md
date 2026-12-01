@@ -189,6 +189,13 @@ The plan's step table is the source; these are the in-game parts.
 - **Step 3, larger pages** (development builds before 2026-11-28; `[Debug] FontPages=1`, `Log=1`, no redraw): F11 on the main menu, a HUD tooltip, an inventory tooltip and the journal (twice), then quit. Text must show the same letters in the same places as before (with `TextHook=1` they may look a little crisper or differently soft: the page is enlarged with nearest sampling instead of being magnified bilinearly at draw time); nothing missing, garbled, dark-fringed or boxed. Log: `font pages: on`, one `upload enlarged` line per slot, `font surface: slot 4E created … 512x512 … 32 bits … A FF000000`. Offline: `tools/font_surface.py <game folder>` must explain 100% of the texels (the 512² surfaces against the 256² indices).
 - **Step 4, redraw** (development builds before 2026-11-28; now `[Fonts] Tooltips`/`Journal`; then `[Debug] FontPages=1`, `FontRedraw=phil,hbut`, `Log=1`; log: `font redraw:` lines with the face GDI gave and glyphs redrawn per page): F11 on the journal, HUD tooltips, inventory tooltips, a place name, a chest/door message; alt-tab and back; journal again. Report anything garbled, cut off or misplaced.
 
+## Session checklist: EAX (DSOAL)
+
+1. `install.bat` (or DSOAL's `dsound.dll` + `dsoal-aldrv.dll` in the game folder); the launcher's EAX option **off**.
+2. Start the game: "EAX 2.0 on (DSOAL)" at the top of the screen for 10 s; with `Log=1` the log has `eax: on, version 2.0` and `eax notice: … shown for 10 s`.
+3. To see the reverb settings themselves, DSOAL's log at level **4** (`DSOAL_LOGLEVEL=4`, `DSOAL_LOGFILE=<path>`; DSOAL adds 1 to the value, so 3 = Trace shows only `BufferProp::QuerySupport`, 4 = Debug adds `BufferProp::Set`), optionally `ALSOFT_LOGLEVEL=3`, `ALSOFT_LOGFILE=<path>`. Load a save and walk between two places with different reverb (outdoors, a building), 1-2 minutes: the file grows ~65 MB in that time.
+4. Expect: `BufferProp::QuerySupport(DSPROPSETID_EAX20_ListenerProperties, 0x1, …)` on the real device; after every `eax: region N` in our log, `BufferProp::Set(DSPROPSETID_EAX20_ListenerProperties, 0x8000000b …)` with a data pointer `0x34FA15C + N x 0x3C`; `Listener3D::CommitDeferredSettings` within the next frame; no `err:`/`warn:`/`fixme:` lines about EAX. (DEVLOG 2026-11-30, session 30896.)
+
 ## Session checklist: other resolutions (deferred)
 
 Not now: the current focus is 3840×2160 at 16:9 (see ROADMAP "Later: resolution pass"). Everything above has been play-tested at 3840×2160 only. For each of 1920×1080, 2560×1440 and a 16:10 mode (e.g. 1920×1200), set the resolution in the game launcher, keep `Log=1`, and do a short session (F11 on each):
