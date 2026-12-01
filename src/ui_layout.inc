@@ -43,7 +43,7 @@ static int   g_fConv, g_pConv;         /* conversation: the letterbox bands were
    layout), redrawn in a frame with the letterbox but without the portrait. The game skips the
    portrait for 1 frame each time the dialogue moves to its next line (the "flicker": reported
    2026-11-23, measured in sessions 20048 and 1668). It may be the original game's behaviour;
-   if so, turn it off with [Debug] ConversationPortraitHold=0, or remove it: everything is in
+   since 2026-11-30 it is experimental and off unless [Debug] ConversationPortraitHold=1; to remove it: everything is in
    g_cfgPortraitHold, ui_conv_end(), the g_port* saves in ui_flush, ui_draw_quad() and the
    "e"/"HQ" harness lines (DEVLOG 2026-11-26 "conversation screen", section "How to remove"). */
 static int   g_fPort, g_portHave, g_convState = -1;

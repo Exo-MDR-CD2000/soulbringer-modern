@@ -80,7 +80,7 @@ static float   g_cfgMaxAspect;  /* [Display] MaxAspect, width/height; 0 = no cap
 static int     g_uiOn;          /* UI layout active in this process */
 static int     g_cfgAuto = 1;   /* [Debug] AutoCapture: capture each new screen automatically */
 static int     g_cfgHudMouse = 1; /* [Debug] HudMouse (default 1): HUD clicks and tooltips follow the moved HUD */
-static int     g_cfgPortraitHold = 1; /* [Debug] ConversationPortraitHold: redraw the NPC portrait in the frames the game skips (ui_conv_end; removable) */
+static int     g_cfgPortraitHold = 0; /* [Debug] ConversationPortraitHold: redraw the NPC portrait in the frames the game skips (ui_conv_end; removable); experimental, off by default since 2026-11-30 (user) */
 static int     g_cfgText = 200;  /* the proxy's tooltip stretch, percent (only without the text hook: the Tooltips size; else 100) */
 static int     g_cfgStock;      /* [Debug] Stock: every enhancement off (the game as shipped); Log and the screenshot key still work */
 static int     g_cfgTextHook;   /* [Debug] TextHook (default 1): the game lays out its text at the [Text] sizes itself (text_scale.inc); 0 = troubleshooting only */
@@ -345,7 +345,8 @@ static void init(void) {
            [Fonts]     All = Sharp | Original, and per font: Names, Tooltips, Journal, Menu,
                        Interface, Numbers, Credits (empty = follow All)
            [Debug]     Log, AutoCapture, ScreenshotKey, Stock, and the troubleshooting switches
-                       TextHook, HudMouse, ConversationPortraitHold, EaxNotice, FontPlaces, FontPageScale */
+                       TextHook, HudMouse, EaxNotice, FontPlaces, FontPageScale,
+                       and the experimental ConversationPortraitHold (off by default) */
         char t[300];
         int sharp;
         g_cfgWide = (int)GetPrivateProfileIntA("Display", "Widescreen", 1, ini);
@@ -365,7 +366,7 @@ static void init(void) {
         /* troubleshooting switches, on by default (not in the shipped ini's main sections) */
         g_cfgTextHook = (int)GetPrivateProfileIntA("Debug", "TextHook", 1, ini);
         g_cfgHudMouse = (int)GetPrivateProfileIntA("Debug", "HudMouse", 1, ini);
-        g_cfgPortraitHold = (int)GetPrivateProfileIntA("Debug", "ConversationPortraitHold", 1, ini);
+        g_cfgPortraitHold = (int)GetPrivateProfileIntA("Debug", "ConversationPortraitHold", 0, ini);   /* experimental: off unless set */
         g_cfgFontPlaces = (int)GetPrivateProfileIntA("Debug", "FontPlaces", 0, ini);
         g_cfgFontPageScale = (int)GetPrivateProfileIntA("Debug", "FontPageScale", 0, ini);
         g_cfgEaxNotice = (int)GetPrivateProfileIntA("Debug", "EaxNotice", 1, ini);

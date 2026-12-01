@@ -118,7 +118,7 @@ Stock=0          ; 1 = every enhancement off (the game as shipped), for referenc
 TextHook=1       ; troubleshooting: 0 = the game's own text layout (only cursor tooltips are stretched)
 HudMouse=1       ; troubleshooting: 0 = HUD clicks as if the HUD were still stretched
 EaxNotice=1      ; with DSOAL in the game folder: show for 10 s whether EAX is on ("EAX 2.0 on (DSOAL)")
-ConversationPortraitHold=1 ; troubleshooting: 0 = the game's own portrait drawing (flickers at each line)
+ConversationPortraitHold=0 ; experimental: 1 = draw the last NPC portrait in the frames the game skips (the flicker at each line); needs more testing
 FontPlaces=0     ; developers: 1 = "place:" lines in the log name the code behind every new text
 ```
 

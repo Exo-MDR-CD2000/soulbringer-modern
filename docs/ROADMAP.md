@@ -18,7 +18,7 @@ Priorities: first a correct widescreen picture, then a UI that fits it, then eve
 > - wrapping and boxes at the larger size (Phase 4), multi-line panels, hover labels staying next to their world object
 > - stack-count size (needs a per-pool-entry size), interface font own metrics if the spacing looks too wide
 > - HUD: naming the column icons, the locked bottom-right orb, the click trade-off in the world strips beside the HUD, recording a session with HUD/world/menu clicks
-> - conversation portrait-flicker fix: check against videos of the original (`[Debug] ConversationPortraitHold=0` turns it off)
+> - conversation portrait-flicker fix: experimental and **off by default** since 2026-11-30 (user: needs more testing and debugging; `[Debug] ConversationPortraitHold=1` turns it on); check against videos of the original
 > - parked by the user: credits screen layout, quit dialog sizing; the long "Q" tail of Soulbringer Uncial in "Quit"
 > - older checks still open: in-game check of the tooltip stretch (only without the text hook now), the "hovered word looks magnified" report, Phase 1 text-type session, Phase 5 per-category policy / `Size=auto`, Phase 7 sharp letters
 > - Phase 6 release hardening and the 0.2.0 release steps (docs, full replay pass, every HUD layout in game, release zip) follow once the playthrough settles the list.
