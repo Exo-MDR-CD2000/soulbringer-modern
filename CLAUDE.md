@@ -97,7 +97,7 @@ The ini is organised by area: `[Display]`, `[Interface]`, `[Text]` + `[Text.Menu
 
 ## Docs to keep current with every change
 
-`CHANGELOG.md` (under the next version), `docs/DEVLOG.md` (dated entry: finding, fix, test), `docs/ROADMAP.md` (tick boxes), the plan being worked on (`docs/TEXT_SCALING_PLAN.md`, `docs/HD_FONTS_PLAN.md`), `docs/RENDERER_API.md` (new renderer facts), `README.md` (features table, known issues, settings), `tests/README.md`, `dist/SoulbringerModern.ini` comments, `dist/README.txt`. Bump `SBM_VERSION` when releasing.
+`CHANGELOG.md` (under the next version), `docs/DEVLOG.md` (dated entry: finding, fix, test), `docs/ROADMAP.md` (tick boxes), the plan being worked on (`docs/TEXT_SCALING_PLAN.md`, `docs/HD_FONTS_PLAN.md`), `docs/RENDERER_API.md` (new renderer facts), `README.md` (features, install, settings table, troubleshooting, known issues; kept short for players, details belong in the ini and docs/), `tests/README.md`, `dist/SoulbringerModern.ini` comments, `dist/README.txt`. Bump `SBM_VERSION` when releasing.
 
 ## Agreed order (2026-11-21)
 

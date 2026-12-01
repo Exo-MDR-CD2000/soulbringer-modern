@@ -1,82 +1,114 @@
 # Changelog
 
-## 0.2.0 (in progress; pre-release 0.2.0-beta.1)
-- **Fixed: thin white lines above and below wrapped text** (item and map descriptions; user, 2026-11-30): the game draws each space as a 1-pixel line (also in the original game, half as wide; doubled by the larger text). They are now hidden; `[Debug] HideSpaceQuads=0` shows them again. Report: `docs/TEXT_SPACE_LINES.md`.
-- **Fixed: the player's own portrait was still stretched** (user, 2026-11-30, seen in the opening cutscene): when the player character speaks, the portrait sits on the left with the dialogue box to its right; it is now square at the top left (mirroring the NPC's at the top right) and the box and its text move with it.
-- **Conversation portrait flicker fix is now experimental and off by default** (2026-11-30): it needs more testing and debugging; `[Debug] ConversationPortraitHold=1` turns it on. Without it the portrait flickers for a frame at each new line, as the game draws it.
-- **EAX confirmed in game** (2026-11-30): with the bundled DSOAL the game sends each region's EAX 2.0 reverb settings and DSOAL applies them through OpenAL Soft (checked with DSOAL's own log); the README explains how to check it yourself.
-- **DDrawCompat bundled** (after 0.2.0-beta.1): DDrawCompat v0.7.2 (32-bit `ddraw.dll`, unmodified, BSD Zero Clause License) ships in `SoulbringerModern\ddrawcompat\`; `install.bat` puts it in the game folder if there is no `ddraw.dll` yet (`install.bat noddraw` leaves it out), `uninstall.bat` removes it only if `install.bat` put it there. Its settings file, `DDrawCompat.ini` (DDrawCompat's own sample from its repository, not part of its release download: every setting at its default, commented out), is added if the game folder has none, and never replaced or removed.
-- **Installer:** a `ddraw.dll` or `dsound.dll` already in the game folder is always kept as yours, also when it is identical to the bundled one, and never removed by `uninstall.bat` (before, an identical DSOAL was taken over and would have been removed on uninstall).
-- **EAX bundled** (after 0.2.0-beta.1): DSOAL r699 and OpenAL Soft r11050 (32-bit, unmodified, GNU LGPL) ship in `SoulbringerModern\dsoal\` with their licences; `install.bat` copies `dsound.dll` and `dsoal-aldrv.dll` into the game folder (an existing `dsound.dll` that isn't ours is left alone; `install.bat noeax` skips it), `uninstall.bat` removes them again. Each release carries the source of both. No download of your own needed for EAX any more.
-- **EAX check** (after 0.2.0-beta.1; `[Debug] EaxNotice=1`, confirmed in game: "EAX 2.0 on (DSOAL)"; written in Soulbringer Credits, the upscaled credits font): with DSOAL in the game folder, the game turns its own EAX 2.0 on; for 10 seconds after the start a message at the top of the screen says whether it did ("EAX 2.0 on (DSOAL)", or "DSOAL found, but EAX is off"); nothing is shown without DSOAL. With `Log=1` the log names the EAX state, the DirectSound in use and every EAX region change. Read only: nothing in the game is patched for it.
-- **0.2.0-beta.1** (2026-11-28): first test build with everything below, for the playthrough. Builds are now made by GitHub Actions: every push is built and tested, and a version tag creates a draft release with the zip. `build.sh` now works in Git Bash on Windows, and the zip's README.txt no longer gets doubled line endings when packaged on Windows.
-- **Settings file reorganised** (2026-11-28): one section per area (`[Display]`, `[Interface]`, `[Text]`, `[Fonts]`, `[Debug]`). Text sizes are one `[Text] Size` plus optional sizes by category (`[Text.Menus]`, `[Text.Screens]`, `[Text.Game]`, each with an `All` and items per screen or area; 0 = follow the level above). Fonts are one switch, `[Fonts] All=Sharp | Original`, with an optional choice per font (`Names`, `Tooltips`, `Journal`, `Menu`, `Interface`, `Numbers`, `Credits`); a font of your own for names or menus is just its `.ttf` / `.otf` file (face and weight are read from the file). The text hook is now always on (`[Debug] TextHook=0` only for troubleshooting); the font-texture switches (`FontPages`, `FontRedraw`, `FontFace`/`FontFile`/`FontWeight`, `FontOwnMetrics`, `…FontFace/File/Weight`) are gone and turn on by themselves when needed; `HudMouse` moved to `[Debug]`. Settings that cannot be used are named in the log. The keys of earlier development builds (`[UI]`, `…TextScale`, `…Font`) are not read any more: the entries below still use those names; `docs/DEVLOG.md` (2026-11-28) maps each to its new place.
-- Menus, inventory, character, journal and other full-screen screens at their original 4:3 shape, centered with black bars.
-- In-game HUD re-placed with correct proportions: `Hud` = `split` (default), `right`, `center` or `stretched`.
-- `MaxAspect`: optional aspect-ratio cap; wider screens are pillarboxed to it.
-- Larger mouse cursor (`CursorSize`); the gameplay cursor and its tooltips always follow the real mouse.
-- **HUD clicks and tooltips match the moved HUD** (on by default; `[Debug] HudMouse=0` turns it off): in gameplay the game is given the HUD button under the mouse at its original position, and the cursor and its tooltip are drawn at the real mouse. Works with every `HudLayout` and `MaxAspect`.
-- **Bigger tooltips** (`TextScale`, default 200%): tooltips and labels next to the cursor (HUD, menus, inventory items, world objects) and the one-line messages above the HUD ("Empty.", "Gained object: …") are scaled with their text, margins and distance to the cursor, and kept on screen. Multi-line panels and other text are not scaled yet.
-- Menu tooltips move together with their text (no more text drifting out of its box); tooltip boxes keep their shape.
-- Debug log (`Log=1`):
-  - one log per session (`SoulbringerModern_<exe>_<pid>.log`); automatic capture of every new screen (`AutoCapture`), mode events;
-  - hover events: every tooltip and object label with cursor position, box size and offset, text size, margins, the words and the world objects under the cursor; a text catalogue (UTF-16 game text supported);
-  - click events with the cursor, screen region, label and object under the cursor. In gameplay the game reads the mouse through DirectInput; the log now reads the buttons there too.
-  - `ScreenshotKey` (default F11): saves a BMP of the game to `Screenshots\` in the game folder, plus a frame capture of the same frame in the log.
-  - the game's text is decoded back into words from the drawn glyphs and the game's fonts: hover labels, a `text:` catalogue of every line shown, and the characters of each glyph batch in frame captures (replaces a stack walk that mostly found unrelated strings).
-  - per gameplay click, an `aim:` line: the HUD part drawn under the cursor, where the game has that point, where it actually hit-tests, and the miss in px; and `event: click result` 20 frames later (menu opened, screen changed, or no change).
-- **Fix (dev build only):** the first DirectInput click hook crashed the game after the intro (it hooked the keyboard and replaced the device's vtable). It now patches only two vtable entries, filters to the mouse, and restores them on unload.
-- Regression tests: recorded sessions replayed in order through the shipped layout code under 8 HUD/aspect configurations; `tools/sbm_log.py` reads logs (hover timeline, size summary, text catalogue, before/after pictures).
-- HUD click mapping tests: round trip (game point -> drawn -> game point) for every layout and cap at 16:9, 21:9 and 16:10; the in-game measured offsets; every recorded gameplay click replayed and, for new logs, compared with the DLL's `aim:` lines.
+Each version lists its changes by category: **New features**, **Fixes**, **Changes** (behaviour or settings that work differently), **Bundled software**, **Developer tools**, **Build and tests**, and **Known issues**. Setting names are those of the current `SoulbringerModern.ini`; the names used by 0.2.0 development builds before 2026-11-28 are mapped in [docs/DEVLOG.md](docs/DEVLOG.md) (2026-11-28, "settings file simplified").
 
-- Where the world now shows through the old stretched HUD area (beside the bar, left of the column), the game no longer finds its HUD there (no second "Compass" tooltip); world clicks there act at the nearest point above the bar line or left of the column line.
-- Tooltip fixes found in play: inventory item tooltips are enlarged and stay over their item; HUD slot labels under a tooltip keep their size; the name of a character under the cursor stays inside its box when the box is moved off the larger cursor (it was left behind, and part of it jumped to the HUD column); a tooltip near the menu's edge stays inside the menu; no small tooltip flashing at the HUD's old position while the mouse moves (tooltips are matched to the game's cursor of the same frame).
-- Text decoding tests (with the game's fonts available): every glyph of all 16 fonts, clipped glyphs, lines joined across batches.
+## 0.2.0 (in progress)
 
-- **Experimental, off by default (`[Debug] TextHook=1`):** the game itself draws all its text at `TextScale`: fonts are enlarged when the game loads them and each letter still shows its own part of the font texture, so wrapping, box sizes and line spacing follow the larger text. Replaces the tooltip stretching while it is on. Three code patches, each checked against the original bytes first and removed when the renderer unloads.
+Test builds: **0.2.0-beta.1** (2026-11-28, on the Releases page). Items marked *(after beta.1)* are in the repository but not yet in a release.
 
-- **Experimental (`[Debug] FontOwnMetrics=1`, default, with TextHook, FontPages and `FontRedraw=phil,hbut`):** the redrawn journal and tooltip fonts get their own glyph cells and widths (packed into free space on the font textures; letter spacing and kerning of these two fonts set to 0), so Cardo is drawn at full size with its natural spacing instead of squeezed into the original letters' rectangles.
-- **Labels under a tooltip stay put:** with the text hook, only the tooltip's own text moves with its box (e.g. the COMBO slot label no longer jumps along with the "Combo screen" tooltip).
-- **Tooltip boxes never cover the cursor:** with larger text (or a larger cursor) a tooltip box that would overlap the cursor is moved above it (below it at the top of the screen; inventory item tooltips below the cursor).
-- **Text size per kind of text** (`[UI] JournalTextScale`, `TooltipTextScale`, `MenuTextScale`, `InterfaceTextScale`, `NameTextScale`, `NumberTextScale`, `CreditsTextScale`; 0 = `TextScale`): with `[Debug] TextHook=1` each kind (by the game font it uses) is laid out at its own size, so e.g. tooltips can be 300% while menus whose panels cannot hold larger text stay at 200%. The ini lists exactly what each kind covers (from the text the game was seen drawing); a kind changes every place its font is used. Without the text hook, `TooltipTextScale` sizes the stretched cursor tooltips.
-- **Experimental, off by default (`[Debug] FontPages=1`):** the four font textures are created larger (`FontPageScale`, default `TextScale`/100 rounded up) and with full alpha (A8R8G8B8 instead of 1-bit alpha), and the game's font pages are enlarged into them. No visible change intended; it prepares sharper redrawn fonts. No code patches: only two renderer calls get different arguments, after a check of the renderer build.
+### New features
 
-- **Experimental, off by default (`[Debug] FontRedraw=phil,hbut`, needs `FontPages=1`):** the journal font (`phil`) and the tooltip font (`hbut`) are redrawn from a TrueType face into the larger font textures, with smooth edges: default Cardo Bold (`FontFace`, `FontWeight`, `FontFile`), shipped in `SoulbringerModern\fonts\` under the SIL Open Font License and loaded for the game only (nothing installed in Windows). Fallbacks: Constantia, Palatino Linotype, Book Antiqua.
+**Screen layout**
+- **Menus at their original 4:3 shape**: main menu, options, inventory, character, journal and the other full-screen screens are centred with black bars instead of stretched.
+- **HUD with correct proportions** in a choice of layouts (`[Interface] Hud`): `split` (default: bottom bar centred, action column at the right edge), `right` (whole HUD in the bottom-right corner), `center`, or the original `stretched`.
+- **HUD clicks and tooltips follow the moved HUD**: the game is given the button under the mouse at its original position, and the cursor and its tooltip are drawn at the real mouse. Works with every HUD layout and aspect cap.
+- **Aspect-ratio cap** (`[Display] MaxAspect`, e.g. `16:9`, `21:9`): screens wider than the cap are pillarboxed to it, with the HUD at the cap's edges.
+- **Larger mouse cursor** (`[Interface] CursorSize`, default 200 %).
+- **Conversation screen**: the NPC's portrait is square again (it was stretched to the screen width) at the top right, with the dialogue box beside it. When the player character speaks, their portrait is square at the top left *(after beta.1)*.
+- **Street talk** (guards and passers-by, no letterbox): the portrait is square, centred where it sits in the 4:3 picture, and the speech box moves with it.
+- **Quest message centred**: "A new quest has been added to your journal." is centred over the HUD bar like the other messages.
 
-- **Experimental, off by default (`[Debug] FontPlaces=1`, needs `TextHook=1`):** every place that draws with a shared font (interface 16xy: options menu, character screen, inventory numbers, HUD column labels…; menu magc: main menu, save list, conversations…; tooltip hbut; names mgrn; messages mred; the HUD column's selected and highlighted move labels, 16xb/16xx) gets its own copy of the font, still at its current size, as the first step towards a separate text size per place. Changes the font address read by 98 instructions of the game (each checked first, restored on unload). With `Log=1`, `place:` lines name the font copy or font object behind every new piece of text, and the text object, its entry in the game's shared text-object pool and its position.
+**Readable text**
+- **All text enlarged by the game itself**: fonts are enlarged when the game loads them, so lines wrap, boxes grow and line spacing follows the larger text (`[Text] Size`, default 200 %).
+- **Text sizes by category and screen**: `[Text.Menus]` (main menu, save list, options), `[Text.Screens]` (character, labels, journal, map, credits), `[Text.Game]` (conversations, HUD labels, names, messages, place names, combat numbers), plus `[Text] Tooltips`. Each item follows its category's `All`, which follows `Size`; 0 = follow the level above.
+- **Every game font redrawn sharp** in the game's own colours (`[Fonts] All=Sharp`), from bundled fonts:
 
-- **Text size per screen or area** (`[UI] MainMenuTextScale`, `SaveListTextScale`, `OptionsTextScale`, `CharacterTextScale`, `MapTextScale`, `HudLabelTextScale`, `LabelTextScale`, `PlaceNameTextScale`, `NpcNameTextScale`, `MessageTextScale`; experimental, needs `TextHook=1`): finer control than the per-kind sizes. Each changes only its own screen's text, laid out by the game at that size (wrapping and boxes follow); 0 = the kind's size (e.g. `OptionsTextScale=0` follows `InterfaceTextScale`). `HudLabelTextScale` includes the selected move label. Conversations and the quit dialog follow `MenuTextScale` until a session identifies them.
+  | Text | Font |
+  |---|---|
+  | names, messages, tooltips, place names, HUD bar labels, journal | Soulbringer Text (an upscaled version of the game's own text font) |
+  | main menu, save list, quit dialog, conversations | Soulbringer Uncial (Eagle Lake with lining figures); MedievalSharp as an alternative |
+  | options, stats, inventory numbers, HUD move labels, item descriptions | Montserrat ExtraBold |
+  | combat damage numbers | Montserrat ExtraBold |
+  | credits, GAME OVER | Soulbringer Credits (an upscale of the game's credits letters) |
 
-- **Sharp interface font** (`[UI] InterfaceFont=1`, experimental): the small pixel font of the options menu, stats page, inventory numbers, HUD move labels and combo screen is redrawn from Montserrat ExtraBold (bundled, SIL Open Font License) in the game's own colours (yellow face with a red band, magenta and dark outline; the selected label purple, the cut-out label kept cut out), at high resolution, in the same places and spacing. `InterfaceFont=0` shows the game's original font for comparison.
-- **Sharp combat numbers** (`[UI] NumberFont=Montserrat`, default): the damage numbers over characters in a fight (red "-16", green "0" for a miss) redrawn from Montserrat ExtraBold in the game's yellow/red and green colours with a one-texel outline, in the game's own places and spacing; `Original` = the game's pixel digits. Size: `NumberTextScale`.
-- **Sharp credits font** (`[UI] CreditsFont=Credits`, default): the large white letters of the credits and "GAME OVER" (cred) redrawn from **Soulbringer Credits**, the user's upscale of the game's letters, bundled under the SIL Open Font License, in the game's own places and spacing; `Original` = the game's letters. Size: `CreditsTextScale`.
+  Each font can be set on its own in `[Fonts]`: `Original` (the game's letters), an alternative (`Cardo` for tooltips and journal, `MedievalSharp` for menus), or for names and menus a `.ttf`/`.otf` file of your own.
+- **Natural letter widths** for the journal, tooltip, name and menu fonts: each letter gets its own cell on the font texture instead of being squeezed into the original pixel letter's box.
 
-- **Soulbringer Text: the game's own text font, sharp** (`[UI] NameFont`, `TooltipFont`, `JournalFont` = `Text`): the game draws names under the cursor, pickup messages, "Locked." / "Empty.", tooltips, place names, HUD bar labels and the journal in one typeface (the tooltip, green and red fonts have identical letters; the journal's are one pixel larger). All of them are now redrawn from **Soulbringer Text**, an upscaled outline version of that font made for this project (bundled, SIL Open Font License), each in its own colour and at its own size. `Original` shows the game's letters; `Cardo` keeps the earlier Cardo Bold for tooltips/journal; `NameFont=Custom` takes a face of your own. The names need `TextHook=1`. Letters missing from the face keep the game's.
-- **Conversation screen** (with `Layout=1`): the NPC portrait keeps its square shape (it was stretched to the wide screen) and sits at the top right, with the dialogue box and its text next to it as before; the brief flicker of the portrait when the dialogue moves to its next line is covered by drawing the last portrait in the one frame where the game skips it (provisional, may be the original behaviour: `[Debug] ConversationPortraitHold=0` turns it off).
-- **Street talk** (guards and passers-by, no letterbox): the portrait is square too, centred where it sits in the 4:3 picture, and the speech box beside it moves with it (needs `Layout=1`).
-- **Quest message centred:** "A new quest has been added to your journal." is centred on the screen over the HUD bar like the other messages (the game centres it on the view left of the HUD column; needs `Layout=1`).
-- **Conversation text size** (`[UI] ConversationTextScale`, needs `TextHook=1`): what the character says and your reply choices, sized apart from the main menu and save list (0 = `MenuTextScale`).
-- **Menu font spacing:** the menu and conversation letters (Soulbringer Uncial) keep their real width; they were squeezed by one texel each to leave room for an outline that is invisible on the dark backgrounds, which made the text look letter-spaced ("r e f r e s h m e n t").
-- **Main menu and save list with enlarged text** (with `TextHook=1`): the copyright line stays at the bottom right of the main menu, where the game puts it at 1024×768 (it moved to the left edge as the text grew); the save list shows the whole date and time instead of cutting it with "...".
-- **Sharp menu font** (`[UI] MenuFont=EagleLake`, experimental, needs `TextHook=1`): the calligraphic font of the main menu, save/load list and quit dialog is redrawn from Eagle Lake (bundled as "Soulbringer Uncial": Eagle Lake with its hanging old-style digits changed to lining figures that sit on the line; SIL Open Font License), the closest match to the original letters, in the game's yellow; `MenuFont=MedievalSharp` (also bundled) is the plainer alternative, `MenuFont=Custom` takes a face of your own from `[Debug] MenuFontFace`/`MenuFontFile` (for fonts you may use but not share), `MenuFont=0` the original letters. The letters get their own taller cells and natural widths, like the journal and tooltip fonts.
+**Audio**
+- **EAX 2.0 environmental audio** (reverb that changes with the place) *(after beta.1)*: with DSOAL in the game folder (bundled, see below) the game turns its own EAX on; no game patch is involved. Keep the launcher's EAX option off. Confirmed with DSOAL's own log: each region's reverb settings reach OpenAL Soft and are applied.
+- **EAX check on screen** *(after beta.1)*: for 10 seconds after the start, "EAX 2.0 on (DSOAL)" at the top of the screen (in Soulbringer Credits), or "DSOAL found, but EAX is off"; nothing without DSOAL (`[Debug] EaxNotice`). With `Log=1` the log names the EAX state, the DirectSound in use and every reverb region change.
 
-- **Enlarged labels stay on one line** (with `TextHook=1`): the game's automatic box sizing broke short labels onto two lines once their font was enlarged ("TOOL / TIPS", "SOUND / FX" in the options menu, "HIT / POINTS" on the stats page, "CUT / LOW" in the HUD column), although the panels have room. Such labels now get a one-line box measured by the game's own layout. Affects only enlarged fonts; tooltips and multi-line text are unchanged.
+**Installer**
+- `install.bat` also installs the bundled DDrawCompat and DSOAL where the game folder has none *(after beta.1)*; `install.bat noddraw` / `noeax` leave them out. `uninstall.bat` removes only what `install.bat` put there.
 
-- **Fixed:** inventory items and the weapon icon in the HUD column were drawn a third too big on widescreen screens (the game sizes these 3D models by the screen width), so an item covered its own stack count. They now have their original size next to their slots.
+### Fixes
+- **Thin white lines above and below wrapped text** (item and map descriptions) are gone *(after beta.1)*: the game draws each space as a 1-pixel line (in the original game too, half as wide). `[Debug] HideSpaceQuads=0` shows them again. Report: [docs/TEXT_SPACE_LINES.md](docs/TEXT_SPACE_LINES.md).
+- **The player's own conversation portrait** was still stretched (seen in the opening cutscene) *(after beta.1)*.
+- **Inventory items and the HUD weapon icon** were drawn a third too big on widescreen screens and covered their stack counts; they now have their original size.
+- **Short labels no longer break onto two lines** when enlarged ("TOOL / TIPS", "SOUND / FX", "HIT / POINTS", "CUT / LOW").
+- **Main menu and save list with enlarged text**: the copyright line stays at the bottom right; the save list shows the whole date and time instead of cutting it with "...".
+- **Menu and conversation letters** no longer look letter-spaced ("r e f r e s h m e n t"): they keep their real width.
+- **Tooltips**:
+  - inventory item tooltips are enlarged and stay over their item;
+  - tooltip boxes never cover the enlarged cursor;
+  - a tooltip and its text move together;
+  - labels under a tooltip (e.g. the COMBO slot label) stay put;
+  - names under the cursor stay inside their box;
+  - tooltips near a menu's edge stay inside the menu;
+  - no small tooltip flashing at the HUD's old position while the mouse moves.
+- **No ghost HUD in the world**: where the world now shows through the old stretched HUD area (beside the bar, left of the column), the game no longer finds its HUD there (no second "Compass" tooltip).
+- **Installer**: a `ddraw.dll` or `dsound.dll` that was already in the game folder is always kept as yours, also when it is identical to the bundled one, and never removed by `uninstall.bat` *(after beta.1)*.
 
-- `[Debug] Stock=1`: turns every enhancement off at once (widescreen, layout, cursor, HUD mouse, tooltip and text scaling) while keeping the log and the screenshot key, for reference screenshots of the unmodified game.
+### Changes
+- **Settings file reorganised** (2026-11-28): one section per area: `[Display]`, `[Interface]`, `[Text]` (+ `[Text.Menus]`, `[Text.Screens]`, `[Text.Game]`), `[Fonts]`, `[Debug]`. **Settings files from earlier 0.2.0 development builds are not read any more**: replace yours with the shipped one.
+- **The text hook is always on** (`[Debug] TextHook=0` only for troubleshooting); the font-texture switches of the development builds are gone and turn on by themselves.
+- **Conversation portrait flicker fix is experimental and off by default** *(after beta.1)*: the game skips the portrait for a frame at each new line; `[Debug] ConversationPortraitHold=1` draws the last portrait in those frames. It needs more testing (it may be the original game's behaviour).
+- `HudMouse` moved to `[Debug]` (on by default); `EaxNotice` and `HideSpaceQuads` are in `[Debug]` too.
 
-- Debug log (`Log=1`): the four font textures (renderer slots 0x4E–0x51) are logged and their first upload saved as `SBM_fontpage_<slot>_<w>x<h>x<bpp>.raw` in the game folder (research for sharper fonts; read only).
-- Debug log (`Log=1`), font surface probe (read only): the converted font textures' size and pixel format, a checksum of every upload, whether they are lost and restored (alt-tab), the formats of the other textures, and `ViewTexture`/`OsTaskSwitch`/`SetGlobalPalette` calls; the first converted page saved as `SBM_fontsurf_<slot>.raw` and the palette as `SBM_palette.raw`. `tools/font_surface.py` renders and checks them. Also the renderer's list of texture formats it can create (`format list:` lines).
+### Bundled software
+All unmodified, with their licences, in the release zip's `SoulbringerModern\` folder:
+- **DDrawCompat v0.7.2** (`ddraw.dll`, BSD Zero Clause License) and its sample settings file `DDrawCompat.ini` *(after beta.1)*.
+- **DSOAL r699** (`dsound.dll`) and **OpenAL Soft r11050** (`dsoal-aldrv.dll`), GNU LGPL; their source is attached to each release *(after beta.1)*.
+- Fonts (SIL Open Font License): Soulbringer Text, Soulbringer Uncial, Soulbringer Credits, Montserrat ExtraBold, MedievalSharp, Cardo Bold. Loaded for the game only; nothing is installed in Windows.
 
-Known issues: some text has no size setting of its own yet and follows its category's `All` (quit dialog, interface text not identified yet); fixed panels such as the options menu can cut off text that is too large. Only 4K 16:9 has been play-tested.
+### Developer tools
+- **Debug log** (`[Debug] Log=1`, one file per session):
+  - automatic capture of every new screen (`AutoCapture`), F9 for a full frame capture;
+  - hover events (every tooltip and label with its geometry and words), click events (also the game's DirectInput clicks in gameplay) with an `aim:` line per HUD click;
+  - the game's text decoded back into words from the drawn glyphs;
+  - `ScreenshotKey` (F11): a screenshot in `Screenshots\` paired with a frame capture;
+  - font texture and surface probes; `place:` lines naming the code behind each text (`FontPlaces=1`);
+  - `eax:` lines (EAX state, region changes).
+- `[Debug] Stock=1`: every enhancement off at once, for reference screenshots of the unmodified game.
+- `tools/sbm_log.py` reads a log (events, hover timeline, text catalogue, before/after pictures); font preview tools in `tools/`.
+
+### Build and tests
+- **GitHub Actions** builds and tests every push and pull request; a version tag creates a draft release with the zip and short notes from `docs/release-notes/<version>.md` *(beta.1)*.
+- `build.sh` works in Git Bash on Windows; the zip's text files get Windows line endings once.
+- **Offline regression tests** (`tests/replay/replay.py`): recorded sessions replayed through the shipped layout code in 8 HUD/aspect configurations; HUD click mapping; text decoding; text scaling; per-place fonts; text settings; font redraws; conversation, player portrait and street-talk layouts; space quads; the EAX message; the bundled third-party files and the installer's rules. Tests for fixes include a mutation check (the test must fail without the fix).
+
+### Known issues
+- Only 3840 × 2160 (16:9) has been play-tested. Other resolutions are checked offline; an in-game pass is planned. `MaxAspect` has not been tried on a real ultrawide monitor.
+- Some text has no size setting of its own yet and follows its category's `All` (e.g. the quit dialog). Fixed panels such as the options menu can cut off text that is too large. Character stats, Encumbrance and stack counts share one size.
+- The interface font (options, stats, item descriptions) is drawn in the original letter boxes, so its letter spacing can look uneven when enlarged (planned: its own letter cells; see [docs/TEXT_SPACE_LINES.md](docs/TEXT_SPACE_LINES.md), section 7).
+- World clicks in the narrow strips beside the HUD act slightly above the bar or left of the column (the game still has its HUD there).
 
 ## 0.1.1
-- **Fix:** the game loads the renderer twice (a hardware check, then for real). 0.1.0 left its widescreen patch pointing into the first, unloaded copy of the DLL. It only worked if Windows reloaded the DLL at the same address, and could crash otherwise. The patch is now removed when the DLL unloads, and a leftover patch is recognised and re-pointed.
-- Debug log (`Log=1`): F9 now also records one complete frame (every draw call with texture, position and depth), for UI work.
+
+### Fixes
+- **Crash fix**: the game loads the renderer twice (a hardware check, then for real). 0.1.0 left its widescreen patch pointing into the first, unloaded copy, which could crash. The patch is now removed when the DLL unloads, and a leftover patch is recognised and re-pointed.
+
+### Developer tools
+- Debug log: F9 records one complete frame (every draw call with texture, position and depth).
+
+### Known issues
+- The UI, HUD and menus are still stretched horizontally (fixed in 0.2.0).
 
 ## 0.1.0 (withdrawn: can crash, use 0.1.1)
-- First version.
-- Native widescreen (Hor+) for the 3D world at any aspect ratio.
-- Proxy `D3d7Lib.dll`: forwards every renderer call to the original `D3d7Lib_orig.dll`.
-- `install.bat` / `uninstall.bat`, `SoulbringerModern.ini` (`Widescreen`, `Log`).
+
+### New features
+- Native widescreen (Hor+) for the 3D world at any aspect ratio, with accurate mouse picking.
+- `install.bat` / `uninstall.bat`; `SoulbringerModern.ini` (`Widescreen`, `Log`).
+
+### Developer tools
+- Proxy `D3d7Lib.dll` forwarding every renderer call to the original (`D3d7Lib_orig.dll`), with a call log.

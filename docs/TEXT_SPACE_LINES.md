@@ -1,6 +1,6 @@
 # Report: white lines above and below wrapped text (space quads), and letter spacing
 
-Written 2026-11-30. Status: **fix implemented 2026-11-30** (commit after `2734a25`; `[Debug] HideSpaceQuads=1`, replay test "space quads" with a mutation check; to confirm in game). As built, the rule sits in `ui_flush`'s per-quad loop (each quad's 6 vertices set to its first), logged as kind `Z` in frame captures. This report is the reference for the fix and for undoing it: section 6 says how to go back to the state before it.
+Written 2026-11-30. Status: **fix implemented 2026-11-30** (commit after `2734a25`; `[Debug] HideSpaceQuads=1`, replay test "space quads" with a mutation check; **confirmed in game by the user 2026-12-01**). As built, the rule sits in `ui_flush`'s per-quad loop (each quad's 6 vertices set to its first), logged as kind `Z` in frame captures. This report is the reference for the fix and for undoing it: section 6 says how to go back to the state before it.
 
 Related: [DEVLOG.md](DEVLOG.md) (2026-11-30 entry pointing here), [TEXT_SCALING_PLAN.md](TEXT_SCALING_PLAN.md) (text hook, section 3a: the layout code), [HD_FONTS_PLAN.md](HD_FONTS_PLAN.md) (redrawn fonts), [RENDERER_API.md](RENDERER_API.md) (drawing model).
 

@@ -4,7 +4,11 @@ INSTALL
   1. Extract this zip into your Soulbringer folder (the one containing
      SoulbringeVC.exe). Steam: ...\steamapps\common\Soulbringer
   2. Run install.bat
-  3. Play as usual.
+  3. In the launcher: choose your native resolution, leave EAX off.
+  4. Play. With EAX working, "EAX 2.0 on (DSOAL)" shows for 10 seconds.
+
+  Updating: back up your SoulbringerModern.ini first (this zip contains the
+  default one), extract over the old version, run install.bat again.
 
   Most systems need DDrawCompat to run the game: install.bat puts the
   bundled DDrawCompat v0.7.2 (ddraw.dll) in the game folder if there is none
@@ -12,7 +16,6 @@ INSTALL
   DDrawCompat.ini (every setting at its default, commented out), is added if
   there is none. The game runs too fast above 60 FPS: in DDrawCompat.ini set
   FpsLimiter = flipend(60). Without DDrawCompat: "install.bat noddraw".
-  Choose your native resolution in the launcher.
 
   EAX (reverb that changes with the place): install.bat also copies DSOAL's
   dsound.dll and dsoal-aldrv.dll into the game folder; the game then turns
