@@ -125,6 +125,7 @@ static float g_W, g_H, g_sx, g_s, g_off;
 static float g_capL, g_capR;          /* visible area: 0..W, or the centered MaxAspect area */
 static float map_center(float x) { return g_off + (x / g_sx) * g_s; }
 static float map_right(float x)  { return g_capR - (640.0f - x / g_sx) * g_s; }
+static float map_left(float x)   { return g_capL + (x / g_sx) * g_s; }               /* mirror of map_right: kept at its distance from the left edge */
 static float map_capfit(float x) { return g_capL + x * (g_capR - g_capL) / g_W; }   /* stretched HUD inside the cap */
 
 static int ui_how(float x0, float x1, float y0, float y1, int menu, int col, int bar) {
@@ -167,6 +168,9 @@ static int ui_conv_portrait(float x0, float x1, float y0, float y1) {
     /* street talk (guards and passers-by, no letterbox; session 28448): the same 144 x 144 portrait
        at canvas 363.8-507.8 x 32-176, the dialogue box's right edge at 360.5, 3.3 units left of it */
     if (a > 358.0f && a < 369.0f && b > 502.0f && b < 513.0f && c > 27.0f && c < 37.0f && d > 171.0f && d < 181.0f) return 2;
+    /* the player's own portrait (user, 2026-11-30, opening cutscene, session 7332): the same 144 x 144
+       sprite on the left, canvas 12.7-156.7 x 19.1-163.1, its dialogue box to the right from 159.8 */
+    if (a > 7.0f && a < 18.0f && b > 151.0f && b < 162.0f && c > 14.0f && c < 25.0f && d > 157.0f && d < 169.0f) return 3;
     return 0;
 }
 /* Street talk: the portrait is squared around its centre, which goes where it is in the 4:3 picture
@@ -177,6 +181,9 @@ static float g_strA, g_strB, g_strH;   /* last street portrait: left, right, hei
 static unsigned g_strFrame; static int g_strHave;
 static float ui_street_left(void) { return map_center((g_strA + g_strB) * 0.5f) - g_strH * 0.5f; }
 static float ui_conv_map(float x) { return g_cfgHud == HUD_CENTER ? map_center(x) : map_right(x); }
+/* the player's portrait (left): squared at the top left, as the NPC's goes to the top right */
+static float ui_conv_mapL(float x) { return g_cfgHud == HUD_CENTER ? map_center(x) : map_left(x); }
+static int   g_convSide;                /* whose portrait the conversation shows: 1 the NPC's (right), 3 the player's (left), 0 not seen */
 
 /* screen geometry for this frame: scales, 4:3 offset, MaxAspect area */
 static void ui_geom(void) {
@@ -456,9 +463,14 @@ static void ui_flush(void) {
             if (g_ui[t].caller != C_SPRITE || g_ui[t].n != 6) continue;
             for (j = 0; j < 6; j++) { if (v[j*8] < x0) x0 = v[j*8]; if (v[j*8] > x1) x1 = v[j*8];
                                       if (v[j*8+1] < y0) y0 = v[j*8+1]; if (v[j*8+1] > y1) y1 = v[j*8+1]; }
-            if (ui_conv_portrait(x0, x1, y0, y1) == 2) { g_strA = x0; g_strB = x1; g_strH = y1 - y0; g_strFrame = g_sigFrame; g_strHave = 1; break; }
+            {
+                int pk = ui_conv_portrait(x0, x1, y0, y1);
+                if (pk == 1 || pk == 3) g_convSide = pk;    /* the box is drawn before its portrait: decide its side first */
+                if (pk == 2) { g_strA = x0; g_strB = x1; g_strH = y1 - y0; g_strFrame = g_sigFrame; g_strHave = 1; break; }
+            }
         }
     }
+    if (!conv) g_convSide = 0;
     street = !menu && g_cfgLayout && g_uiOn && g_strHave && g_sigFrame - g_strFrame <= CONV_HOLD_FRAMES;
 
     ui_models(menu, col, bar);
@@ -564,8 +576,10 @@ static void ui_flush(void) {
                         tp[5] = 0;
                     } else { tp[4] = atCursor ? g_hmDX : 0.0f; tp[5] = atCursor ? g_hmDY : 0.0f; }   /* fixed boxes stay put */
                     if (offMsg && g_cfgLayout && g_uiOn) tp[4] = g_W * 0.5f - (ax + bx) * 0.5f;     /* re-centred (see offMsg) */
-                    if (conv && !atCursor && bx / g_sx > 440.0f && bx / g_sx < 480.0f && by / g_s < 200.0f)
+                    if (conv && !atCursor && g_convSide != 3 && bx / g_sx > 440.0f && bx / g_sx < 480.0f && by / g_s < 200.0f)
                         tp[4] = ui_conv_map(bx) - bx;     /* conversation: the dialogue box follows the portrait */
+                    else if (conv && !atCursor && g_convSide == 3 && ax / g_sx > 150.0f && ax / g_sx < 170.0f && by / g_s < 200.0f)
+                        tp[4] = ui_conv_mapL(ax) - ax;    /* the player speaking: the box (right of the portrait) follows it to the left */
                     else if (street && !atCursor && bx / g_sx > 355.0f && bx / g_sx < 366.0f && by / g_s < 200.0f)
                         tp[4] = ui_street_left() - g_strA; /* street talk: the box follows the portrait's left edge */
                     if (atCursor && g_uiOn) {
@@ -629,12 +643,13 @@ static void ui_flush(void) {
                 g_dMoved++;
                 continue;
             }
-            if (!menu && c == C_SPRITE && n == 6 && w > 0.0f && ui_conv_portrait(ax, bx, ay, by) == 1) {
+            if (!menu && c == C_SPRITE && n == 6 && w > 0.0f && (ui_conv_portrait(ax, bx, ay, by) & 1)) {   /* 1 the NPC's, 3 the player's */
+                int left = ui_conv_portrait(ax, bx, ay, by) == 3;
                 g_fPort = 1;
                 if (conv) {
-                    float R = ui_conv_map(bx), f = h / w;   /* square again, right edge where the HUD's would be */
-                    int k5;
-                    for (k = 0; k < 6; k++) e[k*8] = R - (bx - e[k*8]) * f;
+                    float R = ui_conv_map(bx), L = ui_conv_mapL(ax), f = h / w;   /* square again: the NPC's right edge where the HUD's */
+                    int k5;                                                       /* would be, the player's left edge mirrored */
+                    for (k = 0; k < 6; k++) e[k*8] = left ? L + (e[k*8] - ax) * f : R - (bx - e[k*8]) * f;
                     for (k5 = 0; k5 < 48; k5++) g_portV[k5] = e[k5];
                     g_portBucket = g_ui[i].bucket; g_portMat = g_ui[i].mat; g_portA3 = g_ui[i].a3;
                     g_portFrame = g_sigFrame; g_portHave = 1;

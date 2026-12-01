@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.2.0 (in progress; pre-release 0.2.0-beta.1)
+- **Fixed: the player's own portrait was still stretched** (user, 2026-11-30, seen in the opening cutscene): when the player character speaks, the portrait sits on the left with the dialogue box to its right; it is now square at the top left (mirroring the NPC's at the top right) and the box and its text move with it.
 - **Conversation portrait flicker fix is now experimental and off by default** (2026-11-30): it needs more testing and debugging; `[Debug] ConversationPortraitHold=1` turns it on. Without it the portrait flickers for a frame at each new line, as the game draws it.
 - **EAX confirmed in game** (2026-11-30): with the bundled DSOAL the game sends each region's EAX 2.0 reverb settings and DSOAL applies them through OpenAL Soft (checked with DSOAL's own log); the README explains how to check it yourself.
 - **DDrawCompat bundled** (after 0.2.0-beta.1): DDrawCompat v0.7.2 (32-bit `ddraw.dll`, unmodified, BSD Zero Clause License) ships in `SoulbringerModern\ddrawcompat\`; `install.bat` puts it in the game folder if there is no `ddraw.dll` yet (`install.bat noddraw` leaves it out), `uninstall.bat` removes it only if `install.bat` put it there. Its settings file, `DDrawCompat.ini` (DDrawCompat's own sample from its repository, not part of its release download: every setting at its default, commented out), is added if the game folder has none, and never replaced or removed.

@@ -1132,6 +1132,60 @@ def conversation_tests(exe):
           + ('' if not errs else ':\n       ' + '\n       '.join(errs)))
     return 1 if errs else 0
 
+def player_portrait_tests(exe):
+    """The player's own portrait (user, 2026-11-30: still stretched in the opening cutscene), numbers
+    from session 7332 capture 9 (4K): letterbox bands, the portrait on the LEFT (0x4A9195 m=6E,
+    76-940 x 86-734 = canvas 12.7-156.7 x 19.1-163.1), the dialogue box to its right (0x456ABD,
+    959-1859 x 306-514) with its text. Layout on, HudLayout=right: the portrait square (648 x 648) with
+    its left edge mirrored from the NPC's right edge (map_left: 12.667 x 4.5 = 57), the box and text
+    moved by the same amount (map_left(959) - 959 = -239.75), sizes kept. Speakers alternate (NPC,
+    player, NPC): each frame's box follows its own portrait. Layout=0: nothing moves."""
+    def quad(x0, y0, x1, y1, uv=False):
+        pts = ((x0, y0), (x1, y0), (x1, y1), (x0, y0), (x1, y1), (x0, y1))
+        return [f'{x} {y} 0.0001 0.99999' + (' 0.1 0.1' if uv else '') for x, y in pts]
+    def frame(player=True):
+        f = ['F', 'B 004B686A 4D 6'] + quad(0, 0, 3840, 270) + ['B 004B686A 4D 6'] + quad(0, 1890, 3840, 2160)
+        if player:
+            f += ['R', 'B 00456ABD 4D 6'] + quad(959, 306, 1859, 514) + ['B 004A9195 6E 6'] + quad(76, 86, 940, 734)
+            f += ['b 0042B0BC 4F 6'] + quad(980, 330, 1060, 360, True)
+        else:      # the NPC speaking (session 20048 capture 12)
+            f += ['R', 'B 00456ABD 4D 6'] + quad(2118, 296, 2803, 524) + ['B 004A9195 6F 6'] + quad(2823, 86, 3687, 734)
+            f += ['b 0042B0BC 4F 6'] + quad(2700, 470, 2783, 498, True)
+        return f + ['R', 'e']
+    def run(layout, frames):
+        inp = ['S 3840 2160', 'H 2', 'A 0', f'L {layout}', 'T 100', 'Q 0 0 0'] + sum(frames, [])
+        out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+        blocks, i = [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); blocks.append([tuple(map(float, l.split())) for l in out[i + 1:i + 1 + n]]); i += n + 1
+            else:
+                i += 1
+        return blocks
+    def xr(b):
+        return (round(min(p[0] for p in b), 2), round(max(p[0] for p in b), 2))
+    def yr(b):
+        return (round(min(p[1] for p in b), 2), round(max(p[1] for p in b), 2))
+    errs = []
+    b = run(1, [frame(False), frame(True), frame(False)])      # 5 blocks per frame: bands 0,1; box 2; portrait 3; glyph 4
+    npc1, ply, npc2 = b[0:5], b[5:10], b[10:15]
+    if xr(ply[3]) != (57.0, 705.0) or yr(ply[3]) != (86.0, 734.0):
+        errs.append(f'player portrait at {xr(ply[3])} x {yr(ply[3])}, expected (57.0, 705.0) x (86.0, 734.0): square, top left')
+    if xr(ply[2]) != (719.25, 1619.25):
+        errs.append(f'player dialogue box at {xr(ply[2])}, expected (719.25, 1619.25) (moved with the portrait)')
+    if xr(ply[4]) != (740.25, 820.25):
+        errs.append(f'player text at {xr(ply[4])}, expected (740.25, 820.25)')
+    for name, f in (('first', npc1), ('last', npc2)):
+        if xr(f[3]) != (3077.25, 3725.25) or xr(f[2]) != (2377.25, 3062.25):
+            errs.append(f'{name} NPC frame: portrait {xr(f[3])}, box {xr(f[2])}, expected (3077.25, 3725.25), (2377.25, 3062.25)')
+    b0 = run(0, [frame(True)])
+    if xr(b0[3]) != (76.0, 940.0) or xr(b0[2]) != (959.0, 1859.0):
+        errs.append(f'Layout=0: portrait {xr(b0[3])}, box {xr(b0[2])}: expected the original positions')
+    print(f"{'ok  ' if not errs else 'FAIL'} player portrait: square at the top left (864x648 -> 648x648 at 57-705), dialogue box and text "
+          f"moved with it (-239.75, sizes kept); NPC and player frames alternating each placed on their own side; Layout=0 untouched"
+          + ('' if not errs else ':\n       ' + '\n       '.join(errs)))
+    return 1 if errs else 0
+
 def street_talk_tests(exe):
     """Street talk (guards, passers-by: no letterbox; ui_layout.inc 2026-11-27), numbers from session
     28448 capture 11 (4K): the dialogue box (0x456ABD, 1200-2163 x 334-602) is drawn before the
@@ -1506,7 +1560,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc) + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc) + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)
