@@ -4,7 +4,7 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 
 ## 0.2.0 (in progress)
 
-Test builds: **0.2.0-beta.1** (2026-11-28, on the Releases page). Items marked *(after beta.1)* are in the repository but not yet in a release.
+Test builds on the Releases page: **0.2.0-beta.1** (2026-11-28) and **0.2.0-beta.2** (2026-12-01). Items marked *(beta.2)* are new in beta.2; everything else was already in beta.1.
 
 ### New features
 
@@ -14,7 +14,7 @@ Test builds: **0.2.0-beta.1** (2026-11-28, on the Releases page). Items marked *
 - **HUD clicks and tooltips follow the moved HUD**: the game is given the button under the mouse at its original position, and the cursor and its tooltip are drawn at the real mouse. Works with every HUD layout and aspect cap.
 - **Aspect-ratio cap** (`[Display] MaxAspect`, e.g. `16:9`, `21:9`): screens wider than the cap are pillarboxed to it, with the HUD at the cap's edges.
 - **Larger mouse cursor** (`[Interface] CursorSize`, default 200 %).
-- **Conversation screen**: the NPC's portrait is square again (it was stretched to the screen width) at the top right, with the dialogue box beside it. When the player character speaks, their portrait is square at the top left *(after beta.1)*.
+- **Conversation screen**: the NPC's portrait is square again (it was stretched to the screen width) at the top right, with the dialogue box beside it. When the player character speaks, their portrait is square at the top left *(beta.2)*.
 - **Street talk** (guards and passers-by, no letterbox): the portrait is square, centred where it sits in the 4:3 picture, and the speech box moves with it.
 - **Quest message centred**: "A new quest has been added to your journal." is centred over the HUD bar like the other messages.
 
@@ -35,15 +35,15 @@ Test builds: **0.2.0-beta.1** (2026-11-28, on the Releases page). Items marked *
 - **Natural letter widths** for the journal, tooltip, name and menu fonts: each letter gets its own cell on the font texture instead of being squeezed into the original pixel letter's box.
 
 **Audio**
-- **EAX 2.0 environmental audio** (reverb that changes with the place) *(after beta.1)*: with DSOAL in the game folder (bundled, see below) the game turns its own EAX on; no game patch is involved. Keep the launcher's EAX option off. Confirmed with DSOAL's own log: each region's reverb settings reach OpenAL Soft and are applied.
-- **EAX check on screen** *(after beta.1)*: for 10 seconds after the start, "EAX 2.0 on (DSOAL)" at the top of the screen (in Soulbringer Credits), or "DSOAL found, but EAX is off"; nothing without DSOAL (`[Debug] EaxNotice`). With `Log=1` the log names the EAX state, the DirectSound in use and every reverb region change.
+- **EAX 2.0 environmental audio** (reverb that changes with the place) *(beta.2)*: with DSOAL in the game folder (bundled, see below) the game turns its own EAX on; no game patch is involved. Keep the launcher's EAX option off. Confirmed with DSOAL's own log: each region's reverb settings reach OpenAL Soft and are applied.
+- **EAX check on screen** *(beta.2)*: for 10 seconds after the start, "EAX 2.0 on (DSOAL)" at the top of the screen (in Soulbringer Credits), or "DSOAL found, but EAX is off"; nothing without DSOAL (`[Debug] EaxNotice`). With `Log=1` the log names the EAX state, the DirectSound in use and every reverb region change.
 
 **Installer**
-- `install.bat` also installs the bundled DDrawCompat and DSOAL where the game folder has none *(after beta.1)*; `install.bat noddraw` / `noeax` leave them out. `uninstall.bat` removes only what `install.bat` put there.
+- `install.bat` also installs the bundled DDrawCompat and DSOAL where the game folder has none *(beta.2)*; `install.bat noddraw` / `noeax` leave them out. `uninstall.bat` removes only what `install.bat` put there.
 
 ### Fixes
-- **Thin white lines above and below wrapped text** (item and map descriptions) are gone *(after beta.1)*: the game draws each space as a 1-pixel line (in the original game too, half as wide). `[Debug] HideSpaceQuads=0` shows them again. Report: [docs/TEXT_SPACE_LINES.md](docs/TEXT_SPACE_LINES.md).
-- **The player's own conversation portrait** was still stretched (seen in the opening cutscene) *(after beta.1)*.
+- **Thin white lines above and below wrapped text** (item and map descriptions) are gone *(beta.2)*: the game draws each space as a 1-pixel line (in the original game too, half as wide). `[Debug] HideSpaceQuads=0` shows them again. Report: [docs/TEXT_SPACE_LINES.md](docs/TEXT_SPACE_LINES.md).
+- **The player's own conversation portrait** was still stretched (seen in the opening cutscene) *(beta.2)*.
 - **Inventory items and the HUD weapon icon** were drawn a third too big on widescreen screens and covered their stack counts; they now have their original size.
 - **Short labels no longer break onto two lines** when enlarged ("TOOL / TIPS", "SOUND / FX", "HIT / POINTS", "CUT / LOW").
 - **Main menu and save list with enlarged text**: the copyright line stays at the bottom right; the save list shows the whole date and time instead of cutting it with "...".
@@ -57,19 +57,19 @@ Test builds: **0.2.0-beta.1** (2026-11-28, on the Releases page). Items marked *
   - tooltips near a menu's edge stay inside the menu;
   - no small tooltip flashing at the HUD's old position while the mouse moves.
 - **No ghost HUD in the world**: where the world now shows through the old stretched HUD area (beside the bar, left of the column), the game no longer finds its HUD there (no second "Compass" tooltip).
-- **Installer: DSOAL could stop the game from starting** on a PC without the 32-bit Visual C++ 2015-2022 runtime (the game links DirectSound directly) *(after beta.1)*. `install.bat` now checks for the runtime (`SysWOW64` on 64-bit Windows, `System32` on 32-bit), installs DSOAL only if it is there, otherwise shows an error with Microsoft's download link; a DSOAL it installed earlier is removed then. The runtime is not shipped with the mod.
-- **Installer**: a `ddraw.dll` or `dsound.dll` that was already in the game folder is always kept as yours, also when it is identical to the bundled one, and never removed by `uninstall.bat` *(after beta.1)*.
+- **Installer: DSOAL could stop the game from starting** on a PC without the 32-bit Visual C++ 2015-2022 runtime (the game links DirectSound directly) *(beta.2)*. `install.bat` now checks for the runtime (`SysWOW64` on 64-bit Windows, `System32` on 32-bit), installs DSOAL only if it is there, otherwise shows an error with Microsoft's download link; a DSOAL it installed earlier is removed then. The runtime is not shipped with the mod.
+- **Installer**: a `ddraw.dll` or `dsound.dll` that was already in the game folder is always kept as yours, also when it is identical to the bundled one, and never removed by `uninstall.bat` *(beta.2)*.
 
 ### Changes
 - **Settings file reorganised** (2026-11-28): one section per area: `[Display]`, `[Interface]`, `[Text]` (+ `[Text.Menus]`, `[Text.Screens]`, `[Text.Game]`), `[Fonts]`, `[Debug]`. **Settings files from earlier 0.2.0 development builds are not read any more**: replace yours with the shipped one.
 - **The text hook is always on** (`[Debug] TextHook=0` only for troubleshooting); the font-texture switches of the development builds are gone and turn on by themselves.
-- **Conversation portrait flicker fix is experimental and off by default** *(after beta.1)*: the game skips the portrait for a frame at each new line; `[Debug] ConversationPortraitHold=1` draws the last portrait in those frames. It needs more testing (it may be the original game's behaviour).
+- **Conversation portrait flicker fix is experimental and off by default** *(beta.2)*: the game skips the portrait for a frame at each new line; `[Debug] ConversationPortraitHold=1` draws the last portrait in those frames. It needs more testing (it may be the original game's behaviour).
 - `HudMouse` moved to `[Debug]` (on by default); `EaxNotice` and `HideSpaceQuads` are in `[Debug]` too.
 
 ### Bundled software
 All unmodified, with their licences, in the release zip's `SoulbringerModern\` folder:
-- **DDrawCompat v0.7.2** (`ddraw.dll`, BSD Zero Clause License) and its sample settings file `DDrawCompat.ini` *(after beta.1)*.
-- **DSOAL r699** (`dsound.dll`) and **OpenAL Soft r11050** (`dsoal-aldrv.dll`), GNU LGPL; their source is attached to each release *(after beta.1)*.
+- **DDrawCompat v0.7.2** (`ddraw.dll`, BSD Zero Clause License) and its sample settings file `DDrawCompat.ini` *(beta.2)*.
+- **DSOAL r699** (`dsound.dll`) and **OpenAL Soft r11050** (`dsoal-aldrv.dll`), GNU LGPL; their source is attached to each release *(beta.2)*.
 - Fonts (SIL Open Font License): Soulbringer Text, Soulbringer Uncial, Soulbringer Credits, Montserrat ExtraBold, MedievalSharp, Cardo Bold. Loaded for the game only; nothing is installed in Windows.
 
 ### Developer tools

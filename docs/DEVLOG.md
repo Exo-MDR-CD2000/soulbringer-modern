@@ -1268,3 +1268,7 @@ Level 4 logs grow ~65 MB per minute or two; level 3 (Trace) does not show the se
 ## 2026-12-01: README banner
 
 **User:** a banner for the repository, SVG art, a derivative work without the game's assets, inspired by the user's MageBrosNative repository (`docs/branding/banner.svg` rendered to `docs/banner.png` by `tools/render_branding.py`). **Made the same way:** `docs/branding/banner.svg` (1280 x 320): a snowy night sky with a moon, hills and a jetty silhouette (the opening scene's mood), a gold tubular frame with blue orb joints (the style of the game's menus, drawn from scratch), a pentacle emblem in a gold ring, a sword, and the title "Soulbringer / MODERN" in Soulbringer Uncial with a tagline in Soulbringer Text. `tools/render_branding.py` renders it at 2560 x 640 with headless Edge, loading those two fonts from `dist/fonts` with `@font-face` (no internet). Shown as a PNG because GitHub does not load custom fonts in SVG images. First render: the sword's tip ran into the title; moved right and scaled to 0.82.
+
+## 2026-12-01: 0.2.0-beta.2
+
+**User:** bump the version and release through GitHub Actions. `SBM_VERSION` 0.2.0-beta.2 (a test build: 0.2.0 waits for the playthrough items); CHANGELOG markers *(after beta.1)* -> *(beta.2)*; release notes `docs/release-notes/0.2.0-beta.2.md`; tag `v0.2.0-beta.2` -> draft pre-release with the zip and the DSOAL / OpenAL Soft source (first release to carry them).

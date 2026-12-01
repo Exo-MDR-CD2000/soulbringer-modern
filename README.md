@@ -4,7 +4,7 @@
 
 Makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) play properly on modern Windows PCs and widescreen monitors. It's a mod, not a source port: a small drop-in DLL for your own copy of the game. The game's files are not modified.
 
-> **Status:** 0.2.0 in development. Latest test build: **0.2.0-beta.1** on the [Releases](https://github.com/Exo-MDR-CD2000/soulbringer-modern/releases) page. Developed and play-tested at 4K (3840 × 2160, 16:9). What's new: [CHANGELOG.md](CHANGELOG.md).
+> **Status:** 0.2.0 in development. Latest test build: **0.2.0-beta.2** on the [Releases](https://github.com/Exo-MDR-CD2000/soulbringer-modern/releases) page. Developed and play-tested at 4K (3840 × 2160, 16:9). What's new: [CHANGELOG.md](CHANGELOG.md).
 
 ## Features
 
