@@ -86,6 +86,17 @@ Record the results in DEVLOG and update this file's status line.
 
 ---
 
+## 5b. DSOAL's minimum Windows, and its runtime (added 2026-12-01)
+
+**DDrawCompat** is officially supported from Windows Vista (user). **DSOAL** states no minimum: neither its README, nor OpenAL Soft's README or ChangeLog (`third_party/dsoal/Documentation/`), nor their `CMakeLists.txt` (commits `7ce0fbd4` / `650d5b81`) names a Windows version or sets `_WIN32_WINNT`; both are C++20 projects built with current Visual Studio. The binaries set the real limit:
+- Vista-only functions (section 2): **Vista at least**;
+- the **Visual C++ 2015-2022 runtime**, 32-bit: `MSVCP140.dll`, `VCRUNTIME140.dll`, `MSVCP140_ATOMIC_WAIT.dll` (added in the 2019 versions of the runtime), and the Universal CRT (`api-ms-win-crt-*`, part of Windows 10/11, an update on 7/8.1). Microsoft's current installer for that runtime supports Windows 7 SP1 and later (from knowledge, not looked up). **Practical minimum: Windows 7 SP1.**
+
+**Important beyond XP: the runtime is not shipped.** The game imports `DSOUND.DLL` statically, so if the bundled `dsound.dll` (DSOAL) cannot load because the 32-bit runtime is missing, the **game itself does not start** ("MSVCP140.dll was not found"). On the user's PC the runtime is installed (`SysWOW64\msvcp140.dll` 14.51.36247.0, `msvcp140_atomic_wait.dll` present), so it was never seen. Options, to decide:
+1. `install.bat` checks for the 32-bit runtime (`%WINDIR%\SysWOW64\msvcp140.dll`, `vcruntime140.dll`, `msvcp140_atomic_wait.dll`; `System32` on 32-bit Windows) before installing DSOAL; if it is missing, DSOAL is skipped and the player is told to install `vc_redist.x86.exe` from Microsoft (the game runs, without EAX). Small, safe.
+2. Ship the three runtime DLLs next to the game (Microsoft allows redistributing them with an application); on Windows 10/11 the Universal CRT is already there. More files, and they would need updating.
+3. A DSOAL build without that runtime (DSOAL's CMake supports MinGW with static libstdc++), built by us in CI. Most work.
+
 ## 6. Open questions
 
 - Does XP's loader refuse a DLL whose header says 6.0 when it is loaded with `LoadLibrary`? (Expected yes; step 1 removes the question.)

@@ -8,6 +8,11 @@ These files make the game's own EAX 2.0 work on modern Windows. They are **not**
 | `dsoal-aldrv.dll` | [OpenAL Soft](https://github.com/kcat/openal-soft), the OpenAL driver DSOAL loads | GNU LGPL 2 (`Documentation/OpenALSoft-License.txt`), parts under Apache 2.0, BSD 3-Clause and the PFFFT licence (the other `OpenALSoft-License_*.txt`) |
 | `Documentation/` | licences, read-me files and version files exactly as shipped by DSOAL | |
 
+## Requirements
+
+- **Windows 7 SP1 or later** in practice (no official minimum; the DLLs use Vista-only functions and the Visual C++ runtime below).
+- **The Microsoft Visual C++ 2015-2022 Redistributable, 32-bit (x86)**: `MSVCP140.dll`, `VCRUNTIME140.dll`, `MSVCP140_ATOMIC_WAIT.dll`. **Not shipped.** Without it `dsound.dll` cannot load, and since the game links DirectSound directly, the game does not start. Most gaming PCs have it; options to handle a PC without it: [docs/WINDOWS_XP.md](../../docs/WINDOWS_XP.md), section 5b.
+
 ## Version
 
 32-bit (`Win32`) files from DSOAL's own Windows build, release `latest-master` of 2026-11-28 (the same build is archived as `DSOAL_r699.zip`, SHA-256 `e9bd5ad50369584af93ffdcdae5aabf7e5c52b55335f06f54bf887efb6d505d2`, in the release `archive` of kcat/dsoal):
