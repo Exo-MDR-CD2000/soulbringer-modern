@@ -8,6 +8,10 @@ Test builds on the Releases page: **0.2.0-beta.1** (2026-11-28) and **0.2.0-beta
 
 ### New features
 
+**HD textures** *(texture-work branch, in testing)*
+- **Replacement textures four times the game's size** from an HD texture pack in the game folder (`hd\`, `hd_b16\`: the format of the HD texture pack on Nexus Mods, which is not included). `[Textures] Interface` (menus, HUD, item pictures) and `World` (everything else) switch them separately; `CacheMB` sets the memory for HD files. `Compress=1` (experimental, off by default) keeps HD textures compressed (DXT1): about an eighth of the memory with almost no visible difference.
+- Memory stays fixed during play: the HD files share one pool allocated at the start, only as many textures are enlarged as leave a reserve of free memory, and any problem falls back to the game's own texture. The HD fonts are not touched.
+
 **Screen layout**
 - **Menus at their original 4:3 shape**: main menu, options, inventory, character, journal and the other full-screen screens are centred with black bars instead of stretched.
 - **HUD with correct proportions** in a choice of layouts (`[Interface] Hud`): `split` (default: bottom bar centred, action column at the right edge), `right` (whole HUD in the bottom-right corner), `center`, or the original `stretched`.

@@ -8,10 +8,151 @@
 #include <string.h>
 #define TL_TEST
 #include "texture_log.inc"
+#include "texture_hd.inc"     /* the HD loader's plain-C part (th_*) */
+#include "texture_dxt.inc"    /* the DXT1 encoder (dx_*) */
 
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL: " __VA_ARGS__); printf("\n"); } } while (0)
 static unsigned char buf[65536];
+static unsigned char up[1024 * 1024 * 2];
+
+/* DXT1: a block encoded and decoded again */
+static unsigned chan_err(unsigned a, unsigned b) {
+    unsigned k, m = 0;
+    for (k = 0; k < 24; k += 8) { int d = (int)((a >> k) & 255) - (int)((b >> k) & 255); if (d < 0) d = -d; if ((unsigned)d > m) m = (unsigned)d; }
+    return m;
+}
+static int dxt_tests(void) {
+    int f0 = fails, i, j;
+    unsigned px[16], out[16], worst = 0;
+    unsigned char blk[8];
+    /* A1R5G5B5 -> ARGB */
+    CHECK(dx_argb_1555(0xFC00) == 0xFFFF0000u && dx_argb_1555(0x03E0) == 0x0000FF00u && dx_argb_1555(0x801F) == 0xFF0000FFu && dx_argb_1555(0xFFFF) == 0xFFFFFFFFu, "1555 -> 8888");
+    /* one colour: decoded exactly as its RGB565, opaque, 4-colour mode (c0 > c1) */
+    for (i = 0; i < 16; i++) px[i] = 0xFF4080C0u;
+    dx_block(px, blk); dx_decode(blk, out);
+    for (i = 0, j = 1; i < 16; i++) if ((out[i] >> 24) != 255 || chan_err(out[i], px[i]) > 8) j = 0;
+    CHECK(j && (blk[0] | blk[1] << 8) > (blk[2] | blk[3] << 8), "solid block: opaque, within RGB565 rounding, 4-colour mode");
+    for (i = 0; i < 16; i++) px[i] = 0xFF000000u;
+    dx_block(px, blk); dx_decode(blk, out);
+    for (i = 0, j = 1; i < 16; i++) if (out[i] != 0xFF000000u) j = 0;
+    CHECK(j, "solid black stays opaque black (c0 = c1 = 0 would mean 3-colour mode)");
+    /* all transparent */
+    for (i = 0; i < 16; i++) px[i] = 0;
+    dx_block(px, blk); dx_decode(blk, out);
+    for (i = 0, j = 1; i < 16; i++) if (out[i] >> 24) j = 0;
+    CHECK(j, "transparent block decodes transparent");
+    /* mixed: transparent pixels stay transparent, opaque ones opaque and close */
+    for (i = 0; i < 16; i++) px[i] = (i & 1) ? 0 : (0xFF000000u | (unsigned)(i * 16) << 16 | 0x8040);
+    dx_block(px, blk); dx_decode(blk, out);
+    for (i = 0, j = 1; i < 16; i++) { if (((out[i] >> 24) != 0) != ((px[i] >> 24) != 0)) j = 0; if ((px[i] >> 24) && chan_err(out[i], px[i]) > 60) j = 0; }
+    CHECK(j, "transparency kept per pixel, opaque colours close (3 colours with transparency)");
+    /* two colours: both endpoints exact */
+    for (i = 0; i < 16; i++) px[i] = i < 8 ? 0xFFF80000u : 0xFF0000F8u;
+    dx_block(px, blk); dx_decode(blk, out);
+    for (i = 0, j = 1; i < 16; i++) if (chan_err(out[i], px[i]) > 8) j = 0;     /* 248 is stored as 31 of 31: decodes as 255 */
+    CHECK(j, "two-colour block: both colours (within RGB565 rounding)");
+    /* gradients: the largest channel error stays small */
+    for (j = 0; j < 64; j++) {
+        for (i = 0; i < 16; i++) px[i] = 0xFF000000u | (unsigned)(j * 2 + i * 3) << 16 | (unsigned)(j + i * 5) << 8 | (unsigned)(255 - i * 7);   /* no wrap: real gradients */
+        dx_block(px, blk); dx_decode(blk, out);
+        for (i = 0; i < 16; i++) if (chan_err(out[i], px[i]) > worst) worst = chan_err(out[i], px[i]);
+    }
+    CHECK(worst <= 48, "gradient blocks: largest channel error %u", worst);
+    /* a solid block decodes to its RGB565 exactly, black included; transparent stays transparent */
+    {
+        static const unsigned cols[5] = { 0xFF4080C0u, 0xFF000000u, 0xFFFFFFFFu, 0xFF080400u, 0 };
+        for (j = 0; j < 5; j++) {
+            unsigned want = cols[j] >> 24 ? 0xFF000000u | dx_888(dx_565(cols[j])) : 0;
+            dx_solid(cols[j], blk); dx_decode(blk, out);
+            for (i = 0; i < 16; i++) if (out[i] != want) break;
+            CHECK(i == 16, "solid %08X decodes to %08X (got %08X)", cols[j], want, out[i < 16 ? i : 0]);
+        }
+    }
+    /* an original enlarged 4x and compressed: every pixel decodes to its source pixel (RGB565), 16-bit and 8-bit */
+    {
+        static unsigned short src16[8 * 4];
+        static unsigned char src8[8 * 4], pal[768], dx[(32 / 4) * (16 / 4) * 8];
+        unsigned dec[16]; int bad = 0, x, y, bx, by;
+        for (i = 0; i < 32; i++) src16[i] = (unsigned short)((i & 1 ? 0x8000 : 0) | (i * 977 & 0x7FFF));
+        for (i = 0; i < 768; i++) pal[i] = (unsigned char)(i * 37);
+        for (i = 0; i < 32; i++) src8[i] = (unsigned char)(i * 7);
+        dx_from_small((const unsigned char*)src16, 8, 4, 2, 0, 4, dx);
+        for (by = 0; by < 4; by++) for (bx = 0; bx < 8; bx++) {
+            unsigned s = dx_argb_1555(src16[by * 8 + bx]);
+            unsigned want = s >> 24 ? 0xFF000000u | dx_888(dx_565(s)) : 0;
+            dx_decode(dx + (by * 8 + bx) * 8, dec);
+            for (i = 0; i < 16; i++) if (dec[i] != want) bad++;
+        }
+        CHECK(!bad, "16-bit original 4x: %d pixels wrong", bad);
+        dx_from_small(src8, 8, 4, 1, pal, 4, dx); bad = 0;
+        for (by = 0; by < 4; by++) for (bx = 0; bx < 8; bx++) {
+            unsigned s = dx_argb_8(src8[by * 8 + bx], pal);
+            unsigned want = s >> 24 ? 0xFF000000u | dx_888(dx_565(s)) : 0;
+            dx_decode(dx + (by * 8 + bx) * 8, dec);
+            for (i = 0; i < 16; i++) if (dec[i] != want) bad++;
+        }
+        CHECK(!bad && !(dx_argb_8(0, pal) >> 24), "8-bit original 4x through the palette, index 0 transparent: %d pixels wrong", bad);
+        /* a whole 16-bit texture: blocks in rows, each pixel close to its source */
+        dx_from_1555(src16, 8, 4, dx); bad = 0;
+        for (bx = 0; bx < 2; bx++) {
+            dx_decode(dx + bx * 8, dec);
+            for (y = 0; y < 4; y++) for (x = 0; x < 4; x++) {
+                unsigned s = dx_argb_1555(src16[y * 8 + bx * 4 + x]);
+                if ((s >> 24) != (dec[y * 4 + x] >> 24)) bad++;
+            }
+        }
+        CHECK(!bad, "whole 16-bit texture: transparency per pixel kept (%d wrong)", bad);
+    }
+    return fails - f0;
+}
+static int hd_tests(void) {
+    int f0 = fails, i, x, y, ok;
+    tl_u64 h;
+    /* nearest 4x: every output pixel is its source pixel, 8-bit and 16-bit, non-square too */
+    for (i = 0; i < 256 * 256; i++) buf[i] = (unsigned char)(i * 7 + (i >> 8));
+    th_upscale(buf, 256, 256, 1, 4, up);
+    for (y = 0, ok = 1; y < 1024 && ok; y++) for (x = 0; x < 1024; x++) if (up[y * 1024 + x] != buf[(y / 4) * 256 + x / 4]) { ok = 0; break; }
+    CHECK(ok, "8-bit 4x nearest");
+    th_upscale(buf, 128, 256, 2, 4, up);    /* 16-bit 128x256 source: 512x1024 */
+    for (y = 0, ok = 1; y < 1024 && ok; y++) for (x = 0; x < 512; x++)
+        if (up[(y * 512 + x) * 2] != buf[((y / 4) * 128 + x / 4) * 2] || up[(y * 512 + x) * 2 + 1] != buf[((y / 4) * 128 + x / 4) * 2 + 1]) { ok = 0; break; }
+    CHECK(ok, "16-bit 4x nearest, 128x256");
+    /* the interface list: comments, blank lines, upper case, a hash followed by a comment, bad lines */
+    {
+        static const char t[] = "# a comment\n\n41e2cf4324d9487a  # alphblu.bin\r\n060CD5709AC1D791\n  8d83fb2c51dd4979\t# fetlu\n"
+                                "# unsure 0000000000000001  x\nnot a hash\n8d83fb2c51dd497  # 15 digits\n8d83fb2c51dd4979x\n";
+        g_thListN = 0;
+        CHECK(th_list_parse(t, sizeof t - 1) == 3, "3 hashes read (%d)", g_thListN);
+        CHECK(th_is_interface(0x41e2cf4324d9487aull) && th_is_interface(0x060cd5709ac1d791ull) && th_is_interface(0x8d83fb2c51dd4979ull), "listed hashes are Interface");
+        CHECK(!th_is_interface(1) && !th_is_interface(0x8d83fb2c51dd497ull) && !th_is_interface(0), "others are World");
+        CHECK(th_list_line("ffffffffffffffff", &h) && h == 0xffffffffffffffffull, "a line ending at the end");
+    }
+    /* the pool: found again, least recently used replaced, never more blocks than given */
+    g_thBlkN = 3; g_thClock = 0; memset(g_thBlk, 0, sizeof g_thBlk);
+    {
+        int a = th_pool_take(10), b, c, d;
+        g_thBlk[a].full = 1;
+        b = th_pool_take(11); g_thBlk[b].full = 1;
+        c = th_pool_take(12); g_thBlk[c].full = 1;
+        CHECK(a != b && b != c && a != c, "three different blocks");
+        CHECK(th_pool_find(10) == a, "10 found (and now the most recent)");
+        d = th_pool_take(13); g_thBlk[d].full = 1;
+        CHECK(d == b, "the least recently used (11) replaced (%d, expected %d)", d, b);
+        CHECK(th_pool_find(11) < 0 && th_pool_find(10) == a && th_pool_find(13) == d, "11 gone, 10 and 13 there");
+        i = th_pool_take(14);      /* taken but the read failed: not full, so not found, and reused first */
+        CHECK(th_pool_find(14) < 0 && th_pool_take(15) == i, "a failed read leaves an empty block, taken next");
+        for (i = 0, ok = 1; i < 1000; i++) { int k = th_pool_take(100 + (tl_u64)i); if (k < 0 || k >= 3) ok = 0; else g_thBlk[k].full = 1; }
+        CHECK(ok, "1000 files through 3 blocks: always one of the 3");
+        g_thBlkN = 0;
+        CHECK(th_pool_take(1) < 0 && th_pool_find(1) < 0, "no pool: nothing taken");
+    }
+    /* the budget: free beyond the reserve, 4 MB a slot */
+    CHECK(th_budget(1150, 384, 4096) == 191, "1150 MB free, 384 reserve: %d slots", th_budget(1150, 384, 4096));
+    CHECK(th_budget(384, 384, 4096) == 0 && th_budget(100, 384, 4096) == 0 && th_budget(1000, 0, 0) == 0, "nothing beyond the reserve");
+    return fails - f0;
+}
+
 
 int main(void) {
     char hex[17]; tl_u64 h; int i, isNew, a, b;
@@ -71,6 +212,8 @@ int main(void) {
     CHECK(tl_candidate(3, 256, 256, 4) && tl_candidate(3, 64, 64, 1), "ordinary slots");
     CHECK(!tl_candidate(0x4E, 256, 256, 1) && !tl_candidate(0x51, 256, 256, 1) && !tl_candidate(0xF0, 1024, 1024, 0x80), "font pages and the EAX slot never");
     CHECK(!tl_candidate(3, 512, 256, 4) && !tl_candidate(3, 256, 256, 0x80) && !tl_candidate(3, 0, 256, 4), "too large, other formats, empty");
+    hd_tests();
+    dxt_tests();
     if (fails) { printf("TEXTURE LOG FAILED (%d)\n", fails); return 1; }
     printf("TEXTURE LOG PASSED\n");
     return 0;

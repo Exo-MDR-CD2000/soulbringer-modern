@@ -27,3 +27,6 @@ FindNextFileA@8
 FindClose@4
 CreateDirectoryA@8
 VirtualQuery@12
+VirtualFree@12
+QueryPerformanceCounter@4
+QueryPerformanceFrequency@4

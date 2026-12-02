@@ -179,15 +179,40 @@ static char     g_tlDumpDir[700];
 static unsigned g_tlPal[64]; static int g_tlPalN;     /* palettes dumped (FNV-32 of the 768 bytes) */
 static DWORD    g_tlMbi[8];                            /* MEMORY_BASIC_INFORMATION, 28 bytes */
 
-static __attribute__((noinline)) void tl_mem(const char* why) {
-    TlMem m; DWORD a = 0x10000;
-    memset(&m, 0, sizeof m);
+/* upload timing (microseconds): ours (hash, HD file read, enlarge or compress, surface write) and
+   the renderer's (from the end of our hook for an OverWriteTexture to the next renderer call) */
+__declspec(dllimport) BOOL WINAPI QueryPerformanceCounter(void*);
+__declspec(dllimport) BOOL WINAPI QueryPerformanceFrequency(void*);
+static unsigned g_tlQpDiv;                             /* counter ticks per microsecond (at least 1) */
+static unsigned g_tlTHash, g_tlTRead, g_tlTWork, g_tlTWrite, g_tlTRend, g_tlNTimed, g_tlPendQ;
+static unsigned g_tlLast[7];                           /* the same at the last report, for the burst's own numbers */
+static unsigned tl_now(void) {                         /* the counter's low 32 bits (differences stay right across a wrap) */
+    unsigned q[2] = { 0, 0 };
+    if (!g_tlQpDiv) {
+        unsigned f[2] = { 0, 0 };
+        QueryPerformanceFrequency(f);
+        g_tlQpDiv = f[1] ? 0xFFFFFFFFu / 1000000u : f[0] / 1000000u;
+        if (!g_tlQpDiv) g_tlQpDiv = 1;
+    }
+    QueryPerformanceCounter(q);
+    return q[0];
+}
+static unsigned tl_us(unsigned since) { return (tl_now() - since) / g_tlQpDiv; }
+static char     g_tlPackDir[600];                      /* where hd\ and hd_b16\ are looked for (texture_hd.inc th_config) */
+
+static void tl_mem_walk(TlMem* m) {
+    DWORD a = 0x10000;
+    memset(m, 0, sizeof *m);
     while (a < 0xFFFF0000u && VirtualQuery((const void*)a, g_tlMbi, 28) == 28) {
         DWORD base = g_tlMbi[0], size = g_tlMbi[3];
         if (!size || base + size <= a) break;
-        tl_mem_add(&m, g_tlMbi[4], g_tlMbi[6], size);
+        tl_mem_add(m, g_tlMbi[4], g_tlMbi[6], size);
         a = base + size;
     }
+}
+static __attribute__((noinline)) void tl_mem(const char* why) {
+    TlMem m;
+    tl_mem_walk(&m);
     LOG("memory: %s: free %u MB (largest block %u MB), committed %u MB (private %u, mapped %u, image %u), reserved %u MB; textures: %u uploads, %d distinct\r\n",
         why, m.freeT >> 20, m.freeMax >> 20, m.commit >> 20, m.priv >> 20, m.mapped >> 20, m.image >> 20, m.reserve >> 20, g_tlUploads, g_tlSeenN);
     flush();
@@ -197,7 +222,7 @@ static __attribute__((noinline)) void tl_mem(const char* why) {
 static void tl_pack_folder(const char* sub, int kind, unsigned wantSize, int* bad) {
     static unsigned char fd[320];                    /* WIN32_FIND_DATAA: size low at +32, name at +44 */
     char pat[720]; HANDLE f; tl_u64 h;
-    wsprintfA(pat, "%s%s\\*.raw", g_dir, sub);
+    wsprintfA(pat, "%s%s\\*.raw", g_tlPackDir[0] ? g_tlPackDir : g_dir, sub);
     f = FindFirstFileA(pat, fd);
     if (f == (HANDLE)-1) return;
     do {
@@ -214,9 +239,9 @@ static void tl_pack_load(void) {
     tl_pack_folder("hd_b16", 2, 1024 * 1024 * 2, &bad);
     n16 = g_tlPackN - n8;
     tl_pack_sort();
-    if (g_tlPackN) LOG("textures: HD pack in the game folder: hd\\ %d, hd_b16\\ %d files%s%s\r\n", n8, n16,
+    if (g_tlPackN) LOG("textures: HD pack in %s: hd\\ %d, hd_b16\\ %d files%s%s\r\n", g_tlPackDir[0] ? g_tlPackDir : g_dir, n8, n16,
                        bad ? " (some names or sizes not as expected, skipped)" : "", g_tlPackN >= TL_PACK_MAX ? " (index full)" : "");
-    else LOG("textures: no HD pack in the game folder (hd\\, hd_b16\\): uploads are hashed and counted, none is found\r\n");
+    else LOG("textures: no HD pack (hd\\, hd_b16\\) in %s\r\n", g_tlPackDir[0] ? g_tlPackDir : g_dir);
 }
 
 /* the Direct3D 7 device's texture limits (device at orig+0x21FC8, GetCaps = vtable +0x0C) */
@@ -286,17 +311,21 @@ static void tl_dump(const char* hex, const TlSlot* s, unsigned slot, const unsig
     if (g_tlIndex != (HANDLE)-1) { WriteFile(g_tlIndex, line, (DWORD)len, &w, 0); FlushFileBuffers(g_tlIndex); }
 }
 
-static void tl_upload(unsigned slot, const unsigned char* px) {
+#include "texture_hd.inc"     /* the HD loader (phase 1): th_* */
+#include "texture_dxt.inc"    /* the compressed-texture (DXT1) feasibility test: dx_*, td_* */
+
+/* an upload of a followed slot: ok = its pixels are readable, h = their FNV-1a 64 */
+static void tl_upload(unsigned slot, const unsigned char* px, int ok, tl_u64 h) {
     TlSlot* s = &g_tlSlot[slot];
     unsigned n = (unsigned)s->w * s->h * s->bpp, now = GetTickCount();
-    tl_u64 h; int isNew, i, pack; char hex[17];
+    int isNew, i, pack; char hex[17];
     g_tlUploads++; s->uploads++;
     g_tlBurst++; g_tlBurstLast = now;
     if (now - s->secStart >= 1000) { s->secStart = now; s->secCount = 0; }
     if (++s->secCount > s->maxPerSec) s->maxPerSec = s->secCount;
     if (s->secCount > 5 && !s->fast) { s->fast = 1; LOG("texture: slot %02X uploaded %u times within a second (animated?)\r\n", slot, s->secCount); }
-    if (!px || !readable(px, n)) { s->cur = -1; LOG("texture: slot %02X upload not readable (%u bytes)\r\n", slot, n); return; }
-    h = tl_fnv64(px, n); g_tlHashed++;
+    if (!ok) { s->cur = -1; LOG("texture: slot %02X upload not readable (%u bytes)\r\n", slot, n); return; }
+    g_tlHashed++;
     tl_hex(h, hex);
     i = tl_seen(h, &isNew);
     s->cur = i;
@@ -338,15 +367,27 @@ static void tl_report(const char* why) {
     if (g_cfgTexLog && g_cfgLog)
         LOG("textures: %s: %u uploads (%u hashed), %u distinct, %u repeats, %u in the pack, %u not; %u of other formats; slots created after start-up %d; fast slots %d (most uploads of one slot in a second: %u)\r\n",
             why, g_tlUploads, g_tlHashed, g_tlNew, g_tlRepeats, g_tlInPack, g_tlNew - g_tlInPack, g_tlOther, g_tlCreatedLate, fast, mx);
+    th_report();
+    if (g_cfgLog && g_tlNTimed > g_tlLast[0]) {
+        unsigned now[7] = { g_tlNTimed, g_tlTHash, g_tlTRead, g_tlTWork, g_tlTWrite, g_tlTRend, 0 }, d[6], k, all;
+        for (k = 0; k < 6; k++) d[k] = now[k] - g_tlLast[k];
+        all = d[1] + d[2] + d[3] + d[4] + d[5];
+        LOG("upload time: %s: %u uploads in %u ms (%u us each): hash %u ms, HD file read %u ms, enlarge/compress %u ms, our surface writes %u ms, renderer %u ms; session %u uploads, %u ms\r\n",
+            why, d[0], all / 1000, all / d[0], d[1] / 1000, d[2] / 1000, d[3] / 1000, d[4] / 1000, d[5] / 1000,
+            now[0], (now[1] + now[2] + now[3] + now[4] + now[5]) / 1000);
+        for (k = 0; k < 6; k++) g_tlLast[k] = now[k];
+    }
     tl_classes();
     tl_mem(why);
 }
 
 /* every renderer call (main thread), before it is forwarded; frame as in hook_pre */
-static void tl_hook(int idx, const DWORD* frame) {
+static void tl_hook(int idx, DWORD* frame) {
     const DWORD* a = frame + 2;
     if (!g_tlOn) return;
     if (!g_tlStart) { g_tlStart = GetTickCount(); g_tlMemLast = g_tlStart; if (!g_tlStart) g_tlStart = 1; }
+    if (g_tlPendQ) { g_tlTRend += tl_us(g_tlPendQ); g_tlPendQ = 0; }   /* the renderer's OverWriteTexture just returned */
+    td_hook(idx, a, frame[1]);                   /* [Debug] TextureDxtTest (frame[1] = the caller) */
     if (g_tlAfterCreate) {                       /* the first call after the game's texture creation */
         g_tlAfterCreate = 0;
         tl_mem("after EndTextureCreation (surfaces and their video-memory copies made)");
@@ -356,11 +397,13 @@ static void tl_hook(int idx, const DWORD* frame) {
         if (!g_tlPackLoaded) { tl_pack_load(); if (g_cfgTexDump && g_tlIndex == (HANDLE)-1) tl_dump_open(); }
         g_tlCreating = 1; g_tlCreates = 0;
         tl_mem("at BeginTextureCreation");
+        th_begin();
         return;
     }
     if (idx == IDX_EndTextureCreation) {
         g_tlCreating = 0;
         LOG("textures: %u slots created\r\n", g_tlCreates);
+        th_end();
         tl_mem("at EndTextureCreation (surfaces made, video-memory copies not yet)");
         g_tlAfterCreate = 1;
         return;
@@ -369,6 +412,7 @@ static void tl_hook(int idx, const DWORD* frame) {
         int i;
         LOG("textures: DestroyAllTextures\r\n");
         for (i = 0; i < TL_SLOTS; i++) { g_tlSlot[i].cand = 0; g_tlSlot[i].cur = -1; }
+        th_reset();
         return;
     }
     if (idx == IDX_CreateTexture) {
@@ -383,13 +427,26 @@ static void tl_hook(int idx, const DWORD* frame) {
         s->flags30 = d[12]; s->pal = d[13]; s->bpp = (unsigned char)tl_bpp(d[3]); s->cur = -1;
         s->cand = (unsigned char)tl_candidate(slot, d[1], d[2], d[3]);
         if (!s->cand && !((slot >= 0x4E && slot <= 0x51) || slot == 0xF0)) LOG("texture: slot %02X not followed (%ux%u, source code %X)\r\n", slot, d[1], d[2], d[3]);
+        th_create(slot, s, frame);       /* HD: a 4x descriptor */
         return;
     }
     if (idx == IDX_OverWriteTexture) {
-        unsigned slot = a[0];
+        unsigned slot = a[0], n;
+        const TlSlot* s;
+        const unsigned char* px;
+        int ok; tl_u64 h = 0;
         if (slot >= TL_SLOTS) return;
-        if (!g_tlSlot[slot].cand) { if (!((slot >= 0x4E && slot <= 0x51) || slot == 0xF0)) g_tlOther++; return; }
-        tl_upload(slot, (const unsigned char*)a[2]);
+        s = &g_tlSlot[slot];
+        if (!s->cand) { if (!((slot >= 0x4E && slot <= 0x51) || slot == 0xF0)) g_tlOther++; return; }
+        px = (const unsigned char*)a[2]; n = (unsigned)s->w * s->h * s->bpp;
+        ok = px && readable(px, n);
+        {   unsigned t0 = tl_now();
+            if (ok) h = tl_fnv64(px, n);
+            g_tlTHash += tl_us(t0); g_tlNTimed++;
+        }
+        tl_upload(slot, px, ok, h);
+        th_upload(slot, s, ok, h, frame);   /* HD: the pack's file, or the original enlarged (or compressed: written by us) */
+        if (frame[0] == (DWORD)g_fn[IDX_OverWriteTexture]) g_tlPendQ = tl_now();   /* the renderer's part starts now */
         return;
     }
     if (idx == IDX_AddTriToOrderTable) {
@@ -423,12 +480,15 @@ static void tl_draw(const Pending* p) {
 static void tl_config(const char* ini) {
     g_cfgTexLog = (int)GetPrivateProfileIntA("Debug", "TextureLog", 0, ini);
     g_cfgTexDump = (int)GetPrivateProfileIntA("Debug", "TextureDump", 0, ini);
-    g_tlOn = g_cfgTexLog || g_cfgTexDump;
+    th_config(ini, g_cfgStock);
+    td_config(ini);
+    g_tlOn = g_cfgTexLog || g_cfgTexDump || g_thWanted || g_cfgTexDxtTest;
     { int i; for (i = 0; i < TL_SLOTS; i++) g_tlSlot[i].cur = -1; }
 }
 static void tl_unload(void) {
     if (!g_tlOn) return;
     tl_report("unload");
+    th_unload();
     if (g_tlIndex != (HANDLE)-1) { CloseHandle(g_tlIndex); g_tlIndex = (HANDLE)-1; }
 }
 #endif

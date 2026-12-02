@@ -102,6 +102,7 @@ $env:DSOAL_LOGLEVEL = '4'; $env:DSOAL_LOGFILE = "$PWD\dsoal.log"; .\Soulbringer.
 - Fixed panels such as the options menu can cut off text that is set very large. Some text follows its category's size until it gets a setting of its own.
 - The interface font's letter spacing can look uneven at large sizes.
 - World clicks in the narrow strips beside the HUD act slightly above the bar or left of the column.
+- **The game can crash at the Guard Captain's conversation** (Windows names `ai.dll`): a bug in the game's own pathfinding code (it also happens with HD textures off, and was seen before they existed); GOG's compatibility patch only partly fixes it. Save before talking to him. Details and every crash found so far: [docs/KNOWN_CRASHES.md](docs/KNOWN_CRASHES.md).
 
 ## For developers
 

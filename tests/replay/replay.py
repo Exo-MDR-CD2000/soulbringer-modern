@@ -1568,9 +1568,30 @@ def texture_log_test(cc):
     for imp in ('FindFirstFileA@8', 'FindNextFileA@8', 'FindClose@4', 'CreateDirectoryA@8', 'VirtualQuery@12'):
         if imp not in defs: errs.append('kernel32.def lacks ' + imp)
     ini = open(os.path.join(ROOT, 'dist', 'SoulbringerModern.ini'), encoding='utf-8').read()
-    for key in ('TextureLog=0', 'TextureDump=0'):
+    for key in ('TextureLog=0', 'TextureDump=0', 'TexturePackDir=', 'TextureReserveMB=384'):
         if key not in ini: errs.append('dist/SoulbringerModern.ini lacks [Debug] ' + key)
-    print(('ok   ' if not errs else 'FAIL ') + 'texture log: FNV-1a 64 as the pack names it (test vectors, and the same as Python), names, bpp, pack index (3,220 names), textures seen, draw classes, memory sums, font pages and 0xF0 never followed; imports and [Debug] keys')
+    sec = shipped_ini().get('Textures', {})
+    if sec.get('Interface') != '1' or sec.get('World') != '1' or sec.get('CacheMB') != '64' or sec.get('Compress') != '0':
+        errs.append(f'dist/SoulbringerModern.ini [Textures] not Interface=1, World=1, CacheMB=64, Compress=0 (experimental, off): {sec}')
+    for imp in ('QueryPerformanceCounter@4', 'QueryPerformanceFrequency@4'):
+        if imp not in defs: errs.append('kernel32.def lacks ' + imp)
+    if 'VirtualFree@12' not in defs: errs.append('kernel32.def lacks VirtualFree@12')
+    # the interface list: every line a comment or a hash (16 hex digits) with an optional comment; no hash twice
+    lst = os.path.join(ROOT, 'dist', 'textures_interface.txt')
+    if not os.path.exists(lst): errs.append('dist/textures_interface.txt missing')
+    else:
+        import re as _re
+        hs = []
+        for i, l in enumerate(open(lst, encoding='utf-8').read().splitlines(), 1):
+            if not l.strip() or l.startswith('#'): continue
+            m = _re.fullmatch(r'([0-9a-f]{16})(\s+#.*)?', l)
+            if not m: errs.append(f'textures_interface.txt line {i} is not a hash: {l[:40]!r}'); continue
+            hs.append(m.group(1))
+        if len(hs) != len(set(hs)): errs.append('textures_interface.txt has a hash twice')
+        if len(hs) < 100: errs.append(f'textures_interface.txt has only {len(hs)} hashes')
+    if 'dist/textures_interface.txt' not in open(os.path.join(ROOT, 'make_release.sh'), encoding='utf-8').read():
+        errs.append('make_release.sh does not pack dist/textures_interface.txt')
+    print(('ok   ' if not errs else 'FAIL ') + 'texture log and HD loader: FNV-1a 64 as the pack names it (test vectors, and the same as Python), names, bpp, pack index, textures seen, draw classes, memory sums, font pages and 0xF0 never followed; nearest 4x, interface list, file pool (least recently used), memory budget; DXT1 encoder (solid, transparent, mixed, two-colour, gradients; solid blocks exact, enlarged originals pixel-exact, 8-bit through the palette); imports, settings, the shipped list')
     for e in errs: print('       ' + e)
     return 1 if errs else 0
 

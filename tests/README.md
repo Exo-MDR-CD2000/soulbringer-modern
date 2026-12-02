@@ -214,6 +214,23 @@ python tools/texture_classes.py --game <game folder> --log <session log> --pack 
 ```
 prints how many uploaded textures the pack has (8-bit, 16-bit), the disagreements between the file-name classes and how the textures were drawn, and (with `--write dist/textures_interface.txt`) writes the interface list.
 
+## Session checklist: HD textures, phase 1 (the loader)
+
+An HD pack: its `hd\` and `hd_b16\` in the game folder, or `[Debug] TexturePackDir=<folder>`; `SoulbringerModern\textures_interface.txt` in place; `[Textures] Interface=1`, `World=1`; `Log=1` (`TextureLog=1` optional).
+1. Start: the log has `hd textures: on (...) ... up to N slots enlarged 4x`, `hd textures: interface list: N textures`, `hd textures: N slots enlarged 4x`, and the `memory:` lines around the texture creation (compare with phase 0: +30 / +18 MB committed).
+2. Main menu, options, inventory, journal, map: HD (smooth edges, no stair-steps), nothing garbled, misplaced or missing; the HD fonts unchanged.
+3. Gameplay: the HUD bar in HD; two or three areas (the jetty, Ellis's shack, a town), a conversation, a fight; F11 screenshots of each.
+4. `Interface=1 World=0`, then `Interface=0 World=1`: each restart shows HD only where switched on. Both 0 = the original game.
+5. Long session (later, phase 2): `memory:` lines flat after the first visit to each area; the final `hd textures:` line (HD / original counts, file errors).
+
+## Session checklist: compressed HD textures (`[Textures] Compress`)
+
+Two sessions of the same route (the HD phase 1 checklist above, 10-15 minutes, the same save, quitting through the menu): one with `Compress=0`, one with `Compress=1`. Compare in the logs: the `upload time:` lines (per burst and per session: hash, HD file read, enlarge/compress, our surface writes, the renderer), the `memory:` lines during play, and `hd textures: ... slots enlarged ... (DXT1 ...)`. On screen with `Compress=1`: everything HD as before; transparent parts (HUD pieces, foliage, item pictures) with clean edges, no black or coloured fringes; nothing garbled, missing or stale after area changes and alt-tab.
+
+## Session checklist: compressed textures (DXT1) test
+
+`[Debug] TextureDxtTest=1` (with the HD pack reachable, `Log=1`). Start the game: for 20 seconds two copies of the main-menu tile (the blue star ring) are drawn at the top left: **left DXT1, right the current 16-bit format**, each with a test square in its top-left corner (red, green, blue, and a see-through quarter). Take an F11 screenshot while they show; look for: the left one shown at all, colours and edges compared with the right one, the see-through quarter see-through in both. Quit; the log has `dxt test:` lines (created, record, lock, Load, committed memory per slot).
+
 ## Session checklist: other resolutions (deferred)
 
 Not now: the current focus is 3840×2160 at 16:9 (see ROADMAP "Later: resolution pass"). Everything above has been play-tested at 3840×2160 only. For each of 1920×1080, 2560×1440 and a 16:10 mode (e.g. 1920×1200), set the resolution in the game launcher, keep `Log=1`, and do a short session (F11 on each):
