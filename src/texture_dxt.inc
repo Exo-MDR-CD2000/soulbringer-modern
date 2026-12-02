@@ -347,6 +347,6 @@ static void td_hook(int idx, const DWORD* a, DWORD caller) {
     }
 }
 static void td_config(const char* ini) {
-    g_cfgTexDxtTest = (int)GetPrivateProfileIntA("Debug", "TextureDxtTest", 0, ini);
+    g_cfgTexDxtTest = g_cfgStock ? 0 : (int)GetPrivateProfileIntA("Debug", "TextureDxtTest", 0, ini);   /* draws test pictures: off with Stock */
 }
 #endif

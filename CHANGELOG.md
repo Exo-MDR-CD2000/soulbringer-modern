@@ -46,6 +46,7 @@ Test builds on the Releases page: **0.2.0-beta.1** (2026-11-28) and **0.2.0-beta
 - `install.bat` also installs the bundled DDrawCompat and DSOAL where the game folder has none *(beta.2)*; `install.bat noddraw` / `noeax` leave them out. `uninstall.bat` removes only what `install.bat` put there.
 
 ### Fixes
+- **`[Debug] Stock=1` now really turns everything off**: the EAX message, the experimental conversation-portrait switch and a texture test switch were not covered; a test now checks that every setting is either switched off by Stock or changes nothing on screen.
 - **Thin white lines above and below wrapped text** (item and map descriptions) are gone *(beta.2)*: the game draws each space as a 1-pixel line (in the original game too, half as wide). `[Debug] HideSpaceQuads=0` shows them again. Report: [docs/TEXT_SPACE_LINES.md](docs/TEXT_SPACE_LINES.md).
 - **The player's own conversation portrait** was still stretched (seen in the opening cutscene) *(beta.2)*.
 - **Inventory items and the HUD weapon icon** were drawn a third too big on widescreen screens and covered their stack counts; they now have their original size.

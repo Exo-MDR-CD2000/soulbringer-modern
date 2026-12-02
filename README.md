@@ -88,7 +88,7 @@ If something looks wrong, try these in `SoulbringerModern.ini`, one at a time:
 4. `[Debug] TextHook=0` (text layout)
 5. `[Interface] Hud=stretched`, then `[Interface] Layout=0` (screen layout)
 
-`[Debug] Stock=1` turns every enhancement off at once.
+`[Debug] Stock=1` turns every enhancement off at once (including HD textures and the EAX message), whatever the other settings say.
 
 **Checking EAX**: besides the on-screen message, `[Debug] Log=1` writes `eax:` lines to `SoulbringerModern_<exe>_<number>.log` in the game folder. To see every reverb setting the game sends, start the launcher from PowerShell in the game folder with DSOAL's log at level **4** (keep it short: the file grows by tens of MB per minute):
 

@@ -1595,6 +1595,66 @@ def texture_log_test(cc):
     for e in errs: print('       ' + e)
     return 1 if errs else 0
 
+def stock_test(src_override=None):
+    """[Debug] Stock=1 must switch off everything that changes what the game shows. Every setting the
+    DLL reads must be listed below as switched off by Stock, as only mattering while a switched-off
+    feature is on, or as recording/measuring only; a new setting that is in none of the lists fails
+    this test (so Stock cannot be forgotten again). src_override: source text (for the mutation check)."""
+    import re
+    srcdir = os.path.join(ROOT, 'src')
+    texts = src_override or {f: open(os.path.join(srcdir, f), encoding='utf-8').read() for f in os.listdir(srcdir) if f.endswith(('.c', '.inc'))}
+    # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
+    OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
+           ('Interface', 'CursorSize'): 'g_cfgCursor', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
+           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('Debug', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Debug', 'EaxNotice'): 'g_cfgEaxNotice',
+           ('Debug', 'ConversationPortraitHold'): 'g_cfgPortraitHold', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
+           ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
+           ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
+    # switched off where they are read: setting -> (file, the text that does it)
+    OFF_AT_READ = {('Textures', 'Interface'): ('texture_hd.inc', '&& !stock'), ('Textures', 'World'): ('texture_hd.inc', '&& !stock'),
+                   ('Debug', 'TextureDxtTest'): ('texture_dxt.inc', 'g_cfgStock ? 0')}
+    # only matter while a feature Stock switches off is on
+    FOLLOW = {('Interface', 'Hud'), ('Fonts', 'All'), ('Debug', 'FontPageScale'), ('Textures', 'CacheMB'), ('Textures', 'Compress'),
+              ('Debug', 'TextureReserveMB'), ('Debug', 'TexturePackDir')}
+    # record or measure only: nothing on screen changes
+    RECORD = {('Debug', 'Log'), ('Debug', 'AutoCapture'), ('Debug', 'ScreenshotKey'), ('Debug', 'Stock'), ('Debug', 'TextureLog'), ('Debug', 'TextureDump')}
+    errs = []
+    read = set()
+    for f, t in texts.items():
+        for m in re.finditer(r'GetPrivateProfile(?:Int|String)A\("([A-Za-z.]+)",\s*"([A-Za-z]+)"', t):
+            read.add((m.group(1), m.group(2)))
+    for k in sorted(read):
+        if k not in OFF and k not in OFF_AT_READ and k not in FOLLOW and k not in RECORD:
+            errs.append(f'[{k[0]}] {k[1]} is read but not classified for Stock (switch it off in the Stock block, or list it in tests/replay/replay.py stock_test)')
+    main = texts.get('soulbringer_modern.c', '')
+    m = re.search(r'if \(g_cfgStock\) \{(.*?)\n        \}', main, re.S)
+    block = m.group(1) if m else ''
+    if not block: errs.append('the Stock block in init() was not found')
+    for k, var in OFF.items():
+        if k in read and not re.search(r'\b' + re.escape(var) + r'\s*=', block):
+            errs.append(f'Stock does not switch off [{k[0]}] {k[1]} ({var})')
+    for k, (f, needle) in OFF_AT_READ.items():
+        if k in read and needle not in texts.get(f, ''):
+            errs.append(f'Stock does not switch off [{k[0]}] {k[1]} ({f}: "{needle}" missing)')
+    if 'th_config(ini, g_cfgStock)' not in texts.get('texture_log.inc', ''): errs.append('texture_log.inc does not pass Stock to th_config')
+    if not re.search(r'if \(g_cfgStock\) for \(i = 0; i < TEXT_KINDS; i\+\+\) g_cfgTextKind\[i\] = 100;', main): errs.append('Stock does not set every text size to 100 %')
+    return errs, len(read)
+
+def stock_tests():
+    errs, n = stock_test()
+    # mutation: the EAX message left on under Stock must be caught
+    srcdir = os.path.join(ROOT, 'src')
+    texts = {f: open(os.path.join(srcdir, f), encoding='utf-8').read() for f in os.listdir(srcdir) if f.endswith(('.c', '.inc'))}
+    texts['soulbringer_modern.c'] = texts['soulbringer_modern.c'].replace('g_cfgEaxNotice = 0;', '')
+    mut, _ = stock_test(texts)
+    if not any('EaxNotice' in e for e in mut): errs.append('mutation not caught: EaxNotice left on under Stock')
+    texts['soulbringer_modern.c'] += ' static int x = GetPrivateProfileIntA("Debug", "SomethingNew", 1, ini); '
+    mut, _ = stock_test(texts)
+    if not any('SomethingNew' in e for e in mut): errs.append('mutation not caught: a new setting not classified for Stock')
+    print(('ok   ' if not errs else 'FAIL ') + f'stock: [Debug] Stock=1 switches off every setting that changes the picture ({n} settings read, each classified: off, follows a feature, or recording only); mutations (EAX message left on; a new unclassified setting) caught')
+    for e in errs: print('       ' + e)
+    return 1 if errs else 0
+
 def dsoal_bundle_test():
     """third_party/dsoal: the bundled DSOAL files are the ones its README names (SHA-256), 32-bit, with every
     licence and the version files (commit ids for the source on the release); packed and installed."""
@@ -1653,7 +1713,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc) + texture_log_test(cc) + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

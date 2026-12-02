@@ -420,8 +420,14 @@ static void init(void) {
         if (!g_cfgTextHook) { g_cfgMenuFont = 0; g_cfgNameFont = 0; }      /* their new cells are described to the game by the text hook */
 
         if (g_cfgStock) {          /* reference screenshots of the unmodified game: override every enhancement */
+            /* Every setting that changes what the game shows is switched off here (or, for the HD
+               textures, th_config(ini, g_cfgStock) and td_config: texture_*.inc). Only recording and
+               measuring stays: Log, AutoCapture, ScreenshotKey, TextureLog, TextureDump. The replay
+               test "stock" fails when a setting is added without being listed as one or the other. */
             g_cfgWide = 0; g_cfgLayout = 0; g_cfgMaxAspect = 0; g_cfgCursor = 100;
             g_cfgHudMouse = 0; g_cfgTextHook = 0; g_cfgFontPlaces = 0; g_cfgHideSpaceQuads = 0; g_cfgUiFont = 0; g_cfgNumFont = 0; g_cfgCredFont = 0; g_cfgMenuFont = 0; g_cfgNameFont = 0; g_cfgTipFont = 3; g_cfgJournalFont = 3;
+            g_cfgEaxNotice = 0;        /* the EAX message is drawn from a texture of our own */
+            g_cfgPortraitHold = 0;     /* experimental conversation-portrait redraw */
         }
         g_cfgFontPages = g_cfgUiFont || g_cfgNumFont || g_cfgCredFont || g_cfgMenuFont || g_cfgNameFont || g_cfgTipFont < 3 || g_cfgJournalFont < 3;
         if (g_cfgCursor < 50) g_cfgCursor = 50; if (g_cfgCursor > 600) g_cfgCursor = 600;
@@ -481,7 +487,7 @@ static void init(void) {
         for (k = 0; k < ln; k++) if (exename[k] == '\\') m = k + 1;
         /* only the game exes, never the launcher */
         if (exename[m] == 'S' && exename[m+10] == 'V' && exename[m+11] == 'C') {
-            if (g_cfgStock) LOG("STOCK mode ([Debug] Stock=1): all enhancements off, the game runs as shipped\r\n");
+            if (g_cfgStock) LOG("STOCK mode ([Debug] Stock=1): all enhancements off, the game runs as shipped (HD textures, the EAX message and the experimental switches too; logging and texture measuring stay on)\r\n");
             apply_widescreen();
             tx_install();
             g_uiOn = g_cfgLayout || g_cfgMaxAspect > 0;
