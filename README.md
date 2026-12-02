@@ -121,7 +121,7 @@ $env:DSOAL_LOGLEVEL = '4'; $env:DSOAL_LOGFILE = "$PWD\dsoal.log"; .\Soulbringer.
 - The interface font's letter spacing can look uneven at large sizes.
 - World clicks in the narrow strips beside the HUD act slightly above the bar or left of the column.
 - HD textures are in testing: only the start of the game has been played with them; which textures count as menus/HUD (`[Textures] Interface`) was worked out from the game's files and the first areas.
-- **The game can crash at the Guard Captain's conversation** (Windows names `ai.dll`): a bug in the game's own pathfinding code (it also happens with HD textures off, and was seen before they existed); GOG's compatibility patch only partly fixes it. Save before talking to him. Details and every crash found so far: [docs/KNOWN_CRASHES.md](docs/KNOWN_CRASHES.md).
+- **The game can crash at the Guard Captain's conversation, and in the area you go to after getting his quest, a few seconds after arriving and moving** (Windows names `ai.dll`): a bug in the game's own pathfinding code (it also happens with HD textures off, and was seen before they existed); GOG's compatibility patch only partly fixes it. It happens again in a new playthrough. Save before talking to him, and keep your save folders (`data\save\save0` … `save6`, `save-1`, `save-2`): without them the game cannot save. Details and every crash found so far: [docs/KNOWN_CRASHES.md](docs/KNOWN_CRASHES.md).
 
 ## For developers
 

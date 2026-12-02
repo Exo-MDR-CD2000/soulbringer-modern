@@ -101,7 +101,7 @@ All unmodified, with their licences, in the release zip's `SoulbringerModern\` f
 - Some text has no size setting of its own yet and follows its category's `All` (e.g. the quit dialog). Fixed panels such as the options menu can cut off text that is too large. Character stats, Encumbrance and stack counts share one size.
 - The interface font (options, stats, item descriptions) is drawn in the original letter boxes, so its letter spacing can look uneven when enlarged (planned: its own letter cells; see [docs/TEXT_SPACE_LINES.md](docs/TEXT_SPACE_LINES.md), section 7).
 - World clicks in the narrow strips beside the HUD act slightly above the bar or left of the column (the game still has its HUD there).
-- **The game can crash at the Guard Captain's conversation** (`ai.dll`, the game's own pathfinding; GOG's compatibility patch only partly fixes it; also without HD textures). Details: [docs/KNOWN_CRASHES.md](docs/KNOWN_CRASHES.md).
+- **The game can crash at the Guard Captain's conversation, and in the area you go to after getting his quest, a few seconds after arriving and moving** (`ai.dll`, the game's own pathfinding; reproducible, also in a new playthrough; GOG's compatibility patch only partly fixes it; also without HD textures). Details: [docs/KNOWN_CRASHES.md](docs/KNOWN_CRASHES.md).
 - *(beta.3)* HD textures are in testing: played only in the first areas; `Compress=1` is experimental.
 
 ## 0.1.1

@@ -68,9 +68,11 @@ HD TEXTURES (in testing)
 KNOWN ISSUES
   Development build, tested at 3840x2160 (16:9). Fixed panels such as the
   options menu can cut off text that is too large.
-  The game can crash at the Guard Captain's conversation (Windows names
-  ai.dll): a bug in the game's own pathfinding, also without HD textures.
-  Save before talking to him.
+  The game can crash at the Guard Captain's conversation, and in the area
+  you go to after getting his quest, a few seconds after arriving (Windows
+  names ai.dll): a bug in the game's own pathfinding, also without HD
+  textures. Save before talking to him. Never delete the folders in
+  data\save (save0 ... save6, save-1, save-2): the game cannot save without them.
   See the project's GitHub page. If something looks wrong, try in this
   order: [Debug] HideSpaceQuads=0, [Debug] HudMouse=0, [Fonts] All=Original, [Debug] TextHook=0,
   [Interface] Hud=stretched, [Interface] Layout=0, [Textures] Compress=0,
