@@ -15,6 +15,7 @@ Written 2026-12-01. Status (updated 2026-12-01): **phase 2's capture tool is bui
 
 ## 2. Legal and distribution
 
+- The Nexus Mods pack this plan backs up: "HD Textures" by HelloKittyDeathMachine, https://www.nexusmods.com/soulbringer/mods/2 .
 - The game's textures are copyrighted art. An upscaled texture is derived from it. Like the Nexus pack, **an HD pack never goes into the repository or the release zip** (the same rule as for the game's fonts and data: CLAUDE.md "Testing on the user's PC", README "Legal").
 - What the repository can hold: the **tools**, the **manifest** (hashes, game file names, sizes, classes, notes: facts about the files, no pixels), review lists, and test data made by hand.
 - Ways a finished pack can reach players, for the user to decide later (not part of this plan):

@@ -74,9 +74,9 @@ Everything is in **`SoulbringerModern.ini`** in the game folder, explained line 
 
 ### HD textures
 
-Soulbringer Modern can show replacement textures four times the game's size. They are **not included**: it reads the format of the **HD texture pack on Nexus Mods** (its `hd\` and `hd_b16\` folders).
+Soulbringer Modern can show replacement textures four times the game's size. They are **not included**: it reads the format of the **[HD Textures](https://www.nexusmods.com/soulbringer/mods/2) pack by HelloKittyDeathMachine on Nexus Mods** (its `hd\` and `hd_b16\` folders).
 
-1. Download the pack and copy **only its `hd` and `hd_b16` folders** into the game folder. **Do not** install its `d3d7lib.dll` or `d3d7lib_orig.dll`: that pack comes with a renderer of its own, which would replace Soulbringer Modern's (the two cannot run together; `install.bat` puts Soulbringer Modern's back).
+1. Download the pack from [its Nexus Mods page](https://www.nexusmods.com/soulbringer/mods/2) and copy **only its `hd` and `hd_b16` folders** into the game folder. **Do not** install its `d3d7lib.dll` or `d3d7lib_orig.dll`: that pack comes with a renderer of its own, which would replace Soulbringer Modern's (the two cannot run together; `install.bat` puts Soulbringer Modern's back).
 2. That's it: with `[Textures] Interface=1` and `World=1` (the defaults) the menus, the HUD and the world use the HD textures; textures the pack doesn't have look as before.
 3. Optional, experimental: `[Textures] Compress=1` keeps the HD textures compressed. In tests it cut their memory to about an eighth and made loading faster, with almost no visible difference. The game is a 32-bit program with 2 GB of memory, so this leaves it far more room.
 
@@ -149,4 +149,4 @@ This project contains **no game code, art or data** and only works with a legall
 - Banner: original artwork drawn for this project (no game art), lettered in Soulbringer Uncial and Soulbringer Text.
 - Fonts (SIL Open Font License): [Cardo](https://scholarsfonts.net/cardofnt.html) by David J. Perry; [Montserrat](https://github.com/JulietaUla/Montserrat) by the Montserrat Project Authors; [Eagle Lake](https://fonts.google.com/specimen/Eagle+Lake) by Astigmatic (Brian J. Bonislawsky), bundled as "Soulbringer Uncial" with lining figures; [MedievalSharp](https://fonts.google.com/specimen/MedievalSharp) by wmk69; **Soulbringer Text** and **Soulbringer Credits**, upscaled versions of the game's own fonts made for this project.
 - GOG for the 2012 compatibility patch shipped with the game.
-- The author of the HD texture pack on Nexus Mods, whose pack format (and proof that the game's renderer takes textures four times larger) the HD textures build on. The pack is theirs and is not distributed here.
+- HelloKittyDeathMachine, author of the [HD Textures](https://www.nexusmods.com/soulbringer/mods/2) pack on Nexus Mods, whose pack format (and proof that the game's renderer takes textures four times larger) the HD textures build on. The pack is theirs and is not included here.

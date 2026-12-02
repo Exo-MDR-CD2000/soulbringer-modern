@@ -17,6 +17,10 @@ Written 2026-12-01. Status (updated 2026-12-01, branch `texture-work`): **phases
 
 Read only: its files were inspected and its DLL disassembled (`llvm-objdump`); nothing was run. No code is taken from it: this section describes its behaviour, and Soulbringer Modern's implementation is written from this description and our own renderer notes ([`RENDERER_API.md`](RENDERER_API.md)).
 
+### 2.0 The mod
+
+**"HD Textures"** by **HelloKittyDeathMachine** on Nexus Mods: https://www.nexusmods.com/soulbringer/mods/2 (credited and linked in the README).
+
 ### 2.1 Files
 
 | File | What it is |
@@ -314,7 +318,7 @@ What it means (corrected after the second session; a first reading that put 4× 
 1. Does the game ever create texture slots after start-up (level change, video, credits)? Not in the first session (section 6a); a longer one (credits, videos) still to check.
 2. How often is the same picture uploaded again? Half of all uploads (367 of 745, section 6a): the cache is worth having.
 3. What maximum texture size does the D3D7 device report through DDrawCompat on the user's PC? 16384 x 16384, no power-of-two or square rule (section 6a).
-4. How much of the game does the Nexus pack cover? Partly answered (section 2.4): menus, HUD, item pictures and many texture pages from `data\`; the other ~2,630 files are textures the game builds at load time (level data), so their coverage is known only from a session with the measuring build. Who made it, and would they mind Soulbringer Modern reading their format (courtesy, credit in the README)?
+4. How much of the game does the Nexus pack cover? Partly answered (section 2.4): menus, HUD, item pictures and many texture pages from `data\`; the other ~2,630 files are textures the game builds at load time (level data), so their coverage is known only from a session with the measuring build. Who made it: HelloKittyDeathMachine (section 2.0; credited and linked in the README).
 5. Are there game textures larger than 256² or in other formats that a pack would want to replace (the start-up list measured only 256² code 1 and code 4)?
 6. Is option C's write into the renderer's slot record safe across the renderer's own reloads (`DestroyAllTextures`, alt-tab with lost surfaces)?
 7. Interface or world: the conversation portraits, the loading screens, the map's terrain pages (`ea*`), the journal's illustrations? Decided with the user when the list is made (phase 0); the rule in section 4.3a (drawn flat = interface) gives the first answer.
