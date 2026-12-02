@@ -56,12 +56,14 @@ SETTINGS
 HD TEXTURES (in testing)
   Replacement textures four times the game's size, from an HD texture
   pack that is not included: "HD Textures" by HelloKittyDeathMachine,
-  https://www.nexusmods.com/soulbringer/mods/2 . Copy only
-  its "hd" and "hd_b16" folders into the game folder. Do NOT install its
-  d3d7lib.dll / d3d7lib_orig.dll: they would replace Soulbringer Modern's
-  renderer (run install.bat again if that happened). [Textures] Compress=1
-  (experimental) keeps them compressed: about an eighth of the memory and
-  faster loading. Without a pack, the [Textures] settings do nothing.
+  https://www.nexusmods.com/soulbringer/mods/2
+  Copy the pack's hd and hd_b16 folders into the HDTextures folder in the
+  game folder (see HDTextures\README.txt). Its DLLs are not needed: do NOT
+  copy its d3d7lib.dll / d3d7lib_orig.dll into the game folder (they would
+  replace Soulbringer Modern's renderer; run install.bat again if that
+  happened). [Textures] Compress=1 (experimental) keeps them compressed:
+  about an eighth of the memory and faster loading. Without a pack, the
+  [Textures] settings do nothing.
 
 KNOWN ISSUES
   Development build, tested at 3840x2160 (16:9). Fixed panels such as the

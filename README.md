@@ -76,9 +76,12 @@ Everything is in **`SoulbringerModern.ini`** in the game folder, explained line 
 
 Soulbringer Modern can show replacement textures four times the game's size. They are **not included**: it reads the format of the **[HD Textures](https://www.nexusmods.com/soulbringer/mods/2) pack by HelloKittyDeathMachine on Nexus Mods** (its `hd\` and `hd_b16\` folders).
 
-1. Download the pack from [its Nexus Mods page](https://www.nexusmods.com/soulbringer/mods/2) and copy **only its `hd` and `hd_b16` folders** into the game folder. **Do not** install its `d3d7lib.dll` or `d3d7lib_orig.dll`: that pack comes with a renderer of its own, which would replace Soulbringer Modern's (the two cannot run together; `install.bat` puts Soulbringer Modern's back).
-2. That's it: with `[Textures] Interface=1` and `World=1` (the defaults) the menus, the HUD and the world use the HD textures; textures the pack doesn't have look as before.
-3. Optional, experimental: `[Textures] Compress=1` keeps the HD textures compressed. In tests it cut their memory to about an eighth and made loading faster, with almost no visible difference. The game is a 32-bit program with 2 GB of memory, so this leaves it far more room.
+1. Download the pack from [its Nexus Mods page](https://www.nexusmods.com/soulbringer/mods/2).
+2. **Copy the pack's `hd` and `hd_b16` folders, as they are, into the `HDTextures` folder** in your game folder (it comes with Soulbringer Modern), so you have `HDTextures\hd\` and `HDTextures\hd_b16\`. The pack's own `d3d7lib.dll` and `d3d7lib_orig.dll` are not needed: **don't** copy them into the game folder (they would replace Soulbringer Modern's renderer; if that happened, run `install.bat` again).
+3. That's it: with `[Textures] Interface=1` and `World=1` (the defaults) the menus, the HUD and the world use the HD textures; textures the pack doesn't have look as before.
+4. Optional, experimental: `[Textures] Compress=1` keeps the HD textures compressed. In tests it cut their memory to about an eighth and made loading faster, with almost no visible difference. The game is a 32-bit program with 2 GB of memory, so this leaves it far more room.
+
+To remove them, delete `hd` and `hd_b16` from the `HDTextures` folder (or set `Interface=0` and `World=0`); `uninstall.bat` leaves the folder alone. `[Debug] TexturePackDir` can point at another folder holding `hd` and `hd_b16`.
 
 The text, fonts and everything else work the same with or without HD textures. Soulbringer Modern also checks free memory at start-up and enlarges fewer textures if memory is short.
 

@@ -127,6 +127,8 @@ World=1
 CacheMB=64
 ```
 
+**Where the pack goes** (user, 2026-12-01, after phase 1): by default `HDTextures\` in the game folder, shipped in the zip with a README, holding the pack in its own layout (`HDTextures\hd\`, `HDTextures\hd_b16\`, unchanged for compatibility); `[Debug] TexturePackDir` overrides.
+
 Two switches (user, 2026-12-01): HD menus and HUD can be had without HD world textures, and the other way round. Both off = the feature is off (no slot enlarged, no file read). Without a pack in the game folder both do nothing. How a texture is sorted into one or the other: section 4.3a.
 
 Developer switches in `[Debug]`: `TextureLog=1` (one line per upload: slot, format, hash, HD/original), `TextureDump=1` (section 4.7), `TextureReserveMB` (section 4.5). `Stock=1` turns HD textures off like every other enhancement. Nothing else is needed for players: no folder setting (the pack lives where the Nexus mod puts it).

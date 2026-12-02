@@ -1591,7 +1591,17 @@ def texture_log_test(cc):
         if len(hs) < 100: errs.append(f'textures_interface.txt has only {len(hs)} hashes')
     if 'dist/textures_interface.txt' not in open(os.path.join(ROOT, 'make_release.sh'), encoding='utf-8').read():
         errs.append('make_release.sh does not pack dist/textures_interface.txt')
-    print(('ok   ' if not errs else 'FAIL ') + 'texture log and HD loader: FNV-1a 64 as the pack names it (test vectors, and the same as Python), names, bpp, pack index, textures seen, draw classes, memory sums, font pages and 0xF0 never followed; nearest 4x, interface list, file pool (least recently used), memory budget; DXT1 encoder (solid, transparent, mixed, two-colour, gradients; solid blocks exact, enlarged originals pixel-exact, 8-bit through the palette); imports, settings, the shipped list')
+    # the HDTextures folder (2026-12-01): the default place for a pack, shipped with its README
+    mk = open(os.path.join(ROOT, 'make_release.sh'), encoding='utf-8').read()
+    if not os.path.exists(os.path.join(ROOT, 'dist', 'HDTextures', 'README.txt')): errs.append('dist/HDTextures/README.txt missing')
+    elif 'nexusmods.com/soulbringer/mods/2' not in open(os.path.join(ROOT, 'dist', 'HDTextures', 'README.txt'), encoding='utf-8').read(): errs.append('dist/HDTextures/README.txt does not link the pack')
+    if 'HDTextures/README.txt' not in mk or 'mkdir -p "$OUT/HDTextures"' not in mk: errs.append('make_release.sh does not pack the HDTextures folder')
+    tl = open(os.path.join(ROOT, 'src', 'texture_log.inc'), encoding='utf-8').read()
+    if '#define TL_PACK_FOLDER "HDTextures"' not in tl or 'if (!g_tlPackDir[0]) tl_find_pack();' not in tl or '"%s" TL_PACK_FOLDER' not in tl:
+        errs.append('texture_log.inc: HDTextures is not the default pack folder')
+    rd = open(os.path.join(ROOT, 'dist', 'HDTextures', 'README.txt'), encoding='utf-8').read() if os.path.exists(os.path.join(ROOT, 'dist', 'HDTextures', 'README.txt')) else ''
+    if r'HDTextures\hd' + '\\' not in rd or r'HDTextures\hd_b16' + '\\' not in rd: errs.append('dist/HDTextures/README.txt does not show the pack layout (HDTextures/hd, HDTextures/hd_b16)')
+    print(('ok   ' if not errs else 'FAIL ') + 'texture log and HD loader: FNV-1a 64 as the pack names it (test vectors, and the same as Python), names, bpp, pack index, textures seen, draw classes, memory sums, font pages and 0xF0 never followed; nearest 4x, interface list, file pool (least recently used), memory budget; DXT1 encoder (solid, transparent, mixed, two-colour, gradients; solid blocks exact, enlarged originals pixel-exact, 8-bit through the palette); imports, settings, the shipped list, the HDTextures folder')
     for e in errs: print('       ' + e)
     return 1 if errs else 0
 

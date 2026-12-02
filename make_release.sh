@@ -4,6 +4,7 @@
 #   install.bat, uninstall.bat, SoulbringerModern.ini, README.txt
 #   SoulbringerModern/D3d7Lib.dll   <- kept in a subfolder so extracting never
 #                                      overwrites the game's original renderer
+#   HDTextures/README.txt          HD textures: extract an HD texture pack into this folder
 #   SoulbringerModern/textures_interface.txt  HD textures: the hashes of the menu/HUD textures ([Textures] Interface)
 #   SoulbringerModern/fonts/        Cardo-Bold.ttf, Montserrat-ExtraBold.ttf, SoulbringerUncial-Regular.ttf (Eagle Lake, lining figures), MedievalSharp-Regular.ttf, SoulbringerText-Regular.ttf (names, tooltips, journal), SoulbringerCredits-Regular.ttf (credits, GAME OVER), with their OFL texts (HD fonts)
 #   SoulbringerModern/dsoal/        DSOAL dsound.dll + OpenAL Soft dsoal-aldrv.dll (EAX, third_party/dsoal), licences, README.md;
@@ -30,6 +31,8 @@ mkdir -p "$OUT/SoulbringerModern/ddrawcompat"
 cp third_party/ddrawcompat/ddraw.dll third_party/ddrawcompat/LICENSE.txt third_party/ddrawcompat/README.md "$OUT/SoulbringerModern/ddrawcompat/"
 sed 's/\r*$/\r/' third_party/ddrawcompat/DDrawCompat.ini > "$OUT/SoulbringerModern/ddrawcompat/DDrawCompat.ini"   # CRLF, like the game's other ini files
 cp dist/install.bat dist/uninstall.bat dist/SoulbringerModern.ini "$OUT/"
+mkdir -p "$OUT/HDTextures"   # HD textures: the folder a texture pack is extracted into (texture_log.inc tl_find_pack)
+sed 's/\r*$/\r/' dist/HDTextures/README.txt > "$OUT/HDTextures/README.txt"   # CRLF, like README.txt
 sed 's/\r*$/\r/' dist/README.txt > "$OUT/README.txt"   # CRLF once, whether the checkout has LF or CRLF
 (cd "$OUT" && "${PYTHON:-python3}" -c "import zipfile,os;z=zipfile.ZipFile('../SoulbringerModern-$VER.zip','w',zipfile.ZIP_DEFLATED);[z.write(os.path.join(r,f),os.path.relpath(os.path.join(r,f),'.')) for r,_,fs in os.walk('.') for f in fs];z.close()")
 echo "packaged release/SoulbringerModern-$VER.zip"

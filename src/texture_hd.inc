@@ -8,7 +8,7 @@
  *                            SoulbringerModern\textures_interface.txt)
  *              World=1       HD for everything else
  *              CacheMB=64    HD files kept in memory between uploads (0 = one block, read each time)
- *   [Debug]    TexturePackDir=      folder holding hd\ and hd_b16\ (empty = the game folder)
+ *   [Debug]    TexturePackDir=      folder holding hd\ and hd_b16\ (empty = HDTextures\ in the game folder)
  *              TextureReserveMB=384 free address space that must remain after the enlarged slots
  *
  * How (texture_log.inc calls in here from tl_hook):
@@ -159,7 +159,7 @@ static void th_config(const char* ini, int stock) {
     while (t[n] && t[n] != ';') n++;
     while (n > 0 && (t[n - 1] == ' ' || t[n - 1] == '\t')) n--;
     t[n] = 0;
-    if (!n) wsprintfA(g_tlPackDir, "%s", g_dir);
+    if (!n) g_tlPackDir[0] = 0;                      /* the default, HDTextures\ (tl_find_pack, texture_log.inc) */
     else if (t[0] == '\\' || t[1] == ':') wsprintfA(g_tlPackDir, "%s%s", t, t[n - 1] == '\\' ? "" : "\\");
     else wsprintfA(g_tlPackDir, "%s%s%s", g_dir, t, t[n - 1] == '\\' ? "" : "\\");
     g_thWanted = (g_cfgThIface || g_cfgThWorld) && !stock;

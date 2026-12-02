@@ -231,9 +231,15 @@ static void tl_pack_folder(const char* sub, int kind, unsigned wantSize, int* ba
     } while (FindNextFileA(f, fd));
     FindClose(f);
 }
+/* Where the HD pack is (user, 2026-12-01): by default the HDTextures folder in the game folder, holding
+   the pack in its own layout (HDTextures\hd\, HDTextures\hd_b16\, the Nexus Mods pack's format);
+   [Debug] TexturePackDir overrides it (th_config). */
+#define TL_PACK_FOLDER "HDTextures"
+static void tl_find_pack(void) { wsprintfA(g_tlPackDir, "%s" TL_PACK_FOLDER "\\", g_dir); }
 static void tl_pack_load(void) {
     int bad = 0, n8, n16;
     g_tlPackLoaded = 1;
+    if (!g_tlPackDir[0]) tl_find_pack();
     tl_pack_folder("hd", 1, 1024 * 1024, &bad);
     n8 = g_tlPackN;
     tl_pack_folder("hd_b16", 2, 1024 * 1024 * 2, &bad);
@@ -241,7 +247,7 @@ static void tl_pack_load(void) {
     tl_pack_sort();
     if (g_tlPackN) LOG("textures: HD pack in %s: hd\\ %d, hd_b16\\ %d files%s%s\r\n", g_tlPackDir[0] ? g_tlPackDir : g_dir, n8, n16,
                        bad ? " (some names or sizes not as expected, skipped)" : "", g_tlPackN >= TL_PACK_MAX ? " (index full)" : "");
-    else LOG("textures: no HD pack (hd\\, hd_b16\\) in %s\r\n", g_tlPackDir[0] ? g_tlPackDir : g_dir);
+    else LOG("textures: no HD pack (hd\\, hd_b16\\) in %s (a pack's hd and hd_b16 folders go into the game folder's " TL_PACK_FOLDER " folder)\r\n", g_tlPackDir[0] ? g_tlPackDir : g_dir);
 }
 
 /* the Direct3D 7 device's texture limits (device at orig+0x21FC8, GetCaps = vtable +0x0C) */

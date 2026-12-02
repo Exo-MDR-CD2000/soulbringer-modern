@@ -220,7 +220,7 @@ prints how many uploaded textures the pack has (8-bit, 16-bit), the disagreement
 
 ## Session checklist: HD textures, phase 1 (the loader)
 
-An HD pack: its `hd\` and `hd_b16\` in the game folder, or `[Debug] TexturePackDir=<folder>`; `SoulbringerModern\textures_interface.txt` in place; `[Textures] Interface=1`, `World=1`; `Log=1` (`TextureLog=1` optional).
+An HD pack: its `hd\` and `hd_b16\` in `HDTextures\` in the game folder (the default), or in `[Debug] TexturePackDir=<folder>`; the log names the folder found (`textures: HD pack in ...`); `SoulbringerModern\textures_interface.txt` in place; `[Textures] Interface=1`, `World=1`; `Log=1` (`TextureLog=1` optional).
 1. Start: the log has `hd textures: on (...) ... up to N slots enlarged 4x`, `hd textures: interface list: N textures`, `hd textures: N slots enlarged 4x`, and the `memory:` lines around the texture creation (compare with phase 0: +30 / +18 MB committed).
 2. Main menu, options, inventory, journal, map: HD (smooth edges, no stair-steps), nothing garbled, misplaced or missing; the HD fonts unchanged.
 3. Gameplay: the HUD bar in HD; two or three areas (the jetty, Ellis's shack, a town), a conversation, a fight; F11 screenshots of each.

@@ -9,7 +9,7 @@ Test builds: **0.2.0-beta.1** (2026-11-28) and **0.2.0-beta.2** (2026-12-01) on 
 ### New features
 
 **HD textures** *(beta.3, in testing)*
-- **Replacement textures four times the game's size** from an HD texture pack in the game folder (`hd\`, `hd_b16\`: the format of the [HD Textures](https://www.nexusmods.com/soulbringer/mods/2) pack by HelloKittyDeathMachine on Nexus Mods, which is not included). `[Textures] Interface` (menus, HUD, item pictures) and `World` (everything else) switch them separately; `CacheMB` sets the memory for HD files. `Compress=1` (experimental, off by default) keeps HD textures compressed (DXT1): about an eighth of the memory with almost no visible difference.
+- **Replacement textures four times the game's size** from an HD texture pack whose `hd\` and `hd_b16\` folders are copied into the `HDTextures` folder in the game folder (the pack's own layout: the format of the [HD Textures](https://www.nexusmods.com/soulbringer/mods/2) pack by HelloKittyDeathMachine on Nexus Mods, which is not included). `[Textures] Interface` (menus, HUD, item pictures) and `World` (everything else) switch them separately; `CacheMB` sets the memory for HD files. `Compress=1` (experimental, off by default) keeps HD textures compressed (DXT1): about an eighth of the memory with almost no visible difference.
 - Memory stays fixed during play: the HD files share one pool allocated at the start, only as many textures are enlarged as leave a reserve of free memory, and any problem falls back to the game's own texture. The HD fonts are not touched.
 
 **Screen layout**
