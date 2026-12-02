@@ -1,6 +1,6 @@
 # Own texture pack plan: making our own HD pack
 
-Written 2026-12-01. Status: **plan only, nothing built.** Companion to [`TEXTURE_LOADER_PLAN.md`](TEXTURE_LOADER_PLAN.md), which covers *loading* HD textures in the game. This plan covers *making* them: our own pack, built from the player's own copy of the game, so Soulbringer Modern doesn't depend on the Nexus Mods pack staying available (user, 2026-12-01: "just in case the original mod on Nexus Mods ever goes down or disappears").
+Written 2026-12-01. Status (updated 2026-12-01): **phase 2's capture tool is built** (`[Debug] TextureDump`, src/texture_log.inc: 414 textures dumped in the first sessions, every file checked against its name); the DXT1 encoder of the compressed HD textures (`src/texture_dxt.inc`, `dx_*`, plain C with tests) can make the pre-compressed files of section 5.4; everything else open. Original status: plan only. Companion to [`TEXTURE_LOADER_PLAN.md`](TEXTURE_LOADER_PLAN.md), which covers *loading* HD textures in the game. This plan covers *making* them: our own pack, built from the player's own copy of the game, so Soulbringer Modern doesn't depend on the Nexus Mods pack staying available (user, 2026-12-01: "just in case the original mod on Nexus Mods ever goes down or disappears").
 
 ---
 
@@ -104,6 +104,7 @@ What makes or breaks the quality of an upscale of game textures:
   - `hd\` (8-bit): each pixel mapped to the nearest colour of the game's palette (index 0 kept for transparent only). Needed for 8-bit textures in the formats the loader reads today; loses colour, which is why `hd_32\` exists.
   - `hd_b16\` (16-bit): truncated to A1R5G5B5 exactly as the renderer does.
   - `hd_32\` (32-bit A8R8G8B8): full colour and smooth transparency, for TEXTURE_LOADER_PLAN phase 3.
+  - `hd_dxt\` (DXT1, 512 KB per 1024² texture), added 2026-12-01: the format the loader writes with `[Textures] Compress=1`; pre-compressed files would spare it the compression at load time (~5-7 ms per new texture) and read a quarter of the data. The encoder exists (`dx_from_1555`, `dx_from_8` in src/texture_dxt.inc); a better (slower) fit can be used offline.
 - Disk: about 5 GB for `hd\` + `hd_b16\` (like the Nexus pack), about 14 GB for `hd_32\` (4 MB per texture).
 
 ### 5.5 Review and overrides

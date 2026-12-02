@@ -71,7 +71,7 @@ Run the replay after every change to `ui_layout.inc` or `hover_log.inc`. The har
 
 ## Settings (since 2026-11-28)
 
-The ini is organised by area: `[Display]`, `[Interface]`, `[Text]` + `[Text.Menus]` / `[Text.Screens]` / `[Text.Game]`, `[Fonts]`, `[Debug]` (shipped `dist/SoulbringerModern.ini`; read in `init()` in `soulbringer_modern.c`, text sizes in `fp_config` from `ts_key`). Rules:
+The ini is organised by area: `[Display]`, `[Interface]`, `[Text]` + `[Text.Menus]` / `[Text.Screens]` / `[Text.Game]`, `[Fonts]`, `[Textures]` (HD textures, texture-work branch: `Interface`, `World`, `CacheMB`, `Compress`; read in `th_config`, texture_hd.inc), `[Debug]` (shipped `dist/SoulbringerModern.ini`; read in `init()` in `soulbringer_modern.c`, text sizes in `fp_config` from `ts_key`). Rules:
 - A new text size is a row in `ts_key` (section, key, parent, kind, place kind, places), added to the shipped ini as `<Key>=0` in its section; the replay test "text settings" checks both. No per-font-kind keys in the ini: kinds stay internal.
 - A new font choice goes into `[Fonts]` with plain names (`ini_pick` value list), empty = follow `All`. Font-texture plumbing turns on by itself; don't add switches for it.
 - **Every new setting is classified for `[Debug] Stock`** (user, 2026-12-01: Stock must give the game as shipped): one that changes the picture is switched off in the Stock block of `init()` (or where it is read, with `g_cfgStock`); one that only matters while such a feature is on, or only records/measures, is listed as such in `stock_test` (tests/replay/replay.py). The test fails for any setting the DLL reads that is in none of its lists.
@@ -125,6 +125,7 @@ The ini is organised by area: `[Display]`, `[Interface]`, `[Text]` + `[Text.Menu
 7. Polish
 8. EAX via DSOAL: **done 2026-11-30** (moved up by the user 2026-11-28): DSOAL and DDrawCompat bundled in `third_party/`, EAX check `[Debug] EaxNotice`, proven end to end with a DSOAL level-4 log (DEVLOG "EAX proven end to end"). Optional leftovers in ROADMAP 0.5. Next: back to the 0.2 playthrough items and the 0.2.0 release
 9. HUD skins: someday (roadmap "Later")
+10. HD textures (user, 2026-12-01, camera zoom on hold; branch `texture-work`): phase 0 measuring and dump done, phase 1 loader done and play-tested, phase 2 memory mostly built, **compressed HD textures (DXT1) built as an experimental option** (`[Textures] Compress`, off by default until the user has tested more); the user now play-tests through the game and records every crash in `docs/KNOWN_CRASHES.md` (fixes only on request). Plans: TEXTURE_LOADER_PLAN (status and results 6a/6b), OWN_TEXTURE_PACK_PLAN, LARGE_ADDRESS_AWARE (not planned)
 
 ## Versioning and releases
 

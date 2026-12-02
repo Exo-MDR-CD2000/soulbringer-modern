@@ -43,6 +43,9 @@ SETTINGS
                  [Text.Screens] and [Text.Game] (0 = follow the level above)
     [Fonts]      All = Sharp (every game font redrawn sharp) or Original,
                  and optionally one choice per font
+    [Textures]   HD textures (needs an HD pack, see below): Interface
+                 (menus, HUD, item pictures), World (everything else),
+                 Compress (experimental: 1 = compressed, much less memory)
     [Debug]      Log (developer log, leave at 0; with Log=1 F11 saves a
                  screenshot to the Screenshots folder), Stock, and
                  troubleshooting switches; EaxNotice = 1: with DSOAL
@@ -50,12 +53,25 @@ SETTINGS
   Settings files from earlier 0.2.0 development builds are not read any
   more: replace yours with the one in this zip.
 
+HD TEXTURES (in testing)
+  Replacement textures four times the game's size, from an HD texture
+  pack that is not included: the HD texture pack on Nexus Mods. Copy only
+  its "hd" and "hd_b16" folders into the game folder. Do NOT install its
+  d3d7lib.dll / d3d7lib_orig.dll: they would replace Soulbringer Modern's
+  renderer (run install.bat again if that happened). [Textures] Compress=1
+  (experimental) keeps them compressed: about an eighth of the memory and
+  faster loading. Without a pack, the [Textures] settings do nothing.
+
 KNOWN ISSUES
   Development build, tested at 3840x2160 (16:9). Fixed panels such as the
   options menu can cut off text that is too large.
+  The game can crash at the Guard Captain's conversation (Windows names
+  ai.dll): a bug in the game's own pathfinding, also without HD textures.
+  Save before talking to him.
   See the project's GitHub page. If something looks wrong, try in this
   order: [Debug] HideSpaceQuads=0, [Debug] HudMouse=0, [Fonts] All=Original, [Debug] TextHook=0,
-  [Interface] Hud=stretched, [Interface] Layout=0.
+  [Interface] Hud=stretched, [Interface] Layout=0, [Textures] Compress=0,
+  [Textures] Interface=0 and World=0. [Debug] Stock=1 turns everything off.
 
 FONTS
   SoulbringerModern\fonts\Cardo-Bold.ttf is Cardo by David J. Perry, used

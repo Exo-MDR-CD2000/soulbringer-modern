@@ -117,6 +117,8 @@ Exit check: the same session without crashes or visible differences, with the lo
 
 ### 5.3 What it would gain
 
+**Update (2026-12-01):** measured, uncompressed HD textures leave ~513 MB free during play (each enlarged slot ~4 MB with its video copy) and the compressed ones (`[Textures] Compress=1`, DXT1) ~900 MB (~0.5 MB per slot), against ~1,040 MB without HD textures (TEXTURE_LOADER_PLAN sections 6a/6b). With compression the 2 GB are not the limit for 4x textures, so this route is even less needed than when it was written.
+
 Roughly 2 GB more for textures: e.g. full-colour (A8R8G8B8) HD surfaces for every enlarged slot (~436 MB at 1024²), a larger texture cache, or 2048² for selected textures (TEXTURE_LOADER_PLAN section 5). Measure first: the HD texture plan's phase 0 logs how close the game gets to 2 GB. If it stays well below, this is not needed.
 
 ---

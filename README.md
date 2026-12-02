@@ -4,7 +4,7 @@
 
 Makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) play properly on modern Windows PCs and widescreen monitors. It's a mod, not a source port: a small drop-in DLL for your own copy of the game. The game's files are not modified.
 
-> **Status:** 0.2.0 in development. Latest test build: **0.2.0-beta.2** on the [Releases](https://github.com/Exo-MDR-CD2000/soulbringer-modern/releases) page. Developed and play-tested at 4K (3840 × 2160, 16:9). What's new: [CHANGELOG.md](CHANGELOG.md).
+> **Status:** 0.2.0 in development. Latest test build: **0.2.0-beta.2** on the [Releases](https://github.com/Exo-MDR-CD2000/soulbringer-modern/releases) page. Developed and play-tested at 4K (3840 × 2160, 16:9). What's new: [CHANGELOG.md](CHANGELOG.md). **This branch (`texture-work`) adds HD textures, in testing.**
 
 ## Features
 
@@ -16,6 +16,7 @@ Makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) play properly on 
 - **Conversations**: square character portraits, larger dialogue text.
 - **EAX environmental audio** (reverb that changes with the place), through the bundled [DSOAL](https://github.com/kcat/dsoal).
 - **Larger mouse cursor**, an optional **aspect-ratio cap** for ultrawide screens.
+- **HD textures** *(in testing)*: replacement textures four times the game's size from an HD texture pack you add (see [HD textures](#hd-textures)), for menus and HUD and for the world separately, with optional compression that keeps memory low.
 - Bundled **[DDrawCompat](https://github.com/narzoul/DDrawCompat)**, which most PCs need to run the game at all.
 
 The pre-rendered videos (FMV) keep their original 4:3 picture with black bars; cutscenes played in the game engine are widescreen like the rest of the game.
@@ -65,8 +66,21 @@ Everything is in **`SoulbringerModern.ini`** in the game folder, explained line 
 | `[Interface] CursorSize` | `200` | cursor size in percent |
 | `[Text] Size` | `200` | size of all text in percent (50-600); finer sizes in `[Text.Menus]`, `[Text.Screens]`, `[Text.Game]` |
 | `[Fonts] All` | `Sharp` | `Original` = the game's own letters; per font in the same section |
+| `[Textures] Interface` | `1` | HD textures for menus, HUD and item pictures (needs an HD pack, see below) |
+| `[Textures] World` | `1` | HD textures for everything else |
+| `[Textures] Compress` | `0` | experimental: `1` keeps HD textures compressed (about an eighth of the memory, faster loading, almost no visible difference) |
 
 `[Debug]` holds settings for troubleshooting and development; leave them as they are for normal play.
+
+### HD textures
+
+Soulbringer Modern can show replacement textures four times the game's size. They are **not included**: it reads the format of the **HD texture pack on Nexus Mods** (its `hd\` and `hd_b16\` folders).
+
+1. Download the pack and copy **only its `hd` and `hd_b16` folders** into the game folder. **Do not** install its `d3d7lib.dll` or `d3d7lib_orig.dll`: that pack comes with a renderer of its own, which would replace Soulbringer Modern's (the two cannot run together; `install.bat` puts Soulbringer Modern's back).
+2. That's it: with `[Textures] Interface=1` and `World=1` (the defaults) the menus, the HUD and the world use the HD textures; textures the pack doesn't have look as before.
+3. Optional, experimental: `[Textures] Compress=1` keeps the HD textures compressed. In tests it cut their memory to about an eighth and made loading faster, with almost no visible difference. The game is a 32-bit program with 2 GB of memory, so this leaves it far more room.
+
+The text, fonts and everything else work the same with or without HD textures. Soulbringer Modern also checks free memory at start-up and enlarges fewer textures if memory is short.
 
 ### Frame rate
 
@@ -87,6 +101,7 @@ If something looks wrong, try these in `SoulbringerModern.ini`, one at a time:
 3. `[Fonts] All=Original` (fonts)
 4. `[Debug] TextHook=0` (text layout)
 5. `[Interface] Hud=stretched`, then `[Interface] Layout=0` (screen layout)
+6. `[Textures] Compress=0`, then `[Textures] Interface=0` and `World=0` (HD textures)
 
 `[Debug] Stock=1` turns every enhancement off at once (including HD textures and the EAX message), whatever the other settings say.
 
@@ -102,6 +117,7 @@ $env:DSOAL_LOGLEVEL = '4'; $env:DSOAL_LOGFILE = "$PWD\dsoal.log"; .\Soulbringer.
 - Fixed panels such as the options menu can cut off text that is set very large. Some text follows its category's size until it gets a setting of its own.
 - The interface font's letter spacing can look uneven at large sizes.
 - World clicks in the narrow strips beside the HUD act slightly above the bar or left of the column.
+- HD textures are in testing: only the start of the game has been played with them; which textures count as menus/HUD (`[Textures] Interface`) was worked out from the game's files and the first areas.
 - **The game can crash at the Guard Captain's conversation** (Windows names `ai.dll`): a bug in the game's own pathfinding code (it also happens with HD textures off, and was seen before they existed); GOG's compatibility patch only partly fixes it. Save before talking to him. Details and every crash found so far: [docs/KNOWN_CRASHES.md](docs/KNOWN_CRASHES.md).
 
 ## For developers
@@ -110,7 +126,7 @@ $env:DSOAL_LOGLEVEL = '4'; $env:DSOAL_LOGFILE = "$PWD\dsoal.log"; .\Soulbringer.
 - Tests: `python3 tests/replay/replay.py` (needs a C compiler; set `CC=clang` on Windows). See [tests/README.md](tests/README.md).
 - Every push is built and tested by GitHub Actions; a version tag `v<version>` creates a draft release.
 - The banner is original artwork: `docs/branding/banner.svg`, rendered by `tools/render_branding.py` ([docs/branding/README.md](docs/branding/README.md)).
-- How it works and everything found so far: [CLAUDE.md](CLAUDE.md) (overview and rules), [docs/DEVLOG.md](docs/DEVLOG.md) (findings, addresses), [docs/RENDERER_API.md](docs/RENDERER_API.md), [docs/ROADMAP.md](docs/ROADMAP.md).
+- How it works and everything found so far: [CLAUDE.md](CLAUDE.md) (overview and rules), [docs/DEVLOG.md](docs/DEVLOG.md) (findings, addresses), [docs/RENDERER_API.md](docs/RENDERER_API.md), [docs/ROADMAP.md](docs/ROADMAP.md); HD textures: [docs/TEXTURE_LOADER_PLAN.md](docs/TEXTURE_LOADER_PLAN.md), [docs/OWN_TEXTURE_PACK_PLAN.md](docs/OWN_TEXTURE_PACK_PLAN.md); crashes found while play-testing: [docs/KNOWN_CRASHES.md](docs/KNOWN_CRASHES.md).
 
 Supported game files (checked by the mod before it patches anything):
 
@@ -133,3 +149,4 @@ This project contains **no game code, art or data** and only works with a legall
 - Banner: original artwork drawn for this project (no game art), lettered in Soulbringer Uncial and Soulbringer Text.
 - Fonts (SIL Open Font License): [Cardo](https://scholarsfonts.net/cardofnt.html) by David J. Perry; [Montserrat](https://github.com/JulietaUla/Montserrat) by the Montserrat Project Authors; [Eagle Lake](https://fonts.google.com/specimen/Eagle+Lake) by Astigmatic (Brian J. Bonislawsky), bundled as "Soulbringer Uncial" with lining figures; [MedievalSharp](https://fonts.google.com/specimen/MedievalSharp) by wmk69; **Soulbringer Text** and **Soulbringer Credits**, upscaled versions of the game's own fonts made for this project.
 - GOG for the 2012 compatibility patch shipped with the game.
+- The author of the HD texture pack on Nexus Mods, whose pack format (and proof that the game's renderer takes textures four times larger) the HD textures build on. The pack is theirs and is not distributed here.

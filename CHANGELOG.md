@@ -78,6 +78,8 @@ All unmodified, with their licences, in the release zip's `SoulbringerModern\` f
 - Fonts (SIL Open Font License): Soulbringer Text, Soulbringer Uncial, Soulbringer Credits, Montserrat ExtraBold, MedievalSharp, Cardo Bold. Loaded for the game only; nothing is installed in Windows.
 
 ### Developer tools
+- **Upload timing** *(texture-work)*: with `Log=1` and the texture log, `upload time:` lines per loading burst and per session (hashing, HD file reads, enlarging/compressing, surface writes, the renderer).
+- `[Debug] TextureDxtTest` *(texture-work)*: draws a DXT1-compressed and an uncompressed copy of an HD texture side by side for 20 s, with memory figures in the log (the test that led to `Compress`).
 - **HD textures, measuring** (`[Debug] TextureLog`, `TextureDump`; nothing on screen changes): a log line per new texture the game uploads (the hash an HD pack names it by), how each texture is drawn (menus/HUD or world), memory use, the graphics card's texture size limit; `TextureDump` saves every texture once for making an HD pack; `tools/texture_classes.py` sorts the game's textures into interface and world and checks a session against an HD pack.
 - **Debug log** (`[Debug] Log=1`, one file per session):
   - automatic capture of every new screen (`AutoCapture`), F9 for a full frame capture;
@@ -92,13 +94,15 @@ All unmodified, with their licences, in the release zip's `SoulbringerModern\` f
 ### Build and tests
 - **GitHub Actions** builds and tests every push and pull request; a version tag creates a draft release with the zip and short notes from `docs/release-notes/<version>.md` *(beta.1)*.
 - `build.sh` works in Git Bash on Windows; the zip's text files get Windows line endings once.
-- **Offline regression tests** (`tests/replay/replay.py`): recorded sessions replayed through the shipped layout code in 8 HUD/aspect configurations; HUD click mapping; text decoding; text scaling; per-place fonts; text settings; font redraws; conversation, player portrait and street-talk layouts; space quads; the EAX message; the bundled third-party files and the installer's rules. Tests for fixes include a mutation check (the test must fail without the fix).
+- **Offline regression tests** (`tests/replay/replay.py`): recorded sessions replayed through the shipped layout code in 8 HUD/aspect configurations; HUD click mapping; text decoding; text scaling; per-place fonts; text settings; font redraws; conversation, player portrait and street-talk layouts; space quads; the EAX message; the bundled third-party files and the installer's rules; *(texture-work)* the texture hash, pack index, HD loader (4x enlargement, file pool, memory budget, interface list) and DXT1 encoder, and "stock" (every setting either switched off by `Stock=1` or changing nothing on screen). Tests for fixes include a mutation check (the test must fail without the fix).
 
 ### Known issues
 - Only 3840 × 2160 (16:9) has been play-tested. Other resolutions are checked offline; an in-game pass is planned. `MaxAspect` has not been tried on a real ultrawide monitor.
 - Some text has no size setting of its own yet and follows its category's `All` (e.g. the quit dialog). Fixed panels such as the options menu can cut off text that is too large. Character stats, Encumbrance and stack counts share one size.
 - The interface font (options, stats, item descriptions) is drawn in the original letter boxes, so its letter spacing can look uneven when enlarged (planned: its own letter cells; see [docs/TEXT_SPACE_LINES.md](docs/TEXT_SPACE_LINES.md), section 7).
 - World clicks in the narrow strips beside the HUD act slightly above the bar or left of the column (the game still has its HUD there).
+- **The game can crash at the Guard Captain's conversation** (`ai.dll`, the game's own pathfinding; GOG's compatibility patch only partly fixes it; also without HD textures). Details: [docs/KNOWN_CRASHES.md](docs/KNOWN_CRASHES.md).
+- *(texture-work)* HD textures are in testing: played only in the first areas; `Compress=1` is experimental.
 
 ## 0.1.1
 
