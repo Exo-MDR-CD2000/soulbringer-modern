@@ -4,11 +4,11 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 
 ## 0.2.0 (in progress)
 
-Test builds on the Releases page: **0.2.0-beta.1** (2026-11-28) and **0.2.0-beta.2** (2026-12-01). Items marked *(beta.2)* are new in beta.2; everything else was already in beta.1.
+Test builds: **0.2.0-beta.1** (2026-11-28) and **0.2.0-beta.2** (2026-12-01) on the Releases page, and **0.2.0-beta.3** (2026-12-01, built from the `texture-work` branch: HD textures). Items marked *(beta.2)* are new in beta.2, *(beta.3)* new in beta.3; everything else was already in beta.1.
 
 ### New features
 
-**HD textures** *(texture-work branch, in testing)*
+**HD textures** *(beta.3, in testing)*
 - **Replacement textures four times the game's size** from an HD texture pack in the game folder (`hd\`, `hd_b16\`: the format of the [HD Textures](https://www.nexusmods.com/soulbringer/mods/2) pack by HelloKittyDeathMachine on Nexus Mods, which is not included). `[Textures] Interface` (menus, HUD, item pictures) and `World` (everything else) switch them separately; `CacheMB` sets the memory for HD files. `Compress=1` (experimental, off by default) keeps HD textures compressed (DXT1): about an eighth of the memory with almost no visible difference.
 - Memory stays fixed during play: the HD files share one pool allocated at the start, only as many textures are enlarged as leave a reserve of free memory, and any problem falls back to the game's own texture. The HD fonts are not touched.
 
@@ -46,7 +46,7 @@ Test builds on the Releases page: **0.2.0-beta.1** (2026-11-28) and **0.2.0-beta
 - `install.bat` also installs the bundled DDrawCompat and DSOAL where the game folder has none *(beta.2)*; `install.bat noddraw` / `noeax` leave them out. `uninstall.bat` removes only what `install.bat` put there.
 
 ### Fixes
-- **`[Debug] Stock=1` now really turns everything off**: the EAX message, the experimental conversation-portrait switch and a texture test switch were not covered; a test now checks that every setting is either switched off by Stock or changes nothing on screen.
+- **`[Debug] Stock=1` now really turns everything off** *(beta.3)*: the EAX message, the experimental conversation-portrait switch and a texture test switch were not covered; a test now checks that every setting is either switched off by Stock or changes nothing on screen.
 - **Thin white lines above and below wrapped text** (item and map descriptions) are gone *(beta.2)*: the game draws each space as a 1-pixel line (in the original game too, half as wide). `[Debug] HideSpaceQuads=0` shows them again. Report: [docs/TEXT_SPACE_LINES.md](docs/TEXT_SPACE_LINES.md).
 - **The player's own conversation portrait** was still stretched (seen in the opening cutscene) *(beta.2)*.
 - **Inventory items and the HUD weapon icon** were drawn a third too big on widescreen screens and covered their stack counts; they now have their original size.
@@ -78,9 +78,9 @@ All unmodified, with their licences, in the release zip's `SoulbringerModern\` f
 - Fonts (SIL Open Font License): Soulbringer Text, Soulbringer Uncial, Soulbringer Credits, Montserrat ExtraBold, MedievalSharp, Cardo Bold. Loaded for the game only; nothing is installed in Windows.
 
 ### Developer tools
-- **Upload timing** *(texture-work)*: with `Log=1` and the texture log, `upload time:` lines per loading burst and per session (hashing, HD file reads, enlarging/compressing, surface writes, the renderer).
-- `[Debug] TextureDxtTest` *(texture-work)*: draws a DXT1-compressed and an uncompressed copy of an HD texture side by side for 20 s, with memory figures in the log (the test that led to `Compress`).
-- **HD textures, measuring** (`[Debug] TextureLog`, `TextureDump`; nothing on screen changes): a log line per new texture the game uploads (the hash an HD pack names it by), how each texture is drawn (menus/HUD or world), memory use, the graphics card's texture size limit; `TextureDump` saves every texture once for making an HD pack; `tools/texture_classes.py` sorts the game's textures into interface and world and checks a session against an HD pack.
+- **Upload timing** *(beta.3)*: with `Log=1` and the texture log, `upload time:` lines per loading burst and per session (hashing, HD file reads, enlarging/compressing, surface writes, the renderer).
+- `[Debug] TextureDxtTest` *(beta.3)*: draws a DXT1-compressed and an uncompressed copy of an HD texture side by side for 20 s, with memory figures in the log (the test that led to `Compress`).
+- **HD textures, measuring** *(beta.3)* (`[Debug] TextureLog`, `TextureDump`; nothing on screen changes): a log line per new texture the game uploads (the hash an HD pack names it by), how each texture is drawn (menus/HUD or world), memory use, the graphics card's texture size limit; `TextureDump` saves every texture once for making an HD pack; `tools/texture_classes.py` sorts the game's textures into interface and world and checks a session against an HD pack.
 - **Debug log** (`[Debug] Log=1`, one file per session):
   - automatic capture of every new screen (`AutoCapture`), F9 for a full frame capture;
   - hover events (every tooltip and label with its geometry and words), click events (also the game's DirectInput clicks in gameplay) with an `aim:` line per HUD click;
@@ -94,7 +94,7 @@ All unmodified, with their licences, in the release zip's `SoulbringerModern\` f
 ### Build and tests
 - **GitHub Actions** builds and tests every push and pull request; a version tag creates a draft release with the zip and short notes from `docs/release-notes/<version>.md` *(beta.1)*.
 - `build.sh` works in Git Bash on Windows; the zip's text files get Windows line endings once.
-- **Offline regression tests** (`tests/replay/replay.py`): recorded sessions replayed through the shipped layout code in 8 HUD/aspect configurations; HUD click mapping; text decoding; text scaling; per-place fonts; text settings; font redraws; conversation, player portrait and street-talk layouts; space quads; the EAX message; the bundled third-party files and the installer's rules; *(texture-work)* the texture hash, pack index, HD loader (4x enlargement, file pool, memory budget, interface list) and DXT1 encoder, and "stock" (every setting either switched off by `Stock=1` or changing nothing on screen). Tests for fixes include a mutation check (the test must fail without the fix).
+- **Offline regression tests** (`tests/replay/replay.py`): recorded sessions replayed through the shipped layout code in 8 HUD/aspect configurations; HUD click mapping; text decoding; text scaling; per-place fonts; text settings; font redraws; conversation, player portrait and street-talk layouts; space quads; the EAX message; the bundled third-party files and the installer's rules; *(beta.3)* the texture hash, pack index, HD loader (4x enlargement, file pool, memory budget, interface list) and DXT1 encoder, and "stock" (every setting either switched off by `Stock=1` or changing nothing on screen). Tests for fixes include a mutation check (the test must fail without the fix).
 
 ### Known issues
 - Only 3840 × 2160 (16:9) has been play-tested. Other resolutions are checked offline; an in-game pass is planned. `MaxAspect` has not been tried on a real ultrawide monitor.
@@ -102,7 +102,7 @@ All unmodified, with their licences, in the release zip's `SoulbringerModern\` f
 - The interface font (options, stats, item descriptions) is drawn in the original letter boxes, so its letter spacing can look uneven when enlarged (planned: its own letter cells; see [docs/TEXT_SPACE_LINES.md](docs/TEXT_SPACE_LINES.md), section 7).
 - World clicks in the narrow strips beside the HUD act slightly above the bar or left of the column (the game still has its HUD there).
 - **The game can crash at the Guard Captain's conversation** (`ai.dll`, the game's own pathfinding; GOG's compatibility patch only partly fixes it; also without HD textures). Details: [docs/KNOWN_CRASHES.md](docs/KNOWN_CRASHES.md).
-- *(texture-work)* HD textures are in testing: played only in the first areas; `Compress=1` is experimental.
+- *(beta.3)* HD textures are in testing: played only in the first areas; `Compress=1` is experimental.
 
 ## 0.1.1
 

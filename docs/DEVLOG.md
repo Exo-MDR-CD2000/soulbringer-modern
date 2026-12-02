@@ -1411,3 +1411,7 @@ Level 4 logs grow ~65 MB per minute or two; level 3 (Trace) does not show the se
 ## 2026-12-01: the Nexus Mods pack: credit and link
 
 **User:** the pack's page is https://www.nexusmods.com/soulbringer/mods/2 ; credit and link it (no more than that). "HD Textures" by HelloKittyDeathMachine (read in the built-in browser; WebFetch got 403). Credited and linked in README (HD textures section and Credits), dist/README.txt, CHANGELOG, TEXTURE_LOADER_PLAN section 2.0 and OWN_TEXTURE_PACK_PLAN section 2.
+
+## 2026-12-01: 0.2.0-beta.3 (local build from `texture-work`)
+
+**User:** a zipped build of this branch, version bumped. `SBM_VERSION` 0.2.0-beta.3; CHANGELOG markers `(texture-work)` -> `(beta.3)` (HD textures, texture log/dump, upload timing, DXT test, the complete Stock, the new tests); README status line; CLAUDE.md versioning; release notes `docs/release-notes/0.2.0-beta.3.md` (for when it is published). Replay ALL PASSED; `make_release.sh` -> `release/SoulbringerModern-0.2.0-beta.3.zip` (36 files, DLL SHA-256 `ffa5ee70…`, `textures_interface.txt` 668 hashes, shipped ini defaults: HD textures on, `Compress=0`, Log/Stock/TextureLog/TextureDump 0; no game data), copied to `soulbringer-github\`. Not tagged: a tag `v0.2.0-beta.3` would make GitHub Actions draft the release.
