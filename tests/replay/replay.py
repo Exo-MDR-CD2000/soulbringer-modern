@@ -1691,29 +1691,36 @@ def dsoal_bundle_test():
     un = open(os.path.join(ROOT, 'dist', 'uninstall.bat'), encoding='utf-8').read()
     if 'dsoal.installed' not in ins or 'fc /b' not in ins or 'noeax' not in ins: errs.append('install.bat: DSOAL install without the marker, the foreign-dsound check or noeax')
     if 'dsoal.installed' not in un: errs.append('uninstall.bat removes DSOAL without checking the marker')
-    # DDrawCompat (third_party/ddrawcompat): the same rules
-    dd = os.path.join(ROOT, 'third_party', 'ddrawcompat')
+    # DXWrapper (third_party/dxwrapper): the same rules
+    dd = os.path.join(ROOT, 'third_party', 'dxwrapper')
     ddr = open(os.path.join(dd, 'README.md'), encoding='utf-8').read()
-    p = os.path.join(dd, 'ddraw.dll')
-    if not os.path.exists(p): errs.append('ddrawcompat/ddraw.dll missing')
-    else:
+    for name in ('ddraw.dll', 'dxwrapper.dll'):
+        p = os.path.join(dd, name)
+        if not os.path.exists(p): errs.append('dxwrapper/' + name + ' missing'); continue
         b = open(p, 'rb').read()
-        if hashlib.sha256(b).hexdigest() not in ddr: errs.append('ddraw.dll: SHA-256 not the one in third_party/ddrawcompat/README.md')
-        if struct.unpack_from('<H', b, struct.unpack_from('<I', b, 0x3c)[0] + 4)[0] != 0x14c: errs.append('ddraw.dll is not 32-bit')
-    if not open(os.path.join(dd, 'LICENSE.txt'), encoding='utf-8').read().startswith('Permission to use, copy, modify, and/or distribute'): errs.append('ddrawcompat/LICENSE.txt is not the 0BSD text')
-    if 'third_party/ddrawcompat/ddraw.dll' not in mk or 'third_party/ddrawcompat/LICENSE.txt' not in mk: errs.append('make_release.sh does not pack DDrawCompat with its licence')
-    ini = open(os.path.join(dd, 'DDrawCompat.ini'), encoding='utf-8').read().splitlines()
-    if len(ini) < 50 or any(l.strip() and not l.startswith('#') for l in ini) or not any('FpsLimiter' in l for l in ini):
-        errs.append('ddrawcompat/DDrawCompat.ini is not the sample (every setting commented out)')
-    if 'third_party/ddrawcompat/DDrawCompat.ini' not in mk: errs.append('make_release.sh does not pack DDrawCompat.ini')
-    if 'if not exist "DDrawCompat.ini"' not in ins or 'DDrawCompat.ini' in un: errs.append('install.bat must copy DDrawCompat.ini only where there is none, uninstall.bat must never remove it')
-    if 'ddrawcompat.installed' not in ins or 'noddraw' not in ins or 'ddrawcompat.installed' not in un: errs.append('install/uninstall.bat: DDrawCompat without the marker or noddraw')
+        if hashlib.sha256(b).hexdigest() not in ddr: errs.append(name + ': SHA-256 not the one in third_party/dxwrapper/README.md')
+        if struct.unpack_from('<H', b, struct.unpack_from('<I', b, 0x3c)[0] + 4)[0] != 0x14c: errs.append(name + ' is not 32-bit')
+    lic = open(os.path.join(dd, 'License.txt'), encoding='utf-8').read()
+    if 'Elisha Riedlinger' not in lic or 'redistribute it' not in lic: errs.append('dxwrapper/License.txt is not the DXWrapper licence notice')
+    if 'third_party/dxwrapper/ddraw.dll' not in mk or 'third_party/dxwrapper/dxwrapper.dll' not in mk or 'third_party/dxwrapper/License.txt' not in mk:
+        errs.append('make_release.sh does not pack DXWrapper with its licence')
+    ini = {}
+    for l in open(os.path.join(dd, 'dxwrapper.ini'), encoding='utf-8').read().splitlines():
+        m = re.match(r'\s*(\w+)\s*=\s*(\S*)', l)
+        if m and not l.lstrip().startswith(';'): ini[m.group(1)] = m.group(2)
+    for k, v in (('Dd7to9', '1'), ('SingleProcAffinity', '1'), ('EnableVSync', '1'), ('FullscreenWindowMode', '1'), ('LimitPerFrameFPS', '60'),
+                 ('EnableDsoundWrapper', '0'), ('HandleExceptions', '0'), ('DDrawCompat', '0')):
+        if ini.get(k) != v: errs.append(f'dxwrapper.ini: {k} must be {v} (is {ini.get(k)})')
+    if 'third_party/dxwrapper/dxwrapper.ini' not in mk: errs.append('make_release.sh does not pack dxwrapper.ini')
+    if 'if not exist "dxwrapper.ini"' not in ins or 'dxwrapper.ini' in un: errs.append('install.bat must copy dxwrapper.ini only where there is none, uninstall.bat must never remove it')
+    if 'dxwrapper.installed' not in ins or 'noddraw' not in ins or 'dxwrapper.installed' not in un: errs.append('install/uninstall.bat: DXWrapper without the marker or noddraw')
+    if 'ddrawcompat.installed' not in ins or 'ddrawcompat.installed' not in un: errs.append('install/uninstall.bat: a DDrawCompat from an earlier install.bat (marker) is not handled')
     for need in ('msvcp140.dll', 'vcruntime140.dll', 'msvcp140_atomic_wait.dll', 'ucrtbase.dll', 'SysWOW64', 'https://aka.ms/vs/17/release/vc_redist.x86.exe'):
         if need not in ins: errs.append(f'install.bat: the Visual C++ runtime check lacks {need}')
     if ins.find('RTMISSING') > ins.find('copy /y "SoulbringerModern\dsoal\dsound.dll"'):
         errs.append('install.bat: the runtime check must come before DSOAL is copied')
     if ins.count('kept as yours') < 2: errs.append('install.bat: a file the player already had (identical) must be kept as theirs, not adopted')
-    print(('ok   ' if not errs else 'FAIL ') + 'third-party bundle: DSOAL (dsound.dll, dsoal-aldrv.dll, 6 licences, commit ids) and DDrawCompat (ddraw.dll, 0BSD) as named in their READMEs (SHA-256, 32-bit); packed by make_release.sh; install.bat/uninstall.bat with markers, files the player already had kept, noeax/noddraw')
+    print(('ok   ' if not errs else 'FAIL ') + 'third-party bundle: DSOAL (dsound.dll, dsoal-aldrv.dll, 6 licences, commit ids) and DXWrapper (ddraw.dll stub, dxwrapper.dll, licence notice, Soulbringer settings) as named in their READMEs (SHA-256, 32-bit); packed by make_release.sh; install.bat/uninstall.bat with markers, files the player already had kept, noeax/noddraw')
     for e in errs: print('       ' + e)
     return 1 if errs else 0
 

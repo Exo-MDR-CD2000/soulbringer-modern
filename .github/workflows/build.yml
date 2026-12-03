@@ -81,7 +81,7 @@ jobs:
               echo "1. Extract the zip into your Soulbringer folder (the one with \`SoulbringeVC.exe\`)."
               echo "2. Run \`install.bat\`. Run \`uninstall.bat\` to restore the original renderer."
               echo
-              echo "The game must already run on your PC (most systems need [DDrawCompat](https://github.com/narzoul/DDrawCompat))."
+              echo "The game must already run on your PC (most systems need a DirectDraw wrapper; the zip bundles [DXWrapper](https://github.com/elishacloud/dxwrapper))."
               echo
               echo "Full list of changes: [CHANGELOG.md]($LOG)"
             } > notes.md

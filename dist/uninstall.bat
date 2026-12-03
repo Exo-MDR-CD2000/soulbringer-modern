@@ -9,11 +9,16 @@ call :restore "."
 call :restore "data\Stealth\Render"
 if exist "data\Stealth\Render\SoulbringerModern.ini" del "data\Stealth\Render\SoulbringerModern.ini"
 rem bundled tools: only if install.bat put them there (marker); the player's own copies stay
-if exist "SoulbringerModern\ddrawcompat.installed" (
+if exist "SoulbringerModern\dxwrapper.installed" (
+    if exist "ddraw.dll" del "ddraw.dll"
+    if exist "dxwrapper.dll" del "dxwrapper.dll"
+    del "SoulbringerModern\dxwrapper.installed"
+    echo   ddraw.dll, dxwrapper.dll removed ^(DXWrapper^). Most systems need a wrapper to run
+    echo   the game: put a ddraw.dll wrapper back if the game no longer starts.
+) else if exist "SoulbringerModern\ddrawcompat.installed" (
     if exist "ddraw.dll" del "ddraw.dll"
     del "SoulbringerModern\ddrawcompat.installed"
-    echo   ddraw.dll removed ^(DDrawCompat^). Most systems need it to run the game:
-    echo   put a DDrawCompat ddraw.dll back if the game no longer starts.
+    echo   ddraw.dll removed ^(DDrawCompat, from an earlier Soulbringer Modern^).
 ) else (
     if exist "ddraw.dll" echo   ddraw.dll was not installed by Soulbringer Modern - left alone
 )

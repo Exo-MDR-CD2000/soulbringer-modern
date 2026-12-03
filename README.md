@@ -17,7 +17,7 @@ Makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) play properly on 
 - **EAX environmental audio** (reverb that changes with the place), through the bundled [DSOAL](https://github.com/kcat/dsoal).
 - **Larger mouse cursor**, an optional **aspect-ratio cap** for ultrawide screens.
 - **HD textures** *(in testing)*: replacement textures four times the game's size from an HD texture pack you add (see [HD textures](#hd-textures)), for menus and HUD and for the world separately, with optional compression that keeps memory low.
-- Bundled **[DDrawCompat](https://github.com/narzoul/DDrawCompat)**, which most PCs need to run the game at all.
+- Bundled **[DXWrapper](https://github.com/elishacloud/dxwrapper)**, set up for Soulbringer, which most PCs need to run the game at all.
 
 The pre-rendered videos (FMV) keep their original 4:3 picture with black bars; cutscenes played in the game engine are widescreen like the rest of the game.
 
@@ -40,18 +40,18 @@ The pre-rendered videos (FMV) keep their original 4:3 picture with black bars; c
 
 What `install.bat` does:
 - puts Soulbringer Modern's renderer in place (the game's own is kept as `D3d7Lib_orig.dll`), in the game folder and in `data\Stealth\Render`;
-- adds **DDrawCompat** (`ddraw.dll` and its settings file `DDrawCompat.ini`) and **DSOAL** (`dsound.dll`, `dsoal-aldrv.dll`) to the game folder, **only where there are none yet**. Files you already have are never replaced or removed.
+- adds **DXWrapper** (`ddraw.dll`, `dxwrapper.dll` and its settings file `dxwrapper.ini`) and **DSOAL** (`dsound.dll`, `dsoal-aldrv.dll`) to the game folder, **only where there are none yet**. Files you already have are never replaced or removed; the one exception is a DDrawCompat `ddraw.dll` that an earlier Soulbringer Modern installed, which is replaced by DXWrapper.
 - installs DSOAL only if the 32-bit Visual C++ runtime it needs is on the PC (without it the game would not start); otherwise it shows an error with the download link.
 
-Options: `install.bat noddraw` leaves DDrawCompat out, `install.bat noeax` leaves DSOAL out (both can be combined). Run them from a command prompt or PowerShell in the game folder (in PowerShell: `.\install.bat noeax`).
+Options: `install.bat noddraw` leaves DXWrapper out, `install.bat noeax` leaves DSOAL out (both can be combined). Run them from a command prompt or PowerShell in the game folder (in PowerShell: `.\install.bat noeax`).
 
 **Updating from an earlier version:** extract the new zip over the old one and run `install.bat` again. Settings files from 0.2.0 development builds before 2026-11-28 are not read any more; start from the new `SoulbringerModern.ini`.
 
 ## Uninstall
 
-Double-click **`uninstall.bat`** in the game folder. It restores the game's renderer and removes DDrawCompat and DSOAL if `install.bat` put them there. You can then delete `SoulbringerModern.ini`, the `SoulbringerModern` folder and the two `.bat` files.
+Double-click **`uninstall.bat`** in the game folder. It restores the game's renderer and removes DXWrapper and DSOAL if `install.bat` put them there. You can then delete `SoulbringerModern.ini`, the `SoulbringerModern` folder and the two `.bat` files.
 
-Most PCs need DDrawCompat to run the game; if it no longer starts after uninstalling, put a DDrawCompat `ddraw.dll` back.
+Most PCs need a DirectDraw wrapper to run the game; if it no longer starts after uninstalling, put a wrapper's `ddraw.dll` back.
 
 ## Settings
 
@@ -87,13 +87,19 @@ The text, fonts and everything else work the same with or without HD textures. S
 
 ### Frame rate
 
-The game runs too fast above 60 FPS. Limit it with DDrawCompat: in `DDrawCompat.ini` (in the game folder), remove the `#` in front of `FpsLimiter` and set:
+The game runs too fast above 60 FPS. The bundled `dxwrapper.ini` (in the game folder) already limits it, and sets what else Soulbringer needs:
 
 ```ini
-FpsLimiter = flipend(60)
+[Compatibility]
+Dd7to9                     = 1    ; DirectDraw / Direct3D 7 through Direct3D 9
+SingleProcAffinity         = 1    ; one CPU core: required, without it the screen flickers
+[d3d9]
+EnableVSync                = 1
+FullscreenWindowMode       = 1    ; borderless fullscreen, no display mode switch
+LimitPerFrameFPS           = 60
 ```
 
-DDrawCompat also has an in-game settings overlay: **Shift+F11**.
+Do not set a Windows compatibility mode (e.g. Windows 7) on the game exe together with DXWrapper. All of DXWrapper's settings: [its wiki](https://github.com/elishacloud/dxwrapper/wiki/Configuration).
 
 ## Troubleshooting
 
@@ -121,7 +127,7 @@ $env:DSOAL_LOGLEVEL = '4'; $env:DSOAL_LOGFILE = "$PWD\dsoal.log"; .\Soulbringer.
 - The interface font's letter spacing can look uneven at large sizes.
 - World clicks in the narrow strips beside the HUD act slightly above the bar or left of the column.
 - HD textures are in testing: only the start of the game has been played with them; which textures count as menus/HUD (`[Textures] Interface`) was worked out from the game's files and the first areas.
-- **The game can crash at the Guard Captain's conversation, and in the area you go to after getting his quest, a few seconds after arriving and moving** (Windows names `ai.dll`): a bug in the game's own pathfinding code (it also happens with HD textures off, and was seen before they existed); GOG's compatibility patch only partly fixes it. It happens again in a new playthrough. Save before talking to him, and keep your save folders (`data\save\save0` … `save6`, `save-1`, `save-2`): without them the game cannot save. Details and every crash found so far: [docs/KNOWN_CRASHES.md](docs/KNOWN_CRASHES.md).
+- **The game can crash at the Guard Captain's conversation, and in the area you go to after getting his quest, a few seconds after arriving and moving** (Windows names `ai.dll`): a bug in the game's own pathfinding code (it also happens with HD textures off, and was seen before they existed); GOG's compatibility patch only partly fixes it. It happens again in a new playthrough. All these crashes were with DDrawCompat, the wrapper bundled up to 0.2.0-beta.3; with the DXWrapper bundled now it did not happen in a play test. Save before talking to him, and keep your save folders (`data\save\save0` … `save6`, `save-1`, `save-2`): without them the game cannot save. Details and every crash found so far: [docs/KNOWN_CRASHES.md](docs/KNOWN_CRASHES.md).
 
 ## For developers
 
@@ -147,7 +153,8 @@ This project contains **no game code, art or data** and only works with a legall
 
 - Reverse-engineered and written by Claude (Anthropic), directed and play-tested by the repository owner.
 - Inspired by [requiem-modern](https://github.com/xkaliva0/requiem-modern).
-- [DDrawCompat](https://github.com/narzoul/DDrawCompat) by narzoul (BSD Zero Clause License), bundled unmodified.
+- [DXWrapper](https://github.com/elishacloud/dxwrapper) by Elisha Riedlinger (zlib-style licence, licence notice in the zip), bundled unmodified.
+- [DDrawCompat](https://github.com/narzoul/DDrawCompat) by narzoul, bundled up to 0.2.0-beta.3.
 - [DSOAL](https://github.com/kcat/dsoal) and [OpenAL Soft](https://github.com/kcat/openal-soft) by Chris Robinson (kcat) and contributors (GNU LGPL), bundled unmodified; licences and source with each release.
 - Banner: original artwork drawn for this project (no game art), lettered in Soulbringer Uncial and Soulbringer Text.
 - Fonts (SIL Open Font License): [Cardo](https://scholarsfonts.net/cardofnt.html) by David J. Perry; [Montserrat](https://github.com/JulietaUla/Montserrat) by the Montserrat Project Authors; [Eagle Lake](https://fonts.google.com/specimen/Eagle+Lake) by Astigmatic (Brian J. Bonislawsky), bundled as "Soulbringer Uncial" with lining figures; [MedievalSharp](https://fonts.google.com/specimen/MedievalSharp) by wmk69; **Soulbringer Text** and **Soulbringer Credits**, upscaled versions of the game's own fonts made for this project.

@@ -124,11 +124,13 @@ Order agreed 2026-11-21: layout first, then HUD input (it depends on where the H
 - Focus: 3840×2160 at 16:9 (agreed 2026-11-21). Other resolutions are tested later (see "Later: resolution pass").
 - [ ] Docs, full replay test pass, in-game check of every HUD layout, release zip
 
-## Wrapper evaluation (user, 2026-12-02 late): next
+## Wrapper evaluation (user, 2026-12-02 late): DXWrapper chosen
 DDrawCompat is treated as the cause of the `ai.dll` crash for now (KNOWN_CRASHES #1, "No wrapper, Windows 7 compatibility mode"): without a wrapper, in Windows 7 compatibility mode, the game did not crash, but stays at about 1080p and paces frames unevenly. Find a wrapper that runs Soulbringer without crashes, at 4K, with smooth frames; if none does, make the changes ourselves.
-- [ ] Baseline: no wrapper + Windows 7 compatibility (works; ~1080p, choppy)
-- [ ] Candidates, one at a time, each with GOG's own `patch.dll` and the same test (the crash spots, 4K, frame pacing, FMVs, cursor): to be listed
-- [ ] Decide: bundle the best wrapper instead of DDrawCompat, or our own fixes
+- [x] Baseline: no wrapper + Windows 7 compatibility (works; ~1080p, choppy)
+- [x] Candidates: **DXWrapper 1.9.8700.25** (`Dd7to9`): flicker until `SingleProcAffinity=1` (one CPU core; DDrawCompat did that on its own); then a play test with no crash where DDrawCompat crashed early (user, 2026-12-02). Not tried: dgVoodoo2 (failed for the Steam forum poster), D7VK, WineD3D
+- [x] Decide: **bundle DXWrapper instead of DDrawCompat** (user, 2026-12-02; `third_party/dxwrapper/`, installer replaces an earlier install's DDrawCompat)
+- [ ] Longer play tests with DXWrapper: past the Guard Captain area, 4K, FMVs, alt-tab, other resolutions
+- [ ] Test build (beta.4) with DXWrapper
 
 ## DX6 move (user, 2026-12-02; plan: [`DX6_PLAN.md`](DX6_PLAN.md)): **on hold** (2026-12-02 late)
 On hold with UCyborg's patch work: its premise (DX7 crashes) came from sessions under DDrawCompat, which is now the suspect.
@@ -142,7 +144,7 @@ DX7 mode crashes in `ai.dll` with or without the mod (KNOWN_CRASHES #1); DX6 ran
 - [ ] 6. Release: README (pick a DX6 device), installer, long DX6 soak
 
 ## 0.3: Stability and compatibility
-- [x] DDrawCompat bundled (2026-11-28, v0.7.2, `third_party/ddrawcompat/`, installed only where the game folder has no `ddraw.dll`)
+- [x] DDrawCompat bundled (2026-11-28, v0.7.2, `third_party/ddrawcompat/`, installed only where the game folder has no `ddraw.dll`); **replaced by DXWrapper 2026-12-02** (see "Wrapper evaluation")
 - [ ] Document what GOG's `patch.dll` already fixes: `Config.ini` defaults, `SkipAiFix`/`SkipAiFix2`, `FrameLength`, input options
 - [ ] Frame rate: the game is reported to run too fast above 60 FPS. The cap is left to DDrawCompat (a requirement), not to this mod; see "Frame rate" in the README. Document the recommended setting, and confirm whether anything in the game or `patch.dll` already limits it (about 63 FPS was measured with DDrawCompat's `FpsLimiter = off`).
   - **Note only, not planned (user, 2026-11-27):** high frame rates are not pursued unless a fix turns out possible without a decompilation, or a proper decompilation exists. Notes for that day:

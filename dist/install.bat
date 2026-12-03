@@ -29,6 +29,7 @@ if "%INSTALLED%"=="0" (
 )
 
 rem ---- bundled tools: "install.bat noddraw" / "noeax" (either or both) leave them out
+rem      (noddraw: no DXWrapper; the name is kept from when DDrawCompat was bundled)
 set NOEAX=0
 set NODDRAW=0
 for %%A in (%*) do (
@@ -36,7 +37,7 @@ for %%A in (%*) do (
     if /i "%%~A"=="noddraw" set NODDRAW=1
 )
 if "%NODDRAW%"=="1" (
-    echo   DDrawCompat: not installed ^(install.bat noddraw^)
+    echo   DXWrapper: not installed ^(install.bat noddraw^)
 ) else (
     call :install_ddraw
 )
@@ -84,29 +85,46 @@ exit /b 0
 
 rem ---- bundled tools: installed only where the game folder has none; a file that was already
 rem      there (no marker from an earlier install.bat) is the player's: never replaced or removed.
-rem      DDrawCompat: ddraw.dll next to the game exe (keeps the game running on modern Windows).
+rem      DXWrapper: its ddraw.dll stub and dxwrapper.dll next to the game exe (keeps the game running
+rem      on modern Windows), and its settings for Soulbringer (dxwrapper.ini) where there are none.
 :install_ddraw
-if not exist "SoulbringerModern\ddrawcompat\ddraw.dll" (
-    echo   DDrawCompat: SoulbringerModern\ddrawcompat is missing - not installed
+if not exist "SoulbringerModern\dxwrapper\dxwrapper.dll" (
+    echo   DXWrapper: SoulbringerModern\dxwrapper is missing - not installed
     exit /b 0
 )
-rem its settings file (DDrawCompat's own sample: every setting at its default, commented out),
-rem only if the game folder has none; a settings file is never replaced or removed
-if not exist "DDrawCompat.ini" if exist "SoulbringerModern\ddrawcompat\DDrawCompat.ini" (
-    copy /y "SoulbringerModern\ddrawcompat\DDrawCompat.ini" "DDrawCompat.ini" >nul && echo   DDrawCompat.ini  installed ^(DDrawCompat's settings, all at their defaults^)
+rem a dxwrapper.dll that no install.bat put here is the player's: leave everything as it is
+if exist "dxwrapper.dll" if not exist "SoulbringerModern\dxwrapper.installed" (
+    echo   DXWrapper: the game folder already has a dxwrapper.dll that is not Soulbringer Modern's.
+    echo        It was left alone, and DXWrapper was not installed.
+    exit /b 0
 )
-if exist "ddraw.dll" if not exist "SoulbringerModern\ddrawcompat.installed" (
-    fc /b "ddraw.dll" "SoulbringerModern\ddrawcompat\ddraw.dll" >nul 2>&1 && (
-        echo   DDrawCompat: the same ddraw.dll is already in the game folder - kept as yours
+rem an earlier install.bat put DDrawCompat here: that ddraw.dll is ours to
+rem replace (its DDrawCompat.ini is a settings file and stays)
+if exist "SoulbringerModern\ddrawcompat.installed" (
+    if exist "ddraw.dll" del "ddraw.dll"
+    del "SoulbringerModern\ddrawcompat.installed"
+    echo   DDrawCompat ^(installed by an earlier Soulbringer Modern^) removed, replaced by DXWrapper
+)
+if not exist "SoulbringerModern\dxwrapper.installed" (
+    if exist "ddraw.dll" (
+        fc /b "ddraw.dll" "SoulbringerModern\dxwrapper\ddraw.dll" >nul 2>&1 && (
+            echo   DXWrapper: the same ddraw.dll is already in the game folder - kept as yours
+            exit /b 0
+        )
+        echo   DXWrapper: the game folder already has another ddraw.dll ^(DDrawCompat, dgVoodoo,
+        echo        another DXWrapper version or another wrapper^). It was left alone.
         exit /b 0
     )
-    echo   DDrawCompat: the game folder already has another ddraw.dll ^(another DDrawCompat
-    echo        version or another wrapper^). It was left alone.
-    exit /b 0
 )
-copy /y "SoulbringerModern\ddrawcompat\ddraw.dll" "ddraw.dll" >nul || (echo ERROR: could not copy ddraw.dll & exit /b 0)
-echo installed by Soulbringer Modern install.bat>"SoulbringerModern\ddrawcompat.installed"
-echo   ddraw.dll  installed ^(DDrawCompat v0.7.2^)
+rem the settings file, only if the game folder has none; a settings file is never replaced or removed
+if not exist "dxwrapper.ini" if exist "SoulbringerModern\dxwrapper\dxwrapper.ini" (
+    copy /y "SoulbringerModern\dxwrapper\dxwrapper.ini" "dxwrapper.ini" >nul && echo   dxwrapper.ini  installed ^(DXWrapper's settings for Soulbringer^)
+)
+copy /y "SoulbringerModern\dxwrapper\ddraw.dll" "ddraw.dll" >nul || (echo ERROR: could not copy ddraw.dll & exit /b 0)
+copy /y "SoulbringerModern\dxwrapper\dxwrapper.dll" "dxwrapper.dll" >nul || (echo ERROR: could not copy dxwrapper.dll & exit /b 0)
+echo installed by Soulbringer Modern install.bat>"SoulbringerModern\dxwrapper.installed"
+echo   ddraw.dll, dxwrapper.dll  installed ^(DXWrapper 1.9.8700.25^)
+echo   Do not set a Windows compatibility mode on the game exe: DXWrapper replaces it.
 exit /b 0
 
 rem      DSOAL (EAX): its dsound.dll and OpenAL driver next to the game exe.

@@ -4,7 +4,7 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 
 ## 0.2.0 (in progress)
 
-Test builds: **0.2.0-beta.1** (2026-11-28) and **0.2.0-beta.2** (2026-12-01) on the Releases page, and **0.2.0-beta.3** (2026-12-01, built from the `texture-work` branch: HD textures). Items marked *(beta.2)* are new in beta.2, *(beta.3)* new in beta.3; everything else was already in beta.1.
+Test builds: **0.2.0-beta.1** (2026-11-28) and **0.2.0-beta.2** (2026-12-01) on the Releases page, and **0.2.0-beta.3** (2026-12-01, built from the `texture-work` branch: HD textures). Items marked *(beta.2)* are new in beta.2, *(beta.3)* new in beta.3, *(next)* new since beta.3 (not in a test build yet); everything else was already in beta.1.
 
 ### New features
 
@@ -43,7 +43,8 @@ Test builds: **0.2.0-beta.1** (2026-11-28) and **0.2.0-beta.2** (2026-12-01) on 
 - **EAX check on screen** *(beta.2)*: for 10 seconds after the start, "EAX 2.0 on (DSOAL)" at the top of the screen (in Soulbringer Credits), or "DSOAL found, but EAX is off"; nothing without DSOAL (`[Debug] EaxNotice`). With `Log=1` the log names the EAX state, the DirectSound in use and every reverb region change.
 
 **Installer**
-- `install.bat` also installs the bundled DDrawCompat and DSOAL where the game folder has none *(beta.2)*; `install.bat noddraw` / `noeax` leave them out. `uninstall.bat` removes only what `install.bat` put there.
+- **DXWrapper replaces DDrawCompat** as the bundled wrapper *(next)*: `install.bat` installs DXWrapper (`ddraw.dll`, `dxwrapper.dll`) with settings for Soulbringer (`dxwrapper.ini`: one CPU core, v-sync, borderless fullscreen, 60 FPS limit) where the game folder has no `ddraw.dll`, and replaces a DDrawCompat that an earlier `install.bat` put there. In the user's play test the `ai.dll` crash no longer happened where it came early under DDrawCompat.
+- `install.bat` also installs the bundled wrapper and DSOAL where the game folder has none *(beta.2)*; `install.bat noddraw` / `noeax` leave them out. `uninstall.bat` removes only what `install.bat` put there.
 
 ### Fixes
 - **`[Debug] Stock=1` now really turns everything off** *(beta.3)*: the EAX message, the experimental conversation-portrait switch and a texture test switch were not covered; a test now checks that every setting is either switched off by Stock or changes nothing on screen.
@@ -73,7 +74,7 @@ Test builds: **0.2.0-beta.1** (2026-11-28) and **0.2.0-beta.2** (2026-12-01) on 
 
 ### Bundled software
 All unmodified, with their licences, in the release zip's `SoulbringerModern\` folder:
-- **DDrawCompat v0.7.2** (`ddraw.dll`, BSD Zero Clause License) and its sample settings file `DDrawCompat.ini` *(beta.2)*.
+- **DXWrapper 1.9.8700.25** (`ddraw.dll` stub, `dxwrapper.dll`, licence notice `License.txt`) and its settings for Soulbringer `dxwrapper.ini` *(next)*, replacing **DDrawCompat v0.7.2** (bundled in beta.2 and beta.3).
 - **DSOAL r699** (`dsound.dll`) and **OpenAL Soft r11050** (`dsoal-aldrv.dll`), GNU LGPL; their source is attached to each release *(beta.2)*.
 - Fonts (SIL Open Font License): Soulbringer Text, Soulbringer Uncial, Soulbringer Credits, Montserrat ExtraBold, MedievalSharp, Cardo Bold. Loaded for the game only; nothing is installed in Windows.
 
@@ -101,7 +102,7 @@ All unmodified, with their licences, in the release zip's `SoulbringerModern\` f
 - Some text has no size setting of its own yet and follows its category's `All` (e.g. the quit dialog). Fixed panels such as the options menu can cut off text that is too large. Character stats, Encumbrance and stack counts share one size.
 - The interface font (options, stats, item descriptions) is drawn in the original letter boxes, so its letter spacing can look uneven when enlarged (planned: its own letter cells; see [docs/TEXT_SPACE_LINES.md](docs/TEXT_SPACE_LINES.md), section 7).
 - World clicks in the narrow strips beside the HUD act slightly above the bar or left of the column (the game still has its HUD there).
-- **The game can crash at the Guard Captain's conversation, and in the area you go to after getting his quest, a few seconds after arriving and moving** (`ai.dll`, the game's own pathfinding; reproducible, also in a new playthrough; GOG's compatibility patch only partly fixes it; also without HD textures). Details: [docs/KNOWN_CRASHES.md](docs/KNOWN_CRASHES.md).
+- **The game can crash at the Guard Captain's conversation, and in the area you go to after getting his quest, a few seconds after arriving and moving** (`ai.dll`, the game's own pathfinding; reproducible, also in a new playthrough; GOG's compatibility patch only partly fixes it; also without HD textures). Seen with DDrawCompat; with the bundled DXWrapper *(next)* it did not happen in the user's play test. Details: [docs/KNOWN_CRASHES.md](docs/KNOWN_CRASHES.md).
 - *(beta.3)* HD textures are in testing: played only in the first areas; `Compress=1` is experimental.
 
 ## 0.1.1

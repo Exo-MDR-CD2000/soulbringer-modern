@@ -1613,3 +1613,15 @@ Strings in `SoulbringeVCnoeax.exe` and the launcher `Soulbringer.exe`: the Steal
 **Decision (user):** assume DDrawCompat was the problem for now and look for another wrapper (the crash comes early, so each candidate is judged quickly); if none fits, make the changes ourselves. **UCyborg's patch work is on hold, documented only** (`compat/README.md`), and so is the DX6 move (`docs/DX6_PLAN.md`), whose premise came from DDrawCompat sessions. The branch had grown too large: the unmerged `texture-work` commits and this work are to be split up (KNOWN_CRASHES #1 keeps the heap-layout caveat).
 
 **Test folder as parked:** our `patch.dll` (GOG's kept as `patch_gog.dll`), DDrawCompat's `ddraw.dll` and the renderlog proxies (`*_orig.dll`, `RenderLog.ini`) are still installed there; remove them (`compat\compat.ps1 remove`, `renderlog.ps1 remove`, delete `ddraw.dll`) before testing a wrapper.
+
+## 2026-12-02 (night): DXWrapper replaces DDrawCompat
+
+**User:** DXWrapper (elishacloud, 1.9.8700.25, `Dd7to9`) is the best candidate. The screen flickered at first; the fix was **`SingleProcAffinity = 1`** (the game on one CPU core), which DDrawCompat does on its own. Then a play test: **not a single crash in the places where the game crashed early under DDrawCompat**. Decision: make DXWrapper the bundled wrapper instead of DDrawCompat.
+
+**User's tested `dxwrapper.ini`** (non-default values): `Dd7to9=1`, `SingleProcAffinity=1`, `EnableVSync=1`, `FullscreenWindowMode=1`, `LimitPerFrameFPS=60`. DXWrapper's log from that session: version 1.9.8700.25, CPU mask `0x1`, `__COMPAT_LAYER` = `DWM8And16BitMitigation RunAsAdmin HighDpiAware` (no Windows 7 layer).
+
+**Built (branch `dxwrapper`, from `texture-work` + the crash-analysis commit):**
+- `third_party/dxwrapper/`: the stub `ddraw.dll` and `dxwrapper.dll` (both 32-bit, unmodified, taken from the user's Steam folder; SHA-256 in its README, not compared with the release download), `License.txt`, `dxwrapper.ini` (the user's file with a header comment), `README.md`. `third_party/ddrawcompat/` removed (in git history).
+- `make_release.sh` packs `SoulbringerModern\dxwrapper\`. `install.bat` (`:install_ddraw`, option `noddraw` kept): replaces a DDrawCompat that an earlier `install.bat` installed (marker `ddrawcompat.installed`; its `DDrawCompat.ini` stays), copies `dxwrapper.ini` only where there is none, then `ddraw.dll` + `dxwrapper.dll` only where the folder has neither (an identical `ddraw.dll` is kept as the player's), marker `dxwrapper.installed`. `uninstall.bat` removes both DLLs by that marker, or an old DDrawCompat by its marker; never `dxwrapper.ini`.
+- Replay test "third-party bundle" checks DXWrapper (SHA-256s, 32-bit, licence notice, the five settings plus `EnableDsoundWrapper`/`HandleExceptions`/`DDrawCompat` off, packing, markers, the old DDrawCompat marker).
+- README, dist/README.txt, CHANGELOG (*(next)*), workflow release notes, tests/README, ROADMAP ("Wrapper evaluation"), KNOWN_CRASHES #1, CLAUDE.md.

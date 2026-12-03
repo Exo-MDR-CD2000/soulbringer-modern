@@ -10,12 +10,15 @@ INSTALL
   Updating: back up your SoulbringerModern.ini first (this zip contains the
   default one), extract over the old version, run install.bat again.
 
-  Most systems need DDrawCompat to run the game: install.bat puts the
-  bundled DDrawCompat v0.7.2 (ddraw.dll) in the game folder if there is none
-  yet; a ddraw.dll you already have is kept. Its settings file,
-  DDrawCompat.ini (every setting at its default, commented out), is added if
-  there is none. The game runs too fast above 60 FPS: in DDrawCompat.ini set
-  FpsLimiter = flipend(60). Without DDrawCompat: "install.bat noddraw".
+  Most systems need a DirectDraw wrapper to run the game: install.bat puts
+  the bundled DXWrapper (ddraw.dll and dxwrapper.dll) in the game folder if
+  there is no ddraw.dll yet; a ddraw.dll you already have is kept. A
+  DDrawCompat that an earlier Soulbringer Modern installed is replaced. Its
+  settings file, dxwrapper.ini, set up for Soulbringer (one CPU core, which
+  the game needs; v-sync; borderless fullscreen; 60 FPS limit, as the game
+  runs too fast above 60), is added if there is none. Do not set a Windows
+  compatibility mode on the game exe. Without DXWrapper:
+  "install.bat noddraw".
 
   EAX (reverb that changes with the place): install.bat also copies DSOAL's
   dsound.dll and dsoal-aldrv.dll into the game folder; the game then turns
@@ -28,7 +31,7 @@ INSTALL
   https://aka.ms/vs/17/release/vc_redist.x86.exe and run install.bat again.
 
 UNINSTALL
-  Run uninstall.bat. The original renderer is restored, and DDrawCompat and
+  Run uninstall.bat. The original renderer is restored, and DXWrapper and
   DSOAL are removed if install.bat put them there (files you had before
   install.bat are never removed).
 
@@ -71,7 +74,8 @@ KNOWN ISSUES
   The game can crash at the Guard Captain's conversation, and in the area
   you go to after getting his quest, a few seconds after arriving (Windows
   names ai.dll): a bug in the game's own pathfinding, also without HD
-  textures. Save before talking to him. Never delete the folders in
+  textures. Seen with DDrawCompat; not in a play test with the bundled
+  DXWrapper. Save before talking to him. Never delete the folders in
   data\save (save0 ... save6, save-1, save-2): the game cannot save without them.
   See the project's GitHub page. If something looks wrong, try in this
   order: [Debug] HideSpaceQuads=0, [Debug] HudMouse=0, [Fonts] All=Original, [Debug] TextHook=0,
@@ -99,10 +103,10 @@ FONTS
   journal) made for this project, SIL Open Font License 1.1
   (SoulbringerText-OFL.txt), used by [Fonts] Names, Tooltips and Journal.
 
-DDRAWCOMPAT
-  SoulbringerModern\ddrawcompat\ddraw.dll is DDrawCompat v0.7.2 by narzoul,
-  unmodified, BSD Zero Clause License (LICENSE.txt next to it):
-  https://github.com/narzoul/DDrawCompat
+DXWRAPPER
+  SoulbringerModern\dxwrapper\ddraw.dll and dxwrapper.dll are DXWrapper
+  1.9.8700.25 by Elisha Riedlinger, unmodified; licence notice in
+  License.txt next to them: https://github.com/elishacloud/dxwrapper
 
 DSOAL
   SoulbringerModern\dsoal\dsound.dll is DSOAL and dsoal-aldrv.dll is

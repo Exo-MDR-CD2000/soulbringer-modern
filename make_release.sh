@@ -9,8 +9,8 @@
 #   SoulbringerModern/fonts/        Cardo-Bold.ttf, Montserrat-ExtraBold.ttf, SoulbringerUncial-Regular.ttf (Eagle Lake, lining figures), MedievalSharp-Regular.ttf, SoulbringerText-Regular.ttf (names, tooltips, journal), SoulbringerCredits-Regular.ttf (credits, GAME OVER), with their OFL texts (HD fonts)
 #   SoulbringerModern/dsoal/        DSOAL dsound.dll + OpenAL Soft dsoal-aldrv.dll (EAX, third_party/dsoal), licences, README.md;
 #                                   install.bat copies the two DLLs into the game folder
-#   SoulbringerModern/ddrawcompat/  DDrawCompat ddraw.dll + its sample DDrawCompat.ini (third_party/ddrawcompat), LICENSE.txt (0BSD), README.md;
-#                                   install.bat copies each into the game folder if there is none
+#   SoulbringerModern/dxwrapper/    DXWrapper ddraw.dll (stub) + dxwrapper.dll + dxwrapper.ini (settings for Soulbringer) (third_party/dxwrapper), License.txt, README.md;
+#                                   install.bat copies them into the game folder if there is no ddraw.dll (the ini only if there is none)
 set -e
 cd "$(dirname "$0")"
 sh ./build.sh
@@ -27,9 +27,9 @@ cp dist/fonts/Cardo-Bold.ttf dist/fonts/Cardo-OFL.txt dist/fonts/Montserrat-Extr
 mkdir -p "$OUT/SoulbringerModern/dsoal/Documentation"
 cp third_party/dsoal/dsound.dll third_party/dsoal/dsoal-aldrv.dll third_party/dsoal/README.md "$OUT/SoulbringerModern/dsoal/"
 cp third_party/dsoal/Documentation/*.txt "$OUT/SoulbringerModern/dsoal/Documentation/"   # licences travel with the files (LGPL)
-mkdir -p "$OUT/SoulbringerModern/ddrawcompat"
-cp third_party/ddrawcompat/ddraw.dll third_party/ddrawcompat/LICENSE.txt third_party/ddrawcompat/README.md "$OUT/SoulbringerModern/ddrawcompat/"
-sed 's/\r*$/\r/' third_party/ddrawcompat/DDrawCompat.ini > "$OUT/SoulbringerModern/ddrawcompat/DDrawCompat.ini"   # CRLF, like the game's other ini files
+mkdir -p "$OUT/SoulbringerModern/dxwrapper"
+cp third_party/dxwrapper/ddraw.dll third_party/dxwrapper/dxwrapper.dll third_party/dxwrapper/License.txt third_party/dxwrapper/README.md "$OUT/SoulbringerModern/dxwrapper/"
+sed 's/\r*$/\r/' third_party/dxwrapper/dxwrapper.ini > "$OUT/SoulbringerModern/dxwrapper/dxwrapper.ini"   # CRLF, like the game's other ini files
 cp dist/install.bat dist/uninstall.bat dist/SoulbringerModern.ini "$OUT/"
 mkdir -p "$OUT/HDTextures"   # HD textures: the folder a texture pack is extracted into (texture_log.inc tl_find_pack)
 sed 's/\r*$/\r/' dist/HDTextures/README.txt > "$OUT/HDTextures/README.txt"   # CRLF, like README.txt
