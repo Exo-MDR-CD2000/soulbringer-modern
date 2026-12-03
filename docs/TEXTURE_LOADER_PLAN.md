@@ -614,6 +614,28 @@ The user heard that the Nexus pack's update keeps its format (the same folders, 
 - **Tests**: `tests/textures`: sides from sizes, per-folder sides, the slot scale and MaxSize rounding, file scales, uncompressed averaging (colour, the transparency majority, 8-bit middle pixel, nearest enlargement), compressed averaging through the palette. In game: a test pack made from the current one with some files enlarged to 2048 and 4096 (`tools/hd_test_pack.py`); see the DEVLOG for the session.
 - **Result (2026-12-03, session 15376, MaxSize 2048):** works (8x slots, 0 file errors, clean unload); free in play ~580-610 MB against ~940-1,000 MB with the 1024 pack (~400 MB more: 2 MB slots, doubled by DXWrapper's managed copies, plus a 32 MB read buffer); first visit to an area 2-4.5 s while compressing, then ~0.8 ms per upload from the disk cache; disk cache 2 MB per texture (~6.4 GB for the whole pack). The user considers it working; no further test planned (MaxSize=1024 with a large pack untested).
 
+### 9.15 Texture glitches: ours or DXWrapper's? (notes, 2026-12-03)
+
+The user asked whether Soulbringer Modern can fix odd texture glitches or whether that is DXWrapper's job. It depends on the layer:
+
+game -> **Soulbringer Modern** (`D3d7Lib.dll`) -> the original renderer -> DirectDraw / Direct3D 7 -> **DXWrapper** (`Dd7to9`, Direct3D 9) -> the graphics driver
+
+**What Soulbringer Modern can fix** (it sees every renderer call and has the Direct3D 7 device, orig+0x21FC8):
+- **the pictures:** colours, palette, transparent edges (dark or bright fringes), a texture loaded at the wrong size; we already replace them (HD textures);
+- **texture coordinates:** stretched or offset textures, half-pixel seams between tiles; the vertex hook that re-places the HUD can change UVs too;
+- **sampling, per draw:** filtering (blur, blockiness), addressing (wrap vs clamp: lines at tile edges), mipmap LOD bias (shimmer in the distance), alpha test (ragged or haloed cut-outs such as foliage), through `SetRenderState` / `SetTextureStageState`;
+- **anything our own features cause** (HD textures, DXT1, enlarged slots, font pages).
+
+**What DXWrapper or the driver handles:** the Direct3D 7 -> 9 conversion (colour keys, palettes, surface locks, gamma, lost surfaces after alt-tab), anisotropic filtering, anti-aliasing, v-sync and frame pacing (its settings; some could be forced per draw by us if needed), and driver bugs.
+
+**Telling them apart** (one layer off at a time):
+1. `[Debug] Stock=1`: the glitch stays -> not one of our changes.
+2. `[Textures] World=0` / `Interface=0`, `Compress=0`: it goes -> our texture loader.
+3. Without DXWrapper's `ddraw.dll` for one test: it goes -> DXWrapper's conversion.
+4. For a glitch on screen: F11 with `FrameCapture=1`; the paired capture lists every draw of that frame with its texture, position and UVs.
+
+Nothing built; a fix is chosen per glitch once one is reported (record it in `KNOWN_CRASHES.md` if it is a crash, else DEVLOG).
+
 ### 9.12 Decisions for the user
 
 1. ~~Ceiling for larger packs~~: **done 2026-12-03: `MaxSize` default 2048** (user: build it now; tested with a 2048/4096 test pack, 9.14).
