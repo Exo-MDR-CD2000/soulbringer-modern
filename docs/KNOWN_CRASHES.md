@@ -13,7 +13,7 @@ Every game crash seen while play-testing, one entry each: where it happened, wha
    Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 20 | Where-Object { $_.Message -match 'Soulbringe' } | ForEach-Object { $m = $_.Message; [pscustomobject]@{ Time = $_.TimeCreated; Module = ([regex]::Match($m,'Faulting module name: ([^,]+)').Groups[1].Value); Code = ([regex]::Match($m,'Exception code: (\S+)').Groups[1].Value); Offset = ([regex]::Match($m,'Fault offset: (\S+)').Groups[1].Value); Pid = ([regex]::Match($m,'Faulting process id: (\S+)').Groups[1].Value) } } | Format-Table -AutoSize
    ```
    gives the faulting module (the game exe, `ai.dll`, our `D3d7Lib.dll`, DDrawCompat's `ddraw.dll`, DSOAL's `dsound.dll` …), the exception code and the offset inside that module. The process id (hex) names the session's log: `SoulbringerModern_SoulbringeVCnoeax_<pid in decimal>.log`.
-4. **The mod's log** (`[Debug] Log=1`): its last lines show what the game was doing (screens, text, texture loads).
+4. **The mod's log** (`[Debug] Log=1`, in `SoulbringerModern\logs\`): its last lines show what the game was doing (screens, text, texture loads).
 5. A crash in **our DLL** (`D3d7Lib.dll`) is ours to fix first; one in the game's own modules may still be made more likely by the mod, so the deciding test is the same spot with the feature in question off, then with `[Debug] Stock=1`, then without the mod.
 
 Entry template:

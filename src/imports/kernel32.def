@@ -30,3 +30,6 @@ VirtualQuery@12
 VirtualFree@12
 QueryPerformanceCounter@4
 QueryPerformanceFrequency@4
+GetProcessTimes@20
+FileTimeToLocalFileTime@8
+FileTimeToSystemTime@8

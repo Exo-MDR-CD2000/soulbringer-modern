@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read a Soulbringer Modern debug log (Log=1) and summarise it.
 
-    python3 tools/sbm_log.py SoulbringerModern_SoulbringeVCnoeax_1234.log [outdir]
+    python3 tools/sbm_log.py SoulbringerModern\\logs\\<date>_<time>_SoulbringeVCnoeax_1234.log [outdir]
 
 Prints the session events (screens, mode changes, clicks), a hover timeline
 (tooltip/label boxes: cursor, box size and offset, text size, words, what is

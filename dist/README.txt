@@ -52,8 +52,9 @@ SETTINGS
     [Textures]   HD textures (needs an HD pack, see below): Interface
                  (menus, HUD, item pictures), World (everything else),
                  Compress (1 = compressed, the default: less memory, faster loading)
-    [Debug]      Log (developer log, leave at 0; with Log=1 F11 saves a
-                 screenshot to the Screenshots folder), Stock, and
+    [Debug]      Log (developer log in SoulbringerModern\logs, leave at 0;
+                 with Log=1 F11 saves a screenshot to the Screenshots
+                 folder; FrameCapture=1 adds frame captures), Stock, and
                  troubleshooting switches; EaxNotice = 1: with DSOAL
                  in the game folder, show for 10 seconds whether EAX is on
   Settings files from earlier 0.2.0 development builds are not read any

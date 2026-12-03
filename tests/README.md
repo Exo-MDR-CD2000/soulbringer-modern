@@ -94,7 +94,7 @@ Third-party bundle (replay test "third-party bundle"; DXWrapper in `third_party/
 ## Reading a debug log
 
 ```sh
-python3 tools/sbm_log.py SoulbringerModern_SoulbringeVCnoeax_1234.log
+python3 tools/sbm_log.py SoulbringerModern\logs\2026-12-03_00-48-11_SoulbringeVCnoeax_1234.log
 ```
 
 Lists the session events (new screens, menu/game switches, mouse clicks), a **hover timeline** (every tooltip or object label: cursor, box size and offset from the cursor, text size, glyph height, margins, the words, the world draw calls under the cursor), a summary of the sizes seen, and the **text catalogue** (each distinct string, its font, and the code that drew it). Draws every frame capture as it was drawn by the game and as placed by the layout, using the layout decisions the DLL recorded in game.
@@ -103,7 +103,7 @@ Not covered offline: DirectInput (the click hook) and the in-memory widescreen p
 
 ## Recording a session
 
-Set `Log=1` in `SoulbringerModern.ini` (in the game folder). With `AutoCapture=1` (the default), every new screen is captured once, automatically, when it has been steady for 8 frames. F9 forces a capture of the current screen. **F11** (`ScreenshotKey`) saves a screenshot to `Screenshots\SBM_<pid>_<n>.bmp` in the game folder and a frame capture of the same frame; no need to press F9 as well.
+Set `Log=1` in `SoulbringerModern.ini` (in the game folder); the log is written to `SoulbringerModern\logs\<date>_<time>_<exe>_<pid>.log`. Frame captures need `FrameCapture=1` too (off by default since 2026-12-03: they are ~95% of a log's size). With `AutoCapture=1` (the default), every new screen is captured once, automatically, when it has been steady for 8 frames. F9 forces a capture of the current screen. **F11** (`ScreenshotKey`) saves a screenshot to `Screenshots\SBM_<pid>_<n>.bmp` in the game folder and (with `FrameCapture=1`) a frame capture of the same frame; no need to press F9 as well.
 
 Useful lines in a log:
 

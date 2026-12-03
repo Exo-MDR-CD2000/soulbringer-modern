@@ -11,7 +11,7 @@
  *
  * Settings: SoulbringerModern.ini next to this DLL (optional).
  *   [Display] Widescreen=1   0 = original stretched projection
- *   [Debug]   Log=0          1 = write SoulbringerModern_<exe>.log with
+ *   [Debug]   Log=0          1 = write SoulbringerModern\logs\<start time>_<exe>_<pid>.log with
  *                                per-call renderer statistics (slow, large)
  *
  * No game files are modified on disk. Only memory of the running game is
@@ -53,6 +53,12 @@ typedef struct { unsigned short y, mo, dow, d, h, mi, s, ms; } SYSTIME_;
 __declspec(dllimport) BOOL    WINAPI GetCursorPos(POINT_*);
 __declspec(dllimport) DWORD   WINAPI GetCurrentProcessId(void);
 __declspec(dllimport) void    WINAPI GetLocalTime(SYSTIME_*);
+typedef struct { DWORD lo, hi; } FILETIME_;
+__declspec(dllimport) void*   WINAPI GetCurrentProcess(void);
+__declspec(dllimport) BOOL    WINAPI GetProcessTimes(void*, FILETIME_*, FILETIME_*, FILETIME_*, FILETIME_*);
+__declspec(dllimport) BOOL    WINAPI FileTimeToLocalFileTime(const FILETIME_*, FILETIME_*);
+__declspec(dllimport) BOOL    WINAPI FileTimeToSystemTime(const FILETIME_*, SYSTIME_*);
+__declspec(dllimport) BOOL    WINAPI CreateDirectoryA(const char*, void*);
 __declspec(dllimport) int     WINAPI MessageBoxA(void*, const char*, const char*, DWORD);
 __declspec(dllimport) int __cdecl wsprintfA(char*, const char*, ...);
 
@@ -78,7 +84,9 @@ static int     g_cfgCursor = 200; /* [Interface] CursorSize, percent */
 static int     g_cfgHud = 1;    /* [Interface] Hud, see ui_layout.inc */
 static float   g_cfgMaxAspect;  /* [Display] MaxAspect, width/height; 0 = no cap */
 static int     g_uiOn;          /* UI layout active in this process */
-static int     g_cfgAuto = 1;   /* [Debug] AutoCapture: capture each new screen automatically */
+static int     g_cfgAuto = 0;   /* [Debug] AutoCapture: capture each new screen automatically (only with FrameCapture) */
+static int     g_cfgFontDump = 0; /* [Debug] FontDump: font_probe.inc's .raw dumps in SoulbringerModern\font_dump\ */
+static int     g_cfgCapture = 0; /* [Debug] FrameCapture: frame captures in the log (F9, the screenshot key, AutoCapture); 0 = none */
 static int     g_cfgHudMouse = 1; /* [Debug] HudMouse (default 1): HUD clicks and tooltips follow the moved HUD */
 static int     g_cfgPortraitHold = 0; /* [Debug] ConversationPortraitHold: redraw the NPC portrait in the frames the game skips (ui_conv_end; removable); experimental, off by default since 2026-11-30 (user) */
 static int     g_cfgText = 200;  /* the proxy's tooltip stretch, percent (only without the text hook: the Tooltips size; else 100) */
@@ -347,7 +355,7 @@ static void init(void) {
            [Text], [Text.Menus], [Text.Screens], [Text.Game]: text sizes (ts_key in font_places.inc)
            [Fonts]     All = Sharp | Original, and per font: Names, Tooltips, Journal, Menu,
                        Interface, Numbers, Credits (empty = follow All)
-           [Debug]     Log, AutoCapture, ScreenshotKey, Stock, and the troubleshooting switches
+           [Debug]     Log, FrameCapture, AutoCapture, ScreenshotKey, Stock, and the troubleshooting switches
                        TextHook, HudMouse, HideSpaceQuads, EaxNotice, FontPlaces, FontPageScale,
                        and the experimental ConversationPortraitHold (off by default) */
         char t[300];
@@ -362,7 +370,10 @@ static void init(void) {
             g_cfgHud = c0 == 'r' ? 2 : c0 == 'c' ? 3 : (c0 == 's' && (t[1] | 0x20) == 't') ? 0 : 1;
         }
         g_cfgLog  = (int)GetPrivateProfileIntA("Debug", "Log", 0, ini);
-        g_cfgAuto = (int)GetPrivateProfileIntA("Debug", "AutoCapture", 1, ini);
+        g_cfgAuto = (int)GetPrivateProfileIntA("Debug", "AutoCapture", 0, ini);
+        g_cfgCapture = (int)GetPrivateProfileIntA("Debug", "FrameCapture", 0, ini);
+        g_cfgFontDump = (int)GetPrivateProfileIntA("Debug", "FontDump", 0, ini);
+        if (!g_cfgCapture) g_cfgAuto = 0;     /* no captures at all: F9 and the screenshot key only mark the log */
         GetPrivateProfileStringA("Debug", "ScreenshotKey", "F11", t, 16, ini);
         g_shotKey = shot_parse_key(t);
         g_cfgStock = (int)GetPrivateProfileIntA("Debug", "Stock", 0, ini);
@@ -453,8 +464,16 @@ static void init(void) {
     }
     if (g_cfgLog) {
         char lp[800];
-        /* one file per game session; both renderer loads in a session share it */
-        wsprintfA(lp, "%sSoulbringerModern_%s_%u.log", dir, tmp, GetCurrentProcessId());
+        FILETIME_ c, x, k, u, lc; SYSTIME_ st;
+        /* one file per game session in SoulbringerModern\logs\, named by the process's start time
+           (so both renderer loads in a session share it, and the names sort by session) */
+        wsprintfA(lp, "%sSoulbringerModern", dir); CreateDirectoryA(lp, 0);
+        wsprintfA(lp, "%sSoulbringerModern\\logs", dir); CreateDirectoryA(lp, 0);   /* fail harmlessly if they exist */
+        if (GetProcessTimes(GetCurrentProcess(), &c, &x, &k, &u) && FileTimeToLocalFileTime(&c, &lc) && FileTimeToSystemTime(&lc, &st))
+            wsprintfA(lp, "%sSoulbringerModern\\logs\\%04u-%02u-%02u_%02u-%02u-%02u_%s_%u.log", dir,
+                      st.y, st.mo, st.d, st.h, st.mi, st.s, tmp, GetCurrentProcessId());
+        else
+            wsprintfA(lp, "%sSoulbringerModern\\logs\\%s_%u.log", dir, tmp, GetCurrentProcessId());
         /* append: the game loads and unloads the renderer more than once per run */
         g_log = CreateFileA(lp, 0x4 /*FILE_APPEND_DATA*/, 3 /*SHARE_READ|WRITE*/, 0, 4 /*OPEN_ALWAYS*/, 0x80, 0);
     }
@@ -1373,7 +1392,11 @@ void __cdecl hook_pre(DWORD* frame) {
 
     /* frame capture: starts at the StartScene after F9, ends at EndScene */
     if (idx == IDX_StartScene) shot_frame();           /* the previous frame is on screen now */
-    if (idx == IDX_StartScene && g_capReq) { g_capReq = 0; g_capturing = 1; g_ncap = 0; g_ntext = 0; g_capDropped = 0; }
+    if (idx == IDX_StartScene && g_capReq) {
+        g_capReq = 0;
+        if (g_cfgCapture) { g_capturing = 1; g_ncap = 0; g_ntext = 0; g_capDropped = 0; }
+        else shot_capture_done();                       /* FrameCapture=0: no capture; a screenshot is taken at the next frame */
+    }
     if (idx == IDX_EndScene && g_capturing) { cap_call(caller, idx, a[0], a[1], a[2]); g_capturing = 0; dump_capture(); shot_capture_done(); }
     if (g_capturing && (!g_post[idx] || vcount(idx, a) == 0)) cap_call(caller, idx, a[0], a[1], a[2]);
 

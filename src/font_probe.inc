@@ -1,6 +1,8 @@
 /* font_probe.inc - debug only (Log=1), read only: the four font texture
  * pages (renderer slots 0x4E-0x51, the font materials).
  *
+ * The three kinds of .raw files are written only with [Debug] FontDump=1 (2026-12-03).
+ *
  * HD fonts research (docs/HD_FONTS_PLAN.md). Nothing here changes the game
  * or the renderer: it reads the renderer's slot records and the DirectDraw
  * surfaces behind them, and writes files and log lines.
@@ -9,7 +11,7 @@
  *   - the create descriptor of each font slot (CreateTexture(slot, desc));
  *   - the renderer's slot record at each upload (OverWriteTexture(slot, ?, pixels));
  *   - the first upload of each page as 8-bit indices:
- *     <game>\SBM_fontpage_<slot>_<w>x<h>x<bytes per pixel>.raw
+ *     <game>\SoulbringerModern\font_dump\SBM_fontpage_<slot>_<w>x<h>x<bytes per pixel>.raw
  *
  * Surface probe (step 1 of the HD fonts plan):
  *   - after creation and after every upload (checked at the next renderer
@@ -18,8 +20,8 @@
  *     checksum of the uploaded source and of the converted surface;
  *   - the first converted surface of each page (top mip level), with a
  *     64-byte header describing its format:
- *     <game>\SBM_fontsurf_<slot>.raw  (read with tools/font_surface.py)
- *   - the game palette the pages are converted with: <game>\SBM_palette.raw
+ *     <game>\SoulbringerModern\font_dump\SBM_fontsurf_<slot>.raw  (read with tools/font_surface.py)
+ *   - the game palette the pages are converted with: <game>\SoulbringerModern\font_dump\SBM_palette.raw
  *     (256 x RGB, from the create descriptor's +0x34);
  *   - once per frame: IsLost() of each font surface, logging changes; after
  *     a lost surface comes back, its checksum is compared with the one
@@ -38,6 +40,7 @@
  * The surface is only touched when the record is consistent and the
  * surface's vtable is readable (renderer-build check).
  */
+static void fp_dump_path(char* path, const char* name);
 
 #define FP_FIRST 0x4E
 #define FP_N     4
@@ -156,8 +159,8 @@ static __attribute__((noinline)) int fp_read_surface(int k, void* s, DWORD* sum,
     *sum = 0;
     if (p && w && h && w <= 4096 && h <= 4096 && bits >= 8 && bits <= 32 && pitch >= (int)row && readable(p, (DWORD)pitch * (h - 1) + row)) {
         for (y = 0; y < h; y++) *sum = fp_sum(*sum, p + (DWORD)pitch * y, row);
-        if (dump) {
-            char path[700]; HANDLE f; DWORD hdr[16];
+        if (dump && g_cfgFontDump) {
+            char path[700], name[40]; HANDLE f; DWORD hdr[16];
             const DWORD* pf = (const DWORD*)(d + SD_PF);
             memset(hdr, 0, sizeof hdr);
             hdr[0] = 0x534D4253;  /* "SBMS" */
@@ -165,7 +168,7 @@ static __attribute__((noinline)) int fp_read_surface(int k, void* s, DWORD* sum,
             hdr[2] = FP_FIRST + k; hdr[3] = w; hdr[4] = h; hdr[5] = row; hdr[6] = bits;
             hdr[7] = pf[1]; hdr[8] = pf[4]; hdr[9] = pf[5]; hdr[10] = pf[6]; hdr[11] = pf[7];
             hdr[12] = ckFlags; hdr[13] = ckLow; hdr[14] = ckHigh; hdr[15] = g_fpUploads[k];
-            wsprintfA(path, "%sSBM_fontsurf_%02X.raw", g_dir, FP_FIRST + k);
+            wsprintfA(name, "SBM_fontsurf_%02X.raw", FP_FIRST + k); fp_dump_path(path, name);
             f = CreateFileA(path, 0x40000000 /*GENERIC_WRITE*/, 0, 0, 2 /*CREATE_ALWAYS*/, 0x80, 0);
             got = 0;
             if (f != (HANDLE)-1) {
@@ -318,10 +321,17 @@ static __attribute__((noinline)) void fp_frame(void) {
     }
 }
 
+/* the dumps' folder, SoulbringerModern\font_dump\ (created at the first dump), + a file name */
+static void fp_dump_path(char* path, const char* name) {
+    wsprintfA(path, "%sSoulbringerModern", g_dir); CreateDirectoryA(path, 0);
+    wsprintfA(path, "%sSoulbringerModern\\font_dump", g_dir); CreateDirectoryA(path, 0);   /* fail harmlessly if they exist */
+    wsprintfA(path, "%sSoulbringerModern\\font_dump\\%s", g_dir, name);
+}
+
 static void fp_write_palette(void) {
     char path[700]; HANDLE h; DWORD got = 0;
-    if (g_fpPalDumped || !g_fpPal || !readable((const void*)g_fpPal, 768)) return;
-    wsprintfA(path, "%sSBM_palette.raw", g_dir);
+    if (!g_cfgFontDump || g_fpPalDumped || !g_fpPal || !readable((const void*)g_fpPal, 768)) return;
+    fp_dump_path(path, "SBM_palette.raw");
     h = CreateFileA(path, 0x40000000 /*GENERIC_WRITE*/, 0, 0, 2 /*CREATE_ALWAYS*/, 0x80, 0);
     if (h != (HANDLE)-1) { WriteFile(h, (const void*)g_fpPal, 768, &got, 0); CloseHandle(h); }
     LOG("font page: palette %08X (index 0 = %02X %02X %02X): wrote %u bytes to %s\r\n", g_fpPal,
@@ -363,9 +373,9 @@ static __attribute__((noinline)) void fp_probe(int idx, const DWORD* a) {
             DWORD sw = *(const DWORD*)rec, sh = *(const DWORD*)(rec + 4), bpp = rec[0xC], n = sw * sh * bpp, got = 0;
             if (sw && sh && bpp && sw <= 4096 && sh <= 4096 && bpp <= 4 && readable((const void*)a[2], n)) {
                 g_fpSrcSum[k2] = fp_sum(0, (const unsigned char*)a[2], n);
-                if (!g_fpDumped[k2]) {
-                    char path[700]; HANDLE h;
-                    wsprintfA(path, "%sSBM_fontpage_%02X_%ux%ux%u.raw", g_dir, a[0], sw, sh, bpp);
+                if (!g_fpDumped[k2] && g_cfgFontDump) {
+                    char path[700], name[60]; HANDLE h;
+                    wsprintfA(name, "SBM_fontpage_%02X_%ux%ux%u.raw", a[0], sw, sh, bpp); fp_dump_path(path, name);
                     h = CreateFileA(path, 0x40000000 /*GENERIC_WRITE*/, 0, 0, 2 /*CREATE_ALWAYS*/, 0x80, 0);
                     if (h != (HANDLE)-1) { WriteFile(h, (const void*)a[2], n, &got, 0); CloseHandle(h); }
                     LOG("font page: slot %02X source %ux%u, %u bytes per pixel: wrote %u bytes to %s\r\n", a[0], sw, sh, bpp, got, path);

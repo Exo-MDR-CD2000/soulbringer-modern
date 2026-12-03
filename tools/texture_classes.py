@@ -10,7 +10,7 @@ HD textures, phase 0 (docs/TEXTURE_LOADER_PLAN.md section 4.3a). Two steps:
    world texture pages -> world; the rest "unsure" (listed as comments, settled by step 2).
 
 2. Against a session (the measuring build, [Debug] TextureLog=1, Log=1):
-     python tools/texture_classes.py --game ... --log SoulbringerModern_SoulbringeVCnoeax_1234.log [--write ...]
+     python tools/texture_classes.py --game ... --log SoulbringerModern\\logs\\<date>_<time>_SoulbringeVCnoeax_1234.log [--write ...]
    reads the "texture class:" lines (how each texture was drawn: flat 2D UI, UI 3D model, world;
    where a texture was drawn, the drawing decides: ever drawn flat = interface)
    and reports where the names and the drawing disagree. With --write, a texture the names call
