@@ -1551,6 +1551,22 @@ def eax_notice_test(cc):
     if not ok: print(r.stdout)
     return 0 if ok else 1
 
+def sysinfo_test(cc):
+    """src/sysinfo.inc, plain-C part: user and computer names hidden in every log line (user, 2026-12-03:
+    no personal information besides PC specs), Windows names, graphics vendors, sizes; and the DLL
+    sends every log line through it."""
+    import tempfile
+    exe = os.path.join(tempfile.gettempdir(), 'sbm_test_sysinfo' + ('.exe' if os.name == 'nt' else ''))
+    subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(ROOT, 'tests', 'log', 'test_sysinfo.c'), '-I' + os.path.join(ROOT, 'src')])
+    r = subprocess.run([exe], capture_output=True, text=True)
+    ok = r.returncode == 0 and 'SYSINFO PASSED' in r.stdout
+    src = open(os.path.join(ROOT, 'src', 'soulbringer_modern.c'), encoding='utf-8').read()
+    wired = 'si_mask(s, g_mline' in src and '#include "sysinfo.inc"' in src and 'si_log_specs();' in src and 'si_init_names();' in src
+    print(('ok   ' if ok and wired else 'FAIL ') + 'log privacy and PC specs: \\Users\\<name>, the user and computer names hidden in every log line; Windows names, vendors, sizes; put() masks every line')
+    if not ok: print(r.stdout)
+    if not wired: print('       soulbringer_modern.c does not mask every log line or log the specs')
+    return 0 if ok and wired else 1
+
 def texture_log_test(cc):
     """src/texture_log.inc, plain-C part (HD textures phase 0): FNV-1a 64 (the pack's file names, checked
     against Python's own hash), names, bytes per pixel, the pack index, the table of textures seen, draw
@@ -1733,7 +1749,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc) + sysinfo_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

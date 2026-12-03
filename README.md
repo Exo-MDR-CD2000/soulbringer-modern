@@ -75,6 +75,8 @@ There's no upscaling tool in this project yet; you'll need your own (plans in [d
 
 If something looks wrong, set `[Debug] Stock=1` in `SoulbringerModern.ini`. That turns every enhancement off. If the problem goes away, the ini file lists finer switches to narrow it down.
 
+To report a problem, set `[Debug] Log=1`, play until it happens, and attach the newest log from `SoulbringerModern\logs\` in the game folder. Set it back to 0 afterwards. The log lists your PC's specs (Windows version, CPU, memory, graphics card, display) but no personal information: your user and computer names are replaced by `<user>` and `<pc>`.
+
 Keep the save folders in `data\save\`; the game can't save without them.
 
 ## Known issues

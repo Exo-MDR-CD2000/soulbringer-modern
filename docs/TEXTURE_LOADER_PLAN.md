@@ -1,6 +1,6 @@
 # Texture loader plan: HD textures in the game (ROADMAP 0.4)
 
-Written 2026-12-01. Status (updated 2026-12-01, branch `texture-work`): **phases 0 and 1 done and play-tested; most of phase 2 built; compressed HD textures (DXT1) built as an experimental option (`[Textures] Compress`); phases 3-5 open.** Results: sections 6a and 6b. **2026-12-02: section 9 reviews larger packs (the Nexus pack's planned 4096² update: does not load today, does not fit at full size; 2048² compressed is the plan) and compression quality (no near-lossless format open to Direct3D 7/9; better encoder, offline conversion, menus/HUD uncompressed).** Original status: plan only. Goal: load replacement textures larger than the game's own, starting with what is already proven to work by an existing mod on Nexus Mods, and fixing that mod's shortcomings. The 4 GB address-space idea that came up along the way is written up separately and is **not** part of this plan: [`LARGE_ADDRESS_AWARE.md`](LARGE_ADDRESS_AWARE.md).
+Written 2026-12-01. Status (updated 2026-12-03, on `main`): **phases 0 and 1 done and play-tested; most of phase 2 built; compressed HD textures (DXT1) on by default (`[Textures] Compress=1`, 9.12 #8), cached on disk (`DiskCache`, 9.13), packs up to 4096² with a `MaxSize` ceiling (default 2048, built and tested with a test pack, 9.14; the user considers it working); phases 3-5 open.** Results: sections 6a and 6b. **2026-12-02: section 9 reviews larger packs (the Nexus pack's planned 4096² update: does not load today, does not fit at full size; 2048² compressed is the plan) and compression quality (no near-lossless format open to Direct3D 7/9; better encoder, offline conversion, menus/HUD uncompressed).** Original status: plan only. Goal: load replacement textures larger than the game's own, starting with what is already proven to work by an existing mod on Nexus Mods, and fixing that mod's shortcomings. The 4 GB address-space idea that came up along the way is written up separately and is **not** part of this plan: [`LARGE_ADDRESS_AWARE.md`](LARGE_ADDRESS_AWARE.md).
 
 ---
 
@@ -616,7 +616,7 @@ The user heard that the Nexus pack's update keeps its format (the same folders, 
 
 ### 9.12 Decisions for the user
 
-1. Ceiling for larger packs: 2048² (recommended at 4K), or 1024² until the new pack is out?
+1. ~~Ceiling for larger packs~~: **done 2026-12-03: `MaxSize` default 2048** (user: build it now; tested with a 2048/4096 test pack, 9.14).
 2. Offline conversion (L4) as the way to ship big packs, instead of compressing at load time?
 3. Large-address-aware (L5): stays notes only, or opt-in once tested?
 4. Quality: start with the measurement (Q1)?

@@ -105,6 +105,8 @@ Not covered offline: DirectInput (the click hook) and the in-memory widescreen p
 
 Set `Log=1` in `SoulbringerModern.ini` (in the game folder); the log is written to `SoulbringerModern\logs\<date>_<time>_<exe>_<pid>.log`. Frame captures need `FrameCapture=1` too (off by default since 2026-12-03: they are ~95% of a log's size). With `AutoCapture=1` (the default), every new screen is captured once, automatically, when it has been steady for 8 frames. F9 forces a capture of the current screen. **F11** (`ScreenshotKey`) saves a screenshot to `Screenshots\SBM_<pid>_<n>.bmp` in the game folder and (with `FrameCapture=1`) a frame capture of the same frame; no need to press F9 as well.
 
+The log starts with `system:` lines (the PC's specs) and hides the user and computer names in every line (`<user>`, `<pc>`; `tests/log/test_sysinfo.c`).
+
 Useful lines in a log:
 
 | Line | Meaning |

@@ -51,10 +51,13 @@ SETTINGS
                  and optionally one choice per font
     [Textures]   HD textures (needs an HD pack, see below): Interface
                  (menus, HUD, item pictures), World (everything else),
-                 Compress (1 = compressed, the default: less memory, faster loading)
+                 Compress (1 = compressed, the default: less memory, faster loading),
+                 DiskCache (compressed textures kept on disk for fast loading),
+                 MaxSize (largest HD texture: 2048, or 1024 for laptops)
     [Debug]      Log (developer log in SoulbringerModern\logs, leave at 0;
                  with Log=1 F11 saves a screenshot to the Screenshots
-                 folder; FrameCapture=1 adds frame captures), Stock, and
+                 folder; FrameCapture=1 adds frame captures, FontDump=1
+                 font texture dumps), Stock, and
                  troubleshooting switches; EaxNotice = 1: with DSOAL
                  in the game folder, show for 10 seconds whether EAX is on
   Settings files from earlier 0.2.0 development builds are not read any

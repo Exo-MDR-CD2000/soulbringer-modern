@@ -158,11 +158,16 @@ static void flush(void) {
     if (g_log != (HANDLE)-1 && g_blen) { WriteFile(g_log, g_buf, g_blen, &w, 0); FlushFileBuffers(g_log); }
     g_blen = 0;
 }
-static void put(const char* s) {
-    while (*s) { if (g_blen >= (int)sizeof(g_buf) - 1) flush(); g_buf[g_blen++] = *s++; }
+static int si_mask(const char* in, char* out, int cap);   /* sysinfo.inc: user/computer names hidden */
+static char g_mline[1400];
+/* every log line goes through here: user and computer names are hidden (sysinfo.inc) */
+static __attribute__((noinline)) void put(const char* s) {
+    si_mask(s, g_mline, sizeof g_mline);
+    for (s = g_mline; *s; s++) { if (g_blen >= (int)sizeof(g_buf) - 1) flush(); g_buf[g_blen++] = *s; }
 }
 static char g_line[1024];
 #define LOG(...) do { wsprintfA(g_line, __VA_ARGS__); put(g_line); } while (0)
+#include "sysinfo.inc"
 
 /* float -> "%.2f" style text (wsprintf has no float support) */
 static char* ftoa(float f, char* out) {
@@ -467,6 +472,7 @@ static void init(void) {
         FILETIME_ c, x, k, u, lc; SYSTIME_ st;
         /* one file per game session in SoulbringerModern\logs\, named by the process's start time
            (so both renderer loads in a session share it, and the names sort by session) */
+        si_init_names();   /* the names every log line hides */
         wsprintfA(lp, "%sSoulbringerModern", dir); CreateDirectoryA(lp, 0);
         wsprintfA(lp, "%sSoulbringerModern\\logs", dir); CreateDirectoryA(lp, 0);   /* fail harmlessly if they exist */
         if (GetProcessTimes(GetCurrentProcess(), &c, &x, &k, &u) && FileTimeToLocalFileTime(&c, &lc) && FileTimeToSystemTime(&lc, &st))
@@ -485,6 +491,7 @@ static void init(void) {
     }
     LOG("proxy:   %s\r\n", path);
     LOG("process: %s\r\n", exe);
+    if (g_log != (HANDLE)-1 && SetFilePointer(g_log, 0, 0, 2 /*FILE_END*/) < 600) si_log_specs();   /* PC specs once per log: at its first load */
     if (g_cfgWarnLen) LOG("settings: not understood, the default is used instead:%s\r\n", g_cfgWarn);
     if (g_cfgOldIni) LOG("settings: this SoulbringerModern.ini is from an earlier development build ([UI] section): its [UI] keys are not read any more, defaults are used; replace it with the shipped one (DEVLOG 2026-11-28 maps the old keys)\r\n");
 
