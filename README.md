@@ -154,7 +154,6 @@ This project contains **no game code, art or data** and only works with a legall
 - Reverse-engineered and written by Claude (Anthropic), directed and play-tested by the repository owner.
 - Inspired by [requiem-modern](https://github.com/xkaliva0/requiem-modern).
 - [DXWrapper](https://github.com/elishacloud/dxwrapper) by Elisha Riedlinger (zlib-style licence, licence notice in the zip), bundled unmodified.
-- [DDrawCompat](https://github.com/narzoul/DDrawCompat) by narzoul, bundled up to 0.2.0-beta.3.
 - [DSOAL](https://github.com/kcat/dsoal) and [OpenAL Soft](https://github.com/kcat/openal-soft) by Chris Robinson (kcat) and contributors (GNU LGPL), bundled unmodified; licences and source with each release.
 - Banner: original artwork drawn for this project (no game art), lettered in Soulbringer Uncial and Soulbringer Text.
 - Fonts (SIL Open Font License): [Cardo](https://scholarsfonts.net/cardofnt.html) by David J. Perry; [Montserrat](https://github.com/JulietaUla/Montserrat) by the Montserrat Project Authors; [Eagle Lake](https://fonts.google.com/specimen/Eagle+Lake) by Astigmatic (Brian J. Bonislawsky), bundled as "Soulbringer Uncial" with lining figures; [MedievalSharp](https://fonts.google.com/specimen/MedievalSharp) by wmk69; **Soulbringer Text** and **Soulbringer Credits**, upscaled versions of the game's own fonts made for this project.

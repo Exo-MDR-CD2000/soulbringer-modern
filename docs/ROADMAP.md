@@ -130,7 +130,7 @@ DDrawCompat is treated as the cause of the `ai.dll` crash for now (KNOWN_CRASHES
 - [x] Candidates: **DXWrapper 1.9.8700.25** (`Dd7to9`): flicker until `SingleProcAffinity=1` (one CPU core; DDrawCompat did that on its own); then a play test with no crash where DDrawCompat crashed early (user, 2026-12-02). Not tried: dgVoodoo2 (failed for the Steam forum poster), D7VK, WineD3D
 - [x] Decide: **bundle DXWrapper instead of DDrawCompat** (user, 2026-12-02; `third_party/dxwrapper/`, installer replaces an earlier install's DDrawCompat)
 - [ ] Longer play tests with DXWrapper: past the Guard Captain area, 4K, FMVs, alt-tab, other resolutions
-- [ ] Test build (beta.4) with DXWrapper
+- [x] Test build 0.2.0-beta.4 with DXWrapper (2026-12-02, Releases page)
 
 ## DX6 move (user, 2026-12-02; plan: [`DX6_PLAN.md`](DX6_PLAN.md)): **on hold** (2026-12-02 late)
 On hold with UCyborg's patch work: its premise (DX7 crashes) came from sessions under DDrawCompat, which is now the suspect.

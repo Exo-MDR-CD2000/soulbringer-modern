@@ -4,7 +4,7 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 
 ## 0.2.0 (in progress)
 
-Test builds: **0.2.0-beta.1** (2026-11-28) and **0.2.0-beta.2** (2026-12-01) on the Releases page, and **0.2.0-beta.3** (2026-12-01, built from the `texture-work` branch: HD textures). Items marked *(beta.2)* are new in beta.2, *(beta.3)* new in beta.3, *(next)* new since beta.3 (not in a test build yet); everything else was already in beta.1.
+Test builds: **0.2.0-beta.1** (2026-11-28), **0.2.0-beta.2** (2026-12-01) and **0.2.0-beta.4** (2026-12-02: DXWrapper instead of DDrawCompat, HD textures) on the Releases page; **0.2.0-beta.3** (2026-12-01, HD textures, built from the `texture-work` branch) was a zip outside the Releases page. Items marked *(beta.2)* are new in beta.2, *(beta.3)* new in beta.3, *(beta.4)* new in beta.4; everything else was already in beta.1.
 
 ### New features
 
@@ -43,11 +43,11 @@ Test builds: **0.2.0-beta.1** (2026-11-28) and **0.2.0-beta.2** (2026-12-01) on 
 - **EAX check on screen** *(beta.2)*: for 10 seconds after the start, "EAX 2.0 on (DSOAL)" at the top of the screen (in Soulbringer Credits), or "DSOAL found, but EAX is off"; nothing without DSOAL (`[Debug] EaxNotice`). With `Log=1` the log names the EAX state, the DirectSound in use and every reverb region change.
 
 **Installer**
-- **DXWrapper replaces DDrawCompat** as the bundled wrapper *(next)*: `install.bat` installs DXWrapper (`ddraw.dll`, `dxwrapper.dll`) with settings for Soulbringer (`dxwrapper.ini`: one CPU core, v-sync, borderless fullscreen, 60 FPS limit) where the game folder has no `ddraw.dll`, and replaces a DDrawCompat that an earlier `install.bat` put there. In the user's play test the `ai.dll` crash no longer happened where it came early under DDrawCompat.
+- **DXWrapper replaces DDrawCompat** as the bundled wrapper *(beta.4)*: `install.bat` installs DXWrapper (`ddraw.dll`, `dxwrapper.dll`) with settings for Soulbringer (`dxwrapper.ini`: one CPU core, v-sync, borderless fullscreen, 60 FPS limit) where the game folder has no `ddraw.dll`, and replaces a DDrawCompat that an earlier `install.bat` put there. In the user's play test the `ai.dll` crash no longer happened where it came early under DDrawCompat.
 - `install.bat` also installs the bundled wrapper and DSOAL where the game folder has none *(beta.2)*; `install.bat noddraw` / `noeax` leave them out. `uninstall.bat` removes only what `install.bat` put there.
 
 ### Fixes
-- **Crashes in `ai.dll`** (at the Guard Captain's conversation and in the area after his quest) *(next)*: caused by DDrawCompat, the wrapper bundled in beta.2 and beta.3. The bundled DXWrapper replaces it, and the crashes did not happen with it.
+- **Crashes in `ai.dll`** (at the Guard Captain's conversation and in the area after his quest) *(beta.4)*: caused by DDrawCompat, the wrapper bundled in beta.2 and beta.3. The bundled DXWrapper replaces it, and the crashes did not happen with it.
 - **`[Debug] Stock=1` now really turns everything off** *(beta.3)*: the EAX message, the experimental conversation-portrait switch and a texture test switch were not covered; a test now checks that every setting is either switched off by Stock or changes nothing on screen.
 - **Thin white lines above and below wrapped text** (item and map descriptions) are gone *(beta.2)*: the game draws each space as a 1-pixel line (in the original game too, half as wide). `[Debug] HideSpaceQuads=0` shows them again. Report: [docs/TEXT_SPACE_LINES.md](docs/TEXT_SPACE_LINES.md).
 - **The player's own conversation portrait** was still stretched (seen in the opening cutscene) *(beta.2)*.
@@ -75,7 +75,7 @@ Test builds: **0.2.0-beta.1** (2026-11-28) and **0.2.0-beta.2** (2026-12-01) on 
 
 ### Bundled software
 All unmodified, with their licences, in the release zip's `SoulbringerModern\` folder:
-- **DXWrapper 1.9.8700.25** (`ddraw.dll` stub, `dxwrapper.dll`, licence notice `License.txt`) and its settings for Soulbringer `dxwrapper.ini` *(next)*, replacing **DDrawCompat v0.7.2** (bundled in beta.2 and beta.3).
+- **DXWrapper 1.9.8700.25** (`ddraw.dll` stub, `dxwrapper.dll`, licence notice `License.txt`) and its settings for Soulbringer `dxwrapper.ini` *(beta.4)*, replacing **DDrawCompat v0.7.2** (bundled in beta.2 and beta.3).
 - **DSOAL r699** (`dsound.dll`) and **OpenAL Soft r11050** (`dsoal-aldrv.dll`), GNU LGPL; their source is attached to each release *(beta.2)*.
 - Fonts (SIL Open Font License): Soulbringer Text, Soulbringer Uncial, Soulbringer Credits, Montserrat ExtraBold, MedievalSharp, Cardo Bold. Loaded for the game only; nothing is installed in Windows.
 

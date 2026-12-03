@@ -1631,3 +1631,7 @@ Strings in `SoulbringeVCnoeax.exe` and the launcher `Soulbringer.exe`: the Steal
 **User:** the `ai.dll` crash is related to the wrapper used at first (DDrawCompat), which is why other wrappers were tried. **Pause anything to do with fixing the `ai.dll` crash.** The README should no longer list the crash as a known issue, and should attribute it to DDrawCompat.
 
 **Done:** README and dist/README.txt: the known issue removed (the save-folder advice kept); the update notes say beta.2/beta.3 bundled DDrawCompat, under which the game crashed, and that `install.bat` replaces it with DXWrapper. CHANGELOG: the known issue moved to Fixes *(next)*. KNOWN_CRASHES #1: a note at the top (attributed to DDrawCompat, work paused, analysis kept) and a new status. ROADMAP 0.3: the `ai.dll` item paused; alt-tab item now on top of DXWrapper. CLAUDE.md priority 12. The beta.3 release notes are left as they were published.
+
+## 2026-12-02 (night): 0.2.0-beta.4
+
+**User:** a new build on the Releases page. `SBM_VERSION` 0.2.0-beta.4; CHANGELOG *(next)* items now *(beta.4)*; release notes `docs/release-notes/0.2.0-beta.4.md` (new since beta.2, because beta.3 was never on the Releases page: DXWrapper instead of DDrawCompat, `dxwrapper.ini`, HD textures, `Stock=1`). The workflow needed no change (its fallback notes already name DXWrapper). The README credits no longer list DDrawCompat.
