@@ -146,6 +146,36 @@ static void dx_from_small(const unsigned char* src, unsigned w, unsigned h, unsi
         dx_solid(argb, out + (y * W + x) * 8);
     }
 }
+/* Larger and smaller pack files (2026-12-03, TEXTURE_LOADER_PLAN 9.5 L1/L2): a sw x sh pack file
+   (bpp 1 = palette indices, 2 = A1R5G5B5) drawn into a W x H slot. When the file is r times larger
+   (r = sw / W, a power of two), each output pixel is the average of r x r file pixels: transparent
+   if more than half of them are, otherwise the average colour of the opaque ones (no dark fringes
+   from the transparent black). 8-bit files are averaged through the palette, so the colours are
+   right. When the file is smaller, the nearest file pixel. */
+static unsigned dx_src_px(const unsigned char* src, unsigned bpp, const unsigned char* pal, unsigned sw, unsigned x, unsigned y) {
+    unsigned i = y * sw + x;
+    return bpp == 2 ? dx_argb_1555((unsigned short)(src[2 * i] | src[2 * i + 1] << 8)) : dx_argb_8(src[i], pal);
+}
+static unsigned dx_resample_px(const unsigned char* src, unsigned bpp, const unsigned char* pal, unsigned sw, unsigned sh,
+                               unsigned W, unsigned H, unsigned x, unsigned y) {
+    unsigned rx, ry, i, j, n = 0, r = 0, g = 0, b = 0;
+    if (sw <= W || sh <= H) return dx_src_px(src, bpp, pal, sw, x * sw / W, y * sh / H);
+    rx = sw / W; ry = sh / H;
+    for (j = 0; j < ry; j++) for (i = 0; i < rx; i++) {
+        unsigned p = dx_src_px(src, bpp, pal, sw, x * rx + i, y * ry + j);
+        if (p >> 24) { n++; r += (p >> 16) & 255; g += (p >> 8) & 255; b += p & 255; }
+    }
+    if ((rx * ry - n) * 2 > rx * ry) return 0;
+    return 0xFF000000u | ((r + n / 2) / n) << 16 | ((g + n / 2) / n) << 8 | (b + n / 2) / n;
+}
+static void dx_from_scaled(const unsigned char* src, unsigned bpp, const unsigned char* pal, unsigned sw, unsigned sh,
+                           unsigned W, unsigned H, unsigned char* out) {
+    unsigned px[16], x, y, k;
+    for (y = 0; y < H / 4; y++) for (x = 0; x < W / 4; x++) {
+        for (k = 0; k < 16; k++) px[k] = dx_resample_px(src, bpp, pal, sw, sh, W, H, x * 4 + k % 4, y * 4 + k / 4);
+        dx_block(px, out + (y * (W / 4) + x) * 8);
+    }
+}
 #ifdef TL_TEST
 /* 8 bytes of DXT1 -> 16 ARGB pixels (for the tests) */
 static void dx_decode(const unsigned char* in, unsigned* px) {

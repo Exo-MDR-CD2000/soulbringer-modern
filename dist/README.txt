@@ -71,7 +71,10 @@ HD TEXTURES (in testing)
   default): less memory and much faster loading. Each texture is
   compressed once and kept in SoulbringerModern\texture_cache (about
   0.5 MB each, up to ~1.6 GB for a whole pack; [Textures] DiskCache=0 turns
-  it off, and the folder can be deleted at any time). Without a pack, the
+  it off, and the folder can be deleted at any time). Packs with 2048 or
+  4096 textures work too: [Textures] MaxSize (default 2048) is the largest
+  used; larger textures are reduced to it (1024 suits laptops and
+  integrated graphics). Without a pack, the
   [Textures] settings do nothing.
 
 KNOWN ISSUES

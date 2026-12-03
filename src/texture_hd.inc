@@ -1,14 +1,17 @@
 /* texture_hd.inc - HD textures, phase 1: the loader (docs/TEXTURE_LOADER_PLAN.md section 4).
  *
- * Replacement textures 4x the original size from an HD pack in the format of the Nexus Mods
- * pack: hd\<hash>.raw (8-bit sources, 1024x1024 palette indices) and hd_b16\<hash>.raw (16-bit
- * sources, 1024x1024 A1R5G5B5), <hash> = FNV-1a 64 of the original upload (texture_log.inc).
+ * Replacement textures from an HD pack in the format of the Nexus Mods pack: hd\<hash>.raw (8-bit
+ * sources, palette indices) and hd_b16\<hash>.raw (16-bit sources, A1R5G5B5), 1024x1024 today
+ * (4x the game's 256x256), 2048 or 4096 accepted since 2026-12-03 (the pack's planned update),
+ * <hash> = FNV-1a 64 of the original upload (texture_log.inc). Slots are enlarged 4x, 8x or 16x
+ * (th_slot_scale: the pack's largest file, at most MaxSize); other file sizes are resampled.
  *
  *   [Textures] Interface=1   HD for menus, HUD, item pictures (the hashes in
  *                            SoulbringerModern\textures_interface.txt)
  *              World=1       HD for everything else
  *              CacheMB=64    HD files kept in memory between uploads (0 = one block, read each time)
  *              Compress=1    HD textures kept compressed (DXT1), written by us (texture_dxt.inc)
+ *              MaxSize=2048  the largest slot side (1024/2048/4096): larger files averaged down
  *              DiskCache=1   with Compress: each HD file compressed once, ever, and kept in
  *                            SoulbringerModern\texture_cache\<hash>.dxt (64-byte header + the blocks)
  *   [Debug]    TexturePackDir=      folder holding hd\ and hd_b16\ (empty = HDTextures\ in the game folder)
@@ -32,9 +35,46 @@
  * The first part (th_*) is plain C, shared with tests/textures/test_texture_log.c (TL_TEST).
  */
 
-#define TH_K 4                       /* enlargement: the pack's files are 4x the game's textures */
-
 /* ---------------------------------------------------------------- plain C */
+
+/* The slots' enlargement (2026-12-03, TEXTURE_LOADER_PLAN 9.5 L1/L2): 4x for today's pack (1024 x 1024
+   files for the game's 256 x 256 textures); 8x or 16x when the pack has 2048 or 4096 files, up to
+   [Textures] MaxSize (default 2048). Larger files are averaged down to the slot, smaller ones enlarged.
+   maxSide: the pack's largest file; maxSize: the setting. Always 4, 8 or 16. */
+static unsigned th_slot_scale(unsigned maxSide, unsigned maxSize) {
+    unsigned k = 4;
+    while (k < 16 && 256 * k * 2 <= maxSide && 256 * k * 2 <= maxSize) k *= 2;
+    return k;
+}
+/* MaxSize as set: 1024, 2048 or 4096 (anything else rounded to the nearest of them) */
+static unsigned th_max_size(int v) { return v < 1536 ? 1024 : v < 3072 ? 2048 : 4096; }
+/* how many times larger than the game's w x h texture a pack file of side x side pixels is: 4, 8, 16 or 0 */
+static unsigned th_file_scale(unsigned side, unsigned w, unsigned h) {
+    unsigned k;
+    for (k = 4; k <= 16; k *= 2) if (w * k == side && h * k == side) return k;
+    return 0;
+}
+/* a sw x sh file (bpp 1 or 2) into a W x H slot of the same format, uncompressed: 16-bit averaged
+   (as dx_resample_px: transparent if more than half are, else the opaque pixels' average), 8-bit
+   the middle pixel of each r x r square (indices cannot be averaged); smaller files: nearest */
+static void th_resample_raw(const unsigned char* src, unsigned bpp, unsigned sw, unsigned sh, unsigned char* dst, unsigned W, unsigned H) {
+    unsigned x, y, i, j;
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+        if (sw <= W || sh <= H || bpp == 1) {
+            unsigned sx = sw <= W ? x * sw / W : x * (sw / W) + sw / W / 2, sy = sh <= H ? y * sh / H : y * (sh / H) + sh / H / 2;
+            if (bpp == 1) dst[y * W + x] = src[sy * sw + sx];
+            else { dst[(y * W + x) * 2] = src[(sy * sw + sx) * 2]; dst[(y * W + x) * 2 + 1] = src[(sy * sw + sx) * 2 + 1]; }
+        } else {
+            unsigned rx = sw / W, ry = sh / H, n = 0, r = 0, g = 0, b = 0, v = 0;
+            for (j = 0; j < ry; j++) for (i = 0; i < rx; i++) {
+                unsigned o = ((y * ry + j) * sw + x * rx + i) * 2, p = src[o] | src[o + 1] << 8;
+                if (p & 0x8000) { n++; r += (p >> 10) & 31; g += (p >> 5) & 31; b += p & 31; }
+            }
+            if ((rx * ry - n) * 2 <= rx * ry) v = 0x8000 | ((r + n / 2) / n) << 10 | ((g + n / 2) / n) << 5 | (b + n / 2) / n;
+            dst[(y * W + x) * 2] = (unsigned char)v; dst[(y * W + x) * 2 + 1] = (unsigned char)(v >> 8);
+        }
+    }
+}
 
 /* nearest-sampling enlargement by k: w x h source of bpp bytes per pixel -> (w*k) x (h*k) */
 static void th_upscale(const unsigned char* src, unsigned w, unsigned h, unsigned bpp, unsigned k, unsigned char* dst) {
@@ -154,11 +194,15 @@ __declspec(dllimport) BOOL WINAPI VirtualFree(void*, DWORD, DWORD);
 
 static int      g_cfgThIface = 1, g_cfgThWorld = 1, g_cfgThCacheMB = 64, g_cfgThReserve = 384, g_cfgThDisk = 1;
 static int      g_thWanted, g_thActive, g_thBudget, g_thEnlarged, g_thLimited, g_thBegun;
-static unsigned char g_thK[TL_SLOTS];               /* 4 = the slot was created enlarged */
+static unsigned char g_thK[TL_SLOTS];               /* g_thKs = the slot was created enlarged */
 static DWORD    g_thDesc[TL_SLOTS][16];              /* the enlarged descriptors handed to the renderer */
-static unsigned char* g_thPool;                      /* g_thBlkN blocks of TH_BLOCK bytes */
-#define TH_BLOCK (1024u * 1024u * 2u)               /* the largest pack file (hd_b16\: 1024x1024x2) */
-static unsigned char g_thUp[TH_BLOCK];              /* the original enlarged 4x: one buffer for every slot */
+static unsigned char* g_thPool;                      /* g_thBlkN blocks of g_thBlkSize bytes */
+#define TH_BLOCK (1024u * 1024u * 2u)               /* a 1024 x 1024 16-bit file, the 4x slot's raw size */
+static unsigned g_cfgThMaxSize = 2048;               /* [Textures] MaxSize: the largest slot side */
+static unsigned g_thKs = 4;                          /* the slots' enlargement this session: 4, 8 or 16 (th_slot_scale) */
+static unsigned char g_thUp0[TH_BLOCK];
+static unsigned char* g_thUp = g_thUp0;              /* a pack file as read, or the original enlarged: the larger of the
+                                                        largest pack file and a slot's raw size (allocated when > 2 MB) */
 static unsigned g_thHD, g_thHits, g_thReads, g_thOrig, g_thOff, g_thErr, g_thAsIs, g_thBadRec;
 
 /* [Textures] Compress=1 (default since 2026-12-03: ~170 MB less and ~45 ms -> ~3 ms per upload, DEVLOG): enlarged slots as DXT1 (texture_dxt.inc).
@@ -167,7 +211,8 @@ static unsigned g_thHD, g_thHits, g_thReads, g_thOrig, g_thOff, g_thErr, g_thAsI
    all five callers just pop the arguments). The pool then holds compressed textures (512 KB). */
 static int      g_cfgThCompress;
 static unsigned g_thBlkSize = TH_BLOCK;              /* bytes per pool block: 2 MB raw, 512 KB compressed */
-static unsigned char g_thDxtTmp[TH_BLOCK / 4];       /* a compressed original (no HD file): 512 KB */
+static unsigned char g_thDxtTmp0[TH_BLOCK / 4];
+static unsigned char* g_thDxtTmp = g_thDxtTmp0;      /* a compressed original (no HD file): 512 KB at 4x, allocated when larger */
 static unsigned g_thDxtWriteErr;
 static char     g_thDcDir[720];                      /* SoulbringerModern\texture_cache\ (empty: the disk cache is off) */
 static unsigned g_thDisk, g_thDiskW, g_thDiskErr;    /* from the disk cache, written to it, write errors */
@@ -175,6 +220,7 @@ static void __cdecl th_skip(void) { }               /* replaces the renderer's O
 static void dx_from_1555(const unsigned short* src, unsigned W, unsigned H, unsigned char* out);
 static void dx_from_8(const unsigned char* src, const unsigned char* pal, unsigned W, unsigned H, unsigned char* out);
 static void dx_from_small(const unsigned char* src, unsigned w, unsigned h, unsigned bpp, const unsigned char* pal, unsigned k, unsigned char* out);
+static void dx_from_scaled(const unsigned char* src, unsigned bpp, const unsigned char* pal, unsigned sw, unsigned sh, unsigned W, unsigned H, unsigned char* out);
 static int  tdx_write(unsigned slot, const unsigned char* blocks, unsigned W, unsigned H);   /* texture_dxt.inc */
 
 static void th_config(const char* ini, int stock) {
@@ -184,6 +230,7 @@ static void th_config(const char* ini, int stock) {
     g_cfgThWorld = (int)GetPrivateProfileIntA("Textures", "World", 1, ini);
     g_cfgThCacheMB = (int)GetPrivateProfileIntA("Textures", "CacheMB", 64, ini);
     g_cfgThDisk = (int)GetPrivateProfileIntA("Textures", "DiskCache", 1, ini);
+    g_cfgThMaxSize = th_max_size((int)GetPrivateProfileIntA("Textures", "MaxSize", 2048, ini));
     g_cfgThReserve = (int)GetPrivateProfileIntA("Debug", "TextureReserveMB", 384, ini);
     if (g_cfgThCacheMB < 0) g_cfgThCacheMB = 0;
     if (g_cfgThCacheMB > 1024) g_cfgThCacheMB = 1024;
@@ -219,7 +266,22 @@ static __attribute__((noinline)) void th_begin(void) {
         g_thBegun = 1;
         if (!g_tlPackN) { LOG("hd textures: no HD pack (hd\\, hd_b16\\) in %s - off\r\n", g_tlPackDir); g_thWanted = 0; return; }
         th_list_load();
-        g_thBlkSize = g_cfgThCompress ? TH_BLOCK / 4 : TH_BLOCK;
+        {   /* the slots' size from the pack's largest file and MaxSize; buffers for that size */
+            unsigned slotRaw, upNeed;
+            g_thKs = th_slot_scale(g_tlPackMaxSide, g_cfgThMaxSize);
+            slotRaw = (256u * g_thKs) * (256u * g_thKs) * 2u;
+            upNeed = slotRaw > g_tlPackMaxBytes ? slotRaw : g_tlPackMaxBytes;
+            if (upNeed > TH_BLOCK) g_thUp = (unsigned char*)VirtualAlloc(0, upNeed, 0x3000, 4);
+            if (slotRaw / 4 > TH_BLOCK / 4) g_thDxtTmp = (unsigned char*)VirtualAlloc(0, slotRaw / 4, 0x3000, 4);
+            if (!g_thUp || !g_thDxtTmp) {
+                LOG("hd textures: no memory for %u MB of buffers (files up to %u x %u, MaxSize %u) - off\r\n", (upNeed + slotRaw / 4) >> 20, g_tlPackMaxSide, g_tlPackMaxSide, g_cfgThMaxSize);
+                g_thWanted = 0; return;
+            }
+            g_thBlkSize = g_cfgThCompress ? slotRaw / 4 : slotRaw;
+            LOG("hd textures: pack files up to %u x %u, MaxSize %u: slots enlarged %ux (%u x %u for the game's 256 x 256)%s\r\n",
+                g_tlPackMaxSide, g_tlPackMaxSide, g_cfgThMaxSize, g_thKs, 256 * g_thKs, 256 * g_thKs,
+                g_tlPackMaxSide > 256 * g_thKs ? ", larger files averaged down" : "");
+        }
         g_thBlkN = (int)(((unsigned)g_cfgThCacheMB << 20) / g_thBlkSize); if (g_thBlkN < 1) g_thBlkN = 1; if (g_thBlkN > TH_POOL_MAX) g_thBlkN = TH_POOL_MAX;
         bytes = (DWORD)g_thBlkN * g_thBlkSize;
         g_thPool = (unsigned char*)VirtualAlloc(0, bytes, 0x3000 /*MEM_COMMIT|MEM_RESERVE*/, 4 /*PAGE_READWRITE*/);
@@ -235,12 +297,13 @@ static __attribute__((noinline)) void th_begin(void) {
         }
     }
     tl_mem_walk(&m);
-    /* per enlarged slot: 2 MB surface + 2 MB video copy (A1R5G5B5); DXT1 measured at ~0.5 MB, counted as 1 MB */
-    g_thBudget = th_budget(m.freeT >> 20, (unsigned)g_cfgThReserve, g_cfgThCompress ? 1024 : 4096);
+    /* per enlarged slot, counted twice its size (surface + video copy): at 4x 2 MB + 2 MB (A1R5G5B5),
+       DXT1 measured at ~0.5 MB and counted as 1 MB; 8x and 16x four and sixteen times that */
+    g_thBudget = th_budget(m.freeT >> 20, (unsigned)g_cfgThReserve, (g_thBlkSize >> 10) * 2);
     g_thEnlarged = 0; g_thLimited = 0;
-    LOG("hd textures: on (Interface %s, World %s, %s), pack %s; pool %d x %u KB; free %u MB, reserve %d MB: up to %d slots enlarged 4x\r\n",
+    LOG("hd textures: on (Interface %s, World %s, %s), pack %s; pool %d x %u KB; free %u MB, reserve %d MB: up to %d slots enlarged %ux\r\n",
         g_cfgThIface ? "on" : "off", g_cfgThWorld ? "on" : "off", g_cfgThCompress ? "compressed DXT1" : "uncompressed",
-        g_tlPackDir, g_thBlkN, g_thBlkSize >> 10, m.freeT >> 20, g_cfgThReserve, g_thBudget);
+        g_tlPackDir, g_thBlkN, g_thBlkSize >> 10, m.freeT >> 20, g_cfgThReserve, g_thBudget, g_thKs);
 }
 
 /* CreateTexture of a followed slot (texture_log.inc filled s): the 4x descriptor */
@@ -251,17 +314,17 @@ static void th_create(unsigned slot, const TlSlot* s, DWORD* frame) {
     if (!g_thActive || !s->cand || (s->bpp != 1 && s->bpp != 2) || (s->flags30 & 0xA0) || !readable(d, 0x40)) return;
     if (g_thEnlarged >= g_thBudget) { g_thLimited++; return; }
     for (k = 0; k < 16; k++) g_thDesc[slot][k] = d[k];
-    g_thDesc[slot][1] = d[1] * TH_K; g_thDesc[slot][2] = d[2] * TH_K;
+    g_thDesc[slot][1] = d[1] * g_thKs; g_thDesc[slot][2] = d[2] * g_thKs;
     if (g_cfgThCompress) g_thDesc[slot][4] = 0x10000;   /* surface DXT1 (the source code stays: the record's bytes per pixel) */
     frame[3] = (DWORD)g_thDesc[slot];
-    g_thK[slot] = TH_K;
+    g_thK[slot] = (unsigned char)g_thKs;
     g_thEnlarged++;
 }
 
 static void th_end(void) {
     if (!g_thActive) return;
     if (g_thLimited) LOG("hd textures: limited by memory, %d of %d slots enlarged (reserve %d MB)\r\n", g_thEnlarged, g_thEnlarged + g_thLimited, g_cfgThReserve);
-    else LOG("hd textures: %d slots enlarged 4x (%s)\r\n", g_thEnlarged, g_cfgThCompress ? "DXT1, about 0.5 MB each" : "about 4 MB each with the video copy");
+    else LOG("hd textures: %d slots enlarged %ux (%s, about %u KB each)\r\n", g_thEnlarged, g_thKs, g_cfgThCompress ? "DXT1" : "uncompressed", g_thBlkSize >> 10);
 }
 
 static void th_reset(void) {
@@ -334,7 +397,7 @@ static __attribute__((noinline)) void th_upload(unsigned slot, const TlSlot* s, 
     unsigned W, H, n;
     int i, hd = ok;                  /* hd: an HD file may be used; ok: the original pixels can be read */
     if (!g_thK[slot]) return;
-    W = s->w * TH_K; H = s->h * TH_K; n = W * H * s->bpp;
+    W = s->w * g_thK[slot]; H = s->h * g_thK[slot]; n = W * H * s->bpp;
     rec = fp_slot(slot);
     if (rec && *(const DWORD*)rec == s->w && *(const DWORD*)(rec + 4) == s->h) {   /* the renderer kept it at its own size */
         if (g_thBadRec++ < 10) LOG("hd textures: slot %02X was not enlarged by the renderer - original pixels\r\n", slot);
@@ -348,7 +411,9 @@ static __attribute__((noinline)) void th_upload(unsigned slot, const TlSlot* s, 
         const unsigned char* blocks = 0;
         const unsigned char* pal = s->bpp == 1 && readable((const void*)s->pal, 768) ? (const unsigned char*)s->pal : 0;
         unsigned t0;
-        if (hd && (th_is_interface(h) ? g_cfgThIface : g_cfgThWorld) && (tl_pack_find(h) & (s->bpp == 1 ? 1 : 2)) && (s->bpp == 2 || pal)) {
+        unsigned kf = th_file_scale(tl_pack_side(h, s->bpp == 1 ? 1 : 2), s->w, s->h);   /* the pack file: 4x, 8x, 16x, 0 = none */
+        if (hd && (th_is_interface(h) ? g_cfgThIface : g_cfgThWorld) && kf && (s->bpp == 2 || pal)) {
+            unsigned sw = s->w * kf, sh = s->h * kf;
             i = th_pool_find(h);
             if (i >= 0) { g_thHits++; blocks = g_thPool + (unsigned)i * g_thBlkSize; }
             else if ((i = th_pool_take(h)) >= 0) {
@@ -362,9 +427,10 @@ static __attribute__((noinline)) void th_upload(unsigned slot, const TlSlot* s, 
                     g_tlTRead += tl_us(t0);
                     g_thBlk[i].full = 1; g_thDisk++;
                     blocks = dst;
-                } else if (th_read(h, s->bpp, g_thUp, n)) {
+                } else if (th_read(h, s->bpp, g_thUp, sw * sh * s->bpp)) {
                     g_tlTRead += tl_us(t0); t0 = tl_now();
-                    if (s->bpp == 2) dx_from_1555((const unsigned short*)g_thUp, W, H, dst);
+                    if (sw != W) dx_from_scaled(g_thUp, s->bpp, pal, sw, sh, W, H, dst);   /* larger: averaged down; smaller: enlarged */
+                    else if (s->bpp == 2) dx_from_1555((const unsigned short*)g_thUp, W, H, dst);
                     else dx_from_8(g_thUp, pal, W, H, dst);
                     g_tlTWork += tl_us(t0);
                     g_thBlk[i].full = 1; g_thReads++;
@@ -377,7 +443,7 @@ static __attribute__((noinline)) void th_upload(unsigned slot, const TlSlot* s, 
         else if (hd) g_thOff++;
         if (!blocks) {                           /* the original, enlarged and compressed: each 4x4 block is one pixel */
             t0 = tl_now();
-            if (ok) dx_from_small(px, s->w, s->h, s->bpp, pal, TH_K, g_thDxtTmp);
+            if (ok) dx_from_small(px, s->w, s->h, s->bpp, pal, g_thK[slot], g_thDxtTmp);
             else memset(g_thDxtTmp, 0, (W / 4) * (H / 4) * 8);
             g_tlTWork += tl_us(t0);
             blocks = g_thDxtTmp; g_thOrig++;
@@ -389,23 +455,32 @@ static __attribute__((noinline)) void th_upload(unsigned slot, const TlSlot* s, 
         return;
     }
     if (hd && (th_is_interface(h) ? g_cfgThIface : g_cfgThWorld)) {
-        if (tl_pack_find(h) & (s->bpp == 1 ? 1 : 2)) {
-            unsigned t0;
+        unsigned kf = th_file_scale(tl_pack_side(h, s->bpp == 1 ? 1 : 2), s->w, s->h);
+        if (kf) {
+            unsigned t0, sw = s->w * kf, sh = s->h * kf;
             i = th_pool_find(h);
-            if (i >= 0) { g_thHits++; g_thHD++; frame[4] = (DWORD)(g_thPool + (unsigned)i * TH_BLOCK); return; }
+            if (i >= 0) { g_thHits++; g_thHD++; frame[4] = (DWORD)(g_thPool + (unsigned)i * g_thBlkSize); return; }
             i = th_pool_take(h);
             t0 = tl_now();
-            if (i >= 0 && th_read(h, s->bpp, g_thPool + (unsigned)i * TH_BLOCK, n)) {
+            if (i >= 0 && sw == W && th_read(h, s->bpp, g_thPool + (unsigned)i * g_thBlkSize, n)) {   /* the slot's size: as read */
                 g_tlTRead += tl_us(t0);
                 g_thBlk[i].full = 1; g_thReads++; g_thHD++;
-                frame[4] = (DWORD)(g_thPool + (unsigned)i * TH_BLOCK);
+                frame[4] = (DWORD)(g_thPool + (unsigned)i * g_thBlkSize);
+                return;
+            }
+            if (i >= 0 && sw != W && th_read(h, s->bpp, g_thUp, sw * sh * s->bpp)) {               /* another size: resampled */
+                g_tlTRead += tl_us(t0); t0 = tl_now();
+                th_resample_raw(g_thUp, s->bpp, sw, sh, g_thPool + (unsigned)i * g_thBlkSize, W, H);
+                g_tlTWork += tl_us(t0);
+                g_thBlk[i].full = 1; g_thReads++; g_thHD++;
+                frame[4] = (DWORD)(g_thPool + (unsigned)i * g_thBlkSize);
                 return;
             }
             g_thErr++;
         } else g_thAsIs++;
     } else if (hd) g_thOff++;
     {   unsigned t0 = tl_now();
-        if (ok) th_upscale(px, s->w, s->h, s->bpp, TH_K, g_thUp);
+        if (ok) th_upscale(px, s->w, s->h, s->bpp, g_thK[slot], g_thUp);
         else memset(g_thUp, 0, n);
         g_tlTWork += tl_us(t0);
     }
@@ -421,6 +496,9 @@ static void th_report(void) {
 
 static void th_unload(void) {
     if (g_thPool) { VirtualFree(g_thPool, 0, 0x8000 /*MEM_RELEASE*/); g_thPool = 0; }
+    if (g_thUp && g_thUp != g_thUp0) VirtualFree(g_thUp, 0, 0x8000);
+    if (g_thDxtTmp && g_thDxtTmp != g_thDxtTmp0) VirtualFree(g_thDxtTmp, 0, 0x8000);
+    g_thUp = g_thUp0; g_thDxtTmp = g_thDxtTmp0;
     g_thActive = 0; g_thBlkN = 0;
 }
 #endif

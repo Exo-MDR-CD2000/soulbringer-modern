@@ -22,6 +22,8 @@ Settings in SoulbringerModern.ini, [Textures]:
   Compress=1    the default: keep HD textures compressed (much less memory,
                 much faster loading, almost no visible difference);
                 0 = uncompressed
+  MaxSize=2048  the largest HD texture (1024, 2048 or 4096); packs with
+                larger textures are reduced to it as they load
   DiskCache=1   with Compress=1: each texture compressed once and kept in
                 SoulbringerModern\texture_cache (0.5 MB each), so later
                 loads skip the compression

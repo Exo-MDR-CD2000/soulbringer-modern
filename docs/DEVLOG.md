@@ -1726,3 +1726,18 @@ Two additions to TEXTURE_LOADER_PLAN section 9 (nothing built):
 
 **User:** "set it back to 64". With the disk cache, a texture that leaves the in-memory pool is read back from `texture_cache` in about 1 ms instead of being compressed again (6-10 ms), so the 128 MB pool no longer earns its extra 64 MB (free memory in play ~940 MB with 128 against ~1,005 MB with 64 in run 1). Default 64 again in `th_config`, the shipped ini, the replay test, CLAUDE.md; the CHANGELOG line for 128 removed (never released).
 
+## 2026-12-03: HD packs up to 4096 x 4096 (L1 + L2)
+
+**User:** the Nexus pack's update keeps its format and only grows to 4096 x 4096; build the support now.
+
+**Built** (TEXTURE_LOADER_PLAN 9.14): the pack index accepts 1024/2048/4096 files and keeps each file's side (`tl_pack_side_of`, `tl_pack_side`, largest side and file); the slots' scale is decided at start-up (`th_slot_scale`: 4x, or 8x/16x when the pack has larger files, never above `[Textures] MaxSize`, default 2048); each upload resamples its file when its scale differs (`dx_from_scaled`: averaged through the palette, transparency by majority, compressed; `th_resample_raw` uncompressed; smaller files nearest); read buffer, pool blocks and the compressed-original buffer sized at start-up (allocated only above today's 2 MB / 512 KB); budget per slot from the block size; `TH_K` gone (`g_thKs`, `g_thK[slot]`). With today's 1024 pack nothing changes (4x, same buffers, the existing disk cache stays valid). Shipped ini `MaxSize=2048` (Stock: FOLLOW); README, `dist/README.txt`, `dist/HDTextures/README.txt`, CHANGELOG, ROADMAP, CLAUDE.md. Tests: sides, slot scale, MaxSize rounding, file scales, uncompressed and compressed averaging. Build and replay pass.
+
+**Test pack:** `tools/hd_test_pack.py` made `Soulbringer-testfiles\HDTextures_test4096\` from the real pack and session 9512's log: 126 textures at 4096, 125 at 2048 (each pixel repeated, so averaging gives the original back exactly), 2,969 hard-linked; spot-checked.
+
+**Played 2026-12-03 00:48 (session 15376, desktop, 4K, DXWrapper, Compress=1, MaxSize=2048, CacheMB 64):** the pack was recognised (largest 4096 x 4096), slots enlarged 8x (2048 x 2048, DXT1, 2 MB each), pool 32 x 2 MB; 853 HD uploads (69 from the pool, 464 from the disk cache, 320 read and compressed), 76 original, 0 file errors, clean unload. All 320 pack textures were recompressed: the old 1024 cache files did not match (other size and source), as designed.
+- **Memory:** free in play ~580-610 MB (lowest 577 MB, largest block 388 MB) against ~940-1,000 MB with the 1024 pack (session B). About 400 MB more in use: 109 slots x 1.5 MB more (~165 MB), the same again for DXWrapper's managed copy of each texture, and ~34 MB of start-up buffers (32 MB read buffer for a 4096 16-bit file). Every slot is 8x, including the enlarged originals and the 1024 files.
+- **Load times, first time (compressing):** area changes 2-4.5 s (17-50 ms per upload, nearly all of it compression; file reads 40-155 ms per burst). **From the disk cache:** 41-51 ms for 52-63 uploads (~0.8 ms each).
+- **Disk cache:** 2 MB per texture (642 MB for 320 textures, against ~160 MB at 1024). The whole pack at 2048 would be ~6.4 GB.
+- **User:** no further testing needed; support for larger packs is considered working. The test folder is back on the real pack (`TexturePackDir` empty); its disk cache recompresses the 320 textures once.
+
+

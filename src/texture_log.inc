@@ -64,23 +64,35 @@ static int tl_bpp(unsigned code) {
     return b < 17 ? t[b] : 0;
 }
 
-/* the pack index: every hd\ and hd_b16\ file name, sorted, with the folder it is in */
+/* the pack index: every hd\ and hd_b16\ file name, sorted, with the folder it is in and its side
+   (2026-12-03: 1024, 2048 or 4096: the Nexus pack's 4096 update keeps the format, only larger) */
 #define TL_PACK_MAX 16384
-static tl_u64        g_tlPack[TL_PACK_MAX];
-static unsigned char g_tlPackKind[TL_PACK_MAX];      /* 1 hd\ (8-bit), 2 hd_b16\ (16-bit) */
-static int           g_tlPackN;
-static int tl_pack_add(tl_u64 h, int kind) {
+static tl_u64         g_tlPack[TL_PACK_MAX];
+static unsigned char  g_tlPackKind[TL_PACK_MAX];     /* 1 hd\ (8-bit), 2 hd_b16\ (16-bit) */
+static unsigned short g_tlPackSide[TL_PACK_MAX];     /* the file is side x side pixels */
+static int            g_tlPackN;
+static unsigned       g_tlPackMaxSide, g_tlPackMaxBytes;   /* the largest file: side, bytes */
+static int tl_pack_add(tl_u64 h, int kind, unsigned side) {
+    unsigned bytes = side * side * (unsigned)kind;
     if (g_tlPackN >= TL_PACK_MAX) return 0;
-    g_tlPack[g_tlPackN] = h; g_tlPackKind[g_tlPackN++] = (unsigned char)kind;
+    g_tlPack[g_tlPackN] = h; g_tlPackKind[g_tlPackN] = (unsigned char)kind; g_tlPackSide[g_tlPackN++] = (unsigned short)side;
+    if (side > g_tlPackMaxSide) g_tlPackMaxSide = side;
+    if (bytes > g_tlPackMaxBytes) g_tlPackMaxBytes = bytes;
     return 1;
+}
+/* the side of a pack file from its size (kind = bytes per pixel): 1024, 2048, 4096, or 0 */
+static unsigned tl_pack_side_of(unsigned bytes, int kind) {
+    unsigned s;
+    for (s = 1024; s <= 4096; s *= 2) if (bytes == s * s * (unsigned)kind) return s;
+    return 0;
 }
 static void tl_pack_sort(void) {                     /* shell sort: ~3,000 names at start-up */
     int gap, i, j;
     for (gap = g_tlPackN / 2; gap > 0; gap /= 2)
         for (i = gap; i < g_tlPackN; i++) {
-            tl_u64 h = g_tlPack[i]; unsigned char k = g_tlPackKind[i];
-            for (j = i; j >= gap && g_tlPack[j - gap] > h; j -= gap) { g_tlPack[j] = g_tlPack[j - gap]; g_tlPackKind[j] = g_tlPackKind[j - gap]; }
-            g_tlPack[j] = h; g_tlPackKind[j] = k;
+            tl_u64 h = g_tlPack[i]; unsigned char k = g_tlPackKind[i]; unsigned short sd = g_tlPackSide[i];
+            for (j = i; j >= gap && g_tlPack[j - gap] > h; j -= gap) { g_tlPack[j] = g_tlPack[j - gap]; g_tlPackKind[j] = g_tlPackKind[j - gap]; g_tlPackSide[j] = g_tlPackSide[j - gap]; }
+            g_tlPack[j] = h; g_tlPackKind[j] = k; g_tlPackSide[j] = sd;
         }
 }
 /* the folders that have this hash: bit 1 hd\, bit 2 hd_b16\ */
@@ -94,6 +106,18 @@ static int tl_pack_find(tl_u64 h) {
     for (lo = m; lo > 0 && g_tlPack[lo - 1] == h; lo--) ;
     for (; lo < g_tlPackN && g_tlPack[lo] == h; lo++) r |= g_tlPackKind[lo];
     return r;
+}
+/* the side of this hash's file in the folder kind (1 hd\, 2 hd_b16\), 0 if none */
+static unsigned tl_pack_side(tl_u64 h, int kind) {
+    int lo = 0, hi = g_tlPackN - 1, m = 0;
+    while (lo <= hi) {
+        m = (lo + hi) / 2;
+        if (g_tlPack[m] < h) lo = m + 1; else if (g_tlPack[m] > h) hi = m - 1; else break;
+    }
+    if (lo > hi) return 0;
+    for (lo = m; lo > 0 && g_tlPack[lo - 1] == h; lo--) ;
+    for (; lo < g_tlPackN && g_tlPack[lo] == h; lo++) if (g_tlPackKind[lo] == kind) return g_tlPackSide[lo];
+    return 0;
 }
 
 /* every distinct texture seen this session: open addressing on the hash */
@@ -219,15 +243,16 @@ static __attribute__((noinline)) void tl_mem(const char* why) {
 }
 
 /* the pack in the game folder: hd\ and hd_b16\ file names into the sorted index */
-static void tl_pack_folder(const char* sub, int kind, unsigned wantSize, int* bad) {
+static void tl_pack_folder(const char* sub, int kind, int* bad) {
     static unsigned char fd[320];                    /* WIN32_FIND_DATAA: size low at +32, name at +44 */
     char pat[720]; HANDLE f; tl_u64 h;
     wsprintfA(pat, "%s%s\\*.raw", g_tlPackDir[0] ? g_tlPackDir : g_dir, sub);
     f = FindFirstFileA(pat, fd);
     if (f == (HANDLE)-1) return;
     do {
-        if (!tl_parse_name((const char*)fd + 44, &h) || *(const DWORD*)(fd + 32) != wantSize || *(const DWORD*)(fd + 28)) { (*bad)++; continue; }
-        if (!tl_pack_add(h, kind)) break;
+        unsigned side = *(const DWORD*)(fd + 28) ? 0 : tl_pack_side_of(*(const DWORD*)(fd + 32), kind);
+        if (!tl_parse_name((const char*)fd + 44, &h) || !side) { (*bad)++; continue; }
+        if (!tl_pack_add(h, kind, side)) break;
     } while (FindNextFileA(f, fd));
     FindClose(f);
 }
@@ -240,12 +265,12 @@ static void tl_pack_load(void) {
     int bad = 0, n8, n16;
     g_tlPackLoaded = 1;
     if (!g_tlPackDir[0]) tl_find_pack();
-    tl_pack_folder("hd", 1, 1024 * 1024, &bad);
+    tl_pack_folder("hd", 1, &bad);
     n8 = g_tlPackN;
-    tl_pack_folder("hd_b16", 2, 1024 * 1024 * 2, &bad);
+    tl_pack_folder("hd_b16", 2, &bad);
     n16 = g_tlPackN - n8;
     tl_pack_sort();
-    if (g_tlPackN) LOG("textures: HD pack in %s: hd\\ %d, hd_b16\\ %d files%s%s\r\n", g_tlPackDir[0] ? g_tlPackDir : g_dir, n8, n16,
+    if (g_tlPackN) LOG("textures: HD pack in %s: hd\\ %d, hd_b16\\ %d files, largest %u x %u%s%s\r\n", g_tlPackDir[0] ? g_tlPackDir : g_dir, n8, n16, g_tlPackMaxSide, g_tlPackMaxSide,
                        bad ? " (some names or sizes not as expected, skipped)" : "", g_tlPackN >= TL_PACK_MAX ? " (index full)" : "");
     else LOG("textures: no HD pack (hd\\, hd_b16\\) in %s (a pack's hd and hd_b16 folders go into the game folder's " TL_PACK_FOLDER " folder)\r\n", g_tlPackDir[0] ? g_tlPackDir : g_dir);
 }

@@ -165,6 +165,45 @@ static int hd_tests(void) {
         th_dc_head(&b, 0x41e2cf4324d9487aull, 1024, 1024, 2, 2097152, 0x01db123456789abcull, 7); CHECK(!th_dc_same(&a, &b), "another palette");
         b = a; b.version++; CHECK(!th_dc_same(&a, &b), "another encoder version");
     }
+    /* larger packs (L1/L2): the slots' scale, MaxSize, a file's scale */
+    CHECK(th_slot_scale(1024, 2048) == 4 && th_slot_scale(1024, 4096) == 4 && th_slot_scale(0, 2048) == 4, "a 1024 pack: 4x as before");
+    CHECK(th_slot_scale(2048, 2048) == 8 && th_slot_scale(4096, 2048) == 8 && th_slot_scale(4096, 1024) == 4 && th_slot_scale(4096, 4096) == 16, "larger packs: up to MaxSize");
+    CHECK(th_max_size(2048) == 2048 && th_max_size(1024) == 1024 && th_max_size(4096) == 4096 && th_max_size(512) == 1024 && th_max_size(3000) == 2048 && th_max_size(99999) == 4096, "MaxSize rounded");
+    CHECK(th_file_scale(1024, 256, 256) == 4 && th_file_scale(2048, 256, 256) == 8 && th_file_scale(4096, 256, 256) == 16, "file scale");
+    CHECK(th_file_scale(0, 256, 256) == 0 && th_file_scale(1024, 128, 128) == 8 && th_file_scale(1024, 256, 128) == 0 && th_file_scale(3000, 256, 256) == 0, "file scale: none, smaller textures, not square");
+    {   /* uncompressed 16-bit, 8 x 8 -> 4 x 4 (r = 2): averages, the majority rule for transparency */
+        static unsigned char src[8 * 8 * 2], dst[4 * 4 * 2], d8[4 * 4], s8[8 * 8];
+        unsigned short* s16 = (unsigned short*)src; unsigned v;
+        for (i = 0; i < 64; i++) s16[i] = 0x8000 | (unsigned short)((i % 8 < 4 ? 10 : 20) << 10);   /* red 10 left half, 20 right */
+        s16[0] = 0x8000 | (12 << 10);                                       /* square (0,0): red 10, 10, 10, 12 -> 10.5 -> 11 */
+        s16[2] = 0; s16[3] = 0; s16[10] = 0;                                /* square (1,0): 3 of 4 transparent */
+        s16[4] = 0; s16[5] = 0;                                             /* square (2,0): 2 of 4 transparent -> opaque, red 20 */
+        th_resample_raw(src, 2, 8, 8, dst, 4, 4);
+        v = dst[0] | dst[1] << 8; CHECK(v == (0x8000u | (11u << 10)), "averaged red (%04X)", v);
+        v = dst[2] | dst[3] << 8; CHECK(v == 0, "mostly transparent: transparent (%04X)", v);
+        v = dst[4] | dst[5] << 8; CHECK(v == (0x8000u | (20u << 10)), "half transparent: opaque, the opaque pixels' colour (%04X)", v);
+        v = dst[30] | dst[31] << 8; CHECK(v == (0x8000u | (20u << 10)), "plain square kept (%04X)", v);
+        for (i = 0; i < 64; i++) s8[i] = (unsigned char)i;
+        th_resample_raw(s8, 1, 8, 8, d8, 4, 4);
+        CHECK(d8[0] == 9 && d8[1] == 11 && d8[5] == 27, "8-bit: the middle pixel of each square (%u %u %u)", d8[0], d8[1], d8[5]);
+        th_resample_raw(d8, 1, 4, 4, s8, 8, 8);
+        CHECK(s8[0] == 9 && s8[1] == 9 && s8[2] == 11 && s8[9] == 9 && s8[63] == d8[15], "smaller file: nearest");
+    }
+    {   /* compressed: a 16 x 16 file into a 4 x 4 slot (r = 4), through the palette for 8-bit */
+        static unsigned char s8[16 * 16], pal[768], blk[8];
+        unsigned px[16];
+        for (i = 0; i < 256; i++) s8[i] = (unsigned char)((i % 16) < 8 ? 1 : 2);   /* left half colour 1, right half colour 2 */
+        for (i = 0; i < 16; i++) s8[i * 16] = 0;                           /* 4 of 16 transparent in the left squares: opaque */
+        pal[3] = 200; pal[4] = 0; pal[5] = 0; pal[6] = 0; pal[7] = 0; pal[8] = 200;
+        dx_from_scaled(s8, 1, pal, 16, 16, 4, 4, blk);
+        dx_decode(blk, px);
+        CHECK((px[0] >> 24) && ((px[0] >> 16) & 255) > 180 && (px[0] & 255) < 20, "left: opaque red (%08X)", px[0]);
+        CHECK((px[3] >> 24) && (px[3] & 255) > 180 && ((px[3] >> 16) & 255) < 20, "right: opaque blue (%08X)", px[3]);
+        for (i = 0; i < 256; i++) s8[i] = (unsigned char)(i % 16 < 1 ? 1 : 0);   /* in the left squares 12 of 16 transparent */
+        dx_from_scaled(s8, 1, pal, 16, 16, 4, 4, blk);
+        dx_decode(blk, px);
+        CHECK(!(px[0] >> 24), "mostly transparent: transparent (%08X)", px[0]);
+    }
     return fails - f0;
 }
 
@@ -191,14 +230,20 @@ int main(void) {
     /* bytes per pixel by format code (the renderer's table) */
     CHECK(tl_bpp(1) == 1 && tl_bpp(4) == 2 && tl_bpp(2) == 2 && tl_bpp(0x80) == 4 && tl_bpp(0x40) == 4 && tl_bpp(0) == 0, "bpp");
     /* the pack index: sorted, found, the folders of a hash in both */
-    tl_pack_add(500, 2); tl_pack_add(7, 1); tl_pack_add(0xffffffffffffffffull, 1); tl_pack_add(500, 1); tl_pack_add(42, 2);
+    tl_pack_add(500, 2, 1024); tl_pack_add(7, 1, 1024); tl_pack_add(0xffffffffffffffffull, 1, 2048); tl_pack_add(500, 1, 4096); tl_pack_add(42, 2, 1024);
     tl_pack_sort();
     for (i = 1; i < g_tlPackN; i++) CHECK(g_tlPack[i - 1] <= g_tlPack[i], "sorted at %d", i);
     CHECK(tl_pack_find(7) == 1 && tl_pack_find(42) == 2 && tl_pack_find(500) == 3 && tl_pack_find(0xffffffffffffffffull) == 1, "found");
     CHECK(tl_pack_find(8) == 0 && tl_pack_find(0) == 0 && tl_pack_find(501) == 0, "not found");
+    /* sides: per folder, the largest kept; a file's side from its size */
+    CHECK(tl_pack_side(500, 2) == 1024 && tl_pack_side(500, 1) == 4096 && tl_pack_side(0xffffffffffffffffull, 1) == 2048, "sides per folder");
+    CHECK(tl_pack_side(7, 2) == 0 && tl_pack_side(8, 1) == 0, "no side where there is no file");
+    CHECK(g_tlPackMaxSide == 4096 && g_tlPackMaxBytes == 4096u * 4096u, "largest side and file (%u, %u)", g_tlPackMaxSide, g_tlPackMaxBytes);
+    CHECK(tl_pack_side_of(1024 * 1024, 1) == 1024 && tl_pack_side_of(2048 * 2048 * 2, 2) == 2048 && tl_pack_side_of(4096 * 4096 * 2, 2) == 4096, "sides from sizes");
+    CHECK(tl_pack_side_of(1024 * 1024, 2) == 0 && tl_pack_side_of(512 * 512, 1) == 0 && tl_pack_side_of(8192 * 8192, 1) == 0 && tl_pack_side_of(1024 * 1024 + 1, 1) == 0, "other sizes skipped");
     /* a bigger index, out of order */
     g_tlPackN = 0;
-    for (i = 0; i < 3220; i++) tl_pack_add(((tl_u64)(i * 2654435761u) << 20) ^ (tl_u64)i, (i & 1) + 1);
+    for (i = 0; i < 3220; i++) tl_pack_add(((tl_u64)(i * 2654435761u) << 20) ^ (tl_u64)i, (i & 1) + 1, 1024);
     tl_pack_sort();
     for (i = 1; i < g_tlPackN; i++) if (g_tlPack[i - 1] > g_tlPack[i]) { CHECK(0, "3220 names not sorted at %d", i); break; }
     for (i = 0, a = 0; i < 3220; i++) a += tl_pack_find(((tl_u64)(i * 2654435761u) << 20) ^ (tl_u64)i) == (i & 1) + 1;
