@@ -1652,5 +1652,24 @@ Strings in `SoulbringeVCnoeax.exe` and the launcher `Soulbringer.exe`: the Steal
 
 Two additions to TEXTURE_LOADER_PLAN section 9 (nothing built):
 - **9.9, graphics-card-only HD textures** (the second idea from the earlier memory discussion, next to DXT1): keep each slot's system-memory surface at the game's 256² and make only the renderer's video-memory cache texture large, filled through one shared staging surface. Basis: the DXT1 test's video copy cost +0 KB in the process, the A1R5G5B5 one +2 MB. Unknown whether DXWrapper (Direct3D 9) keeps a copy in the process; first step G0, `[Debug] TextureVramTest`, measures it on the desktop and on an integrated-graphics laptop. Risks: replacing the renderer's refresh for HD slots, lost surfaces after alt-tab (re-write from the kept hash).
-- **9.10, integrated graphics** (user: their laptop has Intel integrated graphics): shared memory and low bandwidth make DXT1 the default there; 1024² is already 2 texels per screen pixel at 1080p; offline conversion spares a slower CPU; `[Textures] Quality=Auto/Low/Medium/High` profiles chosen from `GetDeviceIdentifier` (vendor `0x8086`), `GetAvailableVidMem` and the screen size, logged, ini values win; a README note on picking the high-performance GPU on two-GPU laptops. Phases 2e and 2f, decisions 9.11.
+- **9.10, integrated graphics** (user: their laptop has Intel integrated graphics): shared memory and low bandwidth make DXT1 the default there; 1024² is already 2 texels per screen pixel at 1080p; offline conversion spares a slower CPU; `[Textures] Quality=Auto/Low/Medium/High` profiles chosen from `GetDeviceIdentifier` (vendor `0x8086`), `GetAvailableVidMem` and the screen size, logged, ini values win; a README note on picking the high-performance GPU on two-GPU laptops. Phases 2e and 2f, decisions 9.12.
+
+## 2026-12-02 (night): what DXWrapper offers for HD texture memory
+
+**User:** can DXWrapper's features (it loads extra DLLs into the game) help with the memory problem? Then: check another AI's answer (`D3d9to9Ex`, anisotropic filtering, the ASI loader, a 4 GB patch).
+
+**Read:** README, all 25 wiki pages, `AllSettings.ini`, and the conversion source (`ddraw/IDirectDrawSurfaceX.cpp/.h`, `IDirectDrawX.cpp`, `d3d9/d3d9.cpp`, `IDirect3D9Ex.cpp`, `IDirect3DDevice9Ex.cpp`, `Settings/Settings.h`; master, partly as summaries).
+
+**Findings** (TEXTURE_LOADER_PLAN 9.11):
+- Loading DLLs (`LoadCustomDllPath`, `LoadPlugins`) adds no memory: same 32-bit process. No 4 GB option; no texture replacement, size or pool settings; the emulation settings add copies.
+- As bundled (`Dd7to9`, plain Direct3D 9), every DirectDraw texture, system- or video-memory, is created in `D3DPOOL_MANAGED`: a copy in the process for each. A device reset copies every texture into `LostDeviceBackup` first. So 9.9 (graphics-card-only textures) saves little as bundled, and our DDrawCompat-era memory numbers may not hold.
+- `D3d9to9Ex=1`: `Dd7to9` goes through `d9_Direct3DCreate9` (9Ex object); the Ex device's `CreateTexture` turns `MANAGED` into `DEFAULT` + `DYNAMIC` with no copy. Could take the texture copies out of the 2 GB for every slot without code; open: whether the Ex device is forced for `Dd7to9`, driver mappings of dynamic textures (integrated graphics), upload speed, stability.
+- `AnisotropicFiltering` does set sampler states (the wiki says little effect); world surfaces at an angle only.
+- The other AI's "2048 cap", "the game's loader must parse the format" and "4 GB patch needed" do not apply (our loader reads the files; the limit is memory).
+
+**Next:** G0a: the same play stretch with HD textures and `TextureLog=1`, `D3d9to9Ex` 0 vs 1, desktop and laptop (decision 9.12 #7). G4 (our own Direct3D 9 textures) only if G0a and G0 fail.
+
+## 2026-12-02 (night): more for integrated graphics
+
+**User:** suggestions for optimizing for integrated graphics; add them to the docs. TEXTURE_LOADER_PLAN 9.10 now has: a player list for today (power mode, lower resolution, v-sync and the 60 FPS cap, anisotropic filtering and anti-aliasing off, `Compress=1` / `World=0` / a lower `CacheMB`, `ShowFPSCounter`, the high-performance GPU, `SingleProcAffinity` on a performance core), and steps P3 (read HD files ahead on a background thread; Direct3D calls stay on the main thread), P4 (size textures to the screen; mip levels only if P0 shows bandwidth limits), P5 (time our own hooks on the laptop against `Stock=1`). `D3d9to9Ex` also brings DXWrapper's `FLIPEX` swap effect (less overhead in borderless fullscreen). DXVK and 4096² textures are to avoid on integrated graphics. Nothing built; P0 (laptop baseline) first.
 

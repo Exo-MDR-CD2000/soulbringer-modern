@@ -252,8 +252,8 @@ Fixes shortcoming 8, and is the groundwork for HUD skins (ROADMAP "Later").
 | **2b. Compressed HD textures (DXT1)** (not in the original plan). **Built 2026-12-01, experimental, off by default** (`[Textures] Compress=1`): HD slots created as DXT1, every upload compressed and written by us (`src/texture_dxt.inc`), the renderer's own upload skipped; the pool holds compressed textures (512 KB). Results: ~0.5 MB per slot instead of ~4 MB (free in play ~900 MB instead of ~513 MB), a new texture ~5-7 ms, a pool hit ~0.2 ms, no visible difference in the side-by-side test. **Next:** more play-testing (transparent edges, alt-tab, long sessions); optionally pre-compressed pack files (`hd_dxt\`, made by a tool) so nothing is compressed at load time | The user, after more testing, decides whether it becomes the default |
 | **2c. Larger packs** (2026-12-02, section 9.5): L1 any scale (4×/8×/16× from the file size), L2 `[Textures] MaxSize` ceiling with averaging, L3 DXT1 above 1024², L4 offline conversion, L5 4 GB (optional). **Not built** | a 2048² and a 4096² test file load at the ceiling; memory per slot under DXWrapper measured (9.4) |
 | **2d. Compression quality** (2026-12-02, section 9.8): Q1 measure, Q2 better DXT1 encoder, Q3 interface uncompressed / world DXT1, Q4 quality gate. **Not built** | Q1's numbers over the Nexus pack; Q2 lowers the error on every texture in them |
-| **2e. Graphics-card-only HD textures** (2026-12-02, section 9.9): G0 measure (`TextureVramTest`), G1 small slot + large cache texture, G2 restore after alt-tab, G3 budget by video memory. **Not built** | G0: process cost of a video-memory-only 2048² texture under DXWrapper, desktop and laptop |
-| **2f. Integrated graphics / lower-end PCs** (user, 2026-12-02, section 9.10): P0 laptop baseline, P1 `[Textures] Quality=Auto` profiles, P2 README note. **Not built** | P0 numbers on the user's Intel laptop; Auto picks Low there and logs why |
+| **2e. Graphics-card-only HD textures** (2026-12-02, sections 9.9, 9.11): G0a `D3d9to9Ex` test (ini only), G0 measure (`TextureVramTest`), G1 small slot + large cache texture, G2 restore after alt-tab, G3 budget by video memory. **Not built** | G0: process cost of a video-memory-only 2048² texture under DXWrapper, desktop and laptop |
+| **2f. Integrated graphics / lower-end PCs** (user, 2026-12-02, section 9.10): P0 laptop baseline, P1 `[Textures] Quality=Auto` profiles, P2 README note, P3 read-ahead thread, P4 size to the screen / mip levels, P5 our own cost. **Not built** | P0 numbers on the user's Intel laptop; Auto picks Low there and logs why |
 | **3. Full colour** | A8R8G8B8 surfaces for HD slots, palette conversion, `hd_32\` | 8-bit and 16-bit pack textures look the same or better (no change in colours expected for 16-bit), 32-bit test texture with soft alpha drawn correctly |
 | **4. Tools** | `TextureDump`, `tools/texture_tool.py` (the dump can come earlier: OWN_TEXTURE_PACK_PLAN phase 2) | dump → PNG → back to a pack file that the game loads |
 | **5. Release** | README (where to get the pack, credit to its author, the two mods can't be combined), CHANGELOG, ini comments, tests/README checklist | the usual release steps |
@@ -470,15 +470,16 @@ Today an HD slot enlarges **both**. Two measured facts point at a better split:
 | 4096² | does not fit | ~14 MB + staging | ~3.5 GB | ~870 MB |
 
 **Risks and what is not known.**
-1. **The wrapper may keep a copy in the process.** DXWrapper (`Dd7to9`, Direct3D 9) may back video-memory surfaces with system-memory copies (`D3DPOOL_MANAGED`-style, or its surface emulation). Then the saving is smaller or nothing. Measured only by trying.
+1. **The wrapper keeps a copy in the process (read in DXWrapper's source, 9.11).** Under plain Direct3D 9, DXWrapper creates every texture, system- or video-memory, in `D3DPOOL_MANAGED`, whose system-memory copy lives in the process. As bundled, this idea saves little; with `D3d9to9Ex=1` textures become `D3DPOOL_DEFAULT` + `D3DUSAGE_DYNAMIC` with no runtime copy, which may give the saving for all slots without any code (G0a).
 2. **The renderer's refresh must be replaced for HD slots.** The cache index is assigned at `EndTextureCreation`; the cache texture is created by the renderer from the slot record's size. Either the record says 4× while the surface stays small (a record write, as option C in 4.3 needed), or the cache texture is replaced by one of ours (the pointer at entry `+0x3C`). Both are writes into the original renderer's data, checked before and after like our other patches.
 3. **Lost surfaces.** On alt-tab or a mode change a video-memory texture can be lost. The renderer restores its cache from the slot surface, which would bring back the *small* picture. We keep the hash of each HD slot's current picture and write the HD file again after a restore (the file pool or a fresh read).
 4. **The renderer's own uses of the slot size** (anything that reads the record's size while drawing) must not change; to check in the code (RENDERER_API).
 
-**Experiment first (G0), as the DXT1 test was:** `[Debug] TextureVramTest=1`: create one 2048² texture of our own in video memory only (A1R5G5B5 and DXT1), fill it through a staging surface, draw it for 20 seconds, and log the committed memory of the process before and after creation, after the first `Load`, and after an alt-tab. Run under DXWrapper on the desktop **and on an integrated-graphics laptop** (9.10). If the process cost is close to zero, build G1-G3; if the wrapper keeps a copy, this idea is dropped and 9.5 stands.
+**Experiment first (G0a, then G0), as the DXT1 test was:** G0a is an ini change only (9.11): `D3d9to9Ex=1` in `dxwrapper.ini`, the same play stretch with HD textures and `[Debug] TextureLog=1`, `memory:` lines compared with `D3d9to9Ex=0`. G0: `[Debug] TextureVramTest=1`: create one 2048² texture of our own in video memory only (A1R5G5B5 and DXT1), fill it through a staging surface, draw it for 20 seconds, and log the committed memory of the process before and after creation, after the first `Load`, and after an alt-tab. Run under DXWrapper on the desktop **and on an integrated-graphics laptop** (9.10). If the process cost is close to zero, build G1-G3; if the wrapper keeps a copy, this idea is dropped and 9.5 stands.
 
 | Step | What | Result |
 |---|---|---|
+| **G0a. D3d9to9Ex** | the same session with `D3d9to9Ex` 0 and 1 (9.11): committed memory, free space, upload times, frame rate, alt-tab, a play test for flicker or crashes | whether DXWrapper's 9Ex mode takes the texture copies out of the 2 GB without code; if it does, it may become the bundled setting |
 | **G0. Measure** | `TextureVramTest`, above | the process cost of a video-memory-only texture under DXWrapper, discrete and integrated |
 | **G1. Small slot, large cache texture** | slots created at original size; HD slots get a large cache texture; our refresh through one staging surface | HD textures without the 2 GB cost; checked against the measured memory |
 | **G2. Restore** | after a lost-surface restore, every HD slot's picture written again from its hash | alt-tab and mode changes keep HD textures |
@@ -513,15 +514,68 @@ What follows for the design:
 
 Sources for Auto: `IDirectDraw7::GetDeviceIdentifier` (vendor and device ids, driver name), `IDirectDraw7::GetAvailableVidMem` (total and free video memory: on integrated graphics this reports the shared amount), and the game's screen size. Every choice is written to the log (`hd textures: profile Low (Intel, 128 MB reported, 1920x1080)`), and each value can be overridden in the ini (`MaxSize`, `Compress`, `CacheMB` win over the profile).
 
+**What a player can do today, no code** (user, 2026-12-02; the text for P2):
+- Plug the laptop in and set Windows' power mode to *Best performance*; Intel Graphics Command Center has its own power setting (maximum performance). Integrated graphics slows down a lot on battery or a balanced plan.
+- Pick a lower resolution in the game's launcher if the frame rate is low: 1080p is about a quarter of the pixels of 4K, and every feature of the mod follows the screen size.
+- Keep `EnableVSync` and `LimitPerFrameFPS=60` on in `dxwrapper.ini` (bundled): on a laptop they also keep the chip cool, so it does not slow itself down.
+- Leave `AnisotropicFiltering` and `AntiAliasing` off in `dxwrapper.ini` (bundled off): both cost the memory bandwidth integrated graphics is short of.
+- HD textures: `[Textures] Compress=1` (a quarter of the memory and bandwidth), or HD for the interface only (`World=0`), and a lower `CacheMB` when memory is tight.
+- `ShowFPSCounter=1` in `dxwrapper.ini` shows the frame rate, for comparing settings.
+- Two GPUs: Settings → Display → Graphics → the game's exe → High performance (or DXWrapper's `GraphicsHybridAdapter`).
+- `SingleProcAffinity=1` runs the game on CPU 0. On Intel CPUs with performance and efficiency cores, CPU 0 is a performance core, so it is the right one; worth confirming on the laptop (Task Manager).
+
+**What the mod can do for integrated graphics, besides the profiles:**
+1. **Read ahead on a background thread** (P3). On a slower laptop CPU and disk, area changes are where stutter shows: each new texture is read, converted and uploaded on the game's thread. A reader thread could fill the file pool before the game asks: the files of the textures seen last time in this area (a small per-area list kept beside the pool, by the hashes in the order they came), or the next files in the pack's index. Only file reading moves off the game's thread; conversion and uploads stay where they are (all Direct3D calls on the main thread, CLAUDE.md code rules). With offline conversion (L4) the read file is ready to upload as is.
+2. **Match texture size to what is drawn** (P4). The slots have one mip level: an HD world texture drawn small on screen still samples its full size, which costs bandwidth (cache misses) and shimmers. Matching the HD size to the screen (the 9.10 profiles, `MaxSize`) does most of it. Real mip levels would need the slot created with a mip chain (the renderer's create call, flags in the slot record, and `Load` per level), a larger change to the renderer's textures; DXWrapper's `DdrawForceMipMapAutoGen` only applies to surfaces the game already creates as mipmaps. To decide after P0 shows whether bandwidth is the limit.
+3. **Measure our own cost** (P5). Our hooks run on every draw call (`hook_pre`/`hook_post`, the UI re-layout, the text hook, the texture hooks). On a laptop CPU with logging off, time a frame with the mod against `[Debug] Stock=1` (QueryPerformanceCounter around the hooks, totals every 10 s in the log, as `upload time:` does) and trim what costs most.
+4. **`D3d9to9Ex`** (G0a, 9.11) also switches DXWrapper's swap effect to `D3DSWAPEFFECT_FLIPEX` (read in its source): less overhead and latency in borderless fullscreen (`FullscreenWindowMode`), which may help integrated graphics more than discrete cards. Its memory behaviour on Intel drivers (dynamic textures in shared memory, possibly mapped into the process) is the part to measure there.
+
+**What to avoid on integrated graphics:** DXVK (Vulkan driver support for Intel integrated graphics on Windows is uncertain; only if G0a fails, and tested on the laptop first); 4096² textures (nothing more shows at laptop resolutions, and they cost memory, bandwidth and loading time).
+
 **Testing on integrated graphics** (the user's laptop): every measuring step (G0, the 9.4 memory session, Q1's numbers are hardware-independent) is run there too: committed memory per HD slot, video memory reported, frame rate with and without HD textures (uncompressed vs DXT1), loading time of an area change, and that DXWrapper's settings (`SingleProcAffinity`, v-sync, the 60 FPS cap) behave the same.
 
 | Step | What | Result |
 |---|---|---|
 | **P0. Laptop baseline** | the 9.4 session on the Intel laptop: no HD, HD uncompressed, HD DXT1; frame rate, loading time, memory | what integrated graphics costs today |
 | **P1. Profiles** | `[Textures] Quality` with Auto, the device read at start-up, the log line, ini overrides | sensible defaults on every PC without the player choosing |
-| **P2. README** | a short "Laptops and integrated graphics" note: the profile, the high-performance GPU setting | players with two GPUs know how to pick the faster one |
+| **P2. README** | a short "Laptops and integrated graphics" note from the player list above: power mode, resolution, the profile, the high-performance GPU setting | players on laptops know the settings that matter |
+| **P3. Read ahead** | a background thread fills the file pool with the textures expected next (per-area list, or the pack index); conversion and uploads stay on the game's thread | shorter stutter at area changes; measured as `upload time:` and area-change loading time on the laptop |
+| **P4. Size to the screen, maybe mip levels** | after P0: if bandwidth limits, smaller HD sizes by profile first; mip levels for HD world slots only if that is not enough | fewer cache misses and less shimmer on distant surfaces |
+| **P5. Our own cost** | frame-time share of our hooks on the laptop, logged every 10 s, against `Stock=1` | the mod costs no visible frame rate on a weak CPU |
 
-### 9.11 Decisions for the user
+### 9.11 What DXWrapper offers (review, 2026-12-02)
+
+The user asked whether DXWrapper's features (it can load extra DLLs into the game) help with the memory problem, and had an answer from another AI checked. Read: DXWrapper's README, all 25 wiki pages, `Settings/AllSettings.ini`, and the source of its DirectDraw 7 → Direct3D 9 conversion (`ddraw/IDirectDrawSurfaceX.cpp` and `.h`, `ddraw/IDirectDrawX.cpp`, `d3d9/d3d9.cpp`, `d3d9/IDirect3D9Ex.cpp`, `d3d9/IDirect3DDevice9Ex.cpp`, `Settings/Settings.h`; master branch, 2026-12-02; parts of the long files only as summaries, marked below).
+
+**Where DXWrapper puts a texture (`Dd7to9`, as bundled).** `CreateD9Surface` picks the pool: a surface with `DDSCAPS_TEXTURE` gets **`D3DPOOL_MANAGED`**, whether the game asked for system or video memory; `D3DPOOL_DEFAULT` only for render targets and depth buffers (the pool statement read as a summary; `IsSurfaceTexture`/`IsSurfaceManaged` read verbatim in the header). Direct3D 9 keeps a system-memory copy of every managed texture **inside the process**. So under DXWrapper the game's slot surface and its video cache texture are probably both managed, each with a copy in the 2 GB. Also: on a device reset (alt-tab) `ReleaseD9Surface` copies every texture into `LostDeviceBackup` before releasing it (verbatim), a temporary third copy; DXT FourCC textures are supported and never emulated (no extra DXWrapper copy). Our earlier numbers (+0 KB for the DXT1 video copy, ~4 MB per 1024² slot) were measured under DDrawCompat and may not hold under DXWrapper: the 9.4 session matters more.
+
+**`D3d9to9Ex = 1`: the one setting that may help.** The other AI's main point, confirmed in the code: `Dd7to9` creates its Direct3D 9 object through `d9_Direct3DCreate9`, which with `D3d9to9Ex` makes a Direct3D 9Ex object, and its `CreateDevice` creates an Ex device when `IsForcingD3d9to9Ex()` (not read). The Ex device's `CreateTexture` rewrites `D3DPOOL_MANAGED` to **`D3DPOOL_DEFAULT` + `D3DUSAGE_DYNAMIC`** (verbatim), with no copy kept by DXWrapper; Ex devices also do not lose `DEFAULT` resources on alt-tab. If it works, the texture copies leave the 2 GB for every slot, HD or not, with no code of ours. Open:
+1. whether `IsForcingD3d9to9Ex()` is true for `Dd7to9` (the condition was not read);
+2. a dynamic texture must be lockable; the driver may keep it in memory it maps into the process (likely on integrated graphics, where all "video" memory is shared), which would bring part of the cost back;
+3. the game uploads by `IDirect3DDevice7::Load` (DXWrapper: `Blt` → `UpdateSurface`, or lock and copy); between two dynamic textures this takes the slower path: upload time and frame rate to check;
+4. stability under the game: flicker, crashes, alt-tab (a normal play test, as for `SingleProcAffinity`).
+Step **G0a** in 9.9 measures it. Our own texture swaps (`th_*`) run before the wrapper and are unaffected.
+
+**What else the documentation and code offer:**
+
+| Feature | Helps? | Why |
+|---|---|---|
+| `LoadCustomDllPath`, `LoadPlugins` (ASI loader) | no | a loaded DLL lives in the same 32-bit process and its 2 GB; our DLL already loads early as the renderer proxy |
+| Large address aware (4 GB) | not offered | the exe's header flag is read when Windows starts the process; no DLL can change it. Notes in `LARGE_ADDRESS_AWARE.md` (would change the game's exe; not planned) |
+| `DdrawEmulateSurface`, `DdrawEmulateLock`, `DdrawExtraEmulationSize`, `DdrawKeepAllInterfaceCache` | no | each **adds** system-memory copies |
+| `DdrawLimitFreeMemory` | no | limits the video memory *reported* to games that misread it |
+| `GetAvailableVidMem` | partly | DXWrapper marks it "Partial": total from its adapter cache, free from `GetAvailableTextureMem`. Good enough to tell integrated from discrete for the 9.10 profiles, not as an exact budget |
+| `AnisotropicFiltering` | a little, for the world | the wiki says little effect, but the Ex device wrapper does set `D3DSAMP_MAXANISOTROPY` and anisotropic filters. Only world surfaces seen at an angle gain; menus and the HUD do not; costs frame rate on integrated graphics. A later option, not a default |
+| `DdrawLimitTextureFormats` | no | for games that crash on long format lists; Soulbringer does not |
+| Texture replacement, dumping, size limits, DXT conversion | not offered | nothing in the documentation, settings or the code read |
+| `GraphicsHybridAdapter` | for two-GPU laptops | asks for the second adapter; listed in 9.10 |
+| DXVK under `Dd7to9` (wiki "How to enable DXVK") | maybe | DXVK's `d3d9.textureMemory` (default 100 MB) caps the virtual memory used for locked textures in 32-bit games. DXVK's driver documentation is about Linux; on Windows it needs a recent Vulkan driver, and Intel integrated graphics are untested here. Only if G0a fails |
+
+**Claims from the other AI that do not apply:** "DXWrapper removes a 2048² hardware cap": the game never checks our HD textures; our loader reads them, and a 4096² file is rejected only by our exact-size check (9.1). "The game's file loader must recognise the format": the game never sees the HD files. "The game reads the 4K files into its own heap, so a 4 GB patch is needed": our loader reads through a fixed buffer and the `CacheMB` pool (a 4096² file needs a 32 MB staging buffer, 9.5), and the 4 GB patch changes the exe.
+
+**If G0a fails:** our own Direct3D 9 textures (step **G4**, an idea): underneath DXWrapper everything is Direct3D 9; with the Direct3D 9 device in hand (e.g. its creation seen through `d3d9.dll`), HD slots could be `D3DPOOL_DEFAULT` textures of our own, bound in place of the slot's at draw time. No copy in the process, but it depends on DXWrapper's inner workings (state caching, its own `SetTexture`), breaks with its updates, and needs restoring after a device reset. Only after G0a and G0.
+
+### 9.12 Decisions for the user
 
 1. Ceiling for larger packs: 2048² (recommended at 4K), or 1024² until the new pack is out?
 2. Offline conversion (L4) as the way to ship big packs, instead of compressing at load time?
@@ -529,5 +583,6 @@ Sources for Auto: `IDirectDraw7::GetDeviceIdentifier` (vendor and device ids, dr
 4. Quality: start with the measurement (Q1)?
 5. Graphics-card-only textures: run the experiment (G0), on the desktop and the laptop?
 6. Profiles (P1): `Quality=Auto` as the default, with DXT1 on integrated graphics?
+7. `D3d9to9Ex` (G0a): test it now on the desktop and the laptop; if it saves the memory and plays clean, bundle it on?
 
-**Suggested order:** G0 and the 9.4 session (desktop and laptop: they decide between 9.9 and the 2 GB budget of 9.5), Q1 (offline), then L1 + L2 (any pack size, a ceiling), P1 (profiles), Q2, then G1-G3 or L4 depending on G0.
+**Suggested order:** G0a (an ini change, 9.11), G0 and the 9.4 session (desktop and laptop: they decide between 9.9 and the 2 GB budget of 9.5), Q1 (offline), then L1 + L2 (any pack size, a ceiling), P1 (profiles), Q2, then G1-G3 or L4 depending on G0.
