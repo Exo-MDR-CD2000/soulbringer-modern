@@ -1,0 +1,24 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+LoadLibraryA@4
+FreeLibrary@4
+GetProcAddress@8
+GetModuleFileNameA@12
+GetModuleHandleA@4
+CreateFileA@28
+WriteFile@20
+FlushFileBuffers@4
+CloseHandle@4
+GetTickCount@0
+GetCurrentThreadId@0
+GetCurrentProcessId@0
+IsBadReadPtr@8
+QueryPerformanceCounter@4
+QueryPerformanceFrequency@4
+VirtualQuery@12
+GetLocalTime@4
+GetPrivateProfileIntA@16
+GetPrivateProfileStringA@24
+AddVectoredExceptionHandler@8
+RemoveVectoredExceptionHandler@4
+ExitProcess@4

@@ -18,7 +18,7 @@ Priorities: first a correct widescreen picture, then a UI that fits it, then eve
 > - wrapping and boxes at the larger size (Phase 4), multi-line panels, hover labels staying next to their world object
 > - stack-count size (needs a per-pool-entry size), interface font own metrics if the spacing looks too wide
 > - ~~white lines above/below wrapped text~~: fixed 2026-11-30 (`[Debug] HideSpaceQuads`, report [`TEXT_SPACE_LINES.md`](TEXT_SPACE_LINES.md)), confirmed in game 2026-12-01; letter spacing of the interface font (own metrics) in the same report, section 7
-> - **Intro cutscene: Ellis walks around his shack** instead of beside the player to its door (user, 2026-12-01). Not caused by Soulbringer Modern: it happens with DDrawCompat alone; correct with dgVoodoo2 + a fan DirectX patch on the user's laptop; a 60 FPS cap did not fix it. Suspects: GOG's AI fixes (`SkipAiFix`/`SkipAiFix2` in `%APPDATA%\GOG\SoulBringer\Config.ini`), lower frame rates (try 30), the fan patch. On hold until the user's laptop test with the mod (DEVLOG 2026-12-01, "Ellis")
+> - ~~**Intro cutscene: Ellis walks around his shack**~~: **cause found 2026-12-01**: GOG's `patch.dll` pathfinding hooks (`[Misc] SkipAiFix`, on by default). With `SkipAiFix=2` in `%APPDATA%\GOG\SoulBringer\Config.ini` Ellis walks the right path (user, session 20704). Open: how players get the setting (README, or `install.bat` writes it), and whether it also ends the `ai.dll` crash (KNOWN_CRASHES #1) (DEVLOG 2026-12-01, "Ellis path")
 > - HUD: naming the column icons, the locked bottom-right orb, the click trade-off in the world strips beside the HUD, recording a session with HUD/world/menu clicks
 > - conversation portrait-flicker fix: experimental and **off by default** since 2026-11-30 (user: needs more testing and debugging; `[Debug] ConversationPortraitHold=1` turns it on); check against videos of the original
 > - parked by the user: credits screen layout, quit dialog sizing; the long "Q" tail of Soulbringer Uncial in "Quit"
@@ -123,6 +123,23 @@ Order agreed 2026-11-21: layout first, then HUD input (it depends on where the H
 **4. 0.2.0 release**
 - Focus: 3840×2160 at 16:9 (agreed 2026-11-21). Other resolutions are tested later (see "Later: resolution pass").
 - [ ] Docs, full replay test pass, in-game check of every HUD layout, release zip
+
+## Wrapper evaluation (user, 2026-12-02 late): next
+DDrawCompat is treated as the cause of the `ai.dll` crash for now (KNOWN_CRASHES #1, "No wrapper, Windows 7 compatibility mode"): without a wrapper, in Windows 7 compatibility mode, the game did not crash, but stays at about 1080p and paces frames unevenly. Find a wrapper that runs Soulbringer without crashes, at 4K, with smooth frames; if none does, make the changes ourselves.
+- [ ] Baseline: no wrapper + Windows 7 compatibility (works; ~1080p, choppy)
+- [ ] Candidates, one at a time, each with GOG's own `patch.dll` and the same test (the crash spots, 4K, frame pacing, FMVs, cursor): to be listed
+- [ ] Decide: bundle the best wrapper instead of DDrawCompat, or our own fixes
+
+## DX6 move (user, 2026-12-02; plan: [`DX6_PLAN.md`](DX6_PLAN.md)): **on hold** (2026-12-02 late)
+On hold with UCyborg's patch work: its premise (DX7 crashes) came from sessions under DDrawCompat, which is now the suspect.
+DX7 mode crashes in `ai.dll` with or without the mod (KNOWN_CRASHES #1); DX6 ran without any access violation. Soulbringer Modern moves to the DX6 renderer: one source, two proxies (`D3d7Lib.dll` kept for comparison, `D3d6Lib.dll` the default), the DX7-specific texture code behind a renderer adapter.
+- [x] 0. Groundwork: `tools/renderlog` (both renderers, same log), DX6 vs DX7 compared (sessions 21880, 27124)
+- [ ] 1. DX6 proxy from the same source; exe-side features (widescreen, text hook and sizes, HUD mouse)
+- [ ] 2. Vertex re-layout on DX6 (menus 4:3, HUD layouts, aspect cap, conversations, tooltips)
+- [ ] 3. Map the DX6 texture manager (records, surfaces, refresh, formats, size limit)
+- [ ] 4. HD fonts on DX6
+- [ ] 5. EAX message, HD textures (and DXT1 if offered)
+- [ ] 6. Release: README (pick a DX6 device), installer, long DX6 soak
 
 ## 0.3: Stability and compatibility
 - [x] DDrawCompat bundled (2026-11-28, v0.7.2, `third_party/ddrawcompat/`, installed only where the game folder has no `ddraw.dll`)
