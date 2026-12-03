@@ -105,7 +105,7 @@ What makes or breaks the quality of an upscale of game textures:
   - `hd\` (8-bit): each pixel mapped to the nearest colour of the game's palette (index 0 kept for transparent only). Needed for 8-bit textures in the formats the loader reads today; loses colour, which is why `hd_32\` exists.
   - `hd_b16\` (16-bit): truncated to A1R5G5B5 exactly as the renderer does.
   - `hd_32\` (32-bit A8R8G8B8): full colour and smooth transparency, for TEXTURE_LOADER_PLAN phase 3.
-  - `hd_dxt\` (DXT1, 512 KB per 1024² texture), added 2026-12-01: the format the loader writes with `[Textures] Compress=1`; pre-compressed files would spare it the compression at load time (~5-7 ms per new texture) and read a quarter of the data. The encoder exists (`dx_from_1555`, `dx_from_8` in src/texture_dxt.inc); a better (slower) fit can be used offline.
+  - `hd_dxt\` (DXT1, 512 KB per 1024² texture), added 2026-12-01: the format the loader writes with `[Textures] Compress=1`; pre-compressed files would spare it the compression at load time (~5-7 ms per new texture) and read a quarter of the data. The encoder exists (`dx_from_1555`, `dx_from_8` in src/texture_dxt.inc); a better (slower) fit can be used offline. Larger sources (2048², 4096²) and the offline conversion: TEXTURE_LOADER_PLAN section 9.5 (L4) and 9.8 (Q2).
 - Disk: about 5 GB for `hd\` + `hd_b16\` (like the Nexus pack), about 14 GB for `hd_32\` (4 MB per texture).
 
 ### 5.5 Review and overrides

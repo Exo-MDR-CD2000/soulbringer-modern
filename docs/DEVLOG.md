@@ -1635,3 +1635,22 @@ Strings in `SoulbringeVCnoeax.exe` and the launcher `Soulbringer.exe`: the Steal
 ## 2026-12-02 (night): 0.2.0-beta.4
 
 **User:** a new build on the Releases page. `SBM_VERSION` 0.2.0-beta.4; CHANGELOG *(next)* items now *(beta.4)*; release notes `docs/release-notes/0.2.0-beta.4.md` (new since beta.2, because beta.3 was never on the Releases page: DXWrapper instead of DDrawCompat, `dxwrapper.ini`, HD textures, `Stock=1`). The workflow needed no change (its fallback notes already name DXWrapper). The README credits no longer list DDrawCompat.
+
+## 2026-12-02 (night): review of HD textures for a 4096² pack, and of compression quality
+
+**User:** the Nexus pack's author plans an update with 4096 × 4096 textures; review how the loader scales with size given the memory limit. And: is there a compression format close to lossless? Asked for a detailed write-up in an existing doc.
+
+**Written:** TEXTURE_LOADER_PLAN section 9 (status line, risks, phases 2c/2d, open questions 8-9 updated; ROADMAP 2c/2d; OWN_TEXTURE_PACK_PLAN 5.4 points to it). Findings, from the code and the 2026-12-01 measurements (DDrawCompat):
+- A 4096² file fails `th_read`'s exact-size check (`TH_K = 4`): every slot falls back to the enlarged original, silently. `TH_BLOCK`, `g_thUp`, `g_thDxtTmp` and the budget are all sized for 1024².
+- Per slot: ~4 MB at 1024² uncompressed, ~16 MB at 2048², ~64 MB at 4096² (A1R5G5B5 surface plus video copy); DXT1 ~0.5 / 2 / 8 MB. With ~650 MB usable: 4096² uncompressed ~10 slots of ~109; DXT1 4096² ~870 MB, does not fit; DXT1 2048² ~220 MB, fits.
+- Load time scales ×16 from 1024² to 4096²: renderer conversion ~1.2 s per uncompressed texture, our DXT1 ~80-110 ms; a raw 4096 pack would be ~80 GB.
+- At 4K a 256 menu tile covers ~1,150 screen pixels: 1024² is ~0.9 texture pixel per screen pixel, 2048² ~1.8; slots have one mip level, so more does not show and can shimmer. 2048² is the useful limit; 4096² is best as a source averaged down.
+- DXT1 loses only through four colours per 4×4 block (alpha exact, RGB565 endpoints ≥ the game's RGB555). BC7 (near-lossless) needs Direct3D 11; DXT3/5 give the same colour; P8 is not offered by modern D3D9 drivers. Our `dx_block` uses the two farthest pixels as endpoints, no refinement, 3-colour mode only with transparency.
+- Plan: L1 any scale, L2 `MaxSize` ceiling with averaging, L3 DXT1 above 1024², L4 offline conversion, L5 4 GB optional; Q1 measure DXT1 error over the pack, Q2 better encoder, Q3 interface uncompressed / world DXT1, Q4 quality gate. First: measure memory per slot under DXWrapper. Nothing built.
+
+## 2026-12-02 (night): HD textures on the graphics card only; integrated graphics
+
+Two additions to TEXTURE_LOADER_PLAN section 9 (nothing built):
+- **9.9, graphics-card-only HD textures** (the second idea from the earlier memory discussion, next to DXT1): keep each slot's system-memory surface at the game's 256² and make only the renderer's video-memory cache texture large, filled through one shared staging surface. Basis: the DXT1 test's video copy cost +0 KB in the process, the A1R5G5B5 one +2 MB. Unknown whether DXWrapper (Direct3D 9) keeps a copy in the process; first step G0, `[Debug] TextureVramTest`, measures it on the desktop and on an integrated-graphics laptop. Risks: replacing the renderer's refresh for HD slots, lost surfaces after alt-tab (re-write from the kept hash).
+- **9.10, integrated graphics** (user: their laptop has Intel integrated graphics): shared memory and low bandwidth make DXT1 the default there; 1024² is already 2 texels per screen pixel at 1080p; offline conversion spares a slower CPU; `[Textures] Quality=Auto/Low/Medium/High` profiles chosen from `GetDeviceIdentifier` (vendor `0x8086`), `GetAvailableVidMem` and the screen size, logged, ini values win; a README note on picking the high-performance GPU on two-GPU laptops. Phases 2e and 2f, decisions 9.11.
+

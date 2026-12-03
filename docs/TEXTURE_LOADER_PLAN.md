@@ -1,6 +1,6 @@
 # Texture loader plan: HD textures in the game (ROADMAP 0.4)
 
-Written 2026-12-01. Status (updated 2026-12-01, branch `texture-work`): **phases 0 and 1 done and play-tested; most of phase 2 built; compressed HD textures (DXT1) built as an experimental option (`[Textures] Compress`); phases 3-5 open.** Results: sections 6a and 6b. Original status: plan only. Goal: load replacement textures larger than the game's own, starting with what is already proven to work by an existing mod on Nexus Mods, and fixing that mod's shortcomings. The 4 GB address-space idea that came up along the way is written up separately and is **not** part of this plan: [`LARGE_ADDRESS_AWARE.md`](LARGE_ADDRESS_AWARE.md).
+Written 2026-12-01. Status (updated 2026-12-01, branch `texture-work`): **phases 0 and 1 done and play-tested; most of phase 2 built; compressed HD textures (DXT1) built as an experimental option (`[Textures] Compress`); phases 3-5 open.** Results: sections 6a and 6b. **2026-12-02: section 9 reviews larger packs (the Nexus pack's planned 4096² update: does not load today, does not fit at full size; 2048² compressed is the plan) and compression quality (no near-lossless format open to Direct3D 7/9; better encoder, offline conversion, menus/HUD uncompressed).** Original status: plan only. Goal: load replacement textures larger than the game's own, starting with what is already proven to work by an existing mod on Nexus Mods, and fixing that mod's shortcomings. The 4 GB address-space idea that came up along the way is written up separately and is **not** part of this plan: [`LARGE_ADDRESS_AWARE.md`](LARGE_ADDRESS_AWARE.md).
 
 ---
 
@@ -233,7 +233,7 @@ Fixes shortcoming 8, and is the groundwork for HUD skins (ROADMAP "Later").
 |---|---|
 | 2 GB address space, fragmentation over long sessions | section 4.5: all memory allocated once at start-up at a fixed size, a reserve checked before slots are enlarged, option B by default, fail soft, `memory:` log lines and a soak test (phase 2). The 4 GB route is only written up ([`LARGE_ADDRESS_AWARE.md`](LARGE_ADDRESS_AWARE.md)) |
 | The Direct3D 7 device's maximum texture size (not yet measured; modern cards support 16384, but what DDrawCompat's D3D7 path reports is unknown) | phase 0 logs it; 4× (1024²) is proven to work on the Nexus mod's users' PCs |
-| Bigger than 4× (2048²): the renderer's size routine (`0x1000F800`) clamps ≥ 512 to 256 when flag `0x80` is set; above 1024 untested | not in this plan. A pack at 4× is what exists; larger sizes only after a test, per texture |
+| Bigger than 4× (2048²): the renderer's size routine (`0x1000F800`) clamps ≥ 512 to 256 when flag `0x80` is set; above 1024 untested | **section 9** (2026-12-02): a 4096² pack is announced; any scale recognised (L1), a size ceiling with averaging (L2), compressed above 1024² (L3), offline conversion (L4); a 2048² slot still to test |
 | Hash differences (if our hash of an upload doesn't match the pack's name for the same picture) | phase 0 checks: share of uploads whose hash is in the pack index must be well above zero in an area the pack covers |
 | A slot whose picture changes every frame (animation, video) would be hashed every frame | phase 0 counts uploads per slot per second; a slot uploaded more than a few times a second is excluded (logged) |
 | The player has the Nexus DLL installed | `install.bat` already handles it: an existing `D3d7Lib_orig.dll` counts as the backed-up original (it is byte-identical), and our DLL replaces their proxy. The pack folders stay and keep working. Installing the Nexus mod again later replaces ours: the README says so |
@@ -250,6 +250,10 @@ Fixes shortcoming 8, and is the groundwork for HUD skins (ROADMAP "Later").
 | **1. Parity with the Nexus mod**. **Done 2026-12-01** (sessions 19836 and 28236: 109 slots enlarged, HD menus, HUD and world, no file errors; section 6b): `src/texture_hd.inc`. Changed from the plan: uploads without an HD file are enlarged in software into one shared 2 MB buffer instead of option C (phase 0 showed the renderer does not enlarge square slots by itself, and the record write is untested); the reserve check of section 4.5 rule 2 is already in (`[Debug] TextureReserveMB`, default 384: the game used ~110 MB after its texture creation in both sessions); the file pool is fixed at start-up; `[Debug] TexturePackDir` for a pack outside the game folder | Option A (every candidate 4×), section 4.4 lookups with the index, file data passed directly, option C for uploads without HD, font slots and `0xF0` excluded, `[Textures] Interface` / `World` with the interface list (section 4.3a), `CacheMB` | In game: the same HD textures as with the Nexus mod (screenshots side by side at the jetty, Ellis's shack, a town, menus), HD fonts unchanged; `Interface=1 World=0` gives HD menus and HUD over the original world, `Interface=0 World=1` the other way round, both off = the original game; no crash over a long session; memory peak logged and below the Nexus mod's |
 | **2. Memory**. **Mostly built 2026-12-01**: the fixed file pool, the reserve check, fail-soft paths, `memory:` lines, and (new, not in the plan) compression. **Dropped:** the slot map (option B): 106 of 108 slots used got an HD texture at some point, so it would save ~2 slots. **Open:** the soak test, the forced low-memory session, the plot in `tools/sbm_log.py` | Section 4.5 in full: fixed file pool with least-recently-used replacement, the reserve check before enlarging, the slot map (option B) as the default, fail-soft paths, `memory:` lines and a plot in `tools/sbm_log.py` | **Soak test:** a session of 2+ hours (several areas, menus, conversations, saves and loads, alt-tab), the free address space flat after the first visit to each area, no allocation by the proxy after start-up (counted in the log), no crash. Plus a forced low-memory session (`TextureReserveMB` set very high) showing the limited mode and the originals |
 | **2b. Compressed HD textures (DXT1)** (not in the original plan). **Built 2026-12-01, experimental, off by default** (`[Textures] Compress=1`): HD slots created as DXT1, every upload compressed and written by us (`src/texture_dxt.inc`), the renderer's own upload skipped; the pool holds compressed textures (512 KB). Results: ~0.5 MB per slot instead of ~4 MB (free in play ~900 MB instead of ~513 MB), a new texture ~5-7 ms, a pool hit ~0.2 ms, no visible difference in the side-by-side test. **Next:** more play-testing (transparent edges, alt-tab, long sessions); optionally pre-compressed pack files (`hd_dxt\`, made by a tool) so nothing is compressed at load time | The user, after more testing, decides whether it becomes the default |
+| **2c. Larger packs** (2026-12-02, section 9.5): L1 any scale (4×/8×/16× from the file size), L2 `[Textures] MaxSize` ceiling with averaging, L3 DXT1 above 1024², L4 offline conversion, L5 4 GB (optional). **Not built** | a 2048² and a 4096² test file load at the ceiling; memory per slot under DXWrapper measured (9.4) |
+| **2d. Compression quality** (2026-12-02, section 9.8): Q1 measure, Q2 better DXT1 encoder, Q3 interface uncompressed / world DXT1, Q4 quality gate. **Not built** | Q1's numbers over the Nexus pack; Q2 lowers the error on every texture in them |
+| **2e. Graphics-card-only HD textures** (2026-12-02, section 9.9): G0 measure (`TextureVramTest`), G1 small slot + large cache texture, G2 restore after alt-tab, G3 budget by video memory. **Not built** | G0: process cost of a video-memory-only 2048² texture under DXWrapper, desktop and laptop |
+| **2f. Integrated graphics / lower-end PCs** (user, 2026-12-02, section 9.10): P0 laptop baseline, P1 `[Textures] Quality=Auto` profiles, P2 README note. **Not built** | P0 numbers on the user's Intel laptop; Auto picks Low there and logs why |
 | **3. Full colour** | A8R8G8B8 surfaces for HD slots, palette conversion, `hd_32\` | 8-bit and 16-bit pack textures look the same or better (no change in colours expected for 16-bit), 32-bit test texture with soft alpha drawn correctly |
 | **4. Tools** | `TextureDump`, `tools/texture_tool.py` (the dump can come earlier: OWN_TEXTURE_PACK_PLAN phase 2) | dump → PNG → back to a pack file that the game loads |
 | **5. Release** | README (where to get the pack, credit to its author, the two mods can't be combined), CHANGELOG, ini comments, tests/README checklist | the usual release steps |
@@ -319,8 +323,211 @@ What it means (corrected after the second session; a first reading that put 4× 
 
 1. Does the game ever create texture slots after start-up (level change, video, credits)? Not in the first session (section 6a); a longer one (credits, videos) still to check.
 2. How often is the same picture uploaded again? Half of all uploads (367 of 745, section 6a): the cache is worth having.
-3. What maximum texture size does the D3D7 device report through DDrawCompat on the user's PC? 16384 x 16384, no power-of-two or square rule (section 6a).
+3. What maximum texture size does the D3D7 device report through DDrawCompat on the user's PC? 16384 x 16384, no power-of-two or square rule (section 6a). Under DXWrapper: not measured yet (section 9.4).
 4. How much of the game does the Nexus pack cover? Partly answered (section 2.4): menus, HUD, item pictures and many texture pages from `data\`; the other ~2,630 files are textures the game builds at load time (level data), so their coverage is known only from a session with the measuring build. Who made it: HelloKittyDeathMachine (section 2.0; credited and linked in the README).
 5. Are there game textures larger than 256² or in other formats that a pack would want to replace (the start-up list measured only 256² code 1 and code 4)?
 6. Is option C's write into the renderer's slot record safe across the renderer's own reloads (`DestroyAllTextures`, alt-tab with lost surfaces)?
 7. Interface or world: the conversation portraits, the loading screens, the map's terrain pages (`ea*`), the journal's illustrations? Decided with the user when the list is made (phase 0); the rule in section 4.3a (drawn flat = interface) gives the first answer.
+8. What does an enlarged slot cost under DXWrapper (Direct3D 9) instead of DDrawCompat? Section 9.4.
+9. The Nexus pack's 4096² update: file format, folder names, and whether a 1024 edition stays. Section 9.4.
+
+---
+
+## 9. Larger packs (4096²) and compression quality (review 2026-12-02)
+
+Written 2026-12-02 after two questions from the user. Nothing built yet; this section is the plan for both.
+
+1. **The Nexus pack's author plans an update with 4096 × 4096 textures** (16× the game's 256², against 4× today; user, from a conversation with the author). How does the loader scale with texture size, given the game's 2 GB?
+2. **Compression quality**: `[Textures] Compress=1` (DXT1) is lossy. Is there a format that comes close to lossless, and can the current set-up be improved?
+
+Short answers: a 4096 pack **does not load at all** with the current code, and even with the code fixed it **does not fit** in the game's memory at full size; **2048 compressed fits** (~220 MB for every slot) and is about the useful limit on a 4K screen. **No near-lossless compressed format is open to this game** (BC7 needs Direct3D 11); the gains left are a better DXT1 encoder, compressing offline, and keeping menus/HUD uncompressed.
+
+### 9.1 How the loader is tied to 4× today
+
+Everything in `src/texture_hd.inc` assumes a pack file is exactly 4× its source:
+
+| Where | What it assumes | What a 4096² file does |
+|---|---|---|
+| `TH_K = 4` | the enlargement of every slot (descriptor ×4 in `th_create`) | the slot is created 1024² |
+| `th_read(h, bpp, dst, n)` with `n = W × H × bpp` at 4× | the file is exactly n bytes | a 16 MB / 32 MB file fails the size check: "expected 1048576 / 2097152 bytes - original used" |
+| `TH_BLOCK` = 2 MB | the largest file (1024² × 2) | the pool blocks and the read buffer are too small |
+| `g_thUp[TH_BLOCK]` (static, 2 MB) | the original enlarged 4× in software | would have to be 32 MB of the DLL's own memory |
+| `g_thDxtTmp[TH_BLOCK / 4]` (512 KB) | one compressed 1024² texture | 8 MB at 4096² |
+| `th_budget(..., 4096 KB or 1024 KB per slot)` | ~4 MB uncompressed, ~0.5-1 MB compressed | 16× those |
+| `dx_from_small(..., TH_K, ...)` | each 4×4 block of the enlarged original is one source pixel | fine for any k divisible by 4 |
+
+**So a 4096 pack today fails silently:** every file is rejected for its size and every slot shows the game's own texture enlarged with nearest sampling (it looks exactly like the original; the log counts file errors). Nothing crashes. The first thing to build, whatever else is decided, is to **recognise the file's scale from its size** (4×, 8×, 16× of the source) and to say so in the log.
+
+### 9.2 What each size costs
+
+Facts this rests on (sections 6a, 6b; RENDERER_API "Textures"): the game uses ~109 ordinary 256² slots; **every slot surface is A1R5G5B5 (2 bytes per pixel), 8-bit sources too**; an uncompressed enlarged slot costs its surface plus **up to as much again** for its video copy inside the process (measured: ~4 MB per slot at 1024²); a DXT1 slot costs ~0.5 MB at 1024² (measured +516 KB, nothing at the first upload); free address space during play is **~1,040 MB** without HD textures, and the default reserve is **384 MB**, which leaves **~650 MB** for HD slots. All of this was measured under DDrawCompat (see 9.4).
+
+| Scale (surface) | Uncompressed per slot | 109 slots | Slots that fit in ~650 MB | DXT1 per slot | 109 slots |
+|---|---|---|---|---|---|
+| 4× (1024²), today | 2 MB + up to 2 MB = ~4 MB | ~436 MB | all | ~0.5 MB | ~55 MB |
+| 8× (2048²) | 8 + 8 = ~16 MB | ~1.7 GB | ~40 | ~2 MB | ~220 MB |
+| 16× (4096²) | 32 + 32 = ~64 MB | ~7 GB | **~10** | ~8 MB | ~870 MB: **does not fit** |
+
+The other costs grow with the pixel count as well (16× from 1024² to 4096²):
+
+| | 1024² (measured) | 4096² (estimated, ×16) |
+|---|---|---|
+| Pack file | 1 MB (`hd\`), 2 MB (`hd_b16\`) | 16 MB, 32 MB; **~80 GB** for a pack with as many files as today's (1,326 + 1,894), if it keeps the raw format |
+| Pool block (`CacheMB` 64) | 32 files | 2 files |
+| Renderer's own conversion of an uncompressed upload | ~75 ms (16× the ~4.7 ms of a 256² upload) | **~1.2 s per texture** |
+| Our DXT1 compression of a new texture | ~5-7 ms | **~80-110 ms** |
+| Reading the file | a few ms | 32 MB per new texture (tens of ms on an SSD, far more on a hard disk) |
+
+Area changes upload dozens of textures at once, so at 4096² the uncompressed path would stall for minutes and the compressed path for seconds. **4096² at load time is not workable in this process, whatever is done with memory.**
+
+### 9.3 What the screen can show
+
+How many screen pixels a texture pixel covers sets the useful size:
+- **Menus** (full-screen 4:3 screens in 256² tiles): at 3840 × 2160 the 4:3 area is 2880 × 2160, 4.5× the game's 640 × 480, so a 256 tile covers ~1,150 screen pixels. **1024² is already ~0.9 texture pixels per screen pixel; 2048² is ~1.8×; 4096² ~3.6×.**
+- **World**: the texture pages are atlases of many objects, each drawn far smaller than the whole page; a 1024² page already gives most objects more texture pixels than screen pixels.
+- **No mipmaps**: every slot has **one level** (RENDERER_API: caps include mipmap, level count 1). A texture drawn smaller than it is gets point- or bilinear-sampled from the full size, which skips texture pixels: extra detail beyond the screen's does not show, and on moving world surfaces it can **shimmer**. Generating mip levels is not part of the renderer; adding them would mean writing every level ourselves (as with DXT1) and is untested.
+
+So **2048² is about the useful limit at 4K**, and 4096² is most valuable as a **source**: averaged down to 2048², it gives cleaner textures than a pack made at 2048² directly.
+
+### 9.4 Unknowns to measure first
+
+1. **Memory under DXWrapper.** Every figure above is from DDrawCompat. DXWrapper (`Dd7to9`) draws through Direct3D 9 and may keep its own system-memory copies of surfaces inside the process (emulated surfaces, `D3DPOOL_MANAGED`-style copies). A session with `[Debug] TextureLog=1` and `Log=1` at 1× and at 4× (uncompressed and `Compress=1`) gives the per-slot cost under DXWrapper from the `memory:` lines. If it is higher, every table here gets worse.
+2. **The device's texture limit under DXWrapper**: `TextureLog` logs it (16384 under DDrawCompat).
+3. **Does the renderer accept a 2048² slot?** The size routine returns a square power-of-two size unchanged (RENDERER_API), and our slots never have the clamp flag `0x80`, so it should; untested above 1024².
+4. **The new pack itself**: its file format (still raw `hd\` / `hd_b16\` at 4096²? PNG or DDS?), its folder names, and whether a 1024 edition stays available. Worth asking the author.
+
+### 9.5 Plan for larger packs
+
+In order; each step useful on its own.
+
+| Step | What | Result |
+|---|---|---|
+| **L1. Any scale** | `th_read` accepts a file of 4×, 8× or 16× its source (from the size; anything else is an error, as now); the pool block, the read buffer and the budget follow the largest scale present in the pack index (listed once at start-up, so still no allocation during play) | a 2048² or 4096² pack is recognised and logged instead of silently ignored |
+| **L2. A size ceiling** | `[Textures] MaxSize` = 1024 (default) / 2048 / 4096: files above it are **averaged down** (box filter, 2×2 or 4×4 pixels per output pixel) as they are read; slots are created at the ceiling. For 8-bit files: averaged in colour, then encoded (DXT1) or mapped back to the palette | a 4096 pack plays at 1024² or 2048² with memory under control; averaging is better than the pack's own smaller edition would be |
+| **L3. Compressed by default above 1024²** | at a ceiling of 2048² or more, slots are DXT1 regardless of `Compress` (uncompressed 2048² fits only ~40 slots) | ~220 MB for all slots at 2048² |
+| **L4. Offline conversion** | a tool (`tools/hdpack/`, OWN_TEXTURE_PACK_PLAN section 5.4 `hd_dxt\`) converts a pack once: averaged to the chosen size, compressed with the best (slow) encoder, written as `hd_dxt\<hash>.dds`-style files the loader hands straight to the surface | no compression or downscaling at load time (a pool hit costs the same as today), a quarter of the reading, ~2 MB per texture on disk at 2048² instead of 32 MB |
+| **L5. 4 GB (optional)** | the large-address-aware bit ([`LARGE_ADDRESS_AWARE.md`](LARGE_ADDRESS_AWARE.md)): 4 GB on 64-bit Windows | the only way 4096² compressed (~870 MB) could fit; changes a game file, untested, opt-in |
+
+Not planned: 4096² uncompressed (~7 GB), and 4096² at load time without L4 (minutes of stalls).
+
+### 9.6 Compression quality: what DXT1 loses
+
+DXT1 stores each 4×4 pixel block in 8 bytes: two RGB565 endpoint colours and a 2-bit index per pixel into four colours (the two endpoints and two in between), or three colours and "transparent".
+- **Transparency is exact.** The game's alpha is on/off (A1R5G5B5, palette index 0); DXT1's 3-colour mode stores exactly that.
+- **Colour precision is not the problem.** The endpoints are RGB565, at least as fine as the game's 15-bit colour (RGB555).
+- **The loss is the four-colours-per-block limit.** A block with more than four distinct colours, or colours not on one line in colour space (sharp edges between three hues, fine text-like detail, dithering), gets some pixels approximated. Blocks with transparent pixels have only three colours.
+- Measured (section 6b, the HD main-menu tile): mean channel difference **1.9 of 255**, below one step of the game's own 5-bit channels (8.2 of 255). Invisible at normal size; it shows, if anywhere, in flat 2D art with hard edges (menus, HUD, item pictures), not in the filtered, moving world.
+
+**Our encoder is deliberately simple** (`dx_block` in `src/texture_dxt.inc`): the endpoints are the two opaque pixels farthest apart, then each pixel takes the nearest of the block's colours. No refinement of the endpoints, and 4-colour mode is used whenever the block has no transparent pixel (3-colour mode, which can be better for some blocks, is never tried for opaque ones). Good encoders do better with no change to the format or the memory.
+
+### 9.7 Formats the game can use
+
+The renderer is Direct3D 7; DXWrapper turns it into Direct3D 9. The device's format list includes DXT1-DXT5 (RENDERER_API).
+
+| Format | Bytes per pixel | Quality against the source | Usable? |
+|---|---|---|---|
+| A1R5G5B5 uncompressed (`Compress=0`) | 2 | **lossless** (it is the source format) | yes: today's default |
+| DXT1 / BC1 (`Compress=1`) | 0.5 | lossy: four colours per block | yes |
+| DXT3 / DXT5 (BC2/BC3) | 1 | **the same colour block as DXT1**, plus 4-bit / interpolated alpha | yes, but no gain: the extra bytes only help soft transparency, which the game does not have |
+| BC7 | 1 | near-lossless (up to 8 colours per block in several modes, chosen per block) | **no**: Direct3D 11 and later only; neither Direct3D 7 nor DXWrapper's Direct3D 9 has it |
+| 8-bit palette (P8) | 1 | lossless for `hd\` files | **no in practice**: modern Direct3D 9 drivers do not offer P8 textures |
+| A8R8G8B8 (phase 3) | 4 | lossless, full colour, soft alpha | yes, at twice today's uncompressed memory |
+
+So there is **no compressed format that gets close to lossless** here. The choices are lossless at 2 bytes per pixel, or DXT1 at 0.5 with a better or worse encoder.
+
+### 9.8 Plan for quality
+
+| Step | What | Result |
+|---|---|---|
+| **Q1. Measure** | a tool (`tools/dxt_quality.py` or a C test in `tests/textures/`, reading the pack through `SBM_GAME_DIR` / a path, never committing pixels) runs `dx_block` over every file of the user's copy of the Nexus pack and reports per texture: PSNR, mean and worst-block error, share of blocks with more than four colours; the worst 20 listed with their class (interface / world) | where DXT1 hurts, in numbers; decides whether Q2-Q4 are worth it |
+| **Q2. A better encoder** | endpoint refinement by least squares over the block's pixels (iterated with the index choice), and both modes tried for every block, keeping the better; candidates to port or compare against: stb_dxt (public domain), rgbcx from bc7enc_rdo (MIT / public domain). Same format, same memory; checked by Q1 and the existing decode tests | lower error everywhere, most in edges and gradients. Fast enough for load time if kept to one or two iterations; the slow, best variant goes into L4 |
+| **Q3. Lossless where it shows** | `[Textures] Compress` gains a middle value: interface textures uncompressed, world textures DXT1 (the interface list, `textures_interface.txt`, already decides the class). Needs one more measurement: how many slots hold interface textures (a `TextureLog` session counts them) | menus, HUD and item pictures exact; the world compressed; memory between today's two settings |
+| **Q4. Quality gate** | after compressing a texture, its worst-block error is checked; above a threshold the slot gets the uncompressed texture while the budget allows (a per-slot choice made at the first upload; slots are created before, so this needs uncompressed-capable slots, i.e. it only works together with Q3's middle setting or the budget counted for both) | the few textures DXT1 handles badly stay exact |
+
+Order: Q1 first (an afternoon, no game change), then Q2 (offline tests decide), then Q3; Q4 only if Q1 shows a long tail of bad textures that Q3 does not cover.
+
+### 9.9 HD textures on the graphics card only (idea, 2026-12-02)
+
+**Where the memory goes today.** For each slot the renderer keeps two copies (RENDERER_API "Textures"; DEVLOG 2026-11-22):
+1. the **slot surface** in system memory, inside the game's 2 GB (caps `00401808`: system memory). `OverWriteTexture` writes the game's pixels into it;
+2. a **video-memory cache texture** (`[obj + 0x1F54 + 4*i] + 0x3C`, bound with `SetTexture`), refreshed from the surface after each upload by `IDirect3DDevice7::Load` (`0x1000E7F0`, called at `0x1000F63D` when record `+0x60` ≥ 0). This is what is drawn.
+
+Today an HD slot enlarges **both**. Two measured facts point at a better split:
+- **Memory is set by the slots, not by the pack.** ~109 slots are reused as areas change; a pack of 3,000 or 30,000 textures costs the same memory. Only the size of each slot counts.
+- **A DXT1 slot's video copy cost nothing in the 2 GB** (+0 KB at its first upload, DEVLOG 2026-12-01 "DXT1 test result"), while an A1R5G5B5 slot's cost +2 MB. So a texture in video memory *can* live outside the process; whether it does depends on the format, the driver and the wrapper.
+
+**The idea.** Keep each slot surface at the game's own 256² (128 KB, as the game made it) and make **only the video-memory texture** large, filled by us from the HD file:
+- at creation: the slot is created at its original size (no enlarged descriptor); the HD slot's cache texture is created at 4×, 8× or 16× (DXT1 or A1R5G5B5), video memory only;
+- at upload: the game's pixels go into the small surface as in the original game (the hash is taken from them, as now); then, instead of the renderer's refresh (`Load` from the small surface, which no longer matches the size), we write the HD file into **one shared staging surface** of the large size and `Load` it into the slot's cache texture. Without an HD file: the original enlarged, as now, through the same staging surface;
+- the game draws with fractional texture coordinates, so a larger cache texture is drawn over the same area (as with the enlarged slots today).
+
+**What it would save.** Per HD slot in the 2 GB: the 128 KB slot surface the game has anyway, plus nothing (if the wrapper keeps no copy). The one staging surface is fixed (2 MB at 1024² A1R5G5B5, 32 MB at 4096²; 0.5 / 8 MB in DXT1). The limit moves from the 2 GB to the graphics card's memory:
+
+| Size | In the 2 GB today (109 slots) | In the 2 GB with this | On the graphics card, A1R5G5B5 | On the graphics card, DXT1 |
+|---|---|---|---|---|
+| 1024² | ~436 MB (~55 MB DXT1) | ~14 MB + staging | ~220 MB | ~55 MB |
+| 2048² | does not fit uncompressed | ~14 MB + staging | ~870 MB | ~220 MB |
+| 4096² | does not fit | ~14 MB + staging | ~3.5 GB | ~870 MB |
+
+**Risks and what is not known.**
+1. **The wrapper may keep a copy in the process.** DXWrapper (`Dd7to9`, Direct3D 9) may back video-memory surfaces with system-memory copies (`D3DPOOL_MANAGED`-style, or its surface emulation). Then the saving is smaller or nothing. Measured only by trying.
+2. **The renderer's refresh must be replaced for HD slots.** The cache index is assigned at `EndTextureCreation`; the cache texture is created by the renderer from the slot record's size. Either the record says 4× while the surface stays small (a record write, as option C in 4.3 needed), or the cache texture is replaced by one of ours (the pointer at entry `+0x3C`). Both are writes into the original renderer's data, checked before and after like our other patches.
+3. **Lost surfaces.** On alt-tab or a mode change a video-memory texture can be lost. The renderer restores its cache from the slot surface, which would bring back the *small* picture. We keep the hash of each HD slot's current picture and write the HD file again after a restore (the file pool or a fresh read).
+4. **The renderer's own uses of the slot size** (anything that reads the record's size while drawing) must not change; to check in the code (RENDERER_API).
+
+**Experiment first (G0), as the DXT1 test was:** `[Debug] TextureVramTest=1`: create one 2048² texture of our own in video memory only (A1R5G5B5 and DXT1), fill it through a staging surface, draw it for 20 seconds, and log the committed memory of the process before and after creation, after the first `Load`, and after an alt-tab. Run under DXWrapper on the desktop **and on an integrated-graphics laptop** (9.10). If the process cost is close to zero, build G1-G3; if the wrapper keeps a copy, this idea is dropped and 9.5 stands.
+
+| Step | What | Result |
+|---|---|---|
+| **G0. Measure** | `TextureVramTest`, above | the process cost of a video-memory-only texture under DXWrapper, discrete and integrated |
+| **G1. Small slot, large cache texture** | slots created at original size; HD slots get a large cache texture; our refresh through one staging surface | HD textures without the 2 GB cost; checked against the measured memory |
+| **G2. Restore** | after a lost-surface restore, every HD slot's picture written again from its hash | alt-tab and mode changes keep HD textures |
+| **G3. Budget by video memory** | the budget counts the graphics card's memory (`IDirectDraw7::GetAvailableVidMem`) instead of the process's free space for HD slots; the process reserve stays for the staging surface and pool | larger sizes where the card has room, smaller where it does not (9.10) |
+
+### 9.10 Integrated graphics and lower-end PCs (user, 2026-12-02)
+
+The user wants HD textures to work well on lower-end hardware too, such as a laptop with **Intel integrated graphics**. What changes there:
+
+| | Discrete card (e.g. the user's desktop) | Integrated graphics (Intel Iris Xe / UHD, AMD APUs) |
+|---|---|---|
+| Graphics memory | its own (8-16 GB) | **shared with the system's RAM**: Windows lends it part of the RAM (often up to half). Textures on the "graphics card" use the laptop's RAM, but **outside the game's 2 GB** |
+| Memory bandwidth | high (hundreds of GB/s) | **low** (shared, tens of GB/s): sampling large uncompressed textures costs frame rate |
+| CPU | desktop | laptop, often slower: compression at load time takes longer |
+| Disk | often fast | usually an SSD; fine |
+| Screen | 4K | often 1080p or 1440p |
+
+What follows for the design:
+1. **Compression matters more, not less.** DXT1 is a quarter of the memory and a quarter of the bandwidth of A1R5G5B5. On integrated graphics it should be the default.
+2. **The useful size is smaller.** At 1080p a 256 menu tile covers ~510 screen pixels (4:3 area 1440 × 1080, 2.25× the game's 640 × 480): **1024² is already 2 texture pixels per screen pixel.** 2048² or 4096² gives nothing visible there and costs memory, bandwidth and loading time. A ceiling of 1024² (or even 512²) fits.
+3. **Offline conversion (L4) helps most here**: no compression on a slower CPU at load time, a quarter of the disk reading.
+4. **9.9 still helps.** Moving the HD textures out of the 2 GB is about the game's address space, which is the same on every PC; on integrated graphics the textures then use shared RAM, of which a laptop with 16 GB has plenty for ~55-220 MB.
+5. **Laptops with two GPUs** (Intel plus NVIDIA/AMD): Windows may run the game on the integrated one. Windows' graphics settings (Settings → Display → Graphics → the game's exe → High performance) pick the discrete one; DXWrapper's `GraphicsHybridAdapter` is the other route. The README should say so.
+
+**An automatic profile** (step P1): `[Textures] Quality = Auto` (default) / `Low` / `Medium` / `High`, where Auto chooses from what the device reports at start-up:
+
+| Profile | When Auto picks it | Size ceiling | Format | Cache |
+|---|---|---|---|---|
+| Low | integrated graphics (adapter vendor Intel `0x8086`, or video memory reported below ~2 GB), or a screen narrower than 1920 | 1024² (512² if memory is short) | DXT1 | 16 MB |
+| Medium | a discrete card, screen up to 2560 wide | 1024² | DXT1 (interface uncompressed when Q3 exists) | 32 MB |
+| High | a discrete card with ≥ 6 GB, screen 2560 or wider | 2048² (with 9.9 or L4) | DXT1 (interface uncompressed when Q3 exists) | 64 MB |
+
+Sources for Auto: `IDirectDraw7::GetDeviceIdentifier` (vendor and device ids, driver name), `IDirectDraw7::GetAvailableVidMem` (total and free video memory: on integrated graphics this reports the shared amount), and the game's screen size. Every choice is written to the log (`hd textures: profile Low (Intel, 128 MB reported, 1920x1080)`), and each value can be overridden in the ini (`MaxSize`, `Compress`, `CacheMB` win over the profile).
+
+**Testing on integrated graphics** (the user's laptop): every measuring step (G0, the 9.4 memory session, Q1's numbers are hardware-independent) is run there too: committed memory per HD slot, video memory reported, frame rate with and without HD textures (uncompressed vs DXT1), loading time of an area change, and that DXWrapper's settings (`SingleProcAffinity`, v-sync, the 60 FPS cap) behave the same.
+
+| Step | What | Result |
+|---|---|---|
+| **P0. Laptop baseline** | the 9.4 session on the Intel laptop: no HD, HD uncompressed, HD DXT1; frame rate, loading time, memory | what integrated graphics costs today |
+| **P1. Profiles** | `[Textures] Quality` with Auto, the device read at start-up, the log line, ini overrides | sensible defaults on every PC without the player choosing |
+| **P2. README** | a short "Laptops and integrated graphics" note: the profile, the high-performance GPU setting | players with two GPUs know how to pick the faster one |
+
+### 9.11 Decisions for the user
+
+1. Ceiling for larger packs: 2048² (recommended at 4K), or 1024² until the new pack is out?
+2. Offline conversion (L4) as the way to ship big packs, instead of compressing at load time?
+3. Large-address-aware (L5): stays notes only, or opt-in once tested?
+4. Quality: start with the measurement (Q1)?
+5. Graphics-card-only textures: run the experiment (G0), on the desktop and the laptop?
+6. Profiles (P1): `Quality=Auto` as the default, with DXT1 on integrated graphics?
+
+**Suggested order:** G0 and the 9.4 session (desktop and laptop: they decide between 9.9 and the 2 GB budget of 9.5), Q1 (offline), then L1 + L2 (any pack size, a ceiling), P1 (profiles), Q2, then G1-G3 or L4 depending on G0.
