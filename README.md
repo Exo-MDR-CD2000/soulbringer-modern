@@ -55,7 +55,21 @@ The game's display settings (v-sync, 60 FPS limit, borderless fullscreen) are in
 
 ### HD textures
 
-The textures are not included. Get the [HD Textures pack](https://www.nexusmods.com/soulbringer/mods/2) by HelloKittyDeathMachine from Nexus Mods and copy its **`hd`** and **`hd_b16`** folders into the **`HDTextures`** folder in your game folder. Don't copy the pack's DLLs. That's all; `[Textures]` in the ini has the options (including experimental compression that saves memory).
+Soulbringer Modern can replace the game's textures with versions four times larger. The textures are not included.
+
+**Using the Nexus Mods pack:**
+1. Download the [HD Textures pack](https://www.nexusmods.com/soulbringer/mods/2) by HelloKittyDeathMachine.
+2. Copy its **`hd`** and **`hd_b16`** folders into the **`HDTextures`** folder in your game folder. Don't copy the pack's DLLs.
+3. Start the game. `[Textures]` in the ini turns them on or off for menus/HUD and the world, and has an experimental compression option that saves memory.
+
+**Making your own pack (advanced):**
+1. Set `[Debug] TextureDump=1` and play. Every texture the game loads is saved once to `SoulbringerModern\texture_dump\` as `<hash>.raw`, with `index.txt` listing each one's size and format (a full playthrough is about 400 MB).
+2. Upscale each texture to **4× its size** (256 × 256 becomes 1024 × 1024) in the **same pixel format** and keep the file name:
+   - 1 byte per pixel (8-bit colour indices; the colours are in the `palette_<id>.raw` files) goes to `HDTextures\hd\<hash>.raw`
+   - 2 bytes per pixel (16-bit A1R5G5B5) goes to `HDTextures\hd_b16\<hash>.raw`
+3. Set `TextureDump=0` again.
+
+There's no upscaling tool in this project yet; you'll need your own (plans in [docs/OWN_TEXTURE_PACK_PLAN.md](docs/OWN_TEXTURE_PACK_PLAN.md)). The dumped and upscaled files are the game's art: keep them for your own use.
 
 ## Troubleshooting
 
