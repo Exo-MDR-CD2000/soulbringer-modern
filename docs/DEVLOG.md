@@ -1625,3 +1625,9 @@ Strings in `SoulbringeVCnoeax.exe` and the launcher `Soulbringer.exe`: the Steal
 - `make_release.sh` packs `SoulbringerModern\dxwrapper\`. `install.bat` (`:install_ddraw`, option `noddraw` kept): replaces a DDrawCompat that an earlier `install.bat` installed (marker `ddrawcompat.installed`; its `DDrawCompat.ini` stays), copies `dxwrapper.ini` only where there is none, then `ddraw.dll` + `dxwrapper.dll` only where the folder has neither (an identical `ddraw.dll` is kept as the player's), marker `dxwrapper.installed`. `uninstall.bat` removes both DLLs by that marker, or an old DDrawCompat by its marker; never `dxwrapper.ini`.
 - Replay test "third-party bundle" checks DXWrapper (SHA-256s, 32-bit, licence notice, the five settings plus `EnableDsoundWrapper`/`HandleExceptions`/`DDrawCompat` off, packing, markers, the old DDrawCompat marker).
 - README, dist/README.txt, CHANGELOG (*(next)*), workflow release notes, tests/README, ROADMAP ("Wrapper evaluation"), KNOWN_CRASHES #1, CLAUDE.md.
+
+## 2026-12-02 (night): the ai.dll crash attributed to DDrawCompat; fixing it paused
+
+**User:** the `ai.dll` crash is related to the wrapper used at first (DDrawCompat), which is why other wrappers were tried. **Pause anything to do with fixing the `ai.dll` crash.** The README should no longer list the crash as a known issue, and should attribute it to DDrawCompat.
+
+**Done:** README and dist/README.txt: the known issue removed (the save-folder advice kept); the update notes say beta.2/beta.3 bundled DDrawCompat, under which the game crashed, and that `install.bat` replaces it with DXWrapper. CHANGELOG: the known issue moved to Fixes *(next)*. KNOWN_CRASHES #1: a note at the top (attributed to DDrawCompat, work paused, analysis kept) and a new status. ROADMAP 0.3: the `ai.dll` item paused; alt-tab item now on top of DXWrapper. CLAUDE.md priority 12. The beta.3 release notes are left as they were published.

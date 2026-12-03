@@ -47,6 +47,7 @@ Test builds: **0.2.0-beta.1** (2026-11-28) and **0.2.0-beta.2** (2026-12-01) on 
 - `install.bat` also installs the bundled wrapper and DSOAL where the game folder has none *(beta.2)*; `install.bat noddraw` / `noeax` leave them out. `uninstall.bat` removes only what `install.bat` put there.
 
 ### Fixes
+- **Crashes in `ai.dll`** (at the Guard Captain's conversation and in the area after his quest) *(next)*: caused by DDrawCompat, the wrapper bundled in beta.2 and beta.3. The bundled DXWrapper replaces it, and the crashes did not happen with it.
 - **`[Debug] Stock=1` now really turns everything off** *(beta.3)*: the EAX message, the experimental conversation-portrait switch and a texture test switch were not covered; a test now checks that every setting is either switched off by Stock or changes nothing on screen.
 - **Thin white lines above and below wrapped text** (item and map descriptions) are gone *(beta.2)*: the game draws each space as a 1-pixel line (in the original game too, half as wide). `[Debug] HideSpaceQuads=0` shows them again. Report: [docs/TEXT_SPACE_LINES.md](docs/TEXT_SPACE_LINES.md).
 - **The player's own conversation portrait** was still stretched (seen in the opening cutscene) *(beta.2)*.
@@ -102,7 +103,6 @@ All unmodified, with their licences, in the release zip's `SoulbringerModern\` f
 - Some text has no size setting of its own yet and follows its category's `All` (e.g. the quit dialog). Fixed panels such as the options menu can cut off text that is too large. Character stats, Encumbrance and stack counts share one size.
 - The interface font (options, stats, item descriptions) is drawn in the original letter boxes, so its letter spacing can look uneven when enlarged (planned: its own letter cells; see [docs/TEXT_SPACE_LINES.md](docs/TEXT_SPACE_LINES.md), section 7).
 - World clicks in the narrow strips beside the HUD act slightly above the bar or left of the column (the game still has its HUD there).
-- **The game can crash at the Guard Captain's conversation, and in the area you go to after getting his quest, a few seconds after arriving and moving** (`ai.dll`, the game's own pathfinding; reproducible, also in a new playthrough; GOG's compatibility patch only partly fixes it; also without HD textures). Seen with DDrawCompat; with the bundled DXWrapper *(next)* it did not happen in the user's play test. Details: [docs/KNOWN_CRASHES.md](docs/KNOWN_CRASHES.md).
 - *(beta.3)* HD textures are in testing: played only in the first areas; `Compress=1` is experimental.
 
 ## 0.1.1

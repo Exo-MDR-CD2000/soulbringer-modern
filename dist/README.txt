@@ -13,7 +13,10 @@ INSTALL
   Most systems need a DirectDraw wrapper to run the game: install.bat puts
   the bundled DXWrapper (ddraw.dll and dxwrapper.dll) in the game folder if
   there is no ddraw.dll yet; a ddraw.dll you already have is kept. A
-  DDrawCompat that an earlier Soulbringer Modern installed is replaced. Its
+  DDrawCompat that an earlier Soulbringer Modern installed is replaced:
+  under DDrawCompat the game crashed (Windows names ai.dll), with DXWrapper
+  it did not. If you added DDrawCompat yourself, remove its ddraw.dll and
+  run install.bat again. Its
   settings file, dxwrapper.ini, set up for Soulbringer (one CPU core, which
   the game needs; v-sync; borderless fullscreen; 60 FPS limit, as the game
   runs too fast above 60), is added if there is none. Do not set a Windows
@@ -70,13 +73,9 @@ HD TEXTURES (in testing)
 
 KNOWN ISSUES
   Development build, tested at 3840x2160 (16:9). Fixed panels such as the
-  options menu can cut off text that is too large.
-  The game can crash at the Guard Captain's conversation, and in the area
-  you go to after getting his quest, a few seconds after arriving (Windows
-  names ai.dll): a bug in the game's own pathfinding, also without HD
-  textures. Seen with DDrawCompat; not in a play test with the bundled
-  DXWrapper. Save before talking to him. Never delete the folders in
-  data\save (save0 ... save6, save-1, save-2): the game cannot save without them.
+  options menu can cut off text that is too large. Never delete the folders
+  in data\save (save0 ... save6, save-1, save-2): the game cannot save
+  without them.
   See the project's GitHub page. If something looks wrong, try in this
   order: [Debug] HideSpaceQuads=0, [Debug] HudMouse=0, [Fonts] All=Original, [Debug] TextHook=0,
   [Interface] Hud=stretched, [Interface] Layout=0, [Textures] Compress=0,
