@@ -19,8 +19,12 @@ renderer (if that happened, run install.bat again).
 Settings in SoulbringerModern.ini, [Textures]:
   Interface=1   HD for menus, HUD and item pictures (0 = the game's own)
   World=1       HD for everything else
-  Compress=1    experimental: keep HD textures compressed (about an eighth
-                of the memory, faster loading, almost no visible difference)
+  Compress=1    the default: keep HD textures compressed (much less memory,
+                much faster loading, almost no visible difference);
+                0 = uncompressed
+  DiskCache=1   with Compress=1: each texture compressed once and kept in
+                SoulbringerModern\texture_cache (0.5 MB each), so later
+                loads skip the compression
 
 To remove the HD textures, delete hd and hd_b16 from this folder (or set
 Interface=0 and World=0). uninstall.bat leaves this folder alone.

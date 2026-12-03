@@ -1673,3 +1673,56 @@ Two additions to TEXTURE_LOADER_PLAN section 9 (nothing built):
 
 **User:** suggestions for optimizing for integrated graphics; add them to the docs. TEXTURE_LOADER_PLAN 9.10 now has: a player list for today (power mode, lower resolution, v-sync and the 60 FPS cap, anisotropic filtering and anti-aliasing off, `Compress=1` / `World=0` / a lower `CacheMB`, `ShowFPSCounter`, the high-performance GPU, `SingleProcAffinity` on a performance core), and steps P3 (read HD files ahead on a background thread; Direct3D calls stay on the main thread), P4 (size textures to the screen; mip levels only if P0 shows bandwidth limits), P5 (time our own hooks on the laptop against `Stock=1`). `D3d9to9Ex` also brings DXWrapper's `FLIPEX` swap effect (less overhead in borderless fullscreen). DXVK and 4096² textures are to avoid on integrated graphics. Nothing built; P0 (laptop baseline) first.
 
+## 2026-12-02 (night): G0a, `D3d9to9Ex` measured: worse
+
+**Test** (new test folder `Soulbringer-testfiles`, beta.4 DLL, DXWrapper, `Log=1`, `TextureLog=1`, HD on with `Compress=1`, same save; RTX 5080, 4K): run 1 `D3d9to9Ex=0` (session 26400, 15 min, 1,873 uploads), run 2 `D3d9to9Ex=1` (session 17544, 8 min, 535 uploads). DXWrapper logged a plain Direct3D 9 device in run 1 and `IID_IDirect3DDevice9Ex` in run 2.
+
+| | 9Ex off | 9Ex on |
+|---|---|---|
+| free after EndTextureCreation | 1,205 MB | 1,205 MB |
+| free after the first 122 uploads | 1,010 MB | 817 MB |
+| free in play (average / lowest) | 1,005 / 1,001 MB | 684 / 671 MB |
+| private committed in play | ~573 MB | ~957 MB |
+| largest free block | 813 MB | 491 MB |
+| our surface writes, first 122 uploads | 24 ms | 151 ms |
+
+**Result:** 9Ex costs ~320 MB more of the 2 GB, not less; the jump comes with the first uploads, so the driver keeps `DEFAULT`+`DYNAMIC` textures in memory mapped into the process. `D3d9to9Ex` stays 0. Run 1 is also the first HD measurement under DXWrapper: with DXT1, ~1,005 MB free in play, flat over the session; compressing HD files at load time cost ~6-10 ms each (0.5-0.8 s at area changes). Both runs ended cleanly. DXWrapper's log shows 98 access violations within 2 ms at start-up in `KERNEL32` (`IsBadReadPtr`, caught; most likely our `readable()` probes); no effect seen.
+
+**Next:** run 3 (`Compress=0`, 9Ex off) for the uncompressed cost under DXWrapper; optional run 5 without HD textures; the laptop (P0).
+
+## 2026-12-03: run 3, uncompressed HD textures under DXWrapper
+
+**Test:** session 12436 (2026-12-02 23:37 to 00:00), same folder and save, `D3d9to9Ex=0`, `Compress=0` (uncompressed 4×, pool 32 × 2 MB, budget up to 205 slots), 960 uploads, 331 in the pack.
+
+| | Run 1, DXT1 | Run 3, uncompressed |
+|---|---|---|
+| free in play (average / lowest) | 1,005 / 1,001 MB | 838 / 806 MB |
+| private committed in play | ~573 MB | ~735 MB |
+| largest free block | 813 MB | 649 MB |
+| time per upload (all) | ~3 ms (1,748 in 5.6 s) | ~45 ms (789 in 35.8 s, 35.5 s in the renderer) |
+| first area, 122 uploads | 0.77 s | 4.45 s |
+
+**Result:** uncompressed HD costs ~170 MB more than DXT1 under DXWrapper, less than the ~380 MB predicted from the DDrawCompat numbers; all 109 slots fit with room to spare. The real cost is time: the renderer's own conversion of a 1024² A1R5G5B5 upload takes ~45 ms, so every area change pauses ~3-4.5 s; with DXT1 our writes replace it (~3 ms). DXT1 is the better default on both counts, especially for laptops (decision 9.12 #8). DXWrapper's log again shows ~99 caught access violations at start-up with 9Ex off, so they are not from 9Ex (likely our `readable()` probes). Session ended cleanly.
+
+**Next:** optional run 5 (no HD textures) for the HD share of memory; the laptop baseline (P0) with run 1's settings.
+
+## 2026-12-03: compressed HD textures on by default
+
+**User:** after runs 1-3, "default on". `[Textures] Compress` now defaults to 1 in `th_config` and the shipped ini; `Compress=0` keeps uncompressed textures. The log line no longer says "experimental". README, `dist/README.txt`, `dist/HDTextures/README.txt`, CHANGELOG (Changes) and the replay test's shipped-ini check updated. Stock is unchanged: `Compress` only matters while HD textures are on, and Stock turns those off. The quality check (TEXTURE_LOADER_PLAN Q1) is still to do.
+
+## 2026-12-03: disk cache of compressed HD textures; CacheMB 128
+
+**User:** do optimizations 1 (compress each HD texture once and keep it on disk) and 2 (a larger file cache), from the run 1-3 data: compression was 4.8 s of 5.6 s of upload time; 449 reads for 303 textures.
+
+**Built** (`src/texture_hd.inc`, TEXTURE_LOADER_PLAN 9.13): `[Textures] DiskCache=1` (default, with `Compress=1`): on a pool miss, `SoulbringerModern\texture_cache\<hash>.dxt` is read if its 64-byte header (`ThDcHead`: magic, `TH_DC_VERSION`, size, format, hash, the pack file's size and write time from `FindFirstFileA`, FNV-1a 64 of the palette for 8-bit) matches; otherwise the pack file is read, compressed and the cache file written (`CREATE_ALWAYS`; three write errors stop writing for the session). `[Textures] CacheMB` default 128 (was 64). Summary line now counts `from the disk cache`, `read and compressed` and `written`. Shipped ini, README, `dist/README.txt`, `dist/HDTextures/README.txt`, CHANGELOG; replay test: shipped values and `DiskCache` in Stock's FOLLOW list; `tests/textures`: header equality (size, palette, time, version, format). Build and replay pass. **Not yet tested in game.**
+
+## 2026-12-03: disk cache tested in game: area changes 10-80 ms
+
+**Test:** the disk-cache build in the test folder (`Compress=1`, `CacheMB=128`, `DiskCache=1`, cache folder empty), two sessions of the same route: A (session 15884, 00:16-00:23) and B (session 9512, 00:24-00:25).
+
+**Result:** A compressed and wrote 246 textures (2,643 ms of 2,899 ms upload time; area changes 370-510 ms, the first area 1.4 s). B read 246 from the disk cache and compressed only 5 new ones: 679 uploads in 254 ms, area changes 10-80 ms, the first area 52 ms. 251 cache files of 524,352 bytes each (127 MB). Free memory in play ~940 MB (the 128 MB pool costs 64 MB more than before). Both sessions ended cleanly, no file or write errors. TEXTURE_LOADER_PLAN 9.13.
+
+## 2026-12-03: CacheMB back to 64
+
+**User:** "set it back to 64". With the disk cache, a texture that leaves the in-memory pool is read back from `texture_cache` in about 1 ms instead of being compressed again (6-10 ms), so the 128 MB pool no longer earns its extra 64 MB (free memory in play ~940 MB with 128 against ~1,005 MB with 64 in run 1). Default 64 again in `th_config`, the shipped ini, the replay test, CLAUDE.md; the CHANGELOG line for 128 removed (never released).
+

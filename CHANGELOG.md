@@ -9,7 +9,7 @@ Test builds: **0.2.0-beta.1** (2026-11-28), **0.2.0-beta.2** (2026-12-01) and **
 ### New features
 
 **HD textures** *(beta.3, in testing)*
-- **Replacement textures four times the game's size** from an HD texture pack whose `hd\` and `hd_b16\` folders are copied into the `HDTextures` folder in the game folder (the pack's own layout: the format of the [HD Textures](https://www.nexusmods.com/soulbringer/mods/2) pack by HelloKittyDeathMachine on Nexus Mods, which is not included). `[Textures] Interface` (menus, HUD, item pictures) and `World` (everything else) switch them separately; `CacheMB` sets the memory for HD files. `Compress=1` (experimental, off by default) keeps HD textures compressed (DXT1): about an eighth of the memory with almost no visible difference.
+- **Replacement textures four times the game's size** from an HD texture pack whose `hd\` and `hd_b16\` folders are copied into the `HDTextures` folder in the game folder (the pack's own layout: the format of the [HD Textures](https://www.nexusmods.com/soulbringer/mods/2) pack by HelloKittyDeathMachine on Nexus Mods, which is not included). `[Textures] Interface` (menus, HUD, item pictures) and `World` (everything else) switch them separately; `CacheMB` sets the memory for HD files. `Compress=1` (on by default since 2026-12-03, experimental and off in beta.3) keeps HD textures compressed (DXT1): less memory and much shorter loading pauses, with almost no visible difference.
 - Memory stays fixed during play: the HD files share one pool allocated at the start, only as many textures are enlarged as leave a reserve of free memory, and any problem falls back to the game's own texture. The HD fonts are not touched.
 
 **Screen layout**
@@ -71,6 +71,8 @@ Test builds: **0.2.0-beta.1** (2026-11-28), **0.2.0-beta.2** (2026-12-01) and **
 - **Settings file reorganised** (2026-11-28): one section per area: `[Display]`, `[Interface]`, `[Text]` (+ `[Text.Menus]`, `[Text.Screens]`, `[Text.Game]`), `[Fonts]`, `[Debug]`. **Settings files from earlier 0.2.0 development builds are not read any more**: replace yours with the shipped one.
 - **The text hook is always on** (`[Debug] TextHook=0` only for troubleshooting); the font-texture switches of the development builds are gone and turn on by themselves.
 - **Conversation portrait flicker fix is experimental and off by default** *(beta.2)*: the game skips the portrait for a frame at each new line; `[Debug] ConversationPortraitHold=1` draws the last portrait in those frames. It needs more testing (it may be the original game's behaviour).
+- **Compressed HD textures are the default** (2026-12-03, `[Textures] Compress=1`): measured under DXWrapper, uncompressed textures cost ~170 MB more and each upload ~45 ms instead of ~3 ms, so area changes paused 3-4.5 s instead of under 1 s. `Compress=0` keeps the uncompressed textures.
+- **HD textures are compressed once and cached on disk** (2026-12-03, `[Textures] DiskCache=1`): compressing at load time was ~85% of HD loading time, so each compressed texture is kept in `SoulbringerModern\texture_cache\<hash>.dxt` and read from there later; a changed pack file, palette or encoder makes it compress again. About 0.5 MB per texture. Measured: area changes went from ~0.4-1.4 s to 10-80 ms once the textures were cached.
 - `HudMouse` moved to `[Debug]` (on by default); `EaxNotice` and `HideSpaceQuads` are in `[Debug]` too.
 
 ### Bundled software
@@ -103,7 +105,7 @@ All unmodified, with their licences, in the release zip's `SoulbringerModern\` f
 - Some text has no size setting of its own yet and follows its category's `All` (e.g. the quit dialog). Fixed panels such as the options menu can cut off text that is too large. Character stats, Encumbrance and stack counts share one size.
 - The interface font (options, stats, item descriptions) is drawn in the original letter boxes, so its letter spacing can look uneven when enlarged (planned: its own letter cells; see [docs/TEXT_SPACE_LINES.md](docs/TEXT_SPACE_LINES.md), section 7).
 - World clicks in the narrow strips beside the HUD act slightly above the bar or left of the column (the game still has its HUD there).
-- *(beta.3)* HD textures are in testing: played only in the first areas; `Compress=1` is experimental.
+- *(beta.3)* HD textures are in testing: played only in the first areas; `Compress=1` was experimental in beta.3 and is the default since.
 
 ## 0.1.1
 

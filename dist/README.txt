@@ -51,7 +51,7 @@ SETTINGS
                  and optionally one choice per font
     [Textures]   HD textures (needs an HD pack, see below): Interface
                  (menus, HUD, item pictures), World (everything else),
-                 Compress (experimental: 1 = compressed, much less memory)
+                 Compress (1 = compressed, the default: less memory, faster loading)
     [Debug]      Log (developer log, leave at 0; with Log=1 F11 saves a
                  screenshot to the Screenshots folder), Stock, and
                  troubleshooting switches; EaxNotice = 1: with DSOAL
@@ -67,8 +67,11 @@ HD TEXTURES (in testing)
   game folder (see HDTextures\README.txt). Its DLLs are not needed: do NOT
   copy its d3d7lib.dll / d3d7lib_orig.dll into the game folder (they would
   replace Soulbringer Modern's renderer; run install.bat again if that
-  happened). [Textures] Compress=1 (experimental) keeps them compressed:
-  about an eighth of the memory and faster loading. Without a pack, the
+  happened). They are kept compressed ([Textures] Compress=1, the
+  default): less memory and much faster loading. Each texture is
+  compressed once and kept in SoulbringerModern\texture_cache (about
+  0.5 MB each, up to ~1.6 GB for a whole pack; [Textures] DiskCache=0 turns
+  it off, and the folder can be deleted at any time). Without a pack, the
   [Textures] settings do nothing.
 
 KNOWN ISSUES

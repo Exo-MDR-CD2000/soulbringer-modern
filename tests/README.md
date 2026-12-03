@@ -227,6 +227,10 @@ An HD pack: its `hd\` and `hd_b16\` in `HDTextures\` in the game folder (the def
 4. `Interface=1 World=0`, then `Interface=0 World=1`: each restart shows HD only where switched on. Both 0 = the original game.
 5. Long session (later, phase 2): `memory:` lines flat after the first visit to each area; the final `hd textures:` line (HD / original counts, file errors).
 
+## Session checklist: disk cache (`[Textures] DiskCache`)
+
+With `Log=1` and `TextureLog=1`, `Compress=1`, `DiskCache=1`: empty or delete `SoulbringerModern\texture_cache\`, play a route (10-15 minutes, the same save), quit through the menu; then play the same route again. First session: `hd textures: disk cache ...` at start-up, the summary line with `0 from the disk cache` and `N written`, and one `.dxt` file per HD texture (~0.5 MB each). Second session: nearly all HD textures `from the disk cache`, few `read and compressed`, `enlarge/compress` in the `upload time:` lines close to zero and the bursts at area changes much shorter. On screen: the same textures as in the first session, nothing garbled or with wrong colours. Then change one pack file (copy another file of the same size over it): that texture is compressed again and its cache file rewritten.
+
 ## Session checklist: compressed HD textures (`[Textures] Compress`)
 
 Two sessions of the same route (the HD phase 1 checklist above, 10-15 minutes, the same save, quitting through the menu): one with `Compress=0`, one with `Compress=1`. Compare in the logs: the `upload time:` lines (per burst and per session: hash, HD file read, enlarge/compress, our surface writes, the renderer), the `memory:` lines during play, and `hd textures: ... slots enlarged ... (DXT1 ...)`. On screen with `Compress=1`: everything HD as before; transparent parts (HUD pieces, foliage, item pictures) with clean edges, no black or coloured fringes; nothing garbled, missing or stale after area changes and alt-tab.

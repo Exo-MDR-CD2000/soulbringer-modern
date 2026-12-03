@@ -60,7 +60,7 @@ Soulbringer Modern can replace the game's textures with versions four times larg
 **Using the Nexus Mods pack:**
 1. Download the [HD Textures pack](https://www.nexusmods.com/soulbringer/mods/2) by HelloKittyDeathMachine.
 2. Copy its **`hd`** and **`hd_b16`** folders into the **`HDTextures`** folder in your game folder. Don't copy the pack's DLLs.
-3. Start the game. `[Textures]` in the ini turns them on or off for menus/HUD and the world, and has an experimental compression option that saves memory.
+3. Start the game. `[Textures]` in the ini turns them on or off for menus/HUD and the world, and `Compress` (on by default) keeps them compressed: less memory and much shorter loading pauses. Each texture is compressed once and kept in `SoulbringerModern\texture_cache` (up to ~1.6 GB for the whole pack; delete it any time), so the first visit to an area loads slower than later ones.
 
 **Making your own pack (advanced):**
 1. Set `[Debug] TextureDump=1` and play. Every texture the game loads is saved once to `SoulbringerModern\texture_dump\` as `<hash>.raw`, with `index.txt` listing each one's size and format (a full playthrough is about 400 MB).

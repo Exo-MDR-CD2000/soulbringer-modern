@@ -150,6 +150,21 @@ static int hd_tests(void) {
     /* the budget: free beyond the reserve, 4 MB a slot */
     CHECK(th_budget(1150, 384, 4096) == 191, "1150 MB free, 384 reserve: %d slots", th_budget(1150, 384, 4096));
     CHECK(th_budget(384, 384, 4096) == 0 && th_budget(100, 384, 4096) == 0 && th_budget(1000, 0, 0) == 0, "nothing beyond the reserve");
+    /* the disk cache header: 64 bytes, equal only when every input is equal */
+    {
+        ThDcHead a, b;
+        CHECK(sizeof(ThDcHead) == 64, "the header is 64 bytes (%u)", (unsigned)sizeof(ThDcHead));
+        th_dc_head(&a, 0x41e2cf4324d9487aull, 1024, 1024, 2, 2097152, 0x01db123456789abcull, 0);
+        th_dc_head(&b, 0x41e2cf4324d9487aull, 1024, 1024, 2, 2097152, 0x01db123456789abcull, 0);
+        CHECK(th_dc_same(&a, &b) && a.magic == TH_DC_MAGIC && a.version == TH_DC_VERSION, "the same inputs: the same header");
+        th_dc_head(&b, 0x41e2cf4324d9487bull, 1024, 1024, 2, 2097152, 0x01db123456789abcull, 0); CHECK(!th_dc_same(&a, &b), "another texture");
+        th_dc_head(&b, 0x41e2cf4324d9487aull, 1024, 1024, 2, 2097153, 0x01db123456789abcull, 0); CHECK(!th_dc_same(&a, &b), "the pack file's size changed");
+        th_dc_head(&b, 0x41e2cf4324d9487aull, 1024, 1024, 2, 2097152, 0x01db123456789abdull, 0); CHECK(!th_dc_same(&a, &b), "the pack file was rewritten (time)");
+        th_dc_head(&b, 0x41e2cf4324d9487aull, 2048, 2048, 2, 2097152, 0x01db123456789abcull, 0); CHECK(!th_dc_same(&a, &b), "another size");
+        th_dc_head(&b, 0x41e2cf4324d9487aull, 1024, 1024, 1, 2097152, 0x01db123456789abcull, 0); CHECK(!th_dc_same(&a, &b), "another format");
+        th_dc_head(&b, 0x41e2cf4324d9487aull, 1024, 1024, 2, 2097152, 0x01db123456789abcull, 7); CHECK(!th_dc_same(&a, &b), "another palette");
+        b = a; b.version++; CHECK(!th_dc_same(&a, &b), "another encoder version");
+    }
     return fails - f0;
 }
 

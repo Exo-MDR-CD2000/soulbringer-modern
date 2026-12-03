@@ -1571,8 +1571,8 @@ def texture_log_test(cc):
     for key in ('TextureLog=0', 'TextureDump=0', 'TexturePackDir=', 'TextureReserveMB=384'):
         if key not in ini: errs.append('dist/SoulbringerModern.ini lacks [Debug] ' + key)
     sec = shipped_ini().get('Textures', {})
-    if sec.get('Interface') != '1' or sec.get('World') != '1' or sec.get('CacheMB') != '64' or sec.get('Compress') != '0':
-        errs.append(f'dist/SoulbringerModern.ini [Textures] not Interface=1, World=1, CacheMB=64, Compress=0 (experimental, off): {sec}')
+    if sec.get('Interface') != '1' or sec.get('World') != '1' or sec.get('CacheMB') != '64' or sec.get('Compress') != '1' or sec.get('DiskCache') != '1':
+        errs.append(f'dist/SoulbringerModern.ini [Textures] not Interface=1, World=1, CacheMB=64, Compress=1, DiskCache=1 (defaults since 2026-12-03): {sec}')
     for imp in ('QueryPerformanceCounter@4', 'QueryPerformanceFrequency@4'):
         if imp not in defs: errs.append('kernel32.def lacks ' + imp)
     if 'VirtualFree@12' not in defs: errs.append('kernel32.def lacks VirtualFree@12')
@@ -1624,7 +1624,7 @@ def stock_test(src_override=None):
     OFF_AT_READ = {('Textures', 'Interface'): ('texture_hd.inc', '&& !stock'), ('Textures', 'World'): ('texture_hd.inc', '&& !stock'),
                    ('Debug', 'TextureDxtTest'): ('texture_dxt.inc', 'g_cfgStock ? 0')}
     # only matter while a feature Stock switches off is on
-    FOLLOW = {('Interface', 'Hud'), ('Fonts', 'All'), ('Debug', 'FontPageScale'), ('Textures', 'CacheMB'), ('Textures', 'Compress'),
+    FOLLOW = {('Interface', 'Hud'), ('Fonts', 'All'), ('Debug', 'FontPageScale'), ('Textures', 'CacheMB'), ('Textures', 'Compress'), ('Textures', 'DiskCache'),
               ('Debug', 'TextureReserveMB'), ('Debug', 'TexturePackDir')}
     # record or measure only: nothing on screen changes
     RECORD = {('Debug', 'Log'), ('Debug', 'AutoCapture'), ('Debug', 'ScreenshotKey'), ('Debug', 'Stock'), ('Debug', 'TextureLog'), ('Debug', 'TextureDump')}
