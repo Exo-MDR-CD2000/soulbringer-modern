@@ -51,7 +51,7 @@ Edit **`SoulbringerModern.ini`** in the game folder; every option is explained i
 | `[Text] Size` | `200` | text size in percent |
 | `[Fonts] All` | `Sharp` | `Original` = the game's own letters |
 
-The game's display settings (v-sync, 60 FPS limit, borderless fullscreen) are in `dxwrapper.ini`; they're already set up and don't need changing.
+The game's display settings (v-sync, 60 FPS limit, one CPU core, DPI) are in `dxwrapper.ini`; they're already set up and don't need changing.
 
 ### HD textures
 
@@ -84,6 +84,7 @@ Keep the save folders in `data\save\`; the game can't save without them.
 - Only 4K at 16:9 has been play-tested; ultrawide screens are untested.
 - Very large text can be cut off in fixed panels such as the options menu.
 - HD textures have only been played in the first areas.
+- The screen changes resolution for the intro videos and again at the main menu (DXWrapper).
 
 Crashes found while play-testing are recorded in [docs/KNOWN_CRASHES.md](docs/KNOWN_CRASHES.md).
 

@@ -1727,7 +1727,7 @@ def dsoal_bundle_test():
     for l in open(os.path.join(dd, 'dxwrapper.ini'), encoding='utf-8').read().splitlines():
         m = re.match(r'\s*(\w+)\s*=\s*(\S*)', l)
         if m and not l.lstrip().startswith(';'): ini[m.group(1)] = m.group(2)
-    for k, v in (('Dd7to9', '1'), ('SingleProcAffinity', '1'), ('EnableVSync', '1'), ('FullscreenWindowMode', '1'), ('LimitPerFrameFPS', '60'),
+    for k, v in (('Dd7to9', '1'), ('SingleProcAffinity', '1'), ('EnableVSync', '1'), ('FullscreenWindowMode', '0'), ('LimitPerFrameFPS', '60'), ('ConfigureDpiAwareness', '5'),
                  ('EnableDsoundWrapper', '0'), ('HandleExceptions', '0'), ('DDrawCompat', '0')):
         if ini.get(k) != v: errs.append(f'dxwrapper.ini: {k} must be {v} (is {ini.get(k)})')
     if 'third_party/dxwrapper/dxwrapper.ini' not in mk: errs.append('make_release.sh does not pack dxwrapper.ini')

@@ -6,7 +6,7 @@
 |---|---|---|
 | `ddraw.dll` | DXWrapper's stub ("DxWrapper Stub" 1.9.8700.25), 32-bit, unmodified: loads `dxwrapper.dll` from the same folder | zlib-style: `License.txt` |
 | `dxwrapper.dll` | DXWrapper 1.9.8700.25, 32-bit, unmodified | `License.txt` |
-| `dxwrapper.ini` | the settings for Soulbringer (the user's tested file, a header comment added; everything else as DXWrapper's full settings template) | |
+| `dxwrapper.ini` | the settings for Soulbringer: DXWrapper's `AllSettings.ini` (every key; from the release's full download, same `dxwrapper.dll`) with the user's tested values and a header comment (2026-12-03) | |
 | `License.txt` | DXWrapper's licence notice: its own licence and the third-party parts (d3d8to9, Detours, DirectXMath and others) | |
 
 The licence allows redistribution; it asks that the origin is not misrepresented and that the notice stays with the files: `License.txt` travels with the DLLs, and the README credits DXWrapper.
@@ -25,37 +25,42 @@ Only these differ from DXWrapper's defaults (the header of `dxwrapper.ini` repea
 | Setting | Value | Why |
 |---|---|---|
 | `[Compatibility] Dd7to9` | 1 | draw DirectDraw / Direct3D 7 through Direct3D 9 |
-| `[Compatibility] SingleProcAffinity` | 1 | the game on one CPU core. **Required**: without it the screen flickers. DDrawCompat did the same on its own |
+| `[Compatibility] SingleProcAffinity` | 1 | the game on one CPU core. **Required**: without it the screen flickers and the game slows down. DDrawCompat did the same on its own |
+| `[Compatibility] ConfigureDpiAwareness` | 5 | per-monitor DPI aware (v2). Ignored when the exe has Windows' high-DPI override |
 | `[d3d9] EnableVSync` | 1 | v-sync |
-| `[d3d9] FullscreenWindowMode` | 1 | borderless fullscreen: no display mode switch |
 | `[d3d9] LimitPerFrameFPS` | 60 | the game runs too fast above 60 FPS |
 
-Left off on purpose: `EnableDsoundWrapper` (DSOAL supplies `dsound.dll`), `HandleExceptions` (would hide crashes), `Dinputto8` (Soulbringer Modern patches the game's DirectInput mouse for the HUD; untested together).
+Left off on purpose: `FullscreenWindowMode` (borderless, but DXWrapper still sets the display mode to the game's size, so it did not help; user, 2026-12-03), `EnableDsoundWrapper` (DSOAL supplies `dsound.dll`), `HandleExceptions` (would hide crashes), `DDrawCompat` (DXWrapper's built-in DDrawCompat v0.3.2), `Dinputto8` (no gain for this game's mouse, see below).
+
+**Known issue:** the intro videos (Bink) open DirectDraw at 640x480 and the game at its own resolution, so the screen changes mode at the videos and again at the main menu; skipping a video can flick the game out of fullscreen for a moment. Not avoided by `FullscreenWindowMode`; `[Dd7to9] DdrawUseNativeResolution = 1` (keep the desktop mode and scale) was not tried. DDrawCompat did not change the mode.
 
 `install.bat` copies `dxwrapper.ini` only where the game folder has none, and `uninstall.bat` never removes it (as with the player's other settings files). Run the game **without** a Windows compatibility mode on the exe: its DirectDraw shims and DXWrapper are not meant to be combined. The high-DPI override ("Override high DPI scaling behavior", logged as `HighDpiAware`) is not a compatibility mode and is fine.
 
 ## Other settings (research, 2026-12-03)
 
-Checked against the bundled template, `dxwrapper.dll`'s strings and DXWrapper's own log (session of 2026-12-03 01:42). Nothing here changes the shipped `dxwrapper.ini`.
+Checked against DXWrapper's source (`Settings.h`, `Settings.cpp`, `ddraw/IDirectDrawX.cpp`, `d3d9/IDirect3D9Ex.cpp`), its wiki, `dxwrapper.dll`'s strings and DXWrapper's logs of 2026-12-03 (DEVLOG 2026-12-03, "DXWrapper settings revisited").
 
 - **Logging:** `[General] DisableLogging = 0` as DXWrapper ships it, so it writes `dxwrapper-<exe>.log` in the game folder. Kept on (user, 2026-12-03): only Soulbringer Modern's own logs must ship off. The log is useful for reports (device, display mode, DPI, errors).
 - **Mouse:**
 
   | Setting | Section | What it does | Effect today |
   |---|---|---|---|
-  | `EnableCursorClip` | `[d3d9]` | keeps the cursor inside the game window (multiple monitors, borderless) | works when set to 1 (shipped 0) |
-  | `FixHighFrequencyMouse` | `[dinput8]` | for mice polling at 1000 Hz or more (jumpy or too-fast movement in old games) | none |
-  | `MouseMovementFactor`, `...X`, `...Y` | `[dinput8]` | mouse speed, overall or per axis | none |
-  | `MouseMovementPadding`, `...X`, `...Y` | `[dinput8]` | handling of very small movements (exact behaviour: DXWrapper wiki) | none |
+  | `EnableCursorClip` | `[d3d9]` | keeps the cursor inside the game window (multiple monitors) | works when set to 1 (shipped 0) |
+  | `HideWindowFocusChanges` | `[d3d9]` | hides "lost focus" / "minimized" messages from the game | shipped 0 |
+  | `DdrawFilterActivateApp` | `[Dd7to9]` | blocks `WM_ACTIVATEAPP` from the game | shipped 0 |
+  | `FixHighFrequencyMouse` | `[dinput8]` | combines several buffered mouse reports into one (mice at 1000 Hz or more) | none for this game |
+  | `MouseMovementFactor`, `...X`, `...Y` | `[dinput8]` | mouse speed, overall or per axis (0 = off; turns on `FixHighFrequencyMouse`) | not tried |
+  | `MouseMovementPadding`, `...X`, `...Y` | `[dinput8]` | extra movement to pass a game's dead zone (turns on `FixHighFrequencyMouse`) | not tried |
+  | `FilterNonActiveInput`, `DeviceLookupCacheTime` | `[dinput8]` | no input while unfocused; cache the device list | shipped 0 |
 
-  The `[dinput8]` settings act only when DXWrapper also wraps the game's DirectInput (`[Compatibility] Dinputto8 = 1`), which stays 0: Soulbringer Modern patches the game's DirectInput mouse for the HUD (`src/dinput_mouse.inc`) and the two are untested together. To try them: set `Dinputto8 = 1` and check HUD clicks, tooltips and the cursor in menus and gameplay.
-- **DPI:** no DPI setting in the template, unlike DDrawCompat (narzoul's), which lets you choose the kind of DPI awareness (e.g. per monitor). DXWrapper makes the game DPI-aware **by itself** at start (`ConfigureDpiAwareness`: `SetProcessDpiAwarenessContext`, `SetProcessDpiAwareness` or `SetProcessDPIAware`, whichever Windows has). Its log shows `Configuring DPI awareness...` and, when the exe already has Windows' high-DPI override (`__COMPAT_LAYER = "HighDpiAware"`), `DPI awareness was already configured by the process.` The DLL also knows a key `DisableHighDPIScaling` that is not in the template; it appears to be on by default (DXWrapper configured DPI without it); its values are not confirmed. Either DXWrapper or the exe's override is enough; Soulbringer Modern's log shows which one is set (`system: ... compatibility mode:`).
+  The `[dinput8]` settings need `[Compatibility] Dinputto8 = 1` (the game uses DirectInput 7). Tried 2026-12-03: DXWrapper redirected the game's DirectInput to 8 and Soulbringer Modern's HUD mouse patch kept working on DXWrapper's device, but `FixHighFrequencyMouse` made no felt difference: the game reads the mouse only with `GetDeviceState` (movement totals), not the buffered reports the fix combines. `Dinputto8` stays 0. `DdrawEnableMouseHook` (wiki) is not in this build.
+- **DPI:** `[Compatibility] ConfigureDpiAwareness`: 1 system-aware, 2 unaware, 3 unaware GDI-scaled, 4 per-monitor, 5 per-monitor v2; 0 or missing = 1 (the old key `DisableHighDPIScaling` is used only when it is unset). Shipped 5. DXWrapper applies it at start (`SetProcessDpiAwarenessContext` or older); its log shows `Set DPI awareness to '...'`, or `DPI awareness was already configured by the process.` when the exe has Windows' high-DPI override (`__COMPAT_LAYER = "HighDpiAware"`), which then wins. Not yet tested without the override (DXWrapper sets it when `ddraw.dll` loads, possibly after the game's window exists). Soulbringer Modern's log shows the override (`system: ... compatibility mode:`).
 - **Texture glitches:** what DXWrapper handles (the Direct3D 7 to 9 conversion: colour keys, palettes, surface locks, gamma, lost surfaces; anisotropic filtering, anti-aliasing) and what Soulbringer Modern can fix itself: `docs/TEXTURE_LOADER_PLAN.md` section 9.15.
 - **Memory:** `D3d9to9Ex` measured worse (~320 MB less free) and stays 0; the other memory-related settings: `docs/TEXTURE_LOADER_PLAN.md` section 9.11.
 
 ## Updating
 
 1. Download a new release from <https://github.com/elishacloud/dxwrapper/releases> (32-bit `dxwrapper.dll` and the `ddraw.dll` stub).
-2. Replace `ddraw.dll`, `dxwrapper.dll` and `License.txt`; keep `dxwrapper.ini` unless the settings template changed (then carry the five settings above over).
+2. Replace `ddraw.dll`, `dxwrapper.dll` and `License.txt`; rebuild `dxwrapper.ini` from the new release's `AllSettings.ini` if it changed (carry the header and the settings above over).
 3. Update the version and SHA-256 above (the replay test checks them against the files).
 4. Test in game: start, FMVs, main menu, gameplay to the Guard Captain area, alt-tab, no flicker.

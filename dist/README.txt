@@ -18,8 +18,10 @@ INSTALL
   it did not. If you added DDrawCompat yourself, remove its ddraw.dll and
   run install.bat again. Its
   settings file, dxwrapper.ini, set up for Soulbringer (one CPU core, which
-  the game needs; v-sync; borderless fullscreen; 60 FPS limit, as the game
-  runs too fast above 60), is added if there is none. Do not set a Windows
+  the game needs; v-sync; 60 FPS limit, as the game runs too fast above 60;
+  DPI awareness), is added if there is none (delete an older one to get
+  these settings). The screen changes resolution for the intro videos and
+  again at the main menu. Do not set a Windows
   compatibility mode on the game exe. Without DXWrapper:
   "install.bat noddraw".
 
