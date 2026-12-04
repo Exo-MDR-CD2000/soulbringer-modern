@@ -258,6 +258,8 @@ static void apply_widescreen(void) {
 static void tx_install(void);
 static void tx_uninstall(void);
 
+#include "ai_fix.inc"     /* [Debug] PathfindingFix: GOG's pathfinding hooks in ai.dll undone (experimental) */
+
 /* ---------------------------------------------------------------- init */
 
 static int lstrcmp_(const char* a, const char* b) { while (*a && *a == *b) { a++; b++; } return *a != *b; }
@@ -362,7 +364,7 @@ static void init(void) {
                        Interface, Numbers, Credits (empty = follow All)
            [Debug]     Log, FrameCapture, AutoCapture, ScreenshotKey, Stock, and the troubleshooting switches
                        TextHook, HudMouse, HideSpaceQuads, EaxNotice, FontPlaces, FontPageScale,
-                       and the experimental ConversationPortraitHold (off by default) */
+                       and the experimental ConversationPortraitHold, PathfindingFix (off by default) */
         char t[300];
         int sharp;
         g_cfgWide = (int)GetPrivateProfileIntA("Display", "Widescreen", 1, ini);
@@ -390,6 +392,7 @@ static void init(void) {
         g_cfgHideSpaceQuads = (int)GetPrivateProfileIntA("Debug", "HideSpaceQuads", 1, ini);
         g_cfgFontPageScale = (int)GetPrivateProfileIntA("Debug", "FontPageScale", 0, ini);
         g_cfgEaxNotice = (int)GetPrivateProfileIntA("Debug", "EaxNotice", 1, ini);
+        g_cfgPathFix = (int)GetPrivateProfileIntA("Debug", "PathfindingFix", 0, ini);   /* experimental: off unless set */
         tl_config(ini);            /* TextureLog, TextureDump */
         {
             /* MaxAspect: "0"/"off"/"none", "16:9", "21:9", "64/27", "2.39" ... */
@@ -444,6 +447,7 @@ static void init(void) {
             g_cfgHudMouse = 0; g_cfgTextHook = 0; g_cfgFontPlaces = 0; g_cfgHideSpaceQuads = 0; g_cfgUiFont = 0; g_cfgNumFont = 0; g_cfgCredFont = 0; g_cfgMenuFont = 0; g_cfgNameFont = 0; g_cfgTipFont = 3; g_cfgJournalFont = 3;
             g_cfgEaxNotice = 0;        /* the EAX message is drawn from a texture of our own */
             g_cfgPortraitHold = 0;     /* experimental conversation-portrait redraw */
+            g_cfgPathFix = 0;          /* GOG's pathfinding hooks are part of the game as shipped */
         }
         g_cfgFontPages = g_cfgUiFont || g_cfgNumFont || g_cfgCredFont || g_cfgMenuFont || g_cfgNameFont || g_cfgTipFont < 3 || g_cfgJournalFont < 3;
         if (g_cfgCursor < 50) g_cfgCursor = 50; if (g_cfgCursor > 600) g_cfgCursor = 600;
@@ -515,6 +519,7 @@ static void init(void) {
         if (exename[m] == 'S' && exename[m+10] == 'V' && exename[m+11] == 'C') {
             if (g_cfgStock) LOG("STOCK mode ([Debug] Stock=1): all enhancements off, the game runs as shipped (HD textures, the EAX message and the experimental switches too; logging and texture measuring stay on)\r\n");
             apply_widescreen();
+            af_apply();
             tx_install();
             g_uiOn = g_cfgLayout || g_cfgMaxAspect > 0;
             if (g_cfgMaxAspect > 0) { char fa[16]; LOG("aspect cap: %s (wider screens are pillarboxed)\r\n", ftoa(g_cfgMaxAspect, fa)); }
@@ -1499,7 +1504,7 @@ BOOL WINAPI DllMain(HMODULE h, DWORD reason, void* r) {
        calling into this DLL after it's unloaded. At process exit (r != NULL)
        nothing runs any more and memory may already be gone: leave it. */
     if (reason == 0) di_unhook();   /* the vtable lives in dinput.dll: never leave it pointing at this DLL */
-    if (reason == 0 && r == 0) { restore_widescreen(); tx_uninstall(); }
+    if (reason == 0 && r == 0) { restore_widescreen(); af_restore(); tx_uninstall(); }
     if (reason == 0 && g_inited) tl_unload();       /* texture counts, classes and memory; closes the dump index */
     if (reason == 0) { if (g_inited && g_cfgLog) { fp_summary(); dump_window("unload"); LOG("\r\nunloading\r\n"); flush(); if (g_log != (HANDLE)-1) { CloseHandle(g_log); g_log = (HANDLE)-1; } } }
     return 1;

@@ -1567,6 +1567,25 @@ def sysinfo_test(cc):
     if not wired: print('       soulbringer_modern.c does not mask every log line or log the specs')
     return 0 if ok and wired else 1
 
+def ai_fix_test(cc):
+    """src/ai_fix.inc, plain-C part ([Debug] PathfindingFix): each of GOG's six hook sites in ai.dll is
+    recognised as GOG's jump to its handler, ai.dll's own bytes, or unknown (then nothing is changed);
+    the bytes put back are ai.dll's (checked against the game's ai.dll when SBM_GAME_DIR is set); and the
+    DLL reads the setting, applies it only for the game exes and puts GOG's jumps back on FreeLibrary."""
+    import tempfile
+    exe = os.path.join(tempfile.gettempdir(), 'sbm_test_ai_fix' + ('.exe' if os.name == 'nt' else ''))
+    subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(ROOT, 'tests', 'ai', 'test_ai_fix.c'), '-I' + os.path.join(ROOT, 'src')])
+    env = dict(os.environ)
+    r = subprocess.run([exe], capture_output=True, text=True, env=env)
+    ok = r.returncode == 0 and 'AI FIX PASSED' in r.stdout
+    src = open(os.path.join(ROOT, 'src', 'soulbringer_modern.c'), encoding='utf-8').read()
+    wired = '#include "ai_fix.inc"' in src and 'af_apply();' in src and 'af_restore();' in src
+    game = "checked against the game's ai.dll" if 'checked against ai.dll' in r.stdout else 'game ai.dll not checked (SBM_GAME_DIR unset)'
+    print(('ok   ' if ok and wired else 'FAIL ') + "pathfinding fix: GOG's six ai.dll hooks recognised (jump to their handler / original bytes / unknown = nothing changed), original bytes put back, put back on unload; " + game)
+    if not ok: print(r.stdout)
+    if not wired: print('       soulbringer_modern.c does not include, apply or undo ai_fix.inc')
+    return 0 if ok and wired else 1
+
 def texture_log_test(cc):
     """src/texture_log.inc, plain-C part (HD textures phase 0): FNV-1a 64 (the pack's file names, checked
     against Python's own hash), names, bytes per pixel, the pack index, the table of textures seen, draw
@@ -1636,7 +1655,7 @@ def stock_test(src_override=None):
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Interface', 'CursorSize'): 'g_cfgCursor', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
            ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('Debug', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Debug', 'EaxNotice'): 'g_cfgEaxNotice',
-           ('Debug', 'ConversationPortraitHold'): 'g_cfgPortraitHold', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
+           ('Debug', 'ConversationPortraitHold'): 'g_cfgPortraitHold', ('Debug', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
     # switched off where they are read: setting -> (file, the text that does it)
@@ -1749,7 +1768,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc) + sysinfo_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

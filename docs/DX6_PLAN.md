@@ -8,7 +8,7 @@ Plan written 2026-12-02 (user's decision: "Skip, plan DX6 move", after the rende
 
 - **DX7 mode crashes, DX6 mode does not.** `ai.dll` + `0x32B54` (docs/KNOWN_CRASHES.md #1) has crashed every DX7 playthrough: with and without Soulbringer Modern, with and without HD textures and widescreen, with GOG's AI settings changed, in the clean Steam install, and on the user's laptop (UCyborg's exes, dgVoodoo2, no `patch.dll`). DX6 ran 18 minutes with no access violation of any kind (renderlog session 27124) and is the mode the user's laptop and GOG's forums use.
 - **The game talks to both renderers the same way** (renderlog comparison, DEVLOG 2026-12-02): the same functions, the same game callers, the same frame rate and v-sync in `EndScene`, the same memory. The crash reads a garbage node-table entry (`0x0000AAB9`), which points at memory being overwritten while the DX7 renderer runs, not at different game logic. Not proven; the user chose not to chase it further.
-- **Not covered by the move:** the Ellis path in the intro (GOG's pathfinding hooks, `SkipAiFix`; wrong in DX6 too).
+- **Not covered by the move:** the Allis path in the intro (GOG's pathfinding hooks, `SkipAiFix`; wrong in DX6 too).
 
 ## 2. What DX6 is, and how it differs from DX7
 
@@ -76,7 +76,7 @@ Rough size: phases 1-2 small (build plumbing, testing), phase 3 medium (reverse 
 - **Texture formats and sizes under Direct3D 6:** A8R8G8B8 for the font pages, 1024² surfaces, DXT1: unknown until phase 3.
 - **Crash-free is one 18-minute session so far.** Phase 1 and 6 are long sessions on purpose; renderlog can stay installed beside the proxy for its crash records.
 - **The DX7 corruption stays unexplained.** If it is ever found (a hardware watchpoint on the node table, or the DX7 renderer's unchecked material index), DX7 could come back; nothing in this plan removes it.
-- **Ellis path:** separate (GOG's `SkipAiFix`), not part of this plan.
+- **Allis path:** separate (GOG's `SkipAiFix`), not part of this plan.
 
 ## 7. Decisions for the user
 

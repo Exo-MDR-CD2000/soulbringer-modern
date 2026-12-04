@@ -18,7 +18,7 @@ Priorities: first a correct widescreen picture, then a UI that fits it, then eve
 > - wrapping and boxes at the larger size (Phase 4), multi-line panels, hover labels staying next to their world object
 > - stack-count size (needs a per-pool-entry size), interface font own metrics if the spacing looks too wide
 > - ~~white lines above/below wrapped text~~: fixed 2026-11-30 (`[Debug] HideSpaceQuads`, report [`TEXT_SPACE_LINES.md`](TEXT_SPACE_LINES.md)), confirmed in game 2026-12-01; letter spacing of the interface font (own metrics) in the same report, section 7
-> - ~~**Intro cutscene: Ellis walks around his shack**~~: **cause found 2026-12-01**: GOG's `patch.dll` pathfinding hooks (`[Misc] SkipAiFix`, on by default). With `SkipAiFix=2` in `%APPDATA%\GOG\SoulBringer\Config.ini` Ellis walks the right path (user, session 20704). Open: how players get the setting (README, or `install.bat` writes it), and whether it also ends the `ai.dll` crash (KNOWN_CRASHES #1) (DEVLOG 2026-12-01, "Ellis path")
+> - ~~**Intro cutscene: Allis walks around his shack**~~: **cause found 2026-12-01**: GOG's `patch.dll` pathfinding hooks (`[Misc] SkipAiFix`, on by default). With `SkipAiFix=2` in `%APPDATA%\GOG\SoulBringer\Config.ini` Allis walks the right path (user, session 20704). Open: how players get the setting (README, or `install.bat` writes it), and whether it also ends the `ai.dll` crash (KNOWN_CRASHES #1) (DEVLOG 2026-12-01, "Allis path")
 > - HUD: naming the column icons, the locked bottom-right orb, the click trade-off in the world strips beside the HUD, recording a session with HUD/world/menu clicks
 > - conversation portrait-flicker fix: experimental and **off by default** since 2026-11-30 (user: needs more testing and debugging; `[Debug] ConversationPortraitHold=1` turns it on); check against videos of the original
 > - parked by the user: credits screen layout, quit dialog sizing; the long "Q" tail of Soulbringer Uncial in "Quit"
@@ -130,6 +130,10 @@ DDrawCompat is treated as the cause of the `ai.dll` crash for now (KNOWN_CRASHES
 - [x] Candidates: **DXWrapper 1.9.8700.25** (`Dd7to9`): flicker until `SingleProcAffinity=1` (one CPU core; DDrawCompat did that on its own); then a play test with no crash where DDrawCompat crashed early (user, 2026-12-02). Not tried: dgVoodoo2 (failed for the Steam forum poster), D7VK, WineD3D
 - [x] Decide: **bundle DXWrapper instead of DDrawCompat** (user, 2026-12-02; `third_party/dxwrapper/`, installer replaces an earlier install's DDrawCompat)
 - [ ] Longer play tests with DXWrapper: past the Guard Captain area, 4K, FMVs, alt-tab, other resolutions
+- [ ] Monitor kept at its own resolution through the intro videos and the main menu (DXWrapper switches modes; DDrawCompat did not): proposal [`DISPLAY_MODE_PLAN.md`](DISPLAY_MODE_PLAN.md); DXWrapper stays the wrapper and loads our module (an `.asi`) itself, the Ultimate ASI Loader only as a fallback (user, 2026-12-04)
+  - [ ] Phase 0: early module, logging only (load order, every mode request and window change with its caller)
+  - [ ] Phase 1: option A (DXWrapper window mode, window held at full screen, mode switches blocked); phase 2 option B only if A fails
+  - [ ] Phase 3: setting + `Stock`, installer line in `dxwrapper.ini`, docs
 - [x] Test build 0.2.0-beta.4 with DXWrapper (2026-12-02, Releases page)
 
 ## DX6 move (user, 2026-12-02; plan: [`DX6_PLAN.md`](DX6_PLAN.md)): **on hold** (2026-12-02 late)
@@ -144,6 +148,7 @@ DX7 mode crashes in `ai.dll` with or without the mod (KNOWN_CRASHES #1); DX6 ran
 - [ ] 6. Release: README (pick a DX6 device), installer, long DX6 soak
 
 ## 0.3: Stability and compatibility
+- [ ] **Allis's path: `[Debug] PathfindingFix`** (experimental, built 2026-12-03, off by default): GOG's `patch.dll` pathfinding hooks in `ai.dll` undone at start (= `SkipAiFix=2`). One DXWrapper session fine (session 27020). Next: longer play (the area after the guard's quest), then decide the default; the retail script file UCyborg mentions is still unexamined
 - [x] DDrawCompat bundled (2026-11-28, v0.7.2, `third_party/ddrawcompat/`, installed only where the game folder has no `ddraw.dll`); **replaced by DXWrapper 2026-12-02** (see "Wrapper evaluation")
 - [ ] Document what GOG's `patch.dll` already fixes: `Config.ini` defaults, `SkipAiFix`/`SkipAiFix2`, `FrameLength`, input options
 - [ ] Frame rate: the game is reported to run too fast above 60 FPS. The cap is left to DDrawCompat (a requirement), not to this mod; see "Frame rate" in the README. Document the recommended setting, and confirm whether anything in the game or `patch.dll` already limits it (about 63 FPS was measured with DDrawCompat's `FpsLimiter = off`).

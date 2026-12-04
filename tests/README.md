@@ -105,6 +105,8 @@ Not covered offline: DirectInput (the click hook) and the in-memory widescreen p
 
 Set `Log=1` in `SoulbringerModern.ini` (in the game folder); the log is written to `SoulbringerModern\logs\<date>_<time>_<exe>_<pid>.log`. Frame captures need `FrameCapture=1` too (off by default since 2026-12-03: they are ~95% of a log's size). With `AutoCapture=1` (the default), every new screen is captured once, automatically, when it has been steady for 8 frames. F9 forces a capture of the current screen. **F11** (`ScreenshotKey`) saves a screenshot to `Screenshots\SBM_<pid>_<n>.bmp` in the game folder and (with `FrameCapture=1`) a frame capture of the same frame; no need to press F9 as well.
 
+Pathfinding fix (replay test "pathfinding fix"; `tests/ai/test_ai_fix.c`): GOG's six `ai.dll` hooks recognised as GOG's jump to its handler, `ai.dll`'s own bytes, or unknown (then nothing is changed: wrong handler, a foreign jump, no `patch.dll`, a different `ai.dll`); the bytes put back match the game's `data\ai.dll` when `SBM_GAME_DIR` is set; the DLL applies it and undoes it on unload.
+
 The log starts with `system:` lines (the PC's specs) and hides the user and computer names in every line (`<user>`, `<pc>`; `tests/log/test_sysinfo.c`).
 
 Useful lines in a log:
@@ -225,7 +227,7 @@ prints how many uploaded textures the pack has (8-bit, 16-bit), the disagreement
 An HD pack: its `hd\` and `hd_b16\` in `HDTextures\` in the game folder (the default), or in `[Debug] TexturePackDir=<folder>`; the log names the folder found (`textures: HD pack in ...`); `SoulbringerModern\textures_interface.txt` in place; `[Textures] Interface=1`, `World=1`; `Log=1` (`TextureLog=1` optional).
 1. Start: the log has `hd textures: on (...) ... up to N slots enlarged 4x`, `hd textures: interface list: N textures`, `hd textures: N slots enlarged 4x`, and the `memory:` lines around the texture creation (compare with phase 0: +30 / +18 MB committed).
 2. Main menu, options, inventory, journal, map: HD (smooth edges, no stair-steps), nothing garbled, misplaced or missing; the HD fonts unchanged.
-3. Gameplay: the HUD bar in HD; two or three areas (the jetty, Ellis's shack, a town), a conversation, a fight; F11 screenshots of each.
+3. Gameplay: the HUD bar in HD; two or three areas (the jetty, Allis's shack, a town), a conversation, a fight; F11 screenshots of each.
 4. `Interface=1 World=0`, then `Interface=0 World=1`: each restart shows HD only where switched on. Both 0 = the original game.
 5. Long session (later, phase 2): `memory:` lines flat after the first visit to each area; the final `hd textures:` line (HD / original counts, file errors).
 

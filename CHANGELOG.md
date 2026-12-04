@@ -47,6 +47,7 @@ Test builds: **0.2.0-beta.1** (2026-11-28), **0.2.0-beta.2** (2026-12-01) and **
 - `install.bat` also installs the bundled wrapper and DSOAL where the game folder has none *(beta.2)*; `install.bat noddraw` / `noeax` leave them out. `uninstall.bat` removes only what `install.bat` put there.
 
 ### Fixes
+- **Allis's path at the start, experimental** (2026-12-03, `[Debug] PathfindingFix=1`, off by default): the GOG/Steam version's `patch.dll` changes the game's pathfinding (a guess about memory addresses decides whether a path point is valid), which is why the ferryman Allis walks around his hut instead of down the road with you. The setting puts `ai.dll`'s own code back at GOG's six hook points when the game starts (the same as `SkipAiFix=2` in GOG's `Config.ini`, without editing it); GOG's crash catcher is left alone. Tested once with DXWrapper: the right path and no crash through Madrigal. Under DDrawCompat the same change made an `ai.dll` crash come sooner. UCyborg's DirectX compatibility patch gets the right path the same way: its retail exe never loads `patch.dll`.
 - **Crashes in `ai.dll`** (at the Guard Captain's conversation and in the area after his quest) *(beta.4)*: caused by DDrawCompat, the wrapper bundled in beta.2 and beta.3. The bundled DXWrapper replaces it, and the crashes did not happen with it.
 - **`[Debug] Stock=1` now really turns everything off** *(beta.3)*: the EAX message, the experimental conversation-portrait switch and a texture test switch were not covered; a test now checks that every setting is either switched off by Stock or changes nothing on screen.
 - **Thin white lines above and below wrapped text** (item and map descriptions) are gone *(beta.2)*: the game draws each space as a 1-pixel line (in the original game too, half as wide). `[Debug] HideSpaceQuads=0` shows them again. Report: [docs/TEXT_SPACE_LINES.md](docs/TEXT_SPACE_LINES.md).
@@ -111,7 +112,7 @@ All unmodified, with their licences, in the release zip's `SoulbringerModern\` f
 - Some text has no size setting of its own yet and follows its category's `All` (e.g. the quit dialog). Fixed panels such as the options menu can cut off text that is too large. Character stats, Encumbrance and stack counts share one size.
 - The interface font (options, stats, item descriptions) is drawn in the original letter boxes, so its letter spacing can look uneven when enlarged (planned: its own letter cells; see [docs/TEXT_SPACE_LINES.md](docs/TEXT_SPACE_LINES.md), section 7).
 - World clicks in the narrow strips beside the HUD act slightly above the bar or left of the column (the game still has its HUD there).
-- With DXWrapper the screen changes resolution for the intro videos (to 640 × 480) and again at the main menu; skipping a video can flick the game out of fullscreen for a moment. DXWrapper's settings did not avoid it (DDrawCompat did).
+- With DXWrapper the screen changes resolution for the intro videos (to 640 × 480) and again at the main menu; skipping a video can flick the game out of fullscreen for a moment. DXWrapper's settings did not avoid it (DDrawCompat did). A fix of our own is planned ([docs/DISPLAY_MODE_PLAN.md](docs/DISPLAY_MODE_PLAN.md)).
 - *(beta.3)* HD textures are in testing: played only in the first areas; `Compress=1` was experimental in beta.3 and is the default since.
 
 ## 0.1.1

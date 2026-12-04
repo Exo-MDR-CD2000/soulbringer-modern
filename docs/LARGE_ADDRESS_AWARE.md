@@ -107,7 +107,7 @@ Two ways to make every allocation land above 2 GB from the start:
 ### 5.2 Test session
 
 With the forced high addresses and `Log=1`, one change at a time:
-1. Start, main menu, options, new game: the opening cutscene (Bink video and in-engine), the jetty, the conversation with Ellis.
+1. Start, main menu, options, new game: the opening cutscene (Bink video and in-engine), the jetty, the conversation with Allis.
 2. Load a save, several area changes, inventory, journal, map, character screen, combat, a few conversations.
 3. Alt-tab, a long idle (the game running ~30 min), quit to menu and load again.
 4. EAX on (DSOAL) and the HD textures (once built) in the same session.
