@@ -15,3 +15,9 @@ lld-link -dll -nodefaultlib -entry:DllMain -machine:x86 -safeseh:no -dynamicbase
       -subsystem:windows -def:build/soulbringer_modern.def -out:build/D3d7Lib.dll \
       build/soulbringer_modern.obj build/kernel32.lib build/user32.lib
 echo "built build/D3d7Lib.dll"
+# the early display module (docs/DISPLAY_MODE_PLAN.md): build/sbm_display.asi, loaded by DXWrapper (LoadPlugins)
+llvm-dlltool -m i386 -k -d src/display/kernel32.def -l build/display_kernel32.lib
+llvm-dlltool -m i386 -k -d src/display/user32.def   -l build/display_user32.lib
+clang -target i686-pc-windows-msvc -O2 -ffreestanding -fno-builtin -fno-stack-protector -mno-stack-arg-probe       -mno-sse -mno-mmx -march=i686 -fno-omit-frame-pointer -Wall       -Isrc/display -c src/display/sbm_display.c -o build/sbm_display.obj
+lld-link -dll -nodefaultlib -entry:DllMain -machine:x86 -safeseh:no -dynamicbase -subsystem:windows       -out:build/sbm_display.asi build/sbm_display.obj build/display_kernel32.lib build/display_user32.lib
+echo "built build/sbm_display.asi"

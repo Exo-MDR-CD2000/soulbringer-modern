@@ -4,6 +4,8 @@
 #   install.bat, uninstall.bat, SoulbringerModern.ini, README.txt
 #   SoulbringerModern/D3d7Lib.dll   <- kept in a subfolder so extracting never
 #                                      overwrites the game's original renderer
+#   SoulbringerModern/sbm_display.asi  the display module ([Display] Mode borderless/windowed, no resolution
+#                                      switches); install.bat copies it into scripts\ where DXWrapper loads it
 #   HDTextures/README.txt          HD textures: extract an HD texture pack into this folder
 #   SoulbringerModern/textures_interface.txt  HD textures: the hashes of the menu/HUD textures ([Textures] Interface)
 #   SoulbringerModern/fonts/        Cardo-Bold.ttf, Montserrat-ExtraBold.ttf, SoulbringerUncial-Regular.ttf (Eagle Lake, lining figures), MedievalSharp-Regular.ttf, SoulbringerText-Regular.ttf (names, tooltips, journal), SoulbringerCredits-Regular.ttf (credits, GAME OVER), with their OFL texts (HD fonts)
@@ -19,6 +21,7 @@ OUT=release/SoulbringerModern-$VER
 rm -rf "$OUT" "$OUT.zip"
 mkdir -p "$OUT/SoulbringerModern"
 cp build/D3d7Lib.dll "$OUT/SoulbringerModern/"
+cp build/sbm_display.asi "$OUT/SoulbringerModern/"   # the display module (docs/DISPLAY_MODE_PLAN.md), loaded by DXWrapper (LoadPlugins = 1)
 cp dist/textures_interface.txt "$OUT/SoulbringerModern/"   # HD textures: which hashes are menus/HUD ([Textures] Interface); hashes and game file names only
 mkdir -p "$OUT/SoulbringerModern/fonts"
 cp dist/fonts/Cardo-Bold.ttf dist/fonts/Cardo-OFL.txt dist/fonts/Montserrat-ExtraBold.ttf dist/fonts/Montserrat-OFL.txt \

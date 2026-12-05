@@ -40,6 +40,7 @@ if "%NODDRAW%"=="1" (
     echo   DXWrapper: not installed ^(install.bat noddraw^)
 ) else (
     call :install_ddraw
+    call :install_display
 )
 if "%NOEAX%"=="1" (
     echo   EAX: DSOAL not installed ^(install.bat noeax^)
@@ -125,6 +126,40 @@ copy /y "SoulbringerModern\dxwrapper\dxwrapper.dll" "dxwrapper.dll" >nul || (ech
 echo installed by Soulbringer Modern install.bat>"SoulbringerModern\dxwrapper.installed"
 echo   ddraw.dll, dxwrapper.dll  installed ^(DXWrapper 1.9.8700.25^)
 echo   Do not set a Windows compatibility mode on the game exe: DXWrapper replaces it.
+exit /b 0
+
+rem ---- the display module: DXWrapper loads scripts\sbm_display.asi ([Plugins] LoadPlugins = 1); it shows
+rem      the game borderless (the default) or windowed without resolution switches (SoulbringerModern.ini
+rem      [Display] Mode). Our own file name: replaced on every install, removed by uninstall.bat.
+:install_display
+if not exist "SoulbringerModern\sbm_display.asi" (
+    echo   Display module: SoulbringerModern\sbm_display.asi is missing - not installed
+    exit /b 0
+)
+if not exist "scripts\" mkdir "scripts"
+copy /y "SoulbringerModern\sbm_display.asi" "scripts\sbm_display.asi" >nul || (echo ERROR: could not copy scripts\sbm_display.asi & exit /b 0)
+echo   scripts\sbm_display.asi  installed ^(display module: [Display] Mode in SoulbringerModern.ini^)
+if not exist "dxwrapper.ini" exit /b 0
+findstr /r /i /c:"^ *LoadPlugins *= *1" "dxwrapper.ini" >nul && exit /b 0
+rem a dxwrapper.ini from an earlier install.bat (DXWrapper's marker): only LoadPlugins is switched on;
+rem the player's own dxwrapper.ini is never changed
+if exist "SoulbringerModern\dxwrapper.installed" (
+    call :loadplugins_on
+    exit /b 0
+)
+echo   NOTE: dxwrapper.ini has LoadPlugins = 0, so DXWrapper does not load the display
+echo        module and the game runs in exclusive fullscreen. For borderless or windowed
+echo        set LoadPlugins = 1 in dxwrapper.ini.
+exit /b 0
+
+:loadplugins_on
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$p='dxwrapper.ini'; $t=[IO.File]::ReadAllText($p); $n=[regex]::Replace($t,'(?im)^(\s*LoadPlugins\s*=\s*)0','${1}1'); if ($n -ne $t) { [IO.File]::WriteAllText($p,$n) }" >nul 2>&1
+findstr /r /i /c:"^ *LoadPlugins *= *1" "dxwrapper.ini" >nul && (
+    echo   dxwrapper.ini: LoadPlugins = 1 ^(DXWrapper loads the display module; nothing else changed^)
+) || (
+    echo   NOTE: LoadPlugins could not be set in dxwrapper.ini. For borderless or windowed
+    echo        set LoadPlugins = 1 there yourself.
+)
 exit /b 0
 
 rem      DSOAL (EAX): its dsound.dll and OpenAL driver next to the game exe.

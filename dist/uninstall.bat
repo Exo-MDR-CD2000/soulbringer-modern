@@ -22,6 +22,11 @@ if exist "SoulbringerModern\dxwrapper.installed" (
 ) else (
     if exist "ddraw.dll" echo   ddraw.dll was not installed by Soulbringer Modern - left alone
 )
+if exist "scripts\sbm_display.asi" (
+    del "scripts\sbm_display.asi"
+    rd "scripts" 2>nul
+    echo   scripts\sbm_display.asi removed ^(display module^)
+)
 if exist "SoulbringerModern\dsoal.installed" (
     if exist "dsound.dll" del "dsound.dll"
     if exist "dsoal-aldrv.dll" del "dsoal-aldrv.dll"

@@ -29,10 +29,12 @@ Only these differ from DXWrapper's defaults (the header of `dxwrapper.ini` repea
 | `[Compatibility] ConfigureDpiAwareness` | 5 | per-monitor DPI aware (v2). Ignored when the exe has Windows' high-DPI override |
 | `[d3d9] EnableVSync` | 1 | v-sync |
 | `[d3d9] LimitPerFrameFPS` | 60 | the game runs too fast above 60 FPS |
+| `[d3d9] EnableCursorClip` | 1 | keeps the mouse inside the game window. Without it, with several monitors, the hidden Windows cursor moves onto the other monitors while the game's own cursor stops at the edge, and things there light up under it (user, 2026-12-04; on by default since then) |
+| `[Plugins] LoadPlugins` | 1 | loads Soulbringer Modern's display module, `scripts\sbm_display.asi` (borderless or windowed without resolution switches, `SoulbringerModern.ini` `[Display] Mode`; 2026-12-04). `install.bat` also sets it in a `dxwrapper.ini` an earlier `install.bat` put there (its marker), and only says so for a player's own |
 
 Left off on purpose: `FullscreenWindowMode` (borderless, but DXWrapper still sets the display mode to the game's size, so it did not help; user, 2026-12-03), `EnableDsoundWrapper` (DSOAL supplies `dsound.dll`), `HandleExceptions` (would hide crashes), `DDrawCompat` (DXWrapper's built-in DDrawCompat v0.3.2), `Dinputto8` (no gain for this game's mouse, see below).
 
-**Known issue:** the intro videos (Bink) open DirectDraw at 640x480 and the game at its own resolution, so the screen changes mode at the videos and again at the main menu; skipping a video can flick the game out of fullscreen for a moment. Not avoided by `FullscreenWindowMode` (2026-12-03) nor by the closest other settings the user tried on 2026-12-04 (`DdrawUseNativeResolution`, `DdrawMaintainAspectRatio`, window mode). DDrawCompat did not change the mode (it fakes the mode change; see `docs/DISPLAY_MODE_PLAN.md`). Planned fix, nothing built: a small module of ours, loaded early by DXWrapper itself (`LoadPlugins`/`LoadCustomDllPath`, both 0/empty in the bundled ini today), that keeps the monitor at its resolution; DXWrapper stays the wrapper (user, 2026-12-04).
+**Known issue (DXWrapper alone, i.e. `[Display] Mode=exclusive` or `LoadPlugins = 0`; borderless and windowed avoid it through the display module):** the intro videos (Bink) open DirectDraw at 640x480 and the game at its own resolution, so the screen changes mode at the videos and again at the main menu; skipping a video can flick the game out of fullscreen for a moment. Not avoided by `FullscreenWindowMode` (2026-12-03) nor by the closest other settings the user tried on 2026-12-04 (`DdrawUseNativeResolution`, `DdrawMaintainAspectRatio`, window mode). DDrawCompat did not change the mode (it fakes the mode change; see `docs/DISPLAY_MODE_PLAN.md`). Planned fix, nothing built (`docs/DISPLAY_MODE_PLAN.md`, user's design 2026-12-04): a module of ours, loaded early by DXWrapper itself (`LoadPlugins`/`LoadCustomDllPath`, both 0/empty in the bundled ini today), that owns the display modes (windowed / borderless / exclusive), only ever asks DXWrapper for the launcher's resolution and scales the 4:3 videos itself. DXWrapper stays the wrapper and keeps the frame cap, v-sync and DPI awareness; its own display settings (`EnableWindowMode`, `FullscreenWindowMode`, `Ddraw*Resolution`) are not relied on and may be set to fixed values by then.
 
 `install.bat` copies `dxwrapper.ini` only where the game folder has none, and `uninstall.bat` never removes it (as with the player's other settings files). Run the game **without** a Windows compatibility mode on the exe: its DirectDraw shims and DXWrapper are not meant to be combined. The high-DPI override ("Override high DPI scaling behavior", logged as `HighDpiAware`) is not a compatibility mode and is fine.
 
@@ -45,7 +47,7 @@ Checked against DXWrapper's source (`Settings.h`, `Settings.cpp`, `ddraw/IDirect
 
   | Setting | Section | What it does | Effect today |
   |---|---|---|---|
-  | `EnableCursorClip` | `[d3d9]` | keeps the cursor inside the game window (multiple monitors) | works when set to 1 (shipped 0) |
+  | `EnableCursorClip` | `[d3d9]` | keeps the cursor inside the game window (multiple monitors) | works; shipped 1 since 2026-12-04 |
   | `HideWindowFocusChanges` | `[d3d9]` | hides "lost focus" / "minimized" messages from the game | shipped 0 |
   | `DdrawFilterActivateApp` | `[Dd7to9]` | blocks `WM_ACTIVATEAPP` from the game | shipped 0 |
   | `FixHighFrequencyMouse` | `[dinput8]` | combines several buffered mouse reports into one (mice at 1000 Hz or more) | none for this game |

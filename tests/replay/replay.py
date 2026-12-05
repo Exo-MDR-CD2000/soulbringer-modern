@@ -1586,6 +1586,23 @@ def ai_fix_test(cc):
     if not wired: print('       soulbringer_modern.c does not include, apply or undo ai_fix.inc')
     return 0 if ok and wired else 1
 
+def display_core_test(cc):
+    """src/display/display_core.inc, the display module's plain-C part (DISPLAY_MODE_PLAN 6.1): which
+    function starts are hooked and how (hot-patch, chained onto a hook already there, trampoline, or left
+    alone), DirectDraw interface ids, call counts, DEVMODE fields; and the module is built by build.sh.
+    The module itself is tested on Windows by tests/display/smoke.sh."""
+    import tempfile
+    exe = os.path.join(tempfile.gettempdir(), 'sbm_test_display_core' + ('.exe' if os.name == 'nt' else ''))
+    subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(ROOT, 'tests', 'display', 'test_display_core.c'), '-I' + os.path.join(ROOT, 'src')])
+    r = subprocess.run([exe], capture_output=True, text=True)
+    ok = r.returncode == 0 and 'DISPLAY CORE PASSED' in r.stdout
+    build = open(os.path.join(ROOT, 'build.sh'), encoding='utf-8').read()
+    wired = 'src/display/sbm_display.c' in build and 'build/sbm_display.asi' in build
+    print(('ok   ' if ok and wired else 'FAIL ') + 'display module core: hook decisions (hot-patch / chain / trampoline / leave alone), DirectDraw interface ids, call counts, DEVMODE; phase 1a: the 4:3 rectangle, emulate or pass through, descriptions at the emulated size; phase 1b: fullscreen present parameters made windowed, border removal; phase 2b: the picture rectangle by aspect (black bars), display changes held or passed; phase 2c: windowed style, window place and client size (too big: scaled into the work area), remembered size, the video rectangle mapped by the window, the game cursor mapped into the window; built by build.sh')
+    if not ok: print(r.stdout)
+    if not wired: print('       build.sh does not build build/sbm_display.asi')
+    return 0 if ok and wired else 1
+
 def texture_log_test(cc):
     """src/texture_log.inc, plain-C part (HD textures phase 0): FNV-1a 64 (the pack's file names, checked
     against Python's own hash), names, bytes per pixel, the pack index, the table of textures seen, draw
@@ -1609,7 +1626,7 @@ def texture_log_test(cc):
     if sec.get('Interface') != '1' or sec.get('World') != '1' or sec.get('CacheMB') != '64' or sec.get('Compress') != '1' or sec.get('DiskCache') != '1' or sec.get('MaxSize') != '2048':
         errs.append(f'dist/SoulbringerModern.ini [Textures] not Interface=1, World=1, CacheMB=64, Compress=1, DiskCache=1, MaxSize=2048 (defaults since 2026-12-03): {sec}')
     dbg = shipped_ini().get('Debug', {})
-    for key in ('Log', 'FrameCapture', 'AutoCapture', 'FontDump', 'TextureLog', 'TextureDump'):   # user, 2026-12-03: shipped builds write no debug logs
+    for key in ('Log', 'FrameCapture', 'AutoCapture', 'FontDump', 'TextureLog', 'TextureDump', 'DisplayLog'):   # user, 2026-12-03: shipped builds write no debug logs
         if dbg.get(key) != '0': errs.append(f'dist/SoulbringerModern.ini [Debug] {key} is not 0 (shipped builds write no debug logs): {dbg.get(key)}')
     for imp in ('QueryPerformanceCounter@4', 'QueryPerformanceFrequency@4'):
         if imp not in defs: errs.append('kernel32.def lacks ' + imp)
@@ -1643,14 +1660,22 @@ def texture_log_test(cc):
     for e in errs: print('       ' + e)
     return 1 if errs else 0
 
+def stock_sources():
+    """The source files whose settings Stock must cover: src/*.c|inc and the display module (src/display/, as 'display/name')."""
+    texts = {}
+    for sub in ('', 'display'):
+        d = os.path.join(ROOT, 'src', sub)
+        for f in sorted(os.listdir(d)):
+            if f.endswith(('.c', '.inc')): texts[(sub + '/' if sub else '') + f] = open(os.path.join(d, f), encoding='utf-8').read()
+    return texts
+
 def stock_test(src_override=None):
     """[Debug] Stock=1 must switch off everything that changes what the game shows. Every setting the
     DLL reads must be listed below as switched off by Stock, as only mattering while a switched-off
     feature is on, or as recording/measuring only; a new setting that is in none of the lists fails
     this test (so Stock cannot be forgotten again). src_override: source text (for the mutation check)."""
     import re
-    srcdir = os.path.join(ROOT, 'src')
-    texts = src_override or {f: open(os.path.join(srcdir, f), encoding='utf-8').read() for f in os.listdir(srcdir) if f.endswith(('.c', '.inc'))}
+    texts = src_override or stock_sources()
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Interface', 'CursorSize'): 'g_cfgCursor', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
@@ -1660,12 +1685,14 @@ def stock_test(src_override=None):
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
     # switched off where they are read: setting -> (file, the text that does it)
     OFF_AT_READ = {('Textures', 'Interface'): ('texture_hd.inc', '&& !stock'), ('Textures', 'World'): ('texture_hd.inc', '&& !stock'),
-                   ('Debug', 'TextureDxtTest'): ('texture_dxt.inc', 'g_cfgStock ? 0')}
+                   ('Debug', 'TextureDxtTest'): ('texture_dxt.inc', 'g_cfgStock ? 0'),
+                   ('Display', 'Mode'): ('display/sbm_display.c', '"Stock", 0, ini) == 1) return;')}   # the display module does nothing under Stock
     # only matter while a feature Stock switches off is on
     FOLLOW = {('Interface', 'Hud'), ('Fonts', 'All'), ('Debug', 'FontPageScale'), ('Textures', 'CacheMB'), ('Textures', 'Compress'), ('Textures', 'DiskCache'), ('Textures', 'MaxSize'),
-              ('Debug', 'TextureReserveMB'), ('Debug', 'TexturePackDir')}
+              ('Debug', 'TextureReserveMB'), ('Debug', 'TexturePackDir'),
+              ('Launcher', 'Device'), ('Launcher', 'GraphicsMode')}   # [Launcher]: GOG's LauncherConfig.ini, read only in windowed mode (2c)
     # record or measure only: nothing on screen changes
-    RECORD = {('Debug', 'Log'), ('Debug', 'AutoCapture'), ('Debug', 'FrameCapture'), ('Debug', 'FontDump'), ('Debug', 'ScreenshotKey'), ('Debug', 'Stock'), ('Debug', 'TextureLog'), ('Debug', 'TextureDump')}
+    RECORD = {('Debug', 'Log'), ('Debug', 'AutoCapture'), ('Debug', 'FrameCapture'), ('Debug', 'FontDump'), ('Debug', 'ScreenshotKey'), ('Debug', 'Stock'), ('Debug', 'TextureLog'), ('Debug', 'TextureDump'), ('Debug', 'DisplayLog')}
     errs = []
     read = set()
     for f, t in texts.items():
@@ -1691,15 +1718,18 @@ def stock_test(src_override=None):
 def stock_tests():
     errs, n = stock_test()
     # mutation: the EAX message left on under Stock must be caught
-    srcdir = os.path.join(ROOT, 'src')
-    texts = {f: open(os.path.join(srcdir, f), encoding='utf-8').read() for f in os.listdir(srcdir) if f.endswith(('.c', '.inc'))}
+    texts = stock_sources()
     texts['soulbringer_modern.c'] = texts['soulbringer_modern.c'].replace('g_cfgEaxNotice = 0;', '')
     mut, _ = stock_test(texts)
     if not any('EaxNotice' in e for e in mut): errs.append('mutation not caught: EaxNotice left on under Stock')
     texts['soulbringer_modern.c'] += ' static int x = GetPrivateProfileIntA("Debug", "SomethingNew", 1, ini); '
     mut, _ = stock_test(texts)
     if not any('SomethingNew' in e for e in mut): errs.append('mutation not caught: a new setting not classified for Stock')
-    print(('ok   ' if not errs else 'FAIL ') + f'stock: [Debug] Stock=1 switches off every setting that changes the picture ({n} settings read, each classified: off, follows a feature, or recording only); mutations (EAX message left on; a new unclassified setting) caught')
+    texts = stock_sources()
+    texts['display/sbm_display.c'] = texts['display/sbm_display.c'].replace('"Stock", 0, ini) == 1) return;', '"Stock", 0, ini) == 1) {}')
+    mut, _ = stock_test(texts)
+    if not any('Mode' in e and 'sbm_display' in e for e in mut): errs.append('mutation not caught: the display module ignoring Stock')
+    print(('ok   ' if not errs else 'FAIL ') + f'stock: [Debug] Stock=1 switches off every setting that changes the picture ({n} settings read, display module included, each classified: off, follows a feature, or recording only); mutations (EAX message left on; a new unclassified setting; the display module ignoring Stock) caught')
     for e in errs: print('       ' + e)
     return 1 if errs else 0
 
@@ -1746,10 +1776,18 @@ def dsoal_bundle_test():
     for l in open(os.path.join(dd, 'dxwrapper.ini'), encoding='utf-8').read().splitlines():
         m = re.match(r'\s*(\w+)\s*=\s*(\S*)', l)
         if m and not l.lstrip().startswith(';'): ini[m.group(1)] = m.group(2)
-    for k, v in (('Dd7to9', '1'), ('SingleProcAffinity', '1'), ('EnableVSync', '1'), ('FullscreenWindowMode', '0'), ('LimitPerFrameFPS', '60'), ('ConfigureDpiAwareness', '5'),
+    for k, v in (('Dd7to9', '1'), ('SingleProcAffinity', '1'), ('EnableVSync', '1'), ('FullscreenWindowMode', '0'), ('LimitPerFrameFPS', '60'), ('ConfigureDpiAwareness', '5'), ('EnableCursorClip', '1'), ('LoadPlugins', '1'),
                  ('EnableDsoundWrapper', '0'), ('HandleExceptions', '0'), ('DDrawCompat', '0')):
         if ini.get(k) != v: errs.append(f'dxwrapper.ini: {k} must be {v} (is {ini.get(k)})')
     if 'third_party/dxwrapper/dxwrapper.ini' not in mk: errs.append('make_release.sh does not pack dxwrapper.ini')
+    # the display module (docs/DISPLAY_MODE_PLAN.md, phase 3b): in the zip, copied into scripts by install.bat, removed by uninstall.bat;
+    # LoadPlugins switched on only in a dxwrapper.ini an earlier install.bat put there (marker)
+    if 'build/sbm_display.asi' not in mk: errs.append('make_release.sh does not pack the display module (build/sbm_display.asi)')
+    bs = chr(92)
+    if 'scripts' + bs + 'sbm_display.asi' not in ins or ':install_display' not in ins or ':loadplugins_on' not in ins: errs.append('install.bat does not install the display module into scripts or switch LoadPlugins on')
+    if 'if exist "SoulbringerModern' + bs + 'dxwrapper.installed" (' + chr(10) + '    call :loadplugins_on' not in ins.replace(chr(13), ''): errs.append('install.bat must switch LoadPlugins on only in a dxwrapper.ini it installed (marker)')
+    if 'del "scripts' + bs + 'sbm_display.asi"' not in un: errs.append('uninstall.bat does not remove the display module')
+    if shipped_ini().get('Display', {}).get('Mode') != 'borderless': errs.append('dist/SoulbringerModern.ini [Display] Mode is not borderless (the default, user 2026-12-04)')
     if 'if not exist "dxwrapper.ini"' not in ins or 'dxwrapper.ini' in un: errs.append('install.bat must copy dxwrapper.ini only where there is none, uninstall.bat must never remove it')
     if 'dxwrapper.installed' not in ins or 'noddraw' not in ins or 'dxwrapper.installed' not in un: errs.append('install/uninstall.bat: DXWrapper without the marker or noddraw')
     if 'ddrawcompat.installed' not in ins or 'ddrawcompat.installed' not in un: errs.append('install/uninstall.bat: a DDrawCompat from an earlier install.bat (marker) is not handled')
@@ -1768,7 +1806,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

@@ -1,0 +1,8 @@
+LIBRARY USER32.dll
+EXPORTS
+wsprintfA
+wvsprintfA@12
+EnumDisplaySettingsA@12
+GetForegroundWindow@0
+GetWindowThreadProcessId@8
+GetClassNameA@12

@@ -89,7 +89,7 @@ Texture log and HD loader (replay test "texture log and HD loader"; `tests/textu
 
 Stock (replay test "stock"): every setting the DLL reads (`GetPrivateProfile*A` in `src/`) must be classified as switched off by `[Debug] Stock=1` (assigned in the Stock block of `init()`, or switched off where it is read), only mattering while such a feature is on, or recording/measuring only; each "off" setting must really be assigned in the Stock block; text sizes forced to 100 %. Mutations caught: the EAX message left on, a new unclassified setting.
 
-Third-party bundle (replay test "third-party bundle"; DXWrapper in `third_party/dxwrapper/`: `ddraw.dll` (stub) and `dxwrapper.dll` 32-bit with the SHA-256s in its README, its `License.txt`, `dxwrapper.ini` with the Soulbringer settings (`Dd7to9`, `SingleProcAffinity`, `EnableVSync`, `LimitPerFrameFPS` 60, `ConfigureDpiAwareness` 5; `FullscreenWindowMode`, `EnableDsoundWrapper`, `HandleExceptions`, `DDrawCompat` off) packed and installed only where there is none, never removed, marker and `noddraw` in the batch files, an earlier install's DDrawCompat marker handled, and files the player already had kept as theirs). DSOAL (`third_party/dsoal/`): both DLLs present, 32-bit and with the SHA-256 named in its README.md; the six licence files; the commit ids on line 3 of the version files (the release workflow attaches the source of those commits); `make_release.sh` packs the DLLs and licences; `install.bat` uses the marker, the foreign-`dsound.dll` check and `noeax`; `uninstall.bat` checks the marker. The Visual C++ runtime check (2026-12-01): `install.bat` names the four runtime files, `SysWOW64` and Microsoft's download link, and checks before copying DSOAL; run on a fake game folder with `SBM_RUNTIME_DIR` pointing at test folders: runtime present (installed), missing (error, not installed), missing after an earlier install (ours removed), only `msvcp140_atomic_wait.dll` missing (named in the error). The batch files themselves were run on a fake game folder (2026-11-28: clean install, reinstall, uninstall, a foreign `dsound.dll` kept on install and uninstall, `noeax`).
+Third-party bundle (replay test "third-party bundle"; since phase 3b also the display module: `build/sbm_display.asi` packed, `install.bat` copying it to `scripts\` and switching `LoadPlugins` on only in a `dxwrapper.ini` it installed (marker), `uninstall.bat` removing it, `dxwrapper.ini` `LoadPlugins = 1`, the shipped `[Display] Mode=borderless`; DXWrapper in `third_party/dxwrapper/`: `ddraw.dll` (stub) and `dxwrapper.dll` 32-bit with the SHA-256s in its README, its `License.txt`, `dxwrapper.ini` with the Soulbringer settings (`Dd7to9`, `SingleProcAffinity`, `EnableVSync`, `LimitPerFrameFPS` 60, `ConfigureDpiAwareness` 5; `FullscreenWindowMode`, `EnableDsoundWrapper`, `HandleExceptions`, `DDrawCompat` off) packed and installed only where there is none, never removed, marker and `noddraw` in the batch files, an earlier install's DDrawCompat marker handled, and files the player already had kept as theirs). DSOAL (`third_party/dsoal/`): both DLLs present, 32-bit and with the SHA-256 named in its README.md; the six licence files; the commit ids on line 3 of the version files (the release workflow attaches the source of those commits); `make_release.sh` packs the DLLs and licences; `install.bat` uses the marker, the foreign-`dsound.dll` check and `noeax`; `uninstall.bat` checks the marker. The Visual C++ runtime check (2026-12-01): `install.bat` names the four runtime files, `SysWOW64` and Microsoft's download link, and checks before copying DSOAL; run on a fake game folder with `SBM_RUNTIME_DIR` pointing at test folders: runtime present (installed), missing (error, not installed), missing after an earlier install (ours removed), only `msvcp140_atomic_wait.dll` missing (named in the error). The batch files themselves were run on a fake game folder (2026-11-28: clean install, reinstall, uninstall, a foreign `dsound.dll` kept on install and uninstall, `noeax`).
 
 ## Reading a debug log
 
@@ -252,3 +252,105 @@ Not now: the current focus is 3840×2160 at 16:9 (see ROADMAP "Later: resolution
 4. A conversation and a multi-line panel.
 Replaying these sessions adds real captures at that resolution to the tests (today all recorded captures are 4K; the 16:10 and 21:9 checks are synthetic).
 
+
+## Display module (`docs/DISPLAY_MODE_PLAN.md`)
+
+- **Offline:** `tests/display/test_display_core.c` (run by the replay test): which function starts are hooked and how (hot-patch, chained onto a hook already there, trampoline, left alone), DirectDraw interface ids, call counts, DEVMODE A/W fields; phase 1a: the 4:3 rectangle for common screens and odd sizes, emulate or pass through, descriptions rewritten to the emulated size; phase 1b: fullscreen present parameters made windowed (refresh 0, interval), window styles without border.
+- **Smoke test (Windows):** `./build.sh && sh tests/display/smoke.sh` loads `build/sbm_display.asi` into a test program the way DXWrapper does (`LoadLibrary` + `InitializeASI`), makes window calls and a `CDS_TEST` display change (nothing changes on screen), drives a fake `IDirectDraw7` and surface through the hooked vtable entries, and checks the originals were called and the log lines. Four runs since phase 3a: `[Display] Mode` left out (borderless, the default), `windowed`, `Exclusive` (nothing changed: the 640x480 request passes) and an unknown value (borderless, logged); a test-only `[Smoke] Run` key tells the test program which run it is. Borderless (phase 1a): a 640x480 `SetDisplayMode` reaches the fake as the target size, `GetDisplayMode`/`GetSurfaceDesc` report 640x480, the primary's `Lock` lands in the private surface, each `Unlock` makes one stretch into the 4:3 rectangle (one black fill first), and releasing the primary releases the private surface. Logo screen: a 640x480 `StretchBlt` from the program to a larger window is redrawn 4:3, the overlay window opens, the next `Flip`s write the logo into a fake 32-bit back buffer, the overlay closes after 3 of them, the game's frames take over after 6, and once the overlay's close is handled the next `Flip` frees our copies of the logo. Phase 1b: a fake `IDirect3D9` gets a fullscreen `CreateDevice` as windowed with the window borderless and covering its monitor, a windowed request untouched, a refusal retried exactly as asked, and the device's `Reset` made windowed too. Prints `display smoke: ALL PASSED`. Takes about 11 s (it waits for one count dump).
+
+## Session checklist: display module phase 0 (logging only)
+
+Test folder: `scripts\sbm_display.asi`, `dxwrapper.ini` `LoadPlugins = 1`, `SoulbringerModern.ini` `[Debug] DisplayLog=1`. Start from the launcher, let the first intro video play a few seconds, skip the next with Escape, reach the main menu, load a save, quit. Then read `SoulbringerModern\logs\<start>_SoulbringeVCnoeax_<pid>_display.log` (with DXWrapper's log of the same run): load order (the start-up lines before the first `DirectDrawCreate`), every `SetDisplayMode` / `ChangeDisplaySettings*` with its caller, `monitor:` changes, GOG's object or DXWrapper's (the vtable's module), and the video's surfaces and `Blt`/`Flip`/`Lock` callers.
+
+## Session checklist: display module phase 1a (FMV without a mode switch)
+
+Test folder as for phase 0, plus `SoulbringerModern.ini` `[Debug] FmvNoModeSwitch=1`. Start from the launcher, watch the first intro video for a few seconds, press F11 once during it (screenshot of a scaled frame), skip the next with Escape, reach the main menu, load a save, play a minute, quit. Pass:
+- the display log's watcher shows **no `monitor:` change** from start to quit (and the screen never goes to 640x480);
+- `fmv: 640x480x16 emulated on ...; DXWrapper asked for 3840x2160x16 -> 00000000`, `fmv: frame 1..5 presented ... in N us` and `fmv: video primary released: N video frames presented, 0 failed, ... us on average`;
+- the video is 4:3 in the middle with black bars, not stretched to 16:9, not in a corner; note whether the F11 shot looks blocky (nearest-pixel) or smooth;
+- Escape skips; the menu, the game, the HUD mouse, 60 FPS and v-sync as before;
+- with `FmvNoModeSwitch=0` everything is as in phase 0.
+
+## Session checklist: display module phase 1b (borderless)
+
+Same folder and settings (`FmvNoModeSwitch=1` turns on 1a and 1b). Start from the launcher, watch the first video, skip the next with Escape, reach the menu, alt-tab out and back, load a save, play a minute, alt-tab out and back, quit. Pass:
+- the display log has `borderless: CreateDevice adapter 0 [3840x2160 ... windowed 0 ...]: fullscreen -> windowed on monitor (...) -> 00000000` for the video's device and the game's, no `refused` line, and at exit `borderless: N device(s) made windowed, 0 refused`;
+- no `monitor:` change, and no black flash between the video and the menu;
+- alt-tab leaves and comes back cleanly in the menu and in play (no black screen, no lost textures), and the mouse stays on the game's monitor while the game is in front;
+- 60 FPS, v-sync, smoothness and the HUD mouse as before.
+- the logo screen after the videos fills the 4:3 rectangle (not the top left corner) and stays until the main menu appears; the log has `logo: StretchBlt ... redrawn ...`, `logo: overlay ... over the game window`, `logo: overlay kept above the new device ...`, `logo: now drawn into the game's own frames ...`, `logo: overlay closed (the same logo is in the game's frames under it)` and `logo: the game's frames take over (first drawn frame, pixel ...)` (a 60 s line means the menu never showed through it), then `logo: our copies of the logo freed (about N KB)` and at exit `logo shown, released and freed`; one brief flicker at the change to the menu is known and accepted (user, 2026-12-04) from logo to menu.
+
+## Session checklist: display module phase 2a (a look at a lower launcher resolution; no new build)
+
+Test folder as for phase 1b (`FmvNoModeSwitch=1`, `DisplayLog=1`). In the game's launcher set the resolution to **1920 x 1080** (the monitor is 3840 x 2160). Play the intros (skip one with Escape), the logo, the main menu, load a save, move the mouse over the HUD and the world, quit. The monitor probably switches to 1080p at the menu: expected, 2b removes it. Then:
+- the display log shows the renderer's `SetDisplayMode 1920x1080`, DXWrapper's `ChangeDisplaySettingsExA` (if any, with its caller) and window calls, and the `borderless: CreateDevice ... [1920x1080 ...]` line;
+- note how the menu and the game look (whole monitor, a corner, stretched) and whether the cursor matches what is under it;
+- `data\devopt.ini`'s numbers (the start-up line) compared with the 1b runs (`1, 27, 0, 1, 1` at 3840 x 2160);
+- set the launcher back to 3840 x 2160 afterwards.
+
+
+Run 2026-12-04 20:45 (process 26848): no monitor switch, but the menu and game in the top left quarter (1a took the renderer's 1080p for a video mode); `devopt.ini` unchanged. Results in DISPLAY_MODE_PLAN 6.8.
+
+## Session checklist: display module phase 2b (borderless below native)
+
+Test folder as for 2a (`FmvNoModeSwitch=1`, `DisplayLog=1`; module SHA-1 `6193f276632b`). Launcher at **1920 x 1080**. Play the intros (skip one with Escape), the logo, the main menu, load a save, move the mouse over the HUD and the world, alt-tab out and back in play, quit. Then set the launcher back to 3840 x 2160 and start once more to the menu (native must look as before). Pass:
+- the monitor never changes mode (no `monitor:` line in the display log);
+- `below native: the renderer ... asks for 1920x1080x32 on the 3840x2160 monitor`, then `ChangeDisplaySettingsExA 1920x1080x32 ... held: answered done` (DXWrapper's, from `dxwrapper.dll+181633`), and the `borderless: CreateDevice ... [1920x1080 ...]` line (the back buffer at the launcher's size);
+- `below native: SetWindowPos ... kept over the monitor` for DXWrapper's window calls (if any), and at exit `below native: used; N display change(s) held, ...`;
+- the menu and the game fill the whole monitor (softer than native: 1080p stretched 2x), not a corner, not offset; the HUD and text in place;
+- the cursor matches what is under it in the menu and in play (HUD buttons, world);
+- 60 FPS and v-sync as before; alt-tab comes back cleanly;
+- at native (second start): no `below native` line except the exit summary's `not used`, everything as in 1b.
+
+Runs 2026-12-04 21:00, 21:02, 21:18 at 1920 x 1080: pass (user: looked pretty good, alt-tab fine, cursor lined up). `0 present(s)` at exit: the bars for another aspect need another hook. Native start 21:27 (process 27576): pass, as in 1b.
+
+## Session checklist: display module phase 2c (windowed)
+
+Test folder: `SoulbringerModern.ini` `FmvNoModeSwitch=1`, `DisplayLog=1`, **`DisplayMode=1`** (module SHA-1 `afbbcfd57111`). First start (no `SoulbringerModern\window_size.txt` yet), launcher at **1920 x 1080**: intros (skip one with Escape), logo, main menu, load a save, play a minute, move the window by its title bar, alt-tab out and back, minimise and restore, quit. Second start, same launcher setting: the videos should now play in a window the size of the game's. Then (optional) once with the launcher at 3840 x 2160: the window scaled down to fit above the taskbar. Pass:
+- no `monitor:` change; display log: `windowed: DisplayMode 1; window ... client WxH`, `fmv: 640x480x16 emulated ...; DXWrapper asked for <client size>`, `windowed: CreateDevice ... in a window at ...` for the video and the game, `windowed: the renderer ... asks for 1920x1080x32 ...` (first start `saved`, second `unchanged`), DXWrapper's display change `held`, its window calls `kept at the window's place`;
+- a normal window with a title bar, no maximise button, not resizable, centred; the videos 4:3 in it, the logo in it, the menu and game filling its client area;
+- the cursor (since build `78f0fb28d1ee`: locked in the window while the game is in front): the game's cursor follows the mouse, it cannot leave the window's picture, alt-tab or the Windows key frees it; the log's `windowed: cursor locked ...` / `freed` lines and `SetCursorPos ... mapped to`;
+- the videos 4:3 with black bars and the logo shown until the menu, also with `window_size.txt` at 3840x2160 (a window scaled down to fit);
+- moving, alt-tab, minimise and restore work; 60 FPS and v-sync as before.
+
+Second runs 2026-12-04 21:54-21:59: video and logo right; the window jumped during the videos and logo, the title bar's buttons out of reach. Fixed (SHA-1 `cb9765784e91`). Third run, pass:
+- the window stays at its place (title bar visible) through the videos, the logo and the menu; the log has `windowed: window procedure of ... wrapped` and `a move of the game window ... put back at` lines during the videos;
+- drag the window by its title bar: it stays where dropped (`the player moved the window to ...: kept there`), also when the next screen starts;
+- alt-tab out, click the title bar to come back: the cursor is free (`cursor free until a click in the game picture`), the minimise button works; click into the picture: locked again (`locked again (a click in the game picture ...)`).
+
+Third run 2026-12-04 22:15: window place and the lock after a click work; the Windows pointer was invisible over the title bar. Fixed (SHA-1 `c53bff7671ed`). Fourth run, pass: the pointer (an arrow) is visible over the title bar and its buttons, after the Windows key or alt-tab; minimise and close can be clicked; back over the picture only the game's own cursor shows; log `windowed: the Windows pointer shown over the window's frame`.
+
+Fourth run 2026-12-04 22:24: minimise works, but the window was restored on the second monitor. Fixed (SHA-1 `c179b7306432`). Fifth run, pass: minimise, then restore from the taskbar: the window comes back on the same monitor at the same place (also after dragging it); the log has no `put back at` with negative coordinates of the other monitor.
+
+Fifth runs 2026-12-04 22:28 and 22:29: pass (restore on the main monitor, close button). Drag run 22:32: the window snapped to the screen's corner while dragged. Fixed (SHA-1 `bcbb8bf82050`). Next drag run, pass: the window follows the mouse smoothly and stays where dropped (`the player moved the window to x,y`, not -3,-37), also when the next screen starts; `during the player's drag ... given back` lines show DXWrapper's snaps undone.
+
+Runs 22:37-22:39: drag passed; the videos played at the previous start's size after a launcher change. Fixed by learning the launcher's choice (SHA-1 `f0353510b72d`; `window_modes.txt` seeded with 24/30/39). Next run, pass: set the launcher to 1680x1050: the videos already play in a 1680x1050 window (log `the launcher's choice (Device 13, GraphicsMode 30) is 1680x1050 (learned before)`), no resize at the menu; then a resolution not used before (e.g. 1920x1080): that start uses the remembered size, logs `not seen before` and `learned: ...`; the next start at that resolution plays the videos at it.
+
+Learning run 22:49-22:50: pass.
+
+## Session checklist: display module phase 2d (exclusive fullscreen) — superseded
+
+**Superseded (user, 2026-12-04):** exclusive fullscreen is DXWrapper's alone; `DisplayMode=2` now leaves everything to DXWrapper (the module only logs), so the videos switch the monitor in that mode. The checklist below is kept as the record of the 2d build.
+
+Test folder: `FmvNoModeSwitch=1`, `DisplayLog=1`, **`DisplayMode=2`** (module SHA-1 `9602d2517487`). Launcher at **1920 x 1080** first, then at **3840 x 2160**. Intros (skip one with Escape, let one play), logo, main menu, load a save, play a minute, alt-tab out and back in the menu and in play, quit. Pass:
+- at 3840 x 2160: no `monitor:` change at all; at 1920 x 1080: exactly one, when the menu starts (`exclusive: the renderer ... asks for 1920x1080x32 ...: the monitor switches to it once`), none during the videos;
+- the videos 4:3 with black bars, Escape skips; the logo shown 4:3 (check whether it shows before the menu: there is no overlay window in this mode);
+- the menu and game fill the screen; the cursor matches; 60 FPS and v-sync as before;
+- alt-tab: the desktop comes back at its own mode, and the game at its mode when you return (DXWrapper's `Reset`);
+- the exit line `exclusive: N device(s) left exclusive fullscreen; ...`.
+
+**Results (2026-12-04 23:04-23:10, 3840x2160 only):** videos, logo, menu and game fine, no monitor switch. The first alt-tab and return work; **the second return ends the game** (KNOWN_CRASHES #3, 2 of 2, also with DXWrapper's DirectInput 8 keys off). Still to run: 1920x1080, and alt-tab again once #3 has a fix.
+
+**#3 without our module (set up 2026-12-04):** `FmvNoModeSwitch=0` (module logs only), launcher 3840x2160: past the menu into the game, alt-tab out and back twice. The videos switch the monitor to 640x480 in this run (expected). Report whether the second return ends the game.
+
+## Session checklist: display module phase 3a (the `[Display] Mode` setting)
+
+Since phase 3a the test switches are gone (older checklists above name them): `FmvNoModeSwitch=1` + `DisplayMode=0/1` is now `[Display] Mode=borderless/windowed`, and `DisplayMode=2` is `Mode=exclusive` (DXWrapper alone). Test folder: `Mode=borderless`, `[Debug] DisplayLog=1` (module SHA-1 `82e682f08278`).
+- `Mode=borderless`: as the 2b runs (no monitor switch, videos 4:3, alt-tab fine); the display log's first line says `display ours`, then `borderless: Mode=borderless`;
+- `Mode=windowed`: as the 2c runs (`windowed: Mode=windowed; window ...`);
+- `Mode=exclusive`: DXWrapper alone (the monitor switches for the videos); the log says `display DXWrapper's alone` and `exclusive: Mode=exclusive: ...`;
+- `Mode` deleted from the ini: borderless.
+
+## Session checklist: display module phase 3b (shipped, installer)
+
+Offline (2026-12-04): a test package built into `build/release_test/` (the published beta.4 zip untouched) and its `install.bat` run in scratch game folders: fresh install (`dxwrapper.ini` with `LoadPlugins = 1`, `scripts\sbm_display.asi`); an upgrade over beta.4 (our marker, `LoadPlugins = 0` -> 1, no other byte changed); a player's own DXWrapper and `dxwrapper.ini` (left alone, a NOTE printed, the file unchanged); `uninstall.bat` (module and empty `scripts\` removed, `dxwrapper.ini` kept); a second install (nothing more to change). In game: the next release candidate installed by its own `install.bat` into a clean copy of the game, then a run in each `[Display] Mode`.

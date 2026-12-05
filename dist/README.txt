@@ -20,10 +20,17 @@ INSTALL
   settings file, dxwrapper.ini, set up for Soulbringer (one CPU core, which
   the game needs; v-sync; 60 FPS limit, as the game runs too fast above 60;
   DPI awareness), is added if there is none (delete an older one to get
-  these settings). The screen changes resolution for the intro videos and
-  again at the main menu. Do not set a Windows
-  compatibility mode on the game exe. Without DXWrapper:
-  "install.bat noddraw".
+  these settings). Do not set a Windows compatibility mode on the game exe.
+  Without DXWrapper: "install.bat noddraw".
+
+  Display: install.bat also puts the display module, sbm_display.asi, in
+  the game's scripts folder, where DXWrapper loads it (LoadPlugins = 1 in
+  dxwrapper.ini; install.bat sets it in a dxwrapper.ini it installed
+  earlier, and tells you if yours has it off). It shows the game borderless
+  (the default) or in a window, without the screen changing resolution for
+  the intro videos and the menu: [Display] Mode in SoulbringerModern.ini.
+  Mode=exclusive is the classic fullscreen (DXWrapper alone; the screen
+  then changes resolution for the videos and the menu).
 
   EAX (reverb that changes with the place): install.bat also copies DSOAL's
   dsound.dll and dsoal-aldrv.dll into the game folder; the game then turns
@@ -36,14 +43,15 @@ INSTALL
   https://aka.ms/vs/17/release/vc_redist.x86.exe and run install.bat again.
 
 UNINSTALL
-  Run uninstall.bat. The original renderer is restored, and DXWrapper and
-  DSOAL are removed if install.bat put them there (files you had before
-  install.bat are never removed).
+  Run uninstall.bat. The original renderer is restored, the display module
+  is removed, and DXWrapper and DSOAL are removed if install.bat put them
+  there (files you had before install.bat are never removed).
 
 SETTINGS
   Edit SoulbringerModern.ini (each option is explained inside):
     [Display]    Widescreen (1 = native widescreen), MaxAspect (0 = no limit,
-                 or a cap such as 16:9 / 21:9)
+                 or a cap such as 16:9 / 21:9), Mode (borderless, windowed
+                 or exclusive)
     [Interface]  Layout (1 = menus at 4:3 with black bars, HUD re-placed),
                  Hud (split | right | center | stretched), CursorSize
     [Text]       Size = size of all text in percent (200 suits 4K), and
