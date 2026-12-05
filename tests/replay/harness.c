@@ -191,7 +191,7 @@ static float* bufs[MAXB]; static int ns[MAXB];
 int main(void) {
     char t[8]; int nv = 0, nb = 0;
     while (scanf("%7s", t) == 1) {
-        if (!strcmp(t, "SQ")) { if (scanf("%d", &g_cfgHideSpaceQuads) != 1) return 1; }   /* [Debug] HideSpaceQuads */
+        if (!strcmp(t, "SQ")) { if (scanf("%d", &g_cfgHideSpaceQuads) != 1) return 1; }   /* [Fixes] HideSpaceQuads */
         else if (t[0] == 'S') { if (scanf("%d %d", &SW, &SH) != 2) return 1; }
         else if (t[0] == 'H') { if (scanf("%d", &g_cfgHud) != 1) return 1; }
         else if (t[0] == 'A') { if (scanf("%f", &g_cfgMaxAspect) != 1) return 1; }

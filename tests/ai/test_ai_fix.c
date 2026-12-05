@@ -1,4 +1,4 @@
-/* Offline test of src/ai_fix.inc ([Debug] PathfindingFix), plain-C part: recognising GOG's six
+/* Offline test of src/ai_fix.inc ([Fixes] PathfindingFix), plain-C part: recognising GOG's six
  * hooks in ai.dll, ai.dll's own bytes and anything else. With SBM_GAME_DIR set, the bytes it puts
  * back are also checked against the game's data\ai.dll. Prints "AI FIX PASSED". */
 #include <stdio.h>

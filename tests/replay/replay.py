@@ -1190,7 +1190,7 @@ def space_quad_tests(exe):
     """The game's space characters (docs/TEXT_SPACE_LINES.md): in wrapped text it adds a glyph for each
     space with material 0 (no texture) and zero height; the flush's -1/32 / +1/32 corners make it 1/16 px
     tall and Direct3D 7 draws a 1 px line. Session 14812 capture 24, batch 32: six 8.063 x 0.063 quads
-    above the lines of the map description. With [Debug] HideSpaceQuads=1 (default) every material-0
+    above the lines of the map description. With [Fixes] HideSpaceQuads=1 (default) every material-0
     text triangle has zero area; a real letter (material 0x50) beside them keeps its corners and
     texels; with HideSpaceQuads=0 the space quads are drawn as the game wrote them."""
     spaces = [(2812.969, 548.969), (2860.969, 548.969), (3040.969, 548.969), (2299.969, 580.969), (2401.969, 612.969), (2408.969, 612.969)]
@@ -1568,7 +1568,7 @@ def sysinfo_test(cc):
     return 0 if ok and wired else 1
 
 def ai_fix_test(cc):
-    """src/ai_fix.inc, plain-C part ([Debug] PathfindingFix): each of GOG's six hook sites in ai.dll is
+    """src/ai_fix.inc, plain-C part ([Fixes] PathfindingFix): each of GOG's six hook sites in ai.dll is
     recognised as GOG's jump to its handler, ai.dll's own bytes, or unknown (then nothing is changed);
     the bytes put back are ai.dll's (checked against the game's ai.dll when SBM_GAME_DIR is set); and the
     DLL reads the setting, applies it only for the game exes and puts GOG's jumps back on FreeLibrary."""
@@ -1679,8 +1679,8 @@ def stock_test(src_override=None):
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Interface', 'CursorSize'): 'g_cfgCursor', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
-           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('Debug', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Debug', 'EaxNotice'): 'g_cfgEaxNotice',
-           ('Debug', 'ConversationPortraitHold'): 'g_cfgPortraitHold', ('Debug', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
+           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('Debug', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Debug', 'EaxNotice'): 'g_cfgEaxNotice',
+           ('Debug', 'ConversationPortraitHold'): 'g_cfgPortraitHold', ('Debug', 'PathfindingFix'): 'g_cfgPathFix', ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
     # switched off where they are read: setting -> (file, the text that does it)
@@ -1782,6 +1782,17 @@ def dsoal_bundle_test():
     if 'third_party/dxwrapper/dxwrapper.ini' not in mk: errs.append('make_release.sh does not pack dxwrapper.ini')
     # the display module (docs/DISPLAY_MODE_PLAN.md, phase 3b): in the zip, copied into scripts by install.bat, removed by uninstall.bat;
     # LoadPlugins switched on only in a dxwrapper.ini an earlier install.bat put there (marker)
+    if 'dist/SETTINGS.txt' not in mk or not os.path.exists(os.path.join(ROOT, 'dist', 'SETTINGS.txt')): errs.append('make_release.sh does not pack dist/SETTINGS.txt (the settings reference)')
+    else:   # the sheet's defaults (part 2) must be the shipped ini's
+        sheet = open(os.path.join(ROOT, 'dist', 'SETTINGS.txt'), encoding='utf-8').read()
+        part2 = sheet.split('2. SoulbringerModern.ini', 1)[-1].split('3. dxwrapper.ini', 1)[0]
+        shipped = shipped_ini()
+        for m in re.finditer(r'^  (\w+) = (\S+?),?(?:\s|$)', part2, re.M):
+            secs = [s for s, kv in shipped.items() if m.group(1) in kv]
+            if len(secs) == 1 and shipped[secs[0]][m.group(1)] != m.group(2):
+                errs.append(f'dist/SETTINGS.txt: {m.group(1)} = {m.group(2)}, but the shipped ini has [{secs[0]}] {m.group(1)}={shipped[secs[0]][m.group(1)]}')
+        for k, v in re.findall(r'^  (\w+) = (\S+)', sheet.split('3. dxwrapper.ini', 1)[-1].split('4. IF SOMETHING', 1)[0], re.M):
+            if ini.get(k) != v: errs.append(f'dist/SETTINGS.txt: dxwrapper {k} = {v}, but the shipped dxwrapper.ini has {ini.get(k)}')
     if 'build/sbm_display.asi' not in mk: errs.append('make_release.sh does not pack the display module (build/sbm_display.asi)')
     bs = chr(92)
     if 'scripts' + bs + 'sbm_display.asi' not in ins or ':install_display' not in ins or ':loadplugins_on' not in ins: errs.append('install.bat does not install the display module into scripts or switch LoadPlugins on')

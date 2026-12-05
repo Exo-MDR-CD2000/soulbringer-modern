@@ -1,0 +1,188 @@
+Soulbringer Modern - settings reference
+
+Every setting in one place: what it does, its default, and what we
+recommend. The defaults are the recommended settings: after install.bat
+you only need to choose your resolution in the game's launcher.
+Only 3840x2160 (4K, 16:9) has been play-tested; the suggestions for other
+screens below are starting points.
+
+Files:
+  SoulbringerModern.ini   Soulbringer Modern's settings (this sheet, part 2)
+  dxwrapper.ini           DXWrapper's settings (part 3)
+  The game's launcher     resolution, sound (part 1)
+Changes take effect the next time the game starts.
+
+
+============================================================================
+1. BEFORE YOU PLAY
+============================================================================
+  Game's launcher
+    Resolution   your monitor's own (native) resolution, e.g. 3840x2160.
+                 A lower one works too: in borderless mode it is scaled up
+                 to fill the screen.
+    EAX          OFF. With DSOAL installed the game turns EAX on by itself
+                 (a message after the start says "EAX 2.0 on (DSOAL)").
+
+  Windows
+    - No compatibility mode on the game exe (Properties > Compatibility):
+      DXWrapper replaces it.
+    - For EAX: Microsoft Visual C++ 2015-2022 Redistributable, x86 (32-bit),
+      also on 64-bit Windows. install.bat tells you if it is missing.
+
+  install.bat options (normally none)
+    install.bat noddraw   without DXWrapper (and so without the display
+                          module); only if you use another wrapper
+    install.bat noeax     without DSOAL (no EAX)
+
+
+============================================================================
+2. SoulbringerModern.ini
+============================================================================
+Every setting can be left out: the game then uses the default shown here.
+"Recommended" is the default unless it says otherwise.
+
+[Display]
+  Widescreen = 1          1 = native widescreen: correct proportions, more
+                          to see on the sides. 0 = the original stretched
+                          picture.
+  MaxAspect = 0           the widest shape shown; on a wider screen black
+                          bars left and right. 0 = no limit, or 16:9, 16:10,
+                          21:9, 32:9, 2.39 (not yet tried on a real
+                          ultrawide monitor).
+  Mode = borderless       how the game is shown:
+                            borderless  a frameless window over the whole
+                                        monitor; the resolution never
+                                        changes, the videos play 4:3 with
+                                        black bars, alt-tab is instant.
+                                        RECOMMENDED.
+                            windowed    a window with a title bar; drag it,
+                                        minimise, close. The mouse is locked
+                                        in it after a click; alt-tab or the
+                                        Windows key frees it. Its size is
+                                        remembered.
+                            exclusive   the classic fullscreen (DXWrapper
+                                        alone): the screen switches to
+                                        640x480 for the videos and back for
+                                        the menu. In testing, alt-tab has
+                                        ended the game in this mode.
+                          borderless and windowed need LoadPlugins = 1 in
+                          dxwrapper.ini (install.bat sets it).
+
+[Interface]
+  Layout = 1              1 = menus and full screens at their original 4:3
+                          shape, HUD with correct proportions. 0 = original
+                          stretched menus and HUD.
+  Hud = split             where the HUD sits: split (bar at the bottom
+                          centre, action column at the right edge), right
+                          (all of it bottom right), center, stretched (the
+                          original).
+  CursorSize = 200        mouse cursor size in percent (50-600).
+                          Suggested: 4K 200, 1440p 150, 1080p 100-125.
+
+[Text]  sizes in percent of the game's own (50-600); 0 = follow the level
+        above (an item follows its category's All, an All follows Size)
+  Size = 200              all text. Suggested: 4K 200, 1440p 150,
+                          1080p 100-125.
+  Tooltips = 0            tooltips next to the cursor
+  [Text.Menus]    All, MainMenu, SaveList, Options (fixed rows: raise a
+                  little at a time), the quit dialog follows All
+  [Text.Screens]  All, Character, Labels, Journal, Map, Credits
+  [Text.Game]     All, Conversations, HudLabels, Names, Messages,
+                  PlaceNames, CombatNumbers
+  Leave these at 0 unless one kind of text is too small or too large.
+
+[Fonts]
+  All = Sharp             Sharp = every game font redrawn sharp from the
+                          bundled fonts, in the game's colours.
+                          Original = the game's own pixel letters.
+  Names, Tooltips, Journal, Menu, Interface, Numbers, Credits
+                          one font each; empty = follow All. Choices are in
+                          the ini (e.g. Tooltips = Cardo, Menu =
+                          MedievalSharp, or Original). Names and Menu also
+                          take your own .ttf/.otf file.
+
+[Textures]  HD textures; they need an HD texture pack in HDTextures\
+            (see HDTextures\README.txt). Without a pack they do nothing.
+  Interface = 1           HD menus, HUD and item pictures
+  World = 1               HD world, characters and effects
+  CacheMB = 64            memory for recently used HD textures
+  Compress = 1            keep them compressed: far less memory, short
+                          loading pauses. 0 = slightly sharper, long pauses.
+  DiskCache = 1           keep compressed textures in
+                          SoulbringerModern\texture_cache (fast next time;
+                          can be deleted at any time)
+  MaxSize = 2048          largest HD texture: 2048 (sharpest at 4K), 1024
+                          for laptops and integrated graphics, 4096
+
+[Fixes]  fixes for bugs in the game itself
+  PathfindingFix = 0      EXPERIMENTAL (not yet tested through a whole
+                          playthrough). 1 = the game's own pathfinding
+                          instead of the changed version in the GOG/Steam
+                          patch.dll: the ferryman Allis walks down the road
+                          with you at the start instead of around his hut.
+                          Try it if you see that; 0 = as released.
+  HideSpaceQuads = 1      hides the thin white lines the game draws above
+                          wrapped text (item and map descriptions): each
+                          space becomes a tiny shape that modern graphics
+                          cards draw as a line. Tested. 0 = as released.
+
+[Debug]  for troubleshooting and development: leave as shipped for play
+  Stock = 0               1 = every enhancement off: the game as shipped
+  TextHook = 1            troubleshooting switches: 1 is normal
+  HudMouse = 1
+  EaxNotice = 1           show for 10 s whether EAX is on (with DSOAL)
+  ConversationPortraitHold = 0   experimental
+  Log, FrameCapture, AutoCapture, FontDump, DisplayLog, TextureLog,
+  TextureDump = 0         developer logs and dumps: leave at 0
+  ScreenshotKey = F11     with Log=1: saves a screenshot to Screenshots\
+  FontPlaces = 0, TexturePackDir = (empty), TextureReserveMB = 384
+                          developer settings
+
+
+============================================================================
+3. dxwrapper.ini (DXWrapper)
+============================================================================
+install.bat puts this file in the game folder only if there is none, and
+never removes it. Every DXWrapper setting is listed in it; these are the
+ones set for Soulbringer:
+
+  [Compatibility]
+  Dd7to9 = 1                  REQUIRED: the game's DirectDraw/Direct3D 7
+                              drawn through Direct3D 9
+  SingleProcAffinity = 1      REQUIRED: the game on one CPU core (without
+                              it the screen flickers and the game slows)
+  ConfigureDpiAwareness = 5   per-monitor DPI aware
+  [d3d9]
+  LimitPerFrameFPS = 60       REQUIRED: the game runs too fast above 60
+  EnableVSync = 1             v-sync (no tearing)
+  EnableCursorClip = 1        keeps the mouse in the game window (several
+                              monitors)
+  [Plugins]
+  LoadPlugins = 1             REQUIRED for Mode = borderless or windowed:
+                              loads scripts\sbm_display.asi (Soulbringer
+                              Modern's display module). With 0 the game
+                              runs in exclusive fullscreen whatever Mode
+                              says.
+
+  Keep at 0: FullscreenWindowMode (use Mode = borderless instead),
+  EnableDsoundWrapper (DSOAL supplies the sound), HandleExceptions (would
+  hide crashes), DDrawCompat, Dinputto8, EnableDinput8Wrapper.
+
+  An older dxwrapper.ini of yours keeps your settings: compare it with
+  SoulbringerModern\dxwrapper\dxwrapper.ini, or delete it and run
+  install.bat again to get these.
+
+
+============================================================================
+4. IF SOMETHING LOOKS WRONG
+============================================================================
+  Try one at a time, in this order:
+    [Fixes] HideSpaceQuads=0, [Debug] HudMouse=0, [Fonts] All=Original,
+    [Debug] TextHook=0, [Interface] Hud=stretched, [Interface] Layout=0,
+    [Textures] Compress=0, [Textures] Interface=0 and World=0.
+  [Debug] Stock=1 turns every enhancement off.
+  Screen or window problems: try another [Display] Mode; make sure
+  dxwrapper.ini has LoadPlugins = 1, SingleProcAffinity = 1 and
+  Dd7to9 = 1, and the game exe has no compatibility mode.
+  Never delete the folders in data\save (save0 ... save6, save-1, save-2):
+  the game cannot save without them.

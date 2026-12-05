@@ -1,7 +1,7 @@
 #!/bin/sh
 # Build and package release/SoulbringerModern-<version>.zip
 # Zip layout (extract into the game folder, then run install.bat):
-#   install.bat, uninstall.bat, SoulbringerModern.ini, README.txt
+#   install.bat, uninstall.bat, SoulbringerModern.ini, README.txt, SETTINGS.txt (every setting, defaults, recommendations)
 #   SoulbringerModern/D3d7Lib.dll   <- kept in a subfolder so extracting never
 #                                      overwrites the game's original renderer
 #   SoulbringerModern/sbm_display.asi  the display module ([Display] Mode borderless/windowed, no resolution
@@ -37,5 +37,6 @@ cp dist/install.bat dist/uninstall.bat dist/SoulbringerModern.ini "$OUT/"
 mkdir -p "$OUT/HDTextures"   # HD textures: the folder a texture pack is extracted into (texture_log.inc tl_find_pack)
 sed 's/\r*$/\r/' dist/HDTextures/README.txt > "$OUT/HDTextures/README.txt"   # CRLF, like README.txt
 sed 's/\r*$/\r/' dist/README.txt > "$OUT/README.txt"   # CRLF once, whether the checkout has LF or CRLF
+sed 's/\r*$/\r/' dist/SETTINGS.txt > "$OUT/SETTINGS.txt"   # the settings reference sheet, CRLF like README.txt
 (cd "$OUT" && "${PYTHON:-python3}" -c "import zipfile,os;z=zipfile.ZipFile('../SoulbringerModern-$VER.zip','w',zipfile.ZIP_DEFLATED);[z.write(os.path.join(r,f),os.path.relpath(os.path.join(r,f),'.')) for r,_,fs in os.walk('.') for f in fs];z.close()")
 echo "packaged release/SoulbringerModern-$VER.zip"

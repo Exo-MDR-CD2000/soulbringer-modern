@@ -48,6 +48,8 @@ UNINSTALL
   there (files you had before install.bat are never removed).
 
 SETTINGS
+  SETTINGS.txt lists every setting (this mod's, DXWrapper's and the
+  launcher's) with its default and what we recommend.
   Edit SoulbringerModern.ini (each option is explained inside):
     [Display]    Widescreen (1 = native widescreen), MaxAspect (0 = no limit,
                  or a cap such as 16:9 / 21:9), Mode (borderless, windowed
@@ -64,6 +66,10 @@ SETTINGS
                  Compress (1 = compressed, the default: less memory, faster loading),
                  DiskCache (compressed textures kept on disk for fast loading),
                  MaxSize (largest HD texture: 2048, or 1024 for laptops)
+    [Fixes]      PathfindingFix (experimental, not yet tested through a
+                 whole playthrough): 1 = the ferryman Allis walks down the
+                 road with you at the start instead of around his hut;
+                 HideSpaceQuads (1 = no thin lines above wrapped text)
     [Debug]      Log (developer log in SoulbringerModern\logs, leave at 0;
                  with Log=1 F11 saves a screenshot to the Screenshots
                  folder; FrameCapture=1 adds frame captures, FontDump=1
@@ -97,7 +103,7 @@ KNOWN ISSUES
   in data\save (save0 ... save6, save-1, save-2): the game cannot save
   without them.
   See the project's GitHub page. If something looks wrong, try in this
-  order: [Debug] HideSpaceQuads=0, [Debug] HudMouse=0, [Fonts] All=Original, [Debug] TextHook=0,
+  order: [Fixes] HideSpaceQuads=0, [Debug] HudMouse=0, [Fonts] All=Original, [Debug] TextHook=0,
   [Interface] Hud=stretched, [Interface] Layout=0, [Textures] Compress=0,
   [Textures] Interface=0 and World=0. [Debug] Stock=1 turns everything off.
 

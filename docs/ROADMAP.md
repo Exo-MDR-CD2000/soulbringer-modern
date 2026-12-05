@@ -136,6 +136,7 @@ DDrawCompat is treated as the cause of the `ai.dll` crash for now (KNOWN_CRASHES
   - [ ] Phase 2: windowed and exclusive fullscreen (our module owns all window modes; user, 2026-12-04), alt-tab, launcher resolution below native; designed 2026-12-04 (plan 6.7: 2a run, 2b borderless below native, 2c windowed, 2d exclusive; test switch `[Debug] DisplayMode` 0/1/2); 2a run and 2b build 2026-12-04 (plan 6.8); 2b and 2c pass in game; 2d built and run, then dropped: exclusive fullscreen is DXWrapper's alone (user, 2026-12-04; KNOWN_CRASHES #3 is DXWrapper's)
   - [ ] Phase 3: `[Display] Mode` + `Stock` (done 2026-12-04: borderless default, windowed, exclusive = DXWrapper alone; plan 6.9), installer line in `dxwrapper.ini`, docs (done 2026-12-04, plan 6.10); left: the user's play test in each mode, a release candidate
 - [x] Test build 0.2.0-beta.4 with DXWrapper (2026-12-02, Releases page)
+- [x] Test build 0.2.0-beta.5: borderless and windowed display modes, `[Fixes]`, `SETTINGS.txt` (2026-12-05, Releases page)
 
 ## DX6 move (user, 2026-12-02; plan: [`DX6_PLAN.md`](DX6_PLAN.md)): **on hold** (2026-12-02 late)
 On hold with UCyborg's patch work: its premise (DX7 crashes) came from sessions under DDrawCompat, which is now the suspect.
@@ -149,7 +150,7 @@ DX7 mode crashes in `ai.dll` with or without the mod (KNOWN_CRASHES #1); DX6 ran
 - [ ] 6. Release: README (pick a DX6 device), installer, long DX6 soak
 
 ## 0.3: Stability and compatibility
-- [ ] **Allis's path: `[Debug] PathfindingFix`** (experimental, built 2026-12-03, off by default): GOG's `patch.dll` pathfinding hooks in `ai.dll` undone at start (= `SkipAiFix=2`). One DXWrapper session fine (session 27020). Next: longer play (the area after the guard's quest), then decide the default; the retail script file UCyborg mentions is still unexamined
+- [ ] **Allis's path: `[Fixes] PathfindingFix`** (moved from `[Debug]` 2026-12-05; experimental until a whole playthrough with it on) (experimental, built 2026-12-03, off by default): GOG's `patch.dll` pathfinding hooks in `ai.dll` undone at start (= `SkipAiFix=2`). One DXWrapper session fine (session 27020). Next: longer play (the area after the guard's quest), then decide the default; the retail script file UCyborg mentions is still unexamined
 - [x] DDrawCompat bundled (2026-11-28, v0.7.2, `third_party/ddrawcompat/`, installed only where the game folder has no `ddraw.dll`); **replaced by DXWrapper 2026-12-02** (see "Wrapper evaluation")
 - [ ] Document what GOG's `patch.dll` already fixes: `Config.ini` defaults, `SkipAiFix`/`SkipAiFix2`, `FrameLength`, input options
 - [ ] Frame rate: the game runs too fast above 60 FPS. The cap is the wrapper's job, not this mod's: since 2026-12-02 DXWrapper's `LimitPerFrameFPS = 60` + `EnableVSync = 1` in the shipped `dxwrapper.ini` (before that DDrawCompat's `FpsLimiter`; about 63 FPS was measured with it off). Still to confirm: whether anything in the game or `patch.dll` (`FrameLength`, its `GetTickCount` hook) already limits or paces it.

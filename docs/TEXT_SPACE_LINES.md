@@ -88,7 +88,7 @@ Also in the release path (`!g_cfgLog`), where only `AddTri` buffers are tracked 
 
 ### 4.2 Switch
 
-`[Debug] HideSpaceQuads=1` (default on), listed with the troubleshooting switches: `0` = the game's own drawing (the lines come back). `[Debug] Stock=1` sets it to 0 with the other enhancements, so reference screenshots stay those of the unmodified game.
+`[Fixes] HideSpaceQuads=1` (default on; in `[Debug]` with the troubleshooting switches until 2026-12-05, still read there): `0` = the game's own drawing (the lines come back). `[Debug] Stock=1` sets it to 0 with the other enhancements, so reference screenshots stay those of the unmodified game.
 
 ### 4.3 Why this way
 

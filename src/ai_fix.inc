@@ -1,4 +1,4 @@
-/* [Debug] PathfindingFix (experimental, off by default; user, 2026-12-03): undo GOG's pathfinding
+/* [Fixes] PathfindingFix (experimental, off by default; user, 2026-12-03; [Debug] until 2026-12-05, still read there): undo GOG's pathfinding
  * hooks in ai.dll.
  *
  * GOG's patch.dll (shipped with the GOG and Steam versions; the exe imports it, so it loads before
@@ -60,7 +60,7 @@ static int af_plan(const unsigned char* const mem[AF_SITES], unsigned ai, unsign
 }
 
 #ifndef AF_TEST
-static int g_cfgPathFix;                      /* [Debug] PathfindingFix */
+static int g_cfgPathFix;                      /* [Fixes] PathfindingFix */
 static unsigned char g_afGog[AF_SITES][5];    /* GOG's jumps we replaced (put back on FreeLibrary) */
 static unsigned char* g_afAt[AF_SITES];
 static int g_afN;
@@ -96,7 +96,7 @@ static void af_apply(void) {
         af_write(p, af_orig[i]);
     }
     g_afN = n;
-    if (n) LOG("pathfinding fix: GOG's patch.dll pathfinding hooks removed from ai.dll (%d of %d sites; experimental, [Debug] PathfindingFix)\r\n", n, AF_SITES);
+    if (n) LOG("pathfinding fix: GOG's patch.dll pathfinding hooks removed from ai.dll (%d of %d sites; experimental, [Fixes] PathfindingFix)\r\n", n, AF_SITES);
     else LOG("pathfinding fix: ai.dll has no GOG hooks (Config.ini SkipAiFix=2, or no patch.dll) - nothing to do\r\n");
 }
 

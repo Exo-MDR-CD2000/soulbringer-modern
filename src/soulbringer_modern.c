@@ -18,7 +18,7 @@
  * patched, and only after the original bytes have been verified.
  */
 
-#define SBM_VERSION "0.2.0-beta.4"
+#define SBM_VERSION "0.2.0-beta.5"
 
 typedef unsigned int   DWORD;
 typedef int            BOOL;
@@ -389,10 +389,12 @@ static void init(void) {
         g_cfgHudMouse = (int)GetPrivateProfileIntA("Debug", "HudMouse", 1, ini);
         g_cfgPortraitHold = (int)GetPrivateProfileIntA("Debug", "ConversationPortraitHold", 0, ini);   /* experimental: off unless set */
         g_cfgFontPlaces = (int)GetPrivateProfileIntA("Debug", "FontPlaces", 0, ini);
-        g_cfgHideSpaceQuads = (int)GetPrivateProfileIntA("Debug", "HideSpaceQuads", 1, ini);
+        g_cfgHideSpaceQuads = (int)GetPrivateProfileIntA("Fixes", "HideSpaceQuads",   /* [Fixes] since 2026-12-05, */
+                                                          (int)GetPrivateProfileIntA("Debug", "HideSpaceQuads", 1, ini), ini);   /* [Debug] still read when [Fixes] has none */
         g_cfgFontPageScale = (int)GetPrivateProfileIntA("Debug", "FontPageScale", 0, ini);
         g_cfgEaxNotice = (int)GetPrivateProfileIntA("Debug", "EaxNotice", 1, ini);
-        g_cfgPathFix = (int)GetPrivateProfileIntA("Debug", "PathfindingFix", 0, ini);   /* experimental: off unless set */
+        g_cfgPathFix = (int)GetPrivateProfileIntA("Fixes", "PathfindingFix",   /* experimental: off unless set; [Fixes] since 2026-12-05, */
+                                                   (int)GetPrivateProfileIntA("Debug", "PathfindingFix", 0, ini), ini);   /* [Debug] still read when [Fixes] has none */
         tl_config(ini);            /* TextureLog, TextureDump */
         {
             /* MaxAspect: "0"/"off"/"none", "16:9", "21:9", "64/27", "2.39" ... */

@@ -4,7 +4,7 @@
 
 A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run well on modern Windows PCs and widescreen monitors. It's a small drop-in DLL for your own copy of the game; the game's files are not modified.
 
-**Latest test build:** 0.2.0-beta.4 on the [Releases](https://github.com/Exo-MDR-CD2000/soulbringer-modern/releases) page · [What's new](CHANGELOG.md) · Tested at 4K (3840 × 2160, 16:9)
+**Latest test build:** 0.2.0-beta.5 on the [Releases](https://github.com/Exo-MDR-CD2000/soulbringer-modern/releases) page · [What's new](CHANGELOG.md) · Tested at 4K (3840 × 2160, 16:9)
 
 ## Features
 
@@ -79,7 +79,7 @@ To report a problem, set `[Debug] Log=1`, play until it happens, and attach the 
 
 Keep the save folders in `data\save\`; the game can't save without them.
 
-If the ferryman Allis walks around his hut at the start instead of down the road with you, try `[Debug] PathfindingFix=1` (experimental): it undoes the pathfinding change of the GOG/Steam version's `patch.dll`.
+If the ferryman Allis walks around his hut at the start instead of down the road with you, try `[Fixes] PathfindingFix=1` (experimental, not yet tested through a whole playthrough): it undoes the pathfinding change of the GOG/Steam version's `patch.dll`.
 
 ## Known issues
 
@@ -119,5 +119,5 @@ This project contains **no game code, art or data** and only works with a legall
 - Fonts (SIL Open Font License): [Cardo](https://scholarsfonts.net/cardofnt.html) by David J. Perry, [Montserrat](https://github.com/JulietaUla/Montserrat) by the Montserrat Project Authors, [Eagle Lake](https://fonts.google.com/specimen/Eagle+Lake) by Astigmatic (bundled as "Soulbringer Uncial"), [MedievalSharp](https://fonts.google.com/specimen/MedievalSharp) by wmk69; Soulbringer Text and Soulbringer Credits, upscaled from the game's own fonts.
 - HelloKittyDeathMachine for the [HD Textures](https://www.nexusmods.com/soulbringer/mods/2) pack, whose format the HD textures build on.
 - GOG for the 2012 compatibility patch shipped with the game.
-- UCyborg, whose Better DirectX Compatibility Patch showed that the game's own pathfinding gets Allis's path right (`[Debug] PathfindingFix`).
+- UCyborg, whose Better DirectX Compatibility Patch showed that the game's own pathfinding gets Allis's path right (`[Fixes] PathfindingFix`).
 - Banner: original artwork for this project.
