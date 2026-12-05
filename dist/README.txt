@@ -102,6 +102,11 @@ KNOWN ISSUES
   options menu can cut off text that is too large. Never delete the folders
   in data\save (save0 ... save6, save-1, save-2): the game cannot save
   without them.
+  Exclusive fullscreen ([Display] Mode=exclusive, or LoadPlugins = 0 in
+  dxwrapper.ini): do not alt-tab, press the Windows key or minimise the
+  game. It can crash when you return to it, also with DXWrapper's default
+  settings. To switch to other programs while playing, use Mode=borderless
+  (the default) or Mode=windowed.
   See the project's GitHub page. If something looks wrong, try in this
   order: [Fixes] HideSpaceQuads=0, [Debug] HudMouse=0, [Fonts] All=Original, [Debug] TextHook=0,
   [Interface] Hud=stretched, [Interface] Layout=0, [Textures] Compress=0,

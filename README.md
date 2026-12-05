@@ -86,7 +86,8 @@ If the ferryman Allis walks around his hut at the start instead of down the road
 - Only 4K at 16:9 has been play-tested; ultrawide screens are untested.
 - Very large text can be cut off in fixed panels such as the options menu.
 - HD textures have only been played in the first areas.
-- Borderless (the default) and windowed are new and tested on one PC (4K, two monitors). With `[Display] Mode=exclusive` the screen changes resolution for the intro videos and again at the main menu (DXWrapper's own fullscreen), and alt-tab has once ended the game there ([docs/KNOWN_CRASHES.md](docs/KNOWN_CRASHES.md) #3).
+- Borderless (the default) and windowed are new and tested on one PC (4K, two monitors). With `[Display] Mode=exclusive` the screen changes resolution for the intro videos and again at the main menu (DXWrapper's own fullscreen).
+- **Exclusive fullscreen: don't alt-tab, press the Windows key or minimise.** In exclusive fullscreen (`[Display] Mode=exclusive`, or `LoadPlugins = 0` in `dxwrapper.ini`) the game can crash when you return to it, also with DXWrapper's default settings ([docs/KNOWN_CRASHES.md](docs/KNOWN_CRASHES.md) #3). To switch to other programs while playing, use `Mode=borderless` (the default) or `Mode=windowed`.
 
 Crashes found while play-testing are recorded in [docs/KNOWN_CRASHES.md](docs/KNOWN_CRASHES.md).
 

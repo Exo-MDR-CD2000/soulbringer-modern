@@ -63,8 +63,10 @@ Every setting can be left out: the game then uses the default shown here.
                             exclusive   the classic fullscreen (DXWrapper
                                         alone): the screen switches to
                                         640x480 for the videos and back for
-                                        the menu. In testing, alt-tab has
-                                        ended the game in this mode.
+                                        the menu. Do not alt-tab, press
+                                        the Windows key or minimise in
+                                        this mode: the game can crash
+                                        when you return to it.
                           borderless and windowed need LoadPlugins = 1 in
                           dxwrapper.ini (install.bat sets it).
 
