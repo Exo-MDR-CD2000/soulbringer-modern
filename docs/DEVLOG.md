@@ -2032,3 +2032,10 @@ Written up in `third_party/dxwrapper/README.md` ("Other settings") and TEXTURE_L
 - **Hiding completely** (`HudFade=0`): needs no blending (collapse the HUD's quads, as `HideSpaceQuads` does); the HUD's rectangles stay known, so hovering brings it back; the game's HUD still takes clicks in its area while hidden.
 - **Logs:** a small phase 0 is needed: frame captures do not print vertex colours and nothing logs the blend state per material; plus a line at each hover change. All behind `Log=1` / `FrameCapture=1`.
 - **Nothing built.**
+
+## 2026-12-06: widescreen HUD (plan only)
+
+- **User:** which file is the in-game HUD? And an idea: extend the HUD's art to 16:9 with redrawn or extended pixel art.
+- **The HUD's textures:** `data	page73-77.b16` (256x256, A1R5G5B5; `TPAGE73-77.BIN` are 8-bit copies; hashes in `dist/textures_interface.txt`, e.g. `tpage74.b16` = `c0f8c4cf84e6b0fb`): 73 and 75 the action column (pipe frame, selector box, six action icons, slot rows; near-identical), 74 the bottom bar's three strips with pipes, orbs and the portrait orb, 76 the same strips with the gauge fills, 77 the gauge bars, a dark panel and five bulbs. Rendered as PNG previews outside the repo (never committed).
+- **User's decisions:** the extension art ships with Soulbringer Modern (derivative work, in the mod's scope): an exception to the no-game-files rule for this art only. Build only when told.
+- **Plan:** `docs/WIDESCREEN_HUD_PLAN.md` (ROADMAP 0.4): the game's bar stays at its 4:3 size in the middle; side pieces in texture slots of our own drawn beside it to the screen edges, the column at the right edge on the bar's end; storage options (finished art, or only the new pixels combined with the player's own pages, or HD); phases 0 (map the bar's pieces from a frame capture, `tools/hud_pages.py`) to 4. **Nothing built.**
