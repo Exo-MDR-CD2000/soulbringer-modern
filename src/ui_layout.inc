@@ -39,17 +39,12 @@ static int   g_nui;
 static int   g_fMenu, g_fWorld, g_fCol, g_fBar;
 static int   g_pMenu, g_pCol, g_pBar;  /* previous frame */
 static int   g_fConv, g_pConv;         /* conversation: the letterbox bands were drawn (this / previous frame) */
-/* conversation portrait hold (PROVISIONAL, may be removed): the last portrait drawn (after the
-   layout), redrawn in a frame with the letterbox but without the portrait. The game skips the
-   portrait for 1 frame each time the dialogue moves to its next line (the "flicker": reported
-   2026-11-23, measured in sessions 20048 and 1668). It may be the original game's behaviour;
-   since 2026-11-30 it is experimental and off unless [Debug] ConversationPortraitHold=1; to remove it: everything is in
-   g_cfgPortraitHold, ui_conv_end(), the g_port* saves in ui_flush, ui_draw_quad() and the
-   "e"/"HQ" harness lines (DEVLOG 2026-11-26 "conversation screen", section "How to remove"). */
-static int   g_fPort, g_portHave, g_convState = -1;
-static float g_portV[48]; static DWORD g_portBucket, g_portMat, g_portA3, g_portFrame;
-static DWORD g_convHeldRun, g_convMissRun;
-#define CONV_HOLD_FRAMES 30
+/* conversation portrait drawn this frame (for the log's "conversation:" lines). The game skips the
+   portrait for 1 frame each time the dialogue moves to its next line (sessions 20048 and 1668);
+   the experimental redraw of the last portrait in those frames was removed 2026-12-06 (user). */
+static int   g_fPort, g_convState = -1;
+static DWORD g_convMissRun;
+#define CONV_HOLD_FRAMES 30   /* street talk: its box placement is kept this many frames */
 static int   g_mode = -1;         /* decided for the current frame: 0 game, 1 menu */
 /* diagnostics, reported in the debug log */
 static DWORD g_dRec, g_dWorld, g_dFlush, g_dMoved, g_dMenuFrames, g_dGameFrames, g_dCursor;
@@ -656,11 +651,8 @@ static void ui_flush(void) {
                 g_fPort = 1;
                 if (conv) {
                     float R = ui_conv_map(bx), L = ui_conv_mapL(ax), f = h / w;   /* square again: the NPC's right edge where the HUD's */
-                    int k5;                                                       /* would be, the player's left edge mirrored */
+                                                                                  /* would be, the player's left edge mirrored */
                     for (k = 0; k < 6; k++) e[k*8] = left ? L + (e[k*8] - ax) * f : R - (bx - e[k*8]) * f;
-                    for (k5 = 0; k5 < 48; k5++) g_portV[k5] = e[k5];
-                    g_portBucket = g_ui[i].bucket; g_portMat = g_ui[i].mat; g_portA3 = g_ui[i].a3;
-                    g_portFrame = g_sigFrame; g_portHave = 1;
                     ui_note(&g_ui[i], how_char(g_cfgHud == HUD_CENTER ? 1 : 2, 0), 'G');
                     g_dMoved++;
                     continue;
@@ -814,23 +806,15 @@ __attribute__((noinline)) static void ui_events(void) {
     if (g_clkPending && g_sigFrame - g_clkFrame >= CLICK_SETTLE) ui_click_result();
 }
 
-/* at EndFrame: a conversation frame (letterbox drawn) without the portrait gets the last one
-   again, for up to CONV_HOLD_FRAMES frames; the log names every change of the two */
+/* at EndFrame: the log names every change of the letterbox and the portrait (Log=1) */
 static void ui_conv_end(void) {
-    int st = (g_fConv ? 1 : 0) | (g_fPort ? 2 : 0), hold = 0;
-    if (g_cfgPortraitHold && g_fConv && !g_fPort && !g_fMenu && g_portHave && g_uiOn && g_cfgLayout && g_sigFrame - g_portFrame <= CONV_HOLD_FRAMES) {
-        ui_draw_quad(g_portBucket, g_portMat, g_portA3, g_portV);
-        g_convHeldRun++; hold = 1;
-    }
+    int st = (g_fConv ? 1 : 0) | (g_fPort ? 2 : 0);
     if (st == 1) g_convMissRun++;
     if (g_cfgLog && st != g_convState && (st || g_convState > 0)) {
-        if (g_convState == 1) LOG("conversation: the portrait was missing for %u frame(s) with the letterbox on screen%s\r\n", g_convMissRun,
-                                  g_convHeldRun ? " (last portrait drawn instead in those frames)" : g_portHave || !g_cfgPortraitHold ? "" : " (no portrait yet: start of the conversation)");
+        if (g_convState == 1) LOG("conversation: the portrait was missing for %u frame(s) with the letterbox on screen\r\n", g_convMissRun);
         LOG("conversation: frame %u: letterbox %s, portrait %s\r\n", g_sigFrame, g_fConv ? "on" : "off", g_fPort ? "drawn" : "not drawn");
     }
-    if (st != 1) g_convMissRun = g_convHeldRun = 0;
-    (void)hold;
-    if (!g_fConv && !g_fPort) g_portHave = 0;   /* conversation over: forget it */
+    if (st != 1) g_convMissRun = 0;
     g_convState = st;
 }
 static void ui_frame_start(void) {

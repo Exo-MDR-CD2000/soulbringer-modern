@@ -901,7 +901,7 @@ def place_groups_tests(exe):
     if old or re.search(r'^\[(UI|PlaceTextScale)\]', raw, re.M):
         errs.append(f'shipped ini still has 0.2-dev keys: {sorted(set(old))[:8]}')
     for sec, keys in ini.items():
-        for k in ('TextHook', 'HudMouse', 'ConversationPortraitHold', 'FontPlaces'):
+        for k in ('TextHook', 'HudMouse', 'FontPlaces'):
             if k in keys and sec != 'Debug':
                 errs.append(f'{k} in [{sec}]: troubleshooting switches belong in [Debug]')
     if ini.get('Debug', {}).get('TextHook') != '1':
@@ -1088,8 +1088,8 @@ def conversation_tests(exe):
     (648 x 648) with its right edge where the HUD's would be (3725.25), the box and its text move
     by the same amount (+259.25), so the 15 px gap stays; glyph and box sizes do not change.
     A frame with the letterbox but no portrait (the game's skipped frames when the dialogue turns
-    to its next line) gets the last portrait again; a frame without the letterbox does not;
-    with Layout=0 nothing changes and nothing is held."""
+    to its next line) gets nothing drawn by us (the portrait hold was removed 2026-12-06);
+    with Layout=0 nothing changes."""
     def quad(x0, y0, x1, y1, uv=False):
         pts = ((x0, y0), (x1, y0), (x1, y1), (x0, y0), (x1, y1), (x0, y1))
         return [f'{x} {y} 0.0001 0.99999' + (' 0.1 0.1' if uv else '') for x, y in pts]
@@ -1127,13 +1127,13 @@ def conversation_tests(exe):
         errs.append(f'text at {xr(blocks[4])}, expected (2959.25, 3042.25)')
     if xr(blocks[0]) != (0.0, 3840.0):
         errs.append(f'letterbox at {xr(blocks[0])}, expected the full width')
-    if held != [('6F', '3077.25', '3725.25')]:
-        errs.append(f'held portraits {held}, expected one, in frame 2 only, at (3077.25, 3725.25)')
+    if held:
+        errs.append(f'quads drawn by us {held}, expected none (no portrait hold)')
     blocks0, held0 = run(0, [frame(), frame(portrait=False)])
     if xr(blocks0[3]) != (2823.0, 3687.0) or xr(blocks0[2]) != (2118.0, 2803.0) or held0:
         errs.append(f'Layout=0: portrait {xr(blocks0[3])}, box {xr(blocks0[2])}, held {held0}: expected the game\'s, none held')
     print(f"{'ok  ' if not errs else 'FAIL'} conversation: portrait square at the top right (864x648 -> 648x648, right edge 3725), dialogue box and text "
-          f"moved with it (+259, sizes kept), a skipped portrait frame drawn from the last one; Layout=0 untouched"
+          f"moved with it (+259, sizes kept), nothing drawn in a skipped portrait frame; Layout=0 untouched"
           + ('' if not errs else ':\n       ' + '\n       '.join(errs)))
     return 1 if errs else 0
 
@@ -1685,7 +1685,7 @@ def stock_test(src_override=None):
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Interface', 'CursorSize'): 'g_cfgCursor', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
            ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('Debug', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Debug', 'EaxNotice'): 'g_cfgEaxNotice',
-           ('Debug', 'ConversationPortraitHold'): 'g_cfgPortraitHold', ('Debug', 'PathfindingFix'): 'g_cfgPathFix', ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
+           ('Debug', 'PathfindingFix'): 'g_cfgPathFix', ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
     # switched off where they are read: setting -> (file, the text that does it)

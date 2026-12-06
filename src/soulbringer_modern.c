@@ -88,7 +88,6 @@ static int     g_cfgAuto = 0;   /* [Debug] AutoCapture: capture each new screen 
 static int     g_cfgFontDump = 0; /* [Debug] FontDump: font_probe.inc's .raw dumps in SoulbringerModern\font_dump\ */
 static int     g_cfgCapture = 0; /* [Debug] FrameCapture: frame captures in the log (F9, the screenshot key, AutoCapture); 0 = none */
 static int     g_cfgHudMouse = 1; /* [Debug] HudMouse (default 1): HUD clicks and tooltips follow the moved HUD */
-static int     g_cfgPortraitHold = 0; /* [Debug] ConversationPortraitHold: redraw the NPC portrait in the frames the game skips (ui_conv_end; removable); experimental, off by default since 2026-11-30 (user) */
 static int     g_cfgText = 200;  /* the proxy's tooltip stretch, percent (only without the text hook: the Tooltips size; else 100) */
 static int     g_cfgStock;      /* [Debug] Stock: every enhancement off (the game as shipped); Log and the screenshot key still work */
 static int     g_cfgTextHook;   /* [Debug] TextHook (default 1): the game lays out its text at the [Text] sizes itself (text_scale.inc); 0 = troubleshooting only */
@@ -365,7 +364,7 @@ static void init(void) {
                        Interface, Numbers, Credits (empty = follow All)
            [Debug]     Log, FrameCapture, AutoCapture, ScreenshotKey, Stock, and the troubleshooting switches
                        TextHook, HudMouse, HideSpaceQuads, EaxNotice, FontPlaces, FontPageScale,
-                       and the experimental ConversationPortraitHold, PathfindingFix (off by default) */
+                       and the experimental PathfindingFix (off by default) */
         char t[300];
         int sharp;
         g_cfgWide = (int)GetPrivateProfileIntA("Display", "Widescreen", 1, ini);
@@ -388,7 +387,6 @@ static void init(void) {
         /* troubleshooting switches, on by default (not in the shipped ini's main sections) */
         g_cfgTextHook = (int)GetPrivateProfileIntA("Debug", "TextHook", 1, ini);
         g_cfgHudMouse = (int)GetPrivateProfileIntA("Debug", "HudMouse", 1, ini);
-        g_cfgPortraitHold = (int)GetPrivateProfileIntA("Debug", "ConversationPortraitHold", 0, ini);   /* experimental: off unless set */
         g_cfgFontPlaces = (int)GetPrivateProfileIntA("Debug", "FontPlaces", 0, ini);
         g_cfgHideSpaceQuads = (int)GetPrivateProfileIntA("Fixes", "HideSpaceQuads",   /* [Fixes] since 2026-12-05, */
                                                           (int)GetPrivateProfileIntA("Debug", "HideSpaceQuads", 1, ini), ini);   /* [Debug] still read when [Fixes] has none */
@@ -450,7 +448,6 @@ static void init(void) {
             g_cfgWide = 0; g_cfgLayout = 0; g_cfgMaxAspect = 0; g_cfgCursor = 100;
             g_cfgHudMouse = 0; g_cfgTextHook = 0; g_cfgFontPlaces = 0; g_cfgHideSpaceQuads = 0; g_cfgUiFont = 0; g_cfgNumFont = 0; g_cfgCredFont = 0; g_cfgMenuFont = 0; g_cfgNameFont = 0; g_cfgTipFont = 3; g_cfgJournalFont = 3;
             g_cfgEaxNotice = 0;        /* the EAX message is drawn from a texture of our own */
-            g_cfgPortraitHold = 0;     /* experimental conversation-portrait redraw */
             g_cfgPathFix = 0;          /* GOG's pathfinding hooks are part of the game as shipped */
         }
         g_cfgFontPages = g_cfgUiFont || g_cfgNumFont || g_cfgCredFont || g_cfgMenuFont || g_cfgNameFont || g_cfgTipFont < 3 || g_cfgJournalFont < 3;

@@ -47,7 +47,7 @@ static int SW = 3840, SH = 2160;
 static int g_gameCur[4]; static unsigned char g_rdrag;
 #define EXE_CURSOR (g_gameCur)
 #define EXE_RDRAG  (&g_rdrag)
-static int g_cfgHudMouse = 1, g_cfgText = 100, g_cfgPortraitHold = 1, g_cfgHideSpaceQuads = 1;
+static int g_cfgHudMouse = 1, g_cfgText = 100, g_cfgHideSpaceQuads = 1;
 static int g_harnessLive = 0;    /* "V 1": tooltips take the game cursor (C) as anchor, as the DLL does */
 #define UI_LIVE_CURSOR g_harnessLive
 static int g_cfgLog = 0, g_cfgAuto = 0, g_cfgCursor = 200, g_uiOn = 1, g_cfgHud = 1, g_cfgLayout = 1;
