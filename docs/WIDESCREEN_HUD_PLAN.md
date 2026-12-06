@@ -67,11 +67,11 @@ Target: 3840x2160 (16:9) first, like the rest of the mod (CLAUDE.md "Agreed orde
 
 ## 4. Things to keep working
 
-- **Clicks:** the left strip is decoration only. Clicks on them must reach neither the game's HUD buttons nor the world in a surprising way: today the area beside the 4:3 bar is world (`ui_hud_dead` keeps the game's cursor out of its own HUD there). With art there it should count as HUD (no world clicks through it), which `ui_hud_dead` already does for the bar's line.
-- **What the extension covers:** the world strip beside the bar becomes HUD; with the HUD fade (HUD_FADE_PLAN) it fades with the bar.
+- **Clicks:** the compass, inventory, centre orb and gauges move (3.1e), so their click and tooltip areas move with them (`HudMouse`, `ui_hud_aim`); the rest of the longer bar counts as HUD, so no world clicks go through it: today the area beside the 4:3 bar is world (`ui_hud_dead` keeps the game's cursor out of its own HUD there), and `ui_hud_dead` already treats the bar's line as HUD.
+- **What the extension covers:** the world strip beside the bar becomes HUD; with the HUD fade (HUD_FADE_PLAN) it fades with the bar. The right column is not changed (user).
 - **Tooltips, messages, combat numbers** drawn over the bar's area keep their places (the quest message is centred over the bar).
 - **Aspect cap** (`MaxAspect`): the bar extends to the capped edges, not the screen's.
-- **Resolutions:** sized from the screen like everything else; 16:10 and narrower need a shorter left strip (cut, not stretched), wider than 16:9 is not a focus.
+- **Resolutions:** sized from the screen like everything else; 16:10 and narrower need a shorter bar (shorter gauges; the 1024-texel bar fits 16:9 exactly), wider than 16:9 is not a focus.
 - **Layout=0, Stock, `Hud=stretched`:** the game's own HUD, no extension.
 
 ## 5. Making the art
@@ -109,7 +109,7 @@ Target: 3840x2160 (16:9) first, like the rest of the mod (CLAUDE.md "Agreed orde
 ## 8. Risks
 
 - **Joins:** the game draws its bar ends with bilinear filtering; our pieces must match colour and edge at every scale (1x/4x, with and without the HD pack, compressed DXT1 or not).
-- **The game's HUD may differ by state** (gauge fills, highlighted buttons, the portrait orb's content); the left strip must not depend on any of it.
-- **Draw order:** the pieces must sit behind the game's bar ends and under text and 3D icons; drawing in the wrong bucket or at the wrong time covers them.
+- **The game's HUD may differ by state** (gauge fills, highlighted buttons, the portrait orb's content, `tpage76`'s purple centre orb and darker orbs); the new bar must follow every state the game draws, from the matching widescreen page.
+- **Draw order:** the new bar must sit where the game's bar tiles were drawn, under text and 3D icons and over the column's end cap; drawing in the wrong bucket or at the wrong time covers them.
 - **Memory:** one extra slot at 4x is ~4 MB (0.5 MB compressed): negligible.
 - **Licence:** shipping art derived from the game's is the user's decision (section 7); keep exactly what is shipped and its source documented.
