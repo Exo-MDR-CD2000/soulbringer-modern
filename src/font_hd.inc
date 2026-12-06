@@ -70,6 +70,10 @@ static const char* const g_fpgFontName[FPG_OWN_N] = { "phil", "hbut", "magc", "m
    lining figures), 2 = MedievalSharp,
    3 = [Debug] MenuFontFace / MenuFontFile / MenuFontWeight (a private face) */
 static int    g_fpgMenu;
+/* [Fonts] MenuQTail (g_cfgMenuQTail, 2026-12-05, on by default): 1 = the menu font's Q keeps its long tail but
+   the next letter starts at the Q's own advance, under the tail (no gap in "Quit"); 0 = the next letter
+   starts after the tail (as before). Only with the menu font redrawn into its own cells. */
+static int    g_fpgMenuQTail;
 /* [Fonts] Names: the name/message fonts mgrn (green: names under the cursor, "Gained object: ...")
    and mred (red: "Locked.", "Empty.") - the same letters in two colours - redrawn into their own
    cells from one face: 1 = Text (bundled SoulbringerText-Regular.ttf, family "Soulbringer Text",
@@ -788,7 +792,11 @@ static __attribute__((noinline)) void fpg_own_layout(void) {
         if (fr_open_font(&c, f)) {
             n = fpg_recs_of(FPG_FILE_PHIL + f, r, map[f]);
             g_fpgOwnEm[f] = fpg_choose_em(r, n, g_fpgK, fr_met, &c, &Bn[f], &L[f]);
-            if (g_fpgOwnEm[f]) nc += fpg_new_cells(r, n, g_fpgK, g_fpgOwnEm[f], Bn[f], L[f], 0, fr_met, &c, all + nc, 1024 - nc);
+            if (g_fpgOwnEm[f]) nc += fpg_new_cells(r, n, g_fpgK, g_fpgOwnEm[f], Bn[f], L[f], 0, fr_met, &c, all + nc, 1024 - nc,
+                                                   f == 2 && g_fpgMenuQTail ? "Q" : 0);
+            for (i = start[f]; i < nc; i++)
+                if (all[i].over) LOG("own metrics: %s: '%c' cell %d units, the next letter starts %d unit(s) earlier, under its tail ([Fonts] MenuQTail=1)\r\n",
+                                     g_fpgFontName[f], all[i].code, all[i].w, all[i].over);
             for (i = start[f]; i < nc; i++) { all[i].src = map[f][all[i].src]; fontOf[i] = (unsigned char)f; }   /* index into g_txFile */
             {   FpgMet sp; g_fpgSpaceW[f] = g_fpgOwnEm[f] && fr_met(&c, g_fpgOwnEm[f], ' ', &sp) ? (sp.adv + g_fpgK / 2) / g_fpgK : 0; }
             LOG("own metrics: %s: %d px em, baseline %d, line %d, %d cells, space %d\r\n", g_fpgFontName[f], g_fpgOwnEm[f], Bn[f], L[f], nc - start[f], g_fpgSpaceW[f]);
@@ -891,15 +899,18 @@ static void fpg_convert(unsigned char* font, int ff) {
         if (d && readable(d, 256 * 32))
             for (i = 0; i < 256; i++) if (*(int*)(d + i * 32 + 4) != -1) fpg_convert_rec(f, d + i * 32);
     }
-    {                                                          /* kerning was made for the original shapes */
+    {   /* kerning was made for the original shapes: 0, except after a letter whose tail reaches under the
+           next one (FpgNewCell.over, [Fonts] MenuQTail): minus that, so the next letter starts at its advance */
         unsigned char* k = (unsigned char*)*(DWORD*)(font + 0x24);
         int nk = *(int*)(font + 0x28);
         if (k && nk > 0 && nk <= 1024 && readable(k, (DWORD)nk * 12))
             for (i = 0; i < nk; i++) {
                 unsigned char* p = (unsigned char*)*(DWORD*)(k + i * 12 + 4);
-                int np = *(int*)(k + i * 12 + 8);
+                int np = *(int*)(k + i * 12 + 8), adj = 0, c;
+                unsigned short code = *(unsigned short*)(k + i * 12);
+                for (c = 0; c < g_fpgNCell[f]; c++) if (g_fpgCell[f][c].code == code && g_fpgCell[f][c].over) adj = -g_fpgCell[f][c].over;
                 if (p && np > 0 && np <= 1024 && readable(p, (DWORD)np * 8))
-                    for (j = 0; j < np; j++) *(int*)(p + j * 8 + 4) = 0;
+                    for (j = 0; j < np; j++) *(int*)(p + j * 8 + 4) = adj;
             }
     }
     *(int*)(font + 0x2C) = 0;                                  /* letter spacing: the new widths are the face's advances */
@@ -924,6 +935,7 @@ static void fpg_config(void) {
     /* menu font: 1 Soulbringer Uncial (Eagle Lake with lining figures, tools/make_menu_font.py;
        renamed: Reserved Font Name), 2 MedievalSharp, 3 a file of your own */
     g_fpgMenu = g_cfgMenuFont;
+    g_fpgMenuQTail = g_cfgMenuQTail;
     if (g_fpgMenu == 2) {
         wsprintfA(g_fpgMenuFace, "%s", "MedievalSharp"); g_fpgMenuWeight = 500;
         wsprintfA(g_fpgMenuFile, "%s", "SoulbringerModern\\fonts\\MedievalSharp-Regular.ttf");

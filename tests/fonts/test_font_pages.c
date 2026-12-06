@@ -47,6 +47,13 @@ static int synth_metrics(void* ctx, int em, int code, int* top, int* height) {
     if (code == 'J') { *top = em; *height = 3 * em; return 1; }
     return 0;
 }
+/* a Q with a long tail (ink 72 px from x 2 on a 48 px advance) and a plain u (ink 28 on 32) */
+static int q_metrics(void* ctx, int em, int code, FpgMet* g) {
+    (void)ctx; (void)em;
+    if (code == 'Q') { g->bbx = 72; g->bby = 44; g->ox = 2; g->oy = 40; g->adv = 48; return 1; }
+    if (code == 'u') { g->bbx = 28; g->bby = 24; g->ox = 2; g->oy = 24; g->adv = 32; return 1; }
+    return 0;
+}
 static int selftest(void) {
     static unsigned char idx[256 * 256], pal[768];
     static DWORD out[1024 * 1024], ref[1024 * 1024];
@@ -183,6 +190,19 @@ static int selftest(void) {
         memcpy(out, ref, sizeof(DWORD) * side * side);
         CHECK(fpg_glyph_layers(out, 4, &cell, &g, &L) == 2 && !memcmp(out, ref, sizeof(DWORD) * side * side), "layers: no ink inside -> untouched");
         CHECK(fpg_ui_code('e') == 'E' && fpg_ui_code(0xE9) == 0xC9 && fpg_ui_code(0xF7) == 0xF7 && fpg_ui_code('5') == '5', "layers: lowercase codes drawn as capitals");
+    }
+    /* [Fonts] MenuQTail: a Q whose tail is 72 px of ink on a 48 px advance (k = 4) */
+    {
+        FpgRec q[2]; FpgNewCell c[2]; int nq;
+        memset(q, 0, sizeof q);
+        q[0].code = 'Q'; q[0].yoff = 4; q[0].c.h = 10;
+        q[1].code = 'u'; q[1].yoff = 8; q[1].c.h = 6;
+        nq = fpg_new_cells(q, 2, 4, 40, 14, 19, 0, q_metrics, 0, c, 2, 0);
+        CHECK(nq == 2 && c[0].w == 18 && c[0].over == 0 && c[0].left == 0, "Q tail off: cell %d over %d left %d (want 18, 0, 0: the cell as wide as the ink)", c[0].w, c[0].over, c[0].left);
+        nq = fpg_new_cells(q, 2, 4, 40, 14, 19, 0, q_metrics, 0, c, 2, "Q");
+        CHECK(nq == 2 && c[0].w == 19 && c[0].over == 7 && c[0].left == 2, "Q tail on: cell %d over %d left %d (want 19, 7, 2: ink from the pen)", c[0].w, c[0].over, c[0].left);
+        CHECK(c[0].w - c[0].over == 12, "Q tail on: the next letter must start at the Q's advance (12 units)");
+        CHECK(c[1].w == 8 && c[1].over == 0, "Q tail on: u untouched (cell %d over %d)", c[1].w, c[1].over);
     }
     printf(g_fail ? "SELFTEST FAILED (%d)\n" : "SELFTEST PASSED\n", g_fail);
     return g_fail != 0;
@@ -456,7 +476,7 @@ static int layout(const char* fonts, const char* metrics, int k, const char* out
         t.font = f;
         em[f] = fpg_choose_em(g_all[ff], g_nall[ff], k, tab_metrics, &t, &Bn[f], &L[f]);
         start[f] = nc;
-        nc += fpg_new_cells(g_all[ff], g_nall[ff], k, em[f], Bn[f], L[f], 0, tab_metrics, &t, cells + nc, 1024 - nc);
+        nc += fpg_new_cells(g_all[ff], g_nall[ff], k, em[f], Bn[f], L[f], 0, tab_metrics, &t, cells + nc, 1024 - nc, 0);
         printf("%s: em %d px, baseline %d (was %d), line %d, %d cells\n", g_allNames[ff], em[f], Bn[f],
                g_all[ff][0].c.base + g_all[ff][0].yoff, L[f], nc - start[f]);
         CHECK(em[f] > 0, "%s: no em size", g_allNames[ff]);

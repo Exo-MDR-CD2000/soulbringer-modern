@@ -893,7 +893,7 @@ def place_groups_tests(exe):
             seen[a] = names[i]
     ini = shipped_ini()
     for sec, key, *_ in T:
-        want = '200' if (sec, key) == ('Text', 'Size') else '0'
+        want = '100' if (sec, key) == ('Text', 'Size') else '0'   # the game's own size (user, 2026-12-05)
         if ini.get(sec, {}).get(key) != want:
             errs.append(f'shipped ini: [{sec}] {key}={ini.get(sec, {}).get(key)} (expected {want})')
     raw = open(os.path.join(ROOT, 'dist', 'SoulbringerModern.ini')).read()
@@ -915,7 +915,7 @@ def place_groups_tests(exe):
                 if v > 0:
                     return max(50, min(600, v))
                 i = T[i][2]
-            return 200
+            return 100                                   # nothing set: the game's own size (ts_pct)
         kp = [pct(0)] * 7
         for i, r in enumerate(T):
             if r[3] >= 0:
@@ -956,11 +956,11 @@ def place_groups_tests(exe):
             e.append(f'{tag}: {im[2]} settings in the DLL, {len(T)} parsed')
         return e, ig, ik, it, size, im
 
-    # nothing set: every kind at 200, no place needs its own copy
+    # nothing set: every kind at 100 (the game's own size), no place needs its own copy
     e, _, ik, _, size, im = compare({}, 'empty')
     errs += e
-    if ik != [200] * 7 or any(size.values()) or im[0] != 0:
-        errs.append(f'empty ini: kinds {ik}, max place size {im[0]} (expected all 200, no copies)')
+    if ik != [100] * 7 or any(size.values()) or im[0] != 0:
+        errs.append(f'empty ini: kinds {ik}, max place size {im[0]} (expected all 100, no copies)')
     # a worked case, also checked by hand
     case = {'Text/Size': 150, 'Text.Menus/All': 250, 'Text.Menus/Options': 120, 'Text.Screens/All': 175,
             'Text.Game/HudLabels': 300, 'Text.Game/PlaceNames': 300, 'Text/Tooltips': 0, 'Text.Foo/Bar': 200}
@@ -971,7 +971,7 @@ def place_groups_tests(exe):
         errs.append(f'case: kinds {ik}, by hand {hand}')
     if ig.get('Text.Foo/Bar') != -1:
         errs.append('an unknown setting was taken')
-    hand_sets = {'Text.Menus/MainMenu': (250, 0), 'Text.Menus/Options': (120, 2), 'Text.Screens/Labels': (175, 3),
+    hand_sets = {'Text.Menus/MainMenu': (250, 0), 'Text.Menus/Options': (120, 5), 'Text.Screens/Labels': (175, 3),
                  'Text.Screens/Character': (175, 0), 'Text.Game/Conversations': (150, 2), 'Text.Game/HudLabels': (300, 6),
                  'Text.Game/PlaceNames': (300, 1), 'Text.Game/Names': (150, 0)}
     for n, w in hand_sets.items():
@@ -1029,6 +1029,10 @@ def autofit_tests(exe):
         ('narrow target 60',             2, 60, 3840, 75, 64, 200, 32, 10, [37, 37], (0, 0, 0)),
         ('description wider than clip',  2, 3840, 600, 410, 96, 200, 32, 10, [200, 200, 200, 200], (0, 0, 0)),
         ('already one line',             2, 3840, 3840, 83, 32, 200, 32, 10, [83], (0, 0, 0)),
+        # one line tall but narrower than the layout's line: the last letter wrapped and was cut (options at 300%, session 6180)
+        ('Blood at 300%, box too narrow', 2, 3840, 3840, 124, 48, 300, 48, 15, [129], (1, 129, 48)),
+        ('On at 300%, box too narrow',   2, 3840, 3840, 49, 48, 300, 48, 15, [52], (1, 52, 48)),
+        ('one line, box wide enough',    2, 3840, 3840, 130, 48, 300, 48, 15, [129], (0, 0, 0)),
     ]
     errs = []
     def run(c, step=None):
@@ -1044,7 +1048,8 @@ def autofit_tests(exe):
     if run(cases[5], step=10000)[0] != 1:
         errs.append('mutation not caught: the one-line guard made no difference')
     print(f"{'ok  ' if not errs else 'FAIL'} auto-fit fix: enlarged mode-2 labels broken onto two lines get the one-line box (Tool Tips 75x64 -> 84x32, Sound FX); "
-          f"unchanged at 100%, in mode 1, with a narrow target, for text wider than its clip, for a box already one line; mutation caught"
+          f"one-line boxes narrower than their line widened (Blood 124 -> 129, On 49 -> 52 at 300%); "
+          f"unchanged at 100%, in mode 1, with a narrow target, for text wider than its clip, for a box already holding its line; mutation caught"
           + ('' if not errs else ':\n       ' + '\n       '.join(errs)))
     return 1 if errs else 0
 
@@ -1688,7 +1693,7 @@ def stock_test(src_override=None):
                    ('Debug', 'TextureDxtTest'): ('texture_dxt.inc', 'g_cfgStock ? 0'),
                    ('Display', 'Mode'): ('display/sbm_display.c', '"Stock", 0, ini) == 1) return;')}   # the display module does nothing under Stock
     # only matter while a feature Stock switches off is on
-    FOLLOW = {('Interface', 'Hud'), ('Fonts', 'All'), ('Debug', 'FontPageScale'), ('Textures', 'CacheMB'), ('Textures', 'Compress'), ('Textures', 'DiskCache'), ('Textures', 'MaxSize'),
+    FOLLOW = {('Interface', 'Hud'), ('Fonts', 'All'), ('Fonts', 'MenuQTail'), ('Debug', 'FontPageScale'), ('Textures', 'CacheMB'), ('Textures', 'Compress'), ('Textures', 'DiskCache'), ('Textures', 'MaxSize'),
               ('Debug', 'TextureReserveMB'), ('Debug', 'TexturePackDir'),
               ('Launcher', 'Device'), ('Launcher', 'GraphicsMode')}   # [Launcher]: GOG's LauncherConfig.ini, read only in windowed mode (2c)
     # record or measure only: nothing on screen changes

@@ -56,7 +56,8 @@ SETTINGS
                  or exclusive)
     [Interface]  Layout (1 = menus at 4:3 with black bars, HUD re-placed),
                  Hud (split | right | center | stretched), CursorSize
-    [Text]       Size = size of all text in percent (200 suits 4K), and
+    [Text]       Size = size of all text in percent (default 100, the
+                 game's own; raise it for your screen: 200 suits 4K), and
                  optional sizes by category and screen in [Text.Menus],
                  [Text.Screens] and [Text.Game] (0 = follow the level above)
     [Fonts]      All = Sharp (every game font redrawn sharp) or Original,

@@ -47,8 +47,8 @@ Edit **`SoulbringerModern.ini`** in the game folder; every option is explained i
 | `[Display] Widescreen` | `1` | `0` = original stretched picture |
 | `[Display] MaxAspect` | `0` | limit very wide screens, e.g. `16:9` or `21:9` |
 | `[Interface] Hud` | `split` | HUD layout: `split`, `right`, `center` or `stretched` |
-| `[Interface] CursorSize` | `200` | cursor size in percent |
-| `[Text] Size` | `200` | text size in percent |
+| `[Interface] CursorSize` | `100` | cursor size in percent (100 = the game's own; suggested 200 at 4K) |
+| `[Text] Size` | `100` | text size in percent (100 = the game's own; suggested 200 at 4K, 150 at 1440p) |
 | `[Fonts] All` | `Sharp` | `Original` = the game's own letters |
 
 The game's display settings (v-sync, 60 FPS limit, one CPU core, DPI) are in `dxwrapper.ini`; they're already set up and don't need changing.

@@ -78,16 +78,19 @@ Every setting can be left out: the game then uses the default shown here.
                           centre, action column at the right edge), right
                           (all of it bottom right), center, stretched (the
                           original).
-  CursorSize = 200        mouse cursor size in percent (50-600).
+  CursorSize = 100        mouse cursor size in percent (50-600); 100 = the
+                          game's own cursor (the default).
                           Suggested: 4K 200, 1440p 150, 1080p 100-125.
 
-[Text]  sizes in percent of the game's own (50-600); 0 = follow the level
+[Text]  sizes in percent of the game's own (50-600): 100 = the game's
+        original text size, 200 = twice as large; 0 = follow the level
         above (an item follows its category's All, an All follows Size)
-  Size = 200              all text. Suggested: 4K 200, 1440p 150,
-                          1080p 100-125.
+  Size = 100              all text (default 100, the game's own size;
+                          raise it for your screen). Suggested: 4K 200,
+                          1440p 150, 1080p 100-125.
   Tooltips = 0            tooltips next to the cursor
-  [Text.Menus]    All, MainMenu, SaveList, Options (fixed rows: raise a
-                  little at a time), the quit dialog follows All
+  [Text.Menus]    All, MainMenu (and the quit dialog), SaveList, Options
+                  (fixed rows: raise a little at a time)
   [Text.Screens]  All, Character, Labels, Journal, Map, Credits
   [Text.Game]     All, Conversations, HudLabels, Names, Messages,
                   PlaceNames, CombatNumbers
@@ -102,6 +105,9 @@ Every setting can be left out: the game then uses the default shown here.
                           the ini (e.g. Tooltips = Cardo, Menu =
                           MedievalSharp, or Original). Names and Menu also
                           take your own .ttf/.otf file.
+  MenuQTail = 1           1 = the letter after the menu font's Q starts
+                          under its long tail (no gap in "Quit"); 0 = after
+                          the tail (a gap, as in beta.5).
 
 [Textures]  HD textures; they need an HD texture pack in HDTextures\
             (see HDTextures\README.txt). Without a pack they do nothing.

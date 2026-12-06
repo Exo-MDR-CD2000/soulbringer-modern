@@ -151,6 +151,24 @@ mapped". All of it is byte-identical in `SoulbringeVC.exe` and
   line height + 1, a font property, not a constant (answers 9.1).
 - **Wrap width** = the text rect width; lines that do not fit the box
   height are not drawn.
+- **Measure and draw must agree on a word's last letter** (found
+  2026-12-06): the measure `0x4345A4` counts every letter as
+  `width + spacing + 1` (or `+ kerning` for a kerned pair), the last one
+  too, while the draw `0x432820` leaves out a letter whose right edge
+  `x + width - 1` passes the text rect (`0x432C99`; the pen still moves).
+  With the game's spacing -1 the two agree exactly. Any change to letter
+  spacing (scaled -2, -3) makes words measure short and their last
+  letter disappears: `tx_meas_thunk` adds `-(spacing + 1)` to the
+  measure at the box, wrap and line-width calls (DEVLOG 2026-12-05,
+  "options menu labels lose their last letter"). A missing letter is
+  logged as a `place: CUT` line (`FontPlaces=1`, `Log=1`).
+- **The shared text pool keeps the last screen's font** (found 2026-12-06):
+  200 text objects (table 0x3576878, stride 0x94) are cleared by 22 loops,
+  one per screen, each setting the objects' font from `[0x35565DC]`.
+  A screen that reuses pool objects without setting a font draws at the
+  size of the place of the last clear. Those places belong in the item of
+  the screen that draws the text; `place: MIXED` log lines show the case
+  (DEVLOG 2026-12-06, "options text small again after Quit -> No").
 - **Boxes** are auto-fitted from the font metrics (`0x411634`) unless code
   sets them (answers 9.2). Tooltip box margins are W/200 × H/154 and
   tooltip positions are cursor + offsets × W/768, H/512: **already

@@ -288,7 +288,11 @@ static int tx_fix_block(unsigned char* blk, int mat, int x0, int y0, int x1, int
    Fix, for mode 2 and fonts this DLL enlarged only: lay the text out with the
    game's own layout at the target width (at most the clip width, as the game);
    if that is one line and lower than the box the game chose, that line becomes
-   the box. Its width is the layout's own, so drawing wraps exactly the same. */
+   the box. Its width is the layout's own, so drawing wraps exactly the same.
+   Also (2026-12-05, options menu at 250-300%): a box the game made one line tall but a few
+   pixels narrower than the layout needs ("Blood" 124 px for 129, "On" 49 for 52): drawing
+   wrapped the last letter onto a second line, which the one-line box cut ("Bloo", "O").
+   When the layout's one line is wider than the box, that line becomes the box too. */
 typedef int (*TxLayFn)(void* ctx, int width, int* outW);   /* height of the text laid out at width; *outW = widest line */
 /* Returns 1 and the new box size if the box should be replaced. step = one line's height
    (font +0x18 + font +0x20 + text +0x1DC). fontPct: the text's font size (100 = not enlarged). */
@@ -299,7 +303,8 @@ static int tx_autofit_choice(int mode, int target, int clipW, int boxW, int boxH
     w = target < clipW ? target : clipW;
     if (w <= boxW) return 0;                       /* nothing wider to try */
     h = lay(ctx, w, &ow);
-    if (h <= 0 || h > step || h >= boxH || ow <= 0 || ow > w) return 0;   /* only: one line, lower than the game's box */
+    if (h <= 0 || h > step || ow <= 0 || ow > w) return 0;   /* only text that fits one line */
+    if (h >= boxH && ow <= boxW) return 0;                     /* the game's box already holds that line */
     *newW = ow; *newH = h;
     return 1;
 }

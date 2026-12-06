@@ -80,7 +80,7 @@ static DWORD   g_mainThread;
 static int     g_cfgLog;        /* [Debug] Log */
 static int     g_cfgWide = 1;   /* [Display] Widescreen */
 static int     g_cfgLayout = 1; /* [Interface] Layout */
-static int     g_cfgCursor = 200; /* [Interface] CursorSize, percent */
+static int     g_cfgCursor = 100; /* [Interface] CursorSize, percent (100 = the game's own cursor, the default since 2026-12-05) */
 static int     g_cfgHud = 1;    /* [Interface] Hud, see ui_layout.inc */
 static float   g_cfgMaxAspect;  /* [Display] MaxAspect, width/height; 0 = no cap */
 static int     g_uiOn;          /* UI layout active in this process */
@@ -99,6 +99,7 @@ static int     g_cfgMenuFont;   /* [Fonts] Menu: menu font magc redrawn: 1 Soulb
 static char    g_cfgMenuFile[260], g_cfgMenuFace[64]; static int g_cfgMenuWeight = 400;   /* [Fonts] Menu=<file>: the file, the face and weight read from it */
 static char    g_cfgNameFile[260], g_cfgNameFace[64]; static int g_cfgNameWeight = 400;   /* [Fonts] Names=<file> */
 static int     g_cfgMenuWanted; /* the setting before the TextHook check (for the log) */
+static int     g_cfgMenuQTail;  /* [Fonts] MenuQTail: 1 = the next letter starts under the menu font Q's tail (no gap in "Quit"), 0 = after it (font_hd.inc g_fpgMenuQTail) */
 static int     g_cfgNameFont;   /* [Fonts] Names: name/message fonts mgrn/mred redrawn: 1 = the bundled Soulbringer Text, 2 = a file of your own; 0 = the game's (needs TextHook) */
 static int     g_cfgNameWanted;
 static int     g_cfgJournalFont; /* [Fonts] Journal: journal font phil: 1 Soulbringer Text (the same typeface, one pixel larger), 2 Cardo, 3 the game's */
@@ -371,7 +372,7 @@ static void init(void) {
         GetPrivateProfileStringA("UI", 0, "", t, sizeof t, ini);   /* the key names of an old [UI] section, if any */
         g_cfgOldIni = t[0] != 0;
         g_cfgLayout = (int)GetPrivateProfileIntA("Interface", "Layout", 1, ini);
-        g_cfgCursor = (int)GetPrivateProfileIntA("Interface", "CursorSize", 200, ini);
+        g_cfgCursor = (int)GetPrivateProfileIntA("Interface", "CursorSize", 100, ini);
         GetPrivateProfileStringA("Interface", "Hud", "split", t, sizeof t, ini);
         {   char c0 = t[0] | 0x20;                  /* lower case first letter */
             g_cfgHud = c0 == 'r' ? 2 : c0 == 'c' ? 3 : (c0 == 's' && (t[1] | 0x20) == 't') ? 0 : 1;
@@ -436,6 +437,7 @@ static void init(void) {
         GetPrivateProfileStringA("Fonts", "Names", "", t, sizeof t, ini);  /* 1 Soulbringer Text, 2 a file */
         if (ini_is_font_file(t)) g_cfgNameFont = cfg_font_file(t, g_cfgNameFile, g_cfgNameFace, &g_cfgNameWeight) ? 2 : 1;
         else g_cfgNameFont = ini_pick(t, sharp, "Fonts", "Names", "soulbringertext:1 text:1");
+        g_cfgMenuQTail = (int)GetPrivateProfileIntA("Fonts", "MenuQTail", 1, ini);   /* only matters with the menu font redrawn; on by default (user, 2026-12-05) */
         g_cfgMenuWanted = g_cfgMenuFont;
         g_cfgNameWanted = g_cfgNameFont;
         if (!g_cfgTextHook) { g_cfgMenuFont = 0; g_cfgNameFont = 0; }      /* their new cells are described to the game by the text hook */
@@ -637,6 +639,28 @@ void __cdecl tx_copy_pos(const int* r, int* yx) {
 }
 static int g_afIn, g_afFixed, g_afBusy;
 extern void tx_fit_thunk(void);
+/* word measure fix: 0x4345A4 (thiscall(text, index) -> width, ret 4) counts a word's
+   last letter as width + spacing + 1, but the draw 0x432820 leaves out a letter whose
+   right edge passes the text rectangle. Exact for the game's spacing -1; scaled spacing
+   (-2, -3) measures words short. These calls (box size, line breaks, line widths) get
+   the difference added; the pen advance (0x432300, 0x432442) keeps the game's measure. */
+#define TX_MEASURE   0x4345A4
+static const DWORD tx_measSites[] = { 0x413AF7, 0x4322A3, 0x434335, 0x434383, 0x434455, 0x4344B1 };
+#define TX_NMEAS (int)(sizeof tx_measSites / sizeof tx_measSites[0])
+static int g_measIn[6], g_measLog;
+DWORD tx_measFn = TX_MEASURE;
+extern void tx_meas_thunk(void);
+static const char* tx_name(const unsigned char* font);
+int __cdecl tx_meas_extra(const unsigned char* text) {
+    const unsigned char* font; int d;
+    if (!text || !readable(text + 0x208, 4)) return 0;
+    font = (const unsigned char*)*(const DWORD*)(text + 0x208);
+    if (!font || !readable(font + 0x2C, 4)) return 0;
+    d = -(*(const int*)(font + 0x2C) + 1);
+    if (d <= 0) return 0;
+    if (g_cfgLog && g_measLog < 3) { g_measLog++; LOG("word measure: %s spacing %d, words measured %d px wider (to the last letter's edge)\r\n", tx_name(font), *(const int*)(font + 0x2C), d); }
+    return d;
+}
 DWORD tx_addBack = TX_ADD_GLYPH + 6;
 DWORD tx_readFn = 0x628394;
 static int g_txIn, g_txFix, g_txFixed, g_txFonts;
@@ -781,10 +805,41 @@ void __cdecl tx_after_load(unsigned char* font, DWORD loaderEbp) {
     flush();
 }
 
+/* debug log (2026-12-06, user: effects much louder in game than set in the main menu): the sound levels.
+   soul.opt (32 bytes, read into 0x6B80EC by 0x631B80, written by 0x637D40) holds the options' percents
+   music 0x6B8100, effects 0x6B8104, speech 0x6B8108 (floats, 0-100); 0x631B80 turns them into the
+   multipliers the sound code reads, music 0x6B86C0, effects 0x6B86BC (0x5A17C3, 0x5A72DD), speech
+   0x6B86B8 (percent x 0.1). Logged once at the first frame and whenever one of the six changes. */
+/* frames counted at EndFrame (this game never calls FlipScene, so g_frames stays 0) */
+static DWORD g_endFrames;
+static DWORD g_sndLast[6]; static int g_sndHave, g_sndLogged;
+static int snd_tenths(DWORD bits) { float f = *(float*)&bits; return (int)(f * 10.0f + (f >= 0 ? 0.5f : -0.5f)); }
+static void snd_watch(void) {
+    static const DWORD at[6] = { 0x6B8100, 0x6B8104, 0x6B8108, 0x6B86C0, 0x6B86BC, 0x6B86B8 };
+    DWORD v[6]; int i, diff = !g_sndHave;
+    if (!readable((const void*)0x6B8100, 12) || !readable((const void*)0x6B86B8, 12)) return;
+    for (i = 0; i < 6; i++) { v[i] = *(const DWORD*)at[i]; if (v[i] != g_sndLast[i]) diff = 1; }
+    if (!diff || g_sndLogged >= 400) return;
+    g_sndLogged++;
+    for (i = 0; i < 6; i++) g_sndLast[i] = v[i];
+    g_sndHave = 1;
+    {   int t[6];
+        for (i = 0; i < 6; i++) t[i] = snd_tenths(v[i]);
+        LOG("sound levels (frame %u): music %d.%d%% x%d.%d, effects %d.%d%% x%d.%d, speech %d.%d%% x%d.%d%s\r\n", g_endFrames,
+            t[0] / 10, t[0] % 10 < 0 ? -(t[0] % 10) : t[0] % 10, t[3] / 10, t[3] % 10 < 0 ? -(t[3] % 10) : t[3] % 10,
+            t[1] / 10, t[1] % 10 < 0 ? -(t[1] % 10) : t[1] % 10, t[4] / 10, t[4] % 10 < 0 ? -(t[4] % 10) : t[4] % 10,
+            t[2] / 10, t[2] % 10 < 0 ? -(t[2] % 10) : t[2] % 10, t[5] / 10, t[5] % 10 < 0 ? -(t[5] % 10) : t[5] % 10,
+            (t[3] * 10 + 5) / 10 != (t[0] + 5) / 10 || (t[4] * 10 + 5) / 10 != (t[1] + 5) / 10 || (t[5] * 10 + 5) / 10 != (t[2] + 5) / 10
+                ? " (a multiplier is not percent x 0.1)" : "");
+    }
+}
+
 /* debug log: the text each font object draws, one "place:" line per new string.
    Glyphs of one object on one pen line join into a string; a gap wider than
-   the line height / 6 is a space (spaces are not drawn; /3 lost the spaces of hbut and magc). */
-static DWORD g_plFont, g_plText; static int g_plX1, g_plY, g_plX0, g_plGap, g_plN; static char g_plBuf[100];
+   the line height / 6 is a space (spaces are not drawn; /3 lost the spaces of hbut and magc).
+   A glyph at or left of the previous one starts a new string; one that only overlaps the previous
+   glyph's right edge does not (the menu font's Q tail, [Fonts] MenuQTail, logged "Q" and "uit"). */
+static DWORD g_plFont, g_plText; static int g_plX1, g_plXp, g_plY, g_plX0, g_plGap, g_plN; static char g_plBuf[100];
 /* the text-object pool built by 0x66B400 (64 objects at 0x1E4AF64, shared by several screens:
    inventory labels and stack counts, character screen values...): index of obj in it, or -1 */
 #define PL_POOL 0x1E4AF64
@@ -809,6 +864,40 @@ static void pl_label(DWORD font, char* out) {
    text rect +0x2C..+0x38, sizing mode +0x58 and fixed width +0x5C, position +0x60/+0x64, offset
    +0x68/+0x6C, +0x70, kerning +0x1B8, alignment +0x1C0, auto-fit tries +0x1C8, draw mode +0x1D0,
    keep inside +0x1D8, extra leading +0x1DC */
+/* "place: CUT" (2026-12-06): the drawn run of letters ends or starts inside a word of its text object's
+   string. The game wraps only at spaces, and draw word 0x432820 leaves out a letter whose right edge
+   passes the text rectangle (the pen still moves), so a run that stops mid-word lost letters: what the
+   options menu showed as "Bloo" while the word measure was short (see tx_meas_extra). */
+static int g_plCuts;
+/* a run the place log split itself because its buffer was full: its end (g_plEndFull) and the next
+   run's start (g_plStartCont) are not cuts (journal lines longer than the buffer, session 16480) */
+static int g_plEndFull, g_plStartCont;
+static void pl_cut_check(const char* lab) {
+    const unsigned short* s; char t[200]; short at[200]; char d[100]; int nt = 0, nd = 0, i, k, end, start;
+    if (!g_plText || !readable((const void*)g_plText, 4)) return;
+    s = (const unsigned short*)*(const DWORD*)g_plText;
+    if (!s || !readable(s, 2)) return;
+    for (i = 0; i < 400 && nt < 200 && readable(s + i, 2) && s[i]; i++) {
+        char c = s[i] > 32 ? td_ascii(s[i]) : 0;
+        if (c && c != ' ') { t[nt] = c; at[nt] = (short)i; nt++; }
+    }
+    for (i = 0; i < g_plN; i++) if (g_plBuf[i] != ' ') d[nd++] = g_plBuf[i];
+    if (!nd || !nt) return;
+    for (k = 0; k + nd <= nt; k++) {
+        for (i = 0; i < nd && t[k + i] == d[i]; i++) ;
+        if (i == nd) break;
+    }
+    if (k + nd > nt) return;                                  /* not in the string (the save list's "..." dates) */
+    end = at[k + nd - 1] + 1; start = at[k];
+    if ((!g_plEndFull && readable(s + end, 2) && s[end] > 32 && td_ascii(s[end])) ||
+        (!g_plStartCont && start > 0 && s[start - 1] > 32 && td_ascii(s[start - 1]))) {
+        char full[66]; int n = 0;
+        for (i = 0; i < 62 && readable(s + i, 2) && s[i]; i++) full[n++] = s[i] >= 32 && s[i] < 128 ? (char)s[i] : '?';
+        full[n] = 0;
+        g_plCuts++;
+        LOG("place: CUT %s: drew \"%s\" of \"%s\" (letters past the text rectangle left out; %d cut string(s) so far)\r\n", lab, g_plBuf, full, g_plCuts);
+    }
+}
 static __attribute__((noinline)) void pl_textobj(DWORD obj) {
     static const unsigned short off[] = { 0x0C, 0x10, 0x14, 0x18, 0x1C, 0x20, 0x24, 0x28, 0x2C, 0x30, 0x34, 0x38,
         0x58, 0x5C, 0x60, 0x64, 0x68, 0x6C, 0x70, 0x1B8, 0x1C0, 0x1C8, 0x1D0, 0x1D8, 0x1DC };
@@ -833,21 +922,81 @@ static void pl_flush(void) {
         g_plSeen[i] = h; g_plSeenN++;
         pl_label(g_plFont, lab);
         LOG("place: %s \"%s\"\r\n", lab, g_plBuf);
+        pl_cut_check(lab);
         pl_textobj(g_plText);
     } else if (!g_plFull) { g_plFull = 1; LOG("place: 7000 strings logged, no more\r\n"); }
     g_plN = 0;
 }
+/* "place: MIXED" (2026-12-06): text objects of the shared pool (200 objects, table 0x3576878, stride 0x94,
+   made at 0x6708A0) carry whatever font the last of the game's 22 pool-clear loops gave them (one per
+   screen, each `mov edx,[0x35565DC]`: 424CE8, 664658, ...). A screen that reuses them without setting a
+   font draws with another screen's size: after Quit -> No the options menu drew "Always Run" with the
+   main menu's clear (664658) at 200% next to its own 300% (session 21796). Logged when pool text of one
+   font file is drawn at two sizes in one frame; a place behind the smaller or larger size may belong in
+   the screen's [Text] item. */
+#define PL_POOL2 0x3576878
+static DWORD g_mixFrame; static int g_mixN, g_mixLogged;
+static struct { int pct; DWORD site; char str[24]; const char* font; } g_mix[4];
+static DWORD g_mixSeen[64]; static int g_mixSeenN;
+/* font file names compared as text: a copy may hold its own name pointer */
+static int pl_same_name(const char* a, const char* b) {
+    if (!a || !b) return a == b;
+    while (*a && *a == *b) { a++; b++; }
+    return *a == *b;
+}
+static int pl_in_pool2(DWORD obj) {
+    int i;
+    if (!obj || !readable((const void*)PL_POOL2, 200 * 0x94)) return 0;
+    for (i = 0; i < 200; i++) if (*(const DWORD*)(PL_POOL2 + i * 0x94) == obj) return 1;
+    return 0;
+}
+static void pl_mix_end(void) {
+    int i, j;
+    for (i = 0; i < g_mixN; i++) for (j = i + 1; j < g_mixN; j++)
+        if (pl_same_name(g_mix[i].font, g_mix[j].font) && g_mix[i].pct != g_mix[j].pct) {
+            DWORD h = (g_mix[i].site * 31u + g_mix[j].site) * 31u + (DWORD)(g_mix[i].pct * 1000 + g_mix[j].pct); int k, seen = 0;
+            for (k = 0; k < g_mixSeenN; k++) if (g_mixSeen[k] == h) seen = 1;
+            if (seen || g_mixLogged >= 40) continue;
+            if (g_mixSeenN < 64) g_mixSeen[g_mixSeenN++] = h;
+            g_mixLogged++;
+            LOG("place: MIXED pool text of %s in frame %u: \"%s\" at %d%% (place %06X) and \"%s\" at %d%% (place %06X); the pool keeps the font of the last screen that cleared it\r\n",
+                g_mix[i].font, g_mixFrame, g_mix[i].str, g_mix[i].pct, g_mix[i].site, g_mix[j].str, g_mix[j].pct, g_mix[j].site);
+        }
+    g_mixN = 0;
+}
+/* a run of glyphs starts: font, its text object, the run's first letter */
+static void pl_mix_run(DWORD font, DWORD obj, char ch) {
+    int reg, pct, p, i;
+    if (g_endFrames != g_mixFrame) { pl_mix_end(); g_mixFrame = g_endFrames; }
+    if (!pl_in_pool2(obj)) return;
+    reg = tx_registered((const unsigned char*)font);
+    pct = reg ? g_txFont[reg - 1].pct : 100;
+    p = fp_place(font);
+    for (i = 0; i < g_mixN; i++) if (g_mix[i].pct == pct && pl_same_name(g_mix[i].font, tx_name((const unsigned char*)font))) return;
+    if (g_mixN >= 4) return;
+    g_mix[g_mixN].pct = pct; g_mix[g_mixN].site = p >= 0 ? fp_site[p].site : 0;
+    g_mix[g_mixN].font = tx_name((const unsigned char*)font);
+    {   const unsigned short* u = readable((const void*)*(const DWORD*)obj, 2) ? (const unsigned short*)*(const DWORD*)obj : 0; int n = 0;
+        for (i = 0; u && n < 23 && readable(u + i, 2) && u[i]; i++) g_mix[g_mixN].str[n++] = u[i] >= 32 && u[i] < 127 && u[i] != '"' ? (char)u[i] : '?';
+        if (!n) g_mix[g_mixN].str[n++] = ch;
+        g_mix[g_mixN].str[n] = 0; }
+    g_mixN++;
+}
 static void pl_glyph(DWORD font, DWORD obj, int code, int x, int y, int x1) {
     char ch = td_ascii((unsigned short)code);
     if (!ch) return;
-    if (font != g_plFont || obj != g_plText || y != g_plY || x < g_plX1 - 2 || g_plN >= (int)sizeof g_plBuf - 2) {
+    if (font != g_plFont || obj != g_plText || y != g_plY || x <= g_plXp || g_plN >= (int)sizeof g_plBuf - 2) {
+        int cont = font == g_plFont && obj == g_plText && y == g_plY && x > g_plXp;   /* only the buffer was full */
+        g_plEndFull = cont;
         pl_flush();
+        g_plStartCont = cont;
+        if (!cont) pl_mix_run(font, obj, ch);
         g_plFont = font; g_plText = obj; g_plY = y; g_plX0 = x;
         g_plGap = readable((const void*)font, 0x30) ? *(const int*)(font + 0x18) / 6 : 4;
         if (g_plGap < 2) g_plGap = 2;
     } else if (x - g_plX1 > g_plGap) g_plBuf[g_plN++] = ' ';
     g_plBuf[g_plN++] = ch;
-    g_plX1 = x1;
+    g_plX1 = x1; g_plXp = x;
 }
 
 void __cdecl tx_glyph(DWORD ret, unsigned char* blk, int mat, DWORD ebp) {
@@ -944,6 +1093,22 @@ __asm__(
     "  mov ebp, esp\n"
     "  sub esp, 0xA0\n"
     "  jmp DWORD PTR [_tx_fitBack]\n"
+    ".globl _tx_meas_thunk\n"
+    "_tx_meas_thunk:\n"              /* called in place of 0x4345A4: ecx = text, [esp+4] = word start, ret 4 */
+    "  push ecx\n"
+    "  push DWORD PTR [esp+8]\n"
+    "  call DWORD PTR [_tx_measFn]\n"  /* the game's measure, pops its argument */
+    "  pop ecx\n"
+    "  test eax, eax\n"
+    "  jle 1f\n"
+    "  push eax\n"
+    "  push ecx\n"
+    "  call _tx_meas_extra\n"
+    "  add esp, 4\n"
+    "  pop edx\n"
+    "  add eax, edx\n"
+    "1:\n"
+    "  ret 4\n"
     ".globl _tx_copy_thunk\n"
     "_tx_copy_thunk:\n"              /* replaces 15 bytes at 0x666143 (main menu, the copyright line's position) */
     "  push DWORD PTR [ebp-0x12C]\n"  /* the game's x */
@@ -1046,6 +1211,16 @@ static void tx_install(void) {
         g_afIn = 1;
         LOG("text hook: auto-fit fix in (enlarged mode-2 labels kept on one line)\r\n");
     }
+    /* word measure fix: each call checked (E8 to 0x4345A4) before it is pointed at the wrapper */
+    {   int n = 0;
+        for (i = 0; i < TX_NMEAS; i++) {
+            unsigned char orig[5]; DWORD rel = TX_MEASURE - (tx_measSites[i] + 5); char what[40];
+            orig[0] = 0xE8; orig[1] = (unsigned char)rel; orig[2] = (unsigned char)(rel >> 8); orig[3] = (unsigned char)(rel >> 16); orig[4] = (unsigned char)(rel >> 24);
+            wsprintfA(what, "word measure call %06X", tx_measSites[i]);
+            if (tx_check(tx_measSites[i], orig, 5, 5, 0xE8, what) && tx_write(tx_measSites[i], 0xE8, (void*)tx_meas_thunk, 5)) { g_measIn[i] = 1; n++; }
+        }
+        LOG("text hook: word measure fix in at %d of %d calls (the last letter of an enlarged word stays in its box)\r\n", n, TX_NMEAS);
+    }
     /* main menu: the copyright line back at the bottom right */
     if (tx_check(TX_COPYPOS, tx_origCopy, 15, 15, 0xE9, "copyright position 0x666143") && tx_write(TX_COPYPOS, 0xE9, (void*)tx_copy_thunk, 15)) {
         g_cpIn = 1;
@@ -1074,6 +1249,13 @@ static void tx_install(void) {
 static void tx_uninstall(void) {
     fp_redirect_off();             /* before anything else: the slots live in this DLL */
     if (g_afIn) { tx_restore(TX_AUTOFIT, tx_origFit, 9); g_afIn = 0; }
+    {   int i;
+        for (i = 0; i < TX_NMEAS; i++) if (g_measIn[i]) {
+            unsigned char orig[5]; DWORD rel = TX_MEASURE - (tx_measSites[i] + 5);
+            orig[0] = 0xE8; orig[1] = (unsigned char)rel; orig[2] = (unsigned char)(rel >> 8); orig[3] = (unsigned char)(rel >> 16); orig[4] = (unsigned char)(rel >> 24);
+            tx_restore(tx_measSites[i], orig, 5); g_measIn[i] = 0;
+        }
+    }
     if (g_cpIn) { tx_restore(TX_COPYPOS, tx_origCopy, 15); g_cpIn = 0; }
     if (g_dateIn) { tx_restore(TX_DATEMAX, tx_origDate, 8); g_dateIn = 0; }
     if (g_txIn >= 3) tx_restore(TX_LOAD_CALL, tx_origLoad, 5);
@@ -1384,6 +1566,8 @@ void __cdecl hook_pre(DWORD* frame) {
     process_pending();
     if (idx == IDX_DestroyAllTextures) g_barHave = 0;    /* remembered HUD material is gone */
     if (g_cfgLog) fp_probe(idx, a);
+    if (idx == IDX_EndFrame) g_endFrames++;
+    if (g_cfgLog && idx == IDX_EndFrame) snd_watch();
     if (g_cfgLog && !g_tdLoaded) td_load(g_dir);
     g_tdCur = (g_cfgLog && idx == IDX_AddTri && caller == TEXT_CALLER) ? td_decode((const unsigned char*)frame[-9]) : -1;   /* frame[-9] = the game's edi = glyph batch */
     if (g_uiOn || g_cfgLog) {
