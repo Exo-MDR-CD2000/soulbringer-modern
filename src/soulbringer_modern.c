@@ -1268,8 +1268,10 @@ static void tx_uninstall(void) {
 #define MAXTEXT  1500
 typedef struct {
     DWORD caller; int idx; DWORD a0, a1, a2; int n;
-    float minx, maxx, miny, maxy, minz, maxz, minw, maxw, u0, v0;
-    int text;                       /* index into g_glyph, or -1 */
+    float minx, maxx, miny, maxy, minz, maxz, minw, maxw;
+    float minu, maxu, minv, maxv;   /* texture coordinates over all vertices (0..1 of the slot) */
+    DWORD col;                      /* first vertex's diffuse colour (ARGB) */
+    int text;                      /* index into g_glyph, or -1 */
     const float* vp;                /* vertex pointer, to link UI decisions */
     float ax0, ax1, ay0, ay1;       /* bounds after the UI layout */
     char how, kind;                 /* layout decision, see dump_capture */
@@ -1302,15 +1304,20 @@ static void cap_verts(const Pending* p) {
     c->vp = p->v; c->how = 0; c->kind = 0;
     c->minx = c->miny = c->minz = c->minw = 1e30f;
     c->maxx = c->maxy = c->maxz = c->maxw = -1e30f;
+    c->minu = c->minv = 1e30f; c->maxu = c->maxv = -1e30f;
+    c->col = p->n > 0 ? ((const DWORD*)v)[4] : 0;
     for (k = 0; k < p->n; k++) {
-        float x = v[k*8], y = v[k*8+1], z = v[k*8+2], w = v[k*8+3];
+        float x = v[k*8], y = v[k*8+1], z = v[k*8+2], w = v[k*8+3], tu = v[k*8+6], tv = v[k*8+7];
+        if (tu == tu && tv == tv && tu < 1e6f && tu > -1e6f && tv < 1e6f && tv > -1e6f) {
+            if (tu < c->minu) c->minu = tu; if (tu > c->maxu) c->maxu = tu;
+            if (tv < c->minv) c->minv = tv; if (tv > c->maxv) c->maxv = tv;
+        }
         if (!(x == x) || !(y == y) || x > 1e6f || x < -1e6f || y > 1e6f || y < -1e6f) continue;
         if (x < c->minx) c->minx = x; if (x > c->maxx) c->maxx = x;
         if (y < c->miny) c->miny = y; if (y > c->maxy) c->maxy = y;
         if (z == z) { if (z < c->minz) c->minz = z; if (z > c->maxz) c->maxz = z; }
         if (w == w) { if (w < c->minw) c->minw = w; if (w > c->maxw) c->maxw = w; }
     }
-    c->u0 = v[6]; c->v0 = v[7];
     if (p->caller == TEXT_CALLER && g_ntext < MAXTEXT) {
         int q, nq = p->n / 6;
         c->text = g_ntext;
@@ -1481,7 +1488,7 @@ __attribute__((noinline)) static void dump_window(const char* why) {
 
 __attribute__((noinline)) static void dump_capture(void) {
     int i, q;
-    char f[12][32];
+    char f[16][32];
     float W = (float)*EXE_SCREEN_W, H = (float)*EXE_SCREEN_H;
     float sx = 640.0f / (W > 0 ? W : 640.0f), sy = 480.0f / (H > 0 ? H : 480.0f);
     LOG("\r\n%%%%%%%%%%%%%%%% FRAME CAPTURE %d: %d calls%s, screen %d x %d, fingerprint %08X, %s. Units: screen px, [canvas 640x480] %%%%%%%%%%%%%%%%\r\n",
@@ -1493,12 +1500,12 @@ __attribute__((noinline)) static void dump_capture(void) {
             LOG("%4d %-22s %08X  %08X %08X %08X\r\n", i, g_names[c->idx], c->caller, c->a0, c->a1, c->a2);
             continue;
         }
-        LOG("%4d %-22s %08X  b=%X m=%-4X n=%-5d x %s..%s y %s..%s [%s..%s, %s..%s] z %s..%s rhw %s..%s uv0 %s,%s\r\n",
+        LOG("%4d %-22s %08X  b=%X m=%-4X n=%-5d x %s..%s y %s..%s [%s..%s, %s..%s] z %s..%s rhw %s..%s uv %s..%s, %s..%s col %08X\r\n",
             i, g_names[c->idx], c->caller, c->a0, c->a1, c->n,
             ftoa(c->minx, f[0]), ftoa(c->maxx, f[1]), ftoa(c->miny, f[2]), ftoa(c->maxy, f[3]),
             ftoa(c->minx * sx, f[4]), ftoa(c->maxx * sx, f[5]), ftoa(c->miny * sy, f[6]), ftoa(c->maxy * sy, f[7]),
             ftoa(c->minz, f[8]), ftoa(c->maxz, f[9]), ftoa(c->minw, f[10]), ftoa(c->maxw, f[11]),
-            ftoa(c->u0, f[0]), ftoa(c->v0, f[1]));
+            ftoa(c->minu, f[12]), ftoa(c->maxu, f[13]), ftoa(c->minv, f[14]), ftoa(c->maxv, f[15]), c->col);
         if (c->how)
             LOG("        layout %c%c -> x %s..%s y %s..%s [%s..%s, %s..%s]\r\n", c->how, c->kind,
                 ftoa(c->ax0, f[0]), ftoa(c->ax1, f[1]), ftoa(c->ay0, f[2]), ftoa(c->ay1, f[3]),

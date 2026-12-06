@@ -1,6 +1,6 @@
 # Widescreen HUD: plan
 
-**Status (2026-12-06): plan only, nothing built.** The user's idea; build only when the user says so.
+**Status (2026-12-06): building, on branch `widescreen-hud`** (user: kept off `main` until it works). Phase 0 done (section 3.6), phase 1 (art) done, phase 2 next. The user's idea.
 
 ## 1. Goal
 
@@ -47,6 +47,34 @@ Target: 3840x2160 (16:9) first, like the rest of the mod (CLAUDE.md "Agreed orde
 - **Final mockup** (2026-12-06, user's request; private, `Prototype V4\final_mockup\`): a full 4K frame from `SBM_4272_001` with the game's bar and column redrawn from the pages only: the V4 bar, the `tpage77` strips (full health and mana; a second version with the enemy gauges from the `tpage76` bar), and the column from the game's `tpage73`/`tpage75`, unchanged and placed as measured above. In that frame the game drew the column's arrows, item icons and the slots with content from `tpage73` and the empty slots from `tpage75` (lit and dim copies), found block by block; the mockup copies that.
 - **This replaces the "left strip" idea of 3.1/3.2:** the mod draws this whole bar instead of the game's three bar tiles, rather than adding a strip beside them. Phase 1 (art) is done unless the user retouches the PNG.
 
+**3.6 Phase 0 findings** (2026-12-06, sessions 4272 and 3368, `Hud=right`, original textures, 4K; DEVLOG "widescreen HUD phase 0"). Material = texture slot: `49` `tpage73`, `4A` `tpage74`, `4B` `tpage75`, `4C` `tpage76`, `4D` `tpage77`, `59` `tpage89`. Texels below = slot UV x 256. "Laid out" = where `Hud=right` puts it at 4K today (the bar squeezed 0.75 across: canvas x -> 960 + 4.5 x px).
+
+| # | Piece | Caller, bucket | Slot | Texels (u, v) | Canvas (game) | Laid out at 4K |
+|---|---|---|---|---|---|---|
+| 1 | Column, top | `4B686A` b0 | 49 | 132-255, 0-255 | 536.667-640, 0-240 | x 3375-3840, y 0-1080 |
+| 2 | Column, lower | `4B686A` b0 | 49 | 0-123, 0-191 | 536.667-640, 240-420 | x 3375-3840, y 1080-1890 |
+| 3 | Column, dim piece (selector) | `4B686A` b0 | 4B | 140-172, 78-99 | 543.333-570.833, 73.125-93.75 | x 3405-3529, y 329-422 |
+| 4 | **Bar, left third** | `4B686A` b0 | 4A | 0-255, **192-255** | 0-213.333, 420-480 | x 960-1920, y 1890-2160 |
+| 5 | **Bar, middle third** | `4B686A` b0 | 4A | 0-255, **96-159** | 213.333-426.667, 420-480 | x 1920-2880 |
+| 6 | **Bar, right third** | `4B686A` b0 | 4A | 0-255, **16-79** | 426.667-640, 420-480 | x 2880-3840 |
+| 7 | **Orb top, left** (compass) | `4A9195` b2 | 4A | 33-93, 177-191 | 27.5-78.333, 405.938-420 | x 1084-1313, y 1827-1890 |
+| 8 | **Orb top, right** (portrait) | `4A9195` b2 | 4A | 161-221, 1-15 | 560.833-611.667, 405.938-420 | x 3484-3713, y 1827-1890 |
+| 9 | **Compass** (one sprite, same in every frame seen) | `4A9195` b2 | 59 | 12-51, 12-51 | 30.44-76.458, 411.852-473.209 | x 1062-1339, y 1853-2129 (rigid) |
+| 10 | **Player health fill** | `4B686A` b0 | 4D | 0-**147 x value**, 0-13 | from 162.667, y 431.333-446.889 | x from 1692, y 1941-2011 |
+| 11 | **Player mana fill** | `4B686A` b0 | 4D | 0-147 x value, 17-30 | from 162.667, y 455.778-471.333 | x from 1692, y 2051-2121 |
+| 12 | **Enemy health fill** (the enemy's **lower** row; uses the red health strip) | `4B686A` b0 | 4D | 0-147 x value, 0-13 | from 355.167 (full: to 477.333), y 455.778-471.333 | x from 2558, y 2051-2121 |
+| 13 | **Enemy name** (the enemy's upper row, e.g. "Brigand") | text `42B0BC` b3, 16xY, **in one batch with column labels** | 50 | glyphs | about x 406, y 437 | glyph by glyph (`*G`) |
+| 14 | Tooltip box (Compass, Inventory screen, Options screen, Character screen) | `456ABD` b4 | 4D | one texel (250, 1), colour `80808080` | at the cursor | follows the cursor (`BT`) |
+
+What this settles:
+- **The bar body is 64 rows** (page rows 192-255 / 96-159 / 16-79); the 16-row orb tops (#7, #8) are separate sprites from the rows above. The prototype's 1024 x 80 bar holds both, so the mod hides #4-#8 and draws the prototype bar's 80 rows itself (rows 0-16 = orb tops, 17-79 = body). The orb tops' texel ranges match the prototype's columns (left orb top at bar cols 33-93, right one at page-B cols 161-221 of the right third).
+- **Gauge fills come from `tpage77`, never `tpage76`.** `tpage76` (slot 4C) is loaded but no quad used it in either session. Each fill is one quad whose width and right UV both scale with the value (full = 147 texels; e.g. health 118/147 drawn 0-118). So the V4 `tpage77` strips (265 texels) match exactly how the game draws; the `tpage76` wide bar is not needed for drawing (kept with the art).
+- **The enemy has one gauge** (health, in the lower row) and its **name** in the upper row as text. The name sits in a text batch shared with column labels, so it must be moved glyph by glyph (the layout already handles mixed batches).
+- **Hover changes no bar art:** hovering the compass, inventory orb, centre orb and portrait only adds a tooltip at the cursor. Clicking the centre orb opens the options screen. No highlight sprites were drawn.
+- **Nothing else is drawn on the bar** in these frames (no 3D model in the orbs: the inventory bag and the portrait face are part of the bar's texture).
+- **Scales confirmed:** 256 texels = 960 px across (3.75 px per texel), 64 rows = 270 px (4.21875 px per row), orb tops 63 px for 15 rows.
+- **Not seen yet** (later in the game): an item in the inventory orb, the right big orb unlocked, an enemy with a second gauge, low mana. Phase 2 logs any unknown quad drawn over the bar (`widehud: unknown` lines) so these show up when the user gets there.
+
 **3.2 Where the new art lives.** The game's pages are full, and the game's draw calls address fixed rectangles of them, so the extension cannot go into the original pages. Instead:
 
 - the proxy creates **texture slots of its own** for the extension pieces (as the EAX notice does with slot `0xF0`: created inside the game's texture creation, written with `fpg_write_pixels`, recreated after `DestroyAllTextures`), at the HD size if an HD pack is in use (4x: 1024x1024), else 1x or 2x;
@@ -54,7 +82,7 @@ Target: 3840x2160 (16:9) first, like the rest of the mod (CLAUDE.md "Agreed orde
 - what the game draws **on** the bar follows its orb: compass needle and highlights, the inventory item, the centre orb's states, the portrait; the **gauge fills** (`tpage76`/`77`) are stretched from 161 to 278 texels so a full gauge still fills its frame; `HudMouse` click and tooltip areas move with them;
 - the gauge fills (tpage76/77) and anything animated stay the game's; the extension is static art (pipes, end caps, perhaps a decorative orb).
 
-**3.3 The art.** The user draws the pieces, extended from the game's own pipes (section 5). A piece list (left run, right run, two end caps, joins to the game's bar ends, the join under the column) is fixed in Phase 0 from the game's actual UV rectangles, so the joins line up pixel for pixel.
+**3.3 The art.** *(Superseded by the prototype, 3.1e.)* The user draws the pieces, extended from the game's own pipes (section 5). A piece list (left run, right run, two end caps, joins to the game's bar ends, the join under the column) is fixed in Phase 0 from the game's actual UV rectangles, so the joins line up pixel for pixel.
 
 **3.4 How the art is stored and shipped** (decision in section 7):
 - **(a) Finished art in the zip** (`SoulbringerModern\hud\wide_*.png` or a raw 16/32-bit format the DLL reads without a C runtime): simplest; ships pixels derived from the game's.
@@ -76,6 +104,8 @@ Target: 3840x2160 (16:9) first, like the rest of the mod (CLAUDE.md "Agreed orde
 
 ## 5. Making the art
 
+*(Superseded by the prototype, 3.1e: no pieces are drawn; kept for the record.)*
+
 - **Source:** the five pages above (and their HD versions). A tool (`tools/hud_pages.py`, Phase 0) exports them to PNG with transparency, and the bar's actual pieces as the game draws them (from a frame capture's UV rectangles) to a layout sheet at 1x and 4x, with guides where the joins are.
 - **Drawing:** the user extends the pipes and end caps in any editor that keeps 1-bit transparency at 1x (or full alpha at 4x); the tool checks the joins against the game's pixels and converts the result into the shipped format.
 - **Preview:** a replay-harness mode or a small tool composes the full 16:9 bar (game pieces + new art) into a PNG before any game build.
@@ -84,7 +114,7 @@ Target: 3840x2160 (16:9) first, like the rest of the mod (CLAUDE.md "Agreed orde
 
 | Phase | What | Exit check | Status |
 |---|---|---|---|
-| 0 | **Map the bar**: from a gameplay frame capture (`FrameCapture=1`, or existing logs if they hold one): every bar/column piece (page, UV rectangle, screen rectangle, draw order); what is drawn on the bar (compass needle and highlights, inventory item, centre orb states, portrait) and the gauge fill quads (`tpage76`/`77`) with how their length follows the values; the `HudMouse` areas; confirm the scales measured on the screenshot (3.75 px per texel across, 4.21875 down; column top piece `tpage73/75` cols 128-255 at x 3360-3840, y 0-1080, lower piece cols 0-127 at x 3375, y 1080-2160) and which column elements come from `tpage73` (lit) or `tpage75` (dim). No game build needed if a capture exists. | A table of the bar's pieces and overlays. | not started |
+| 0 | **Map the bar**: from a gameplay frame capture (`FrameCapture=1`, or existing logs if they hold one): every bar/column piece (page, UV rectangle, screen rectangle, draw order); what is drawn on the bar (compass needle and highlights, inventory item, centre orb states, portrait) and the gauge fill quads (`tpage76`/`77`) with how their length follows the values; the `HudMouse` areas; confirm the scales measured on the screenshot (3.75 px per texel across, 4.21875 down; column top piece `tpage73/75` cols 128-255 at x 3360-3840, y 0-1080, lower piece cols 0-127 at x 3375, y 1080-2160) and which column elements come from `tpage73` (lit) or `tpage75` (dim). No game build needed if a capture exists. | A table of the bar's pieces and overlays. | **done 2026-12-06** (section 3.6; sessions 4272 and 3368; later-game states logged in phase 2) |
 | 1 | **Art**: the prototype bar (3.1e), from original texels only, with the PNG <-> `.b16` tool and previews (private). | User happy with the preview. | **done** (2026-12-06), unless the user retouches it |
 | 2 | **Drawing in game**: own texture slots built from `tpage74` (storage (b): the column map), the game's three bar tiles replaced by the prototype bar with `Hud=right`, overlays and gauge fills moved/stretched, `HudMouse` areas moved, the switch (`WideBar` or a `Hud` value); replay tests (placement at 4K and 1080p, MaxAspect, Stock and Layout=0 untouched, draw order). | Replay ALL PASSED; user's F11 screenshots at 4K. | not started |
 | 3 | **HD version and shipping**: 4x art or pieces from the HD page; packaging (`make_release.sh`), installer, README credit and licence note. | Zip checked; user's play test with and without the HD pack. | not started |
@@ -94,7 +124,7 @@ Target: 3840x2160 (16:9) first, like the rest of the mod (CLAUDE.md "Agreed orde
 
 | Question | Decision |
 |---|---|
-| Build it? | not yet (user, 2026-12-06: plan first) |
+| Build it? | **yes** (user, 2026-12-06, after the plan), on branch `widescreen-hud` |
 | Ship the art with the mod? | **yes** (user, 2026-12-06): it is derivative work and in the mod's scope. **This is an exception to the standing rule "never commit or redistribute game files"**, for this art only, decided by the user; to be noted in README/CHANGELOG with what it is derived from. Recommended: store it as in 3.4 (b), so the zip carries the user's drawn pixels and the game's pixels come from the player's own copy |
 | Source art | **the original textures** (user, 2026-12-06; section 3.3a), not the HD pack |
 | Storage: (a) finished art / (b) new pixels only / (c) HD | open (proposed: b, which with the prototype is only a column map of `tpage74`, then c) |
