@@ -26,6 +26,10 @@
 typedef unsigned int DWORD;
 #include "font_pages.inc"
 #include "font_overhang.inc"
+#define US_CORE_ONLY
+#include "ui_font_spacing.inc"
+#define TB_CORE_ONLY
+#include "text_baseline.inc"
 
 static int g_fail;
 #define CHECK(c, ...) do { if (!(c)) { g_fail++; printf("FAIL: " __VA_ARGS__); printf("\n"); } } while (0)
@@ -252,6 +256,35 @@ static int selftest(void) {
             CHECK(n == 2 && adj['f' - 33]['f' - 33] > -2 && adj['f' - 33]['i' - 33] == FO_DOT_ROOM && adj['f' - 33]['o' - 33] == -2 && adj['o' - 33]['i' - 33] == 0 && adj['i' - 33]['f' - 33] == 0,
                   "ink pairs: table (roomier %d, fi %d fo %d oi %d if %d)", n, adj['f' - 33]['i' - 33], adj['f' - 33]['o' - 33], adj['o' - 33]['i' - 33], adj['i' - 33]['f' - 33]);
         }
+    }
+    /* [Fixes] InterfaceFontSpacing (ui_font_spacing.inc): Montserrat ExtraBold at the 16x fonts' em, k = 4, rings 4 px */
+    {
+        int s0, sH, sI, s8, w0, wH, wI, w8;
+        w0 = us_width(10, 4, 27, 4, &s0);    /* '0': 10 texels, letter 27 px: 35 px drawn */
+        wH = us_width(8, 4, 31, 4, &sH);     /* 'H': condensed into its 8 texels */
+        wI = us_width(4, 4, 13, 4, &sI);     /* 'I': condensed into its 4 */
+        w8 = us_width(9, 4, 26, 4, &s8);     /* '8': 9 texels, 34 px drawn */
+        CHECK(w0 == 9 && s0 == 1, "ui spacing: '0' width %d slack %d (want 9, 1: one texel narrower)", w0, s0);
+        CHECK(wH == 8 && sH == 0, "ui spacing: 'H' width %d slack %d (want 8, 0: unchanged)", wH, sH);
+        CHECK(wI == 4 && sI == 0, "ui spacing: 'I' width %d slack %d (want 4, 0: never wider)", wI, sI);
+        CHECK(w8 == 9 && s8 == 2, "ui spacing: '8' width %d slack %d (want 9, 2)", w8, s8);
+        CHECK(us_adjust(0, 0, 4) == 0 && us_adjust(1, 0, 4) == 0 && us_adjust(5, 6, 4) == -1 && us_adjust(8, 8, 4) == -2,
+              "ui spacing: us_adjust %d %d %d %d (want 0 0 -1 -2: half of both slacks, rounded)", us_adjust(0, 0, 4), us_adjust(1, 0, 4), us_adjust(5, 6, 4), us_adjust(8, 8, 4));
+    }
+    /* [Fixes] TextBaseline (text_baseline.inc): 16xY at 250 %, 'C' (yoff 3, h 11) and 'N' (yoff 4, h 10), line top 100 */
+    {
+        float tc, bc, tn, bn;
+        tb_exact(108, 8, 3, 11, 250, &tc, &bc);  /* game: y0 = 100 + round(7.5) = 108, quad 28 px */
+        tb_exact(110, 10, 4, 10, 250, &tn, &bn); /* game: y0 = 110, quad 25 px */
+        CHECK(tc == 107.5f && bc == 135.0f && tn == 110.0f && bn == 135.0f,
+              "text baseline: C %.2f..%.2f N %.2f..%.2f (want 107.5..135 and 110..135: one baseline, one scale)", tc, bc, tn, bn);
+        /* at the flush the game's corners sit 1/32 px above the add-glyph values: C's top (107.5 at add glyph) is
+           then in the row above (TextSpacing's note must follow), N's (110) stays */
+        CHECK(tb_row(107.5f + TB_FLUSH_DY) - tb_row(108.0f + TB_FLUSH_DY) == -1 && tb_row(110.0f + TB_FLUSH_DY) == 110,
+              "text baseline: C's row shift %d, N's row %d (want -1, 110)", tb_row(107.5f + TB_FLUSH_DY) - tb_row(108.0f + TB_FLUSH_DY), tb_row(110.0f + TB_FLUSH_DY));
+        /* the game's vertices sit 1/32 px above the corner: C's top moves to the row above (TextSpacing's note follows) */
+        CHECK(tb_row(108.0f - 0.03125f) == 108 && tb_row(107.5f - 0.03125f) == 107 && tb_row(-0.5f) == 0 && tb_row(-0.6f) == -1,
+              "text baseline: tb_row %d %d %d %d (want 108 107 0 -1)", tb_row(108.0f - 0.03125f), tb_row(107.5f - 0.03125f), tb_row(-0.5f), tb_row(-0.6f));
     }
     printf(g_fail ? "SELFTEST FAILED (%d)\n" : "SELFTEST PASSED\n", g_fail);
     return g_fail != 0;

@@ -308,13 +308,11 @@ static int    g_fpgUiEm, g_fpgUiFailed;
 static FpgLayers g_fpgUiL[FPG_UI_N];         /* colours per font, kept once found */
 static int    g_fpgUiHave[FPG_UI_N];
 static const char* const fr_sans[3] = { "Arial Black", "Segoe UI Black", "Tahoma" };
-static __attribute__((noinline)) void fpg_redraw_ui(int slot) {
-    static unsigned char cov[FPG_MAXW * FPG_MAXW];
-    const unsigned char* pages[4];
+static void us_cell(int f, int code, int mat, FpgCell* c);   /* ui_font_spacing.inc ([Fixes] InterfaceFontSpacing) */
+/* the three fonts' records from data\*.fnt, once */
+static void fpg_ui_read_recs(void) {
     char path[700];
-    FrCtx c;
-    int f, i, added, drawn = 0, kept = 0, refused = 0, px = g_fpgK > 1 ? (g_fpgK + 1) / 2 : 1;
-    if (g_fpgUiFailed || !fr_load()) return;
+    int f;
     for (f = 0; f < FPG_UI_N; f++) {
         static unsigned char buf[8192];
         HANDLE h; DWORD got = 0;
@@ -327,6 +325,15 @@ static __attribute__((noinline)) void fpg_redraw_ui(int slot) {
         CloseHandle(h);
         g_fpgUiNRec[f] = fpg_read_fnt(buf, (int)got, g_fpgUiRec[f], 256);
     }
+}
+static __attribute__((noinline)) void fpg_redraw_ui(int slot) {
+    static unsigned char cov[FPG_MAXW * FPG_MAXW];
+    const unsigned char* pages[4];
+    char path[700];
+    FrCtx c;
+    int f, i, added, drawn = 0, kept = 0, refused = 0, px = g_fpgK > 1 ? (g_fpgK + 1) / 2 : 1;
+    if (g_fpgUiFailed || !fr_load()) return;
+    fpg_ui_read_recs();
     for (i = 0; i < 4; i++) pages[i] = g_fpgIdx[i];          /* the game's last upload of each slot (0 if none yet) */
     wsprintfA(path, "%s%s", g_dir, g_fpgUiFile);
     added = fr_AddFontResourceExA(path, 0x10 /*FR_PRIVATE*/, 0);
@@ -353,11 +360,13 @@ static __attribute__((noinline)) void fpg_redraw_ui(int slot) {
             L.linePx = px; L.outerPx = px; L.shadePx = px;
             for (i = 0; i < g_fpgUiNRec[f]; i++) {
                 const FpgRec* r = &g_fpgUiRec[f][i];
-                FpgGlyph g; int rc;
+                FpgGlyph g; FpgCell cell; int rc;
                 if (r->slot != slot || r->code < 33) continue;
                 if (!fr_glyph(&c, fpg_ui_code(r->code), cov, &g.cw, &g.ch, &g.top)) { kept++; continue; }
                 g.cov = cov; g.left1 = 0;
-                rc = fpg_glyph_layers(g_fpgPage, g_fpgK, &r->c, &g, &L);
+                cell = r->c;
+                us_cell(f, r->code, r->slot, &cell);                  /* [Fixes] InterfaceFontSpacing: the narrower width */
+                rc = fpg_glyph_layers(g_fpgPage, g_fpgK, &cell, &g, &L);
                 if (rc == 1) drawn++; else if (rc == 2) kept++; else refused++;
             }
             if (slot == 0x50 && g_fpgUploads <= 8)

@@ -2265,3 +2265,55 @@ Written up in `third_party/dxwrapper/README.md` ("Other settings") and TEXTURE_L
 - **Checked in game** (session 12780, `SBM_12780_001.bmp`, the same line as 25728's screenshot 002): the f's hook now clears the i's dot in "fighting"; the rest of the line ("just", "strangest", "glowing") as before. Log: 46 pairs spaced by their ink; f keeps room before `)[]`+"`"+`bhijkl}`, r before 26 letters (mostly one unit: the face brings its arm within 0-1 px of them), and the j's tail keeps room after g, q, v, w, x, j, Q, R, }.
 - **f before i/j one unit wider (user, 2026-12-07):** "slightly more space, an extremely small amount" between f and i. Measured in session 12780: the hook ends about 1 screen px from the dot; one font unit is about 3.7 screen px at 4K (the f is 37 px tall, 10 units), and kerning adjusts are whole units, so one unit is the smallest step. `FO_DOT_ROOM` (1) in `fo_table` adds it to f-i and f-j (the j has the same dot) once their ink needed room; no other pair changes. Selftest and replay ALL PASSED; installed `D3d7Lib.dll` SHA-1 `e5d601258fb1` (all three places). To check in game: "fighting".
 - **Checked in game** (session 4164, `SBM_4164_001.bmp`): hook to dot about 6 px at 4K (about 3 px with the previous build, touching before the ink spacing); the rest of the line unchanged. Comparison image `build/fi_compare.png` (not committed).
+
+## 2026-12-07: interface font spacing (`[Fixes] InterfaceFontSpacing`, user via the next-session request)
+
+- **Request:** even letter gaps in the redrawn interface fonts (Montserrat ExtraBold in 16xY/16xB/16xX), on the `text-spacing` branch. Findings from screenshots SBM_19840_001-003 (4K): a 0 leaves 7-8 px after it vs 4-5 px elsewhere ("100/100", "84/100", "33/200"); the lilac HUD move labels (16xB, "CUT LOW") have 8-9 px gaps, the yellow ones ("CUT", "COMBO", 16xY) 4-7 px. Alignment is fine.
+- **TextSpacing is not the cause:** it moves each line as one piece and keeps the game's letter pitch. Before it, the layout squeezed every letter gap by a quarter, which hid some of this unevenness.
+- **Cause, from the font files and the log (session 19840):** the three fonts have the same rectangle widths (the 0 is 10 texels, the other digits 8, 8 is 9), and their kerning tables cover letters only (A-Z, a-z, Latin-1; adjust 1, a few L-T/L-Y pairs 0). Digits, '/' and space advance by width + spacing + a constant 1 px. The game's setter `0x691F50` gives only 16xY the spacing -1, so 16xB/16xX letters sit one texel (2.5 px at 250 %) further apart. "CUT" (16xY) and "CUT LOW" (16xB) are both at 250 % (places `41E939`/`41E960`). Montserrat at the 16x em (39 px, k = 4, rings 4 px) is wider than most rectangles, so most letters are already condensed to fill them: their rings touch. Narrow glyphs leave the rest of their rectangle as gap (the 0: 35 px drawn in 40). The model matches the measurements: 8 page px of rings between yellow faces = 5 screen px at 250 %, plus 4 page px = 7.5 px for lilac.
+- **Built (modular, `src/ui_font_spacing.inc`, default 1, Stock 0):**
+  - `us_install` (called from `tx_install` after `fpg_own_install`, only with `[Fonts] Interface` redrawn) gives each glyph of the three fonts the narrowest width that holds letter + rings (`us_width`; never wider than its rectangle, same corner) and records the slack.
+  - `fpg_redraw_ui` draws each letter centred in that width (`us_cell`; the font-file reading split out as `fpg_ui_read_recs`).
+  - At each load (`tx_convert_hook`, chained), `us_convert` writes the new widths, sets every letter pair's adjust to 1 + `us_adjust` (closing half of both slacks) and the letter spacing to -1 in all three fonts (16xY's value; before scaling, so `text_scale.inc` takes it as the raw spacing).
+  - Digits and marks keep less than one texel of slack, as tight as 16xY's digits were.
+  - Only with the text hook installed (some text size not 100 %), like the other own-metrics fonts.
+- **Expected:** 0 10 -> 9 texels; lilac labels as tight as yellow ones; letters otherwise where they were in 16xY.
+- **Tests:** font selftest (`us_width`, `us_adjust`), replay "interface font spacing" (wiring, shipped ini), stock list; replay ALL PASSED.
+- **Installed:** `D3d7Lib.dll` SHA-1 `4d6eaf4d3ba4` (all three places), test folder ini `InterfaceFontSpacing=1` (backup `SoulbringerModern.ini.bak-2026-12-07-uispacing`).
+- **Next:** F11 screenshots of the character screen, the inventory (ENCUMBRANCE) and the HUD column with a lilac label; the log line `interface font spacing: on ... ('0' 10 -> 9 ...)`.
+
+## 2026-12-07: letters of enlarged text off the line (`[Fixes] TextBaseline`, user)
+
+- **Report:** "CUT" and "ENCUMBRANCE" look uneven, the C slightly above the other letters (session 21264, screenshots SBM_21264_001 (inventory) and 003 (character screen)).
+- **Finding:** in a 5x crop of ENCUMBRANCE (x 2350-2590, y 1735-1775) E, C and B are a pixel taller than N, U, M, R, A, and their bottoms differ (1763-1765). The cause is not the spacing fix. In 16xY, C, E and B have boxes 11 rows tall from row 3, while N, U and R are 10 rows from row 4 (M and A: 10 rows from row 3; baseline B = 13, 'H'). The text hook scales and rounds each record's y offset and height separately (`tx_scale_rec`). At 250 % an 11-row box becomes 28 px (x2.545) and a 10-row box 25 px (x2.5). The redrawn Montserrat letters (same em, on the cell's baseline in the page) are stretched by different amounts and their baselines land at 32.5 / 33.0 / 33.45 px. Exact at 200 % and 300 %.
+- **Records stay as they are:** `tx_scale_font` recognises its own scaled fonts (second DLL load, reloads) by exact record values.
+- **Built (modular, `src/text_baseline.inc`, `[Fixes] TextBaseline`, default 1, Stock 0):**
+  - `tb_glyph` runs in `tx_glyph` right after the texel rewrite.
+  - For a glyph of a font the text hook scaled (registered, pct not 100), it finds the file record (code and material) whose scaled height matches the quad.
+  - It moves the four corners' y to the exact places: line top + yoff x s and + (yoff + h) x s, fractional, with clipped corners mapped proportionally. The line top is y0 minus the rounded scaled yoff.
+  - Texel rows are unchanged, so every glyph of a line gets the same scale and baseline.
+  - Every scaled font, not only the interface font.
+  - The count is logged at unload: `text baseline: N glyph(s) drawn at their exact scaled height`.
+- **Tests:** font selftest `tb_exact` (16xY at 250 %: C 107.5..135, N 110..135); replay "text baseline" (wiring after the texel rewrite, shipped ini), stock list. Replay ALL PASSED.
+- **Installed:** `D3d7Lib.dll` SHA-1 `81cf2880076f` (all three places); test folder ini `TextBaseline=1` (backup `SoulbringerModern.ini.bak-2026-12-07-baseline`).
+- **Next:** F11 screenshots of "CUT" (HUD column) and "ENCUMBRANCE"; the `text baseline:` line at the end of the log. Watch for softer letter edges (the quads now have fractional edges; the HD font pages are sampled with filtering).
+
+## 2026-12-07: TextBaseline jumbled the text (session 7388, user)
+
+- **Report:** "not working properly and is breaking the text". Screenshots SBM_7388_004-006: ENCUMBRANCE reads "N! UMBFA CE", the character screen's labels ("STRENGTH", "HIT POINTS") and the journal have letters out of place, overlapping or missing.
+- **Cause:** TextSpacing (`text_spacing.inc`) links each drawn text quad to its line through the glyph's top-left corner noted at add glyph (`ts_note` from `[ebp-0x3C]`, looked up by `tsp_find` with the vertex y rounded half up). The game's vertices sit 1/32 px above the whole-pixel corner (1744.969). TextBaseline moved the top of C, E, B, M, A up by half a pixel, which rounds to the row above, so the lookup missed. Those letters were then placed one by one (each by its centre, letter pitch x0.75) and landed among the others. The log shows it: "Encumbrance ... 4 glyph(s)" linked, only N, U, R, N, whose top did not move.
+- **Fix:** `tb_glyph` returns how many rows the quad's top moved as `tsp_find` rounds it (`tb_row`, before and after). `ts_glyph(ebp, dy)` notes the glyph at `[ebp-0x3C] + dy`. Clipped glyphs keep their old behaviour.
+- **Tests:** font selftest `tb_row` (108 - 1/32 -> 108, 107.5 - 1/32 -> 107, -0.5 -> 0, -0.6 -> -1); replay "text baseline" also checks that `ts_glyph` gets the shift. Replay ALL PASSED.
+- **Installed:** `D3d7Lib.dll` SHA-1 `9802ec54ca5e` (all three places).
+- **Also seen:** the session's only `text baseline:` line is from the first renderer load (0 glyphs); the second load's line was not written, because the game was closed without unloading the DLL.
+
+## 2026-12-07: TextBaseline still jumbled (session 12932, user: "still broken", check for a conflict with the earlier fixes)
+
+- **Log:** "Encumbrance ... 4 glyph(s)" linked again, as in 7388; 11 in 21264 and 13600. The frame capture shows the word's quads from 1742.469 (C's new top) as expected.
+- **Why the first repair did nothing:** the -1/32 px corner offset is added when the game flushes the glyphs (ui_layout.inc, the space-quad note), not at add glyph. At add glyph C's top is 1742.5 (row 1743) and was 1743 (row 1743): shift 0. At the flush it is 1742.469 (row 1742) against the note's 1743: lost.
+- **Fix:** `tb_glyph` takes the rows at the flush's y (`TB_FLUSH_DY` = -1/32): C's note moves to 1742.
+- **Other fixes checked for conflicts:** TextSpacing is the only consumer of the glyph corners. MenuFontOverhang and InterfaceFontSpacing change metrics before drawing. The HUD texel/orb fixes, tooltips (`in_tip`, by centre) and font detection (`tx_glyph_font`, by texels) do not use the exact top.
+- **Tests:** selftest (C's row shift -1, N's row 110 with the flush offset); replay ALL PASSED.
+- **Installed:** `D3d7Lib.dll` SHA-1 `07d983c9a11f` (all three places).
+- **Check:** `text spacing: "Encumbrance" ... 11 glyph(s)` in the next log.
+- **Checked in game (session 16584, screenshots SBM_16584_001-006):** works. Text is in order on the HUD column, inventory, character screen, journal, options and quit dialog. "Encumbrance ... 11 glyph(s)" linked. Measured yellow faces: ENCUMBRANCE every letter rows 1748-1763 (session 21264 before the fix: tops 1748/1749, bottoms 1763/1764 by letter); HUD "CUT" all three rows 479-494. Edges stay sharp. The only unlinked text quads (234, two flushes) are an item letter's text ("Letter from Comoro" screen), drawn by other code; session 21264 had the same kind (72), so not new.

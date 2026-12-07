@@ -11,8 +11,15 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 
 - **No gaps around f and j in the menu font** (`[Fixes] MenuFontOverhang=1`, experimental, on by default): letters of Soulbringer Uncial that reach past their own space (f, j, R, h, r, x) were given extra room, so words like "Infogrames" had a gap on both sides of the f; menus, the save list, the quit dialog and conversations. They now overlap their neighbours as the font intends (the f's hook over the next letter, the j's tail under the one before) and each letter keeps its own spacing; where the overlap would make two letters touch (the f's hook and the dot of an i, "fl", "fh"), that pair keeps just enough room. `0` = with the extra room, as before.
 
+- **One baseline for every letter** (`[Fixes] TextBaseline=1`, experimental, on by default; needs a text size other than 100): at sizes that are not a whole multiple (250 %), letters whose box in the game's font is a row taller (C, E, B in "CUT" and "ENCUMBRANCE") came out a pixel taller and off the line; each letter is now drawn at its exact scaled height on the line's baseline.
+
+- **Even letter gaps in the interface font** (`[Fixes] InterfaceFontSpacing=1`, experimental, on by default; needs a text size other than 100): the redrawn interface font (Montserrat ExtraBold: stats, options, inventory numbers, HUD move labels) kept the old pixel font's spacing, so a 0 left a wide gap after it ("100/100", "84/100", "33/200") and the lilac HUD move labels sat looser than the yellow ones. Each letter is now spaced by what is drawn: its box narrowed where the old one was too wide, letter pairs kerned, and all three interface fonts use the yellow font's spacing. `0` = as before.
+
 ### Developer tools
 - `text spacing:` log lines (`Log=1`): for each text block on menu screens and the HUD, its text box, alignment, where its letters would be drawn letter by letter and as one line, and whether `TextSpacing` moved it ([docs/TEXT_SPACING_PLAN.md](docs/TEXT_SPACING_PLAN.md)).
+
+### Changes
+- **Shorter setting descriptions** in `SoulbringerModern.ini`: the experimental `[Fixes]` share one note (1 = on, 0 = as the game draws it) and two lines each; the long explanations stay in `SETTINGS.txt`.
 
 ## 0.2.2 (2026-12-06)
 

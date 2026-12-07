@@ -109,6 +109,8 @@ static int     g_cfgNumFont;    /* [Fonts] Numbers: 1 = combat numbers numr/numg
 static int     g_cfgUiFont;     /* [Fonts] Interface: 1 = interface fonts 16xY/16xB/16xX redrawn (Montserrat ExtraBold), 0 = the game's pixel font */
 static int     g_cfgMenuHudOrbs = 1;    /* [Fixes] MenuHudOrbs (experimental): the bottom bar's orbs on menu screens unsmoothed (menu_orbs.inc) */
 static int     g_cfgHudTexels = 1;     /* [Fixes] HudTexels (experimental): HUD tiles sample all their texels (hud_texels.inc) */
+static int     g_cfgUiSpacing = 1;     /* [Fixes] InterfaceFontSpacing (experimental): even gaps in the redrawn interface fonts 16xY/16xB/16xX (ui_font_spacing.inc) */
+static int     g_cfgTextBaseline = 1;  /* [Fixes] TextBaseline (experimental): every glyph of a scaled font drawn at its exact scaled height, one baseline (text_baseline.inc) */
 static int     g_cfgMenuOverhang = 1;  /* [Fixes] MenuFontOverhang (experimental): menu-font letters whose ink reaches past their advance (f, j, R, h, r, x) keep the face's spacing (font_overhang.inc) */
 static int     g_cfgTextSpacing = 1;   /* [Fixes] TextSpacing (experimental): one-line text moved as one line, the game's letter pitch kept (text_spacing.inc) */
 static int     g_cfgHudOrbTops = 1;     /* [Fixes] HudOrbTops (experimental): the orb tops 1:1 on the bar's texels; with Hud=extended from the wide bar's art (orb_tops.inc) */
@@ -119,6 +121,7 @@ static void    tl_config(const char* ini);   /* texture_log.inc */
 static int     g_cfgFontPageScale; /* [Debug] FontPageScale: 0 = the largest text size /100 rounded up (always 4 with redrawn fonts) */
 static int     g_fpgK;          /* font page scale while the larger font pages are on, 0 = off (font_hd.inc) */
 static void    fpg_config(void);   /* font_hd.inc: the redraw choices from the [Fonts] settings */
+static void    us_install(void);              /* ui_font_spacing.inc: [Fixes] InterfaceFontSpacing, from tx_install() */
 static void    fpg_own_install(void);         /* font_hd.inc: own metrics for phil/hbut (step 5), from tx_install() */
 static int     g_txPct = 100;   /* game-side text scale in percent while the text hook is in */
 /* the size of each kind of text (from the [Text] settings, ts_kinds in font_places.inc), by the game font each kind is drawn with
@@ -402,6 +405,8 @@ static void init(void) {
         g_cfgMenuHudOrbs = (int)GetPrivateProfileIntA("Fixes", "MenuHudOrbs", 1, ini); /* experimental, on */
         g_cfgTextSpacing = (int)GetPrivateProfileIntA("Fixes", "TextSpacing", 1, ini); /* experimental, on */
         g_cfgMenuOverhang = (int)GetPrivateProfileIntA("Fixes", "MenuFontOverhang", 1, ini); /* experimental, on */
+        g_cfgUiSpacing = (int)GetPrivateProfileIntA("Fixes", "InterfaceFontSpacing", 1, ini); /* experimental, on */
+        g_cfgTextBaseline = (int)GetPrivateProfileIntA("Fixes", "TextBaseline", 1, ini); /* experimental, on */
         g_cfgFontPageScale = (int)GetPrivateProfileIntA("Debug", "FontPageScale", 0, ini);
         g_cfgEaxNotice = (int)GetPrivateProfileIntA("Debug", "EaxNotice", 1, ini);
         g_cfgPathFix = (int)GetPrivateProfileIntA("Fixes", "PathfindingFix",   /* experimental: off unless set; [Fixes] since 2026-12-05, */
@@ -467,6 +472,8 @@ static void init(void) {
             g_cfgMenuHudOrbs = 0;      /* the menu screens' bar orbs as the game draws them */
             g_cfgTextSpacing = 0;      /* text letters each moved by their own centre, as the layout did before */
             g_cfgMenuOverhang = 0;     /* (the menu font is the game's under Stock anyway) */
+            g_cfgUiSpacing = 0;        /* (so is the interface font) */
+            g_cfgTextBaseline = 0;     /* glyph boxes rounded one by one, as the text hook did before */
         }
         g_cfgFontPages = g_cfgUiFont || g_cfgNumFont || g_cfgCredFont || g_cfgMenuFont || g_cfgNameFont || g_cfgTipFont < 3 || g_cfgJournalFont < 3;
         if (g_cfgCursor < 50) g_cfgCursor = 50; if (g_cfgCursor > 600) g_cfgCursor = 600;
@@ -608,6 +615,7 @@ static Stat* stat_for(int idx, DWORD caller) {
 typedef struct { const float* v; int n; Stat* s; DWORD caller; int idx; DWORD a0, a1, a2, a3; int td; } Pending;   /* td: decoded text batch or -1 */
 #include "text_decode.inc"
 #include "text_scale.inc"
+#include "text_baseline.inc"  /* [Fixes] TextBaseline (experimental): one baseline and one scale for every glyph of a scaled font */
 /* font copies live for the whole process (text objects may point at one after this DLL unloads) */
 #define FP_ALLOC(n) ((DWORD)VirtualAlloc(0, (n), 0x3000 /*MEM_COMMIT|MEM_RESERVE*/, 4 /*PAGE_READWRITE*/))
 #include "font_places.inc"
@@ -1017,8 +1025,9 @@ static void pl_glyph(DWORD font, DWORD obj, int code, int x, int y, int x1) {
 
 static void ts_note(DWORD obj, int l, int t, int r, int b, int align, const char* str, int x, int y, int h);   /* text_spacing.inc */
 /* text_spacing.inc ([Fixes] TextSpacing and its log): the glyph's text object, its text rectangle (+0x2C..+0x38),
-   alignment (+0x1C0) and string, with the glyph's unclipped top-left corner and height */
-static void ts_glyph(DWORD ebp) {
+   alignment (+0x1C0) and string, with the glyph's unclipped top-left corner and height; dy = rows its top
+   was moved by [Fixes] TextBaseline (text_baseline.inc tb_glyph) */
+static void ts_glyph(DWORD ebp, int dy) {
     DWORD obj = 0, up = *(DWORD*)ebp; char str[44]; int i = 0;
     if (*(DWORD*)(ebp + 4) == 0x432D44 && readable((const void*)(up - 0x10), 4)) obj = *(DWORD*)(up - 0x10);   /* draw word 0x432820 */
     if (!obj || !readable((const void*)obj, 0x1E0)) return;
@@ -1026,13 +1035,15 @@ static void ts_glyph(DWORD ebp) {
         for (; u && i < 40 && readable(u + i, 2) && u[i]; i++) str[i] = u[i] >= 32 && u[i] < 127 && u[i] != '"' ? (char)u[i] : '?'; }
     str[i] = 0;
     ts_note(obj, *(const int*)(obj + 0x2C), *(const int*)(obj + 0x30), *(const int*)(obj + 0x34), *(const int*)(obj + 0x38),
-            *(const int*)(obj + 0x1C0), str, *(int*)(ebp + 0xC), *(int*)(ebp - 0x3C), *(int*)(ebp - 0x48) - *(int*)(ebp - 0x3C));
+            *(const int*)(obj + 0x1C0), str, *(int*)(ebp + 0xC), *(int*)(ebp - 0x3C) + dy, *(int*)(ebp - 0x48) - *(int*)(ebp - 0x3C));
 }
 void __cdecl tx_glyph(DWORD ret, unsigned char* blk, int mat, DWORD ebp) {
     if (ret < TX_GLYPH_LO || ret >= TX_GLYPH_HI) return;    /* called from 0x433714: ebp is its frame, blk its locals */
     g_txFix++;
     g_txFixed += tx_fix_block(blk, mat, *(int*)(ebp + 0xC), *(int*)(ebp - 0x3C), *(int*)(ebp - 0x4C), *(int*)(ebp - 0x48));
-    if (g_cfgLog || g_cfgTextSpacing) ts_glyph(ebp);
+    {   int dy = g_cfgTextBaseline ? tb_glyph(blk, mat, ebp) : 0;   /* after the texel rewrite, before anything reads the corners */
+        if (g_cfgLog || g_cfgTextSpacing) ts_glyph(ebp, dy);      /* noted where tb_glyph put the glyph's top */
+    }
     /* 0x433714: [ebp+8] character code (u16), [ebp+0xC] pen x, [ebp+0x10] pen y, [ebp-0x20] font, [ebp-0x4C] right edge */
     if (g_cfgLog && g_cfgFontPlaces) {
         /* called by draw word 0x432820 (returns to 0x432D44): it keeps its text object at [its ebp-0x10] */
@@ -1225,6 +1236,7 @@ static void tx_install(void) {
     tx_load(g_dir);
     if (!g_txKeys) { LOG("text hook: no font files read - text hook NOT installed\r\n"); return; }
     fpg_own_install();             /* HD fonts: new cells for phil/hbut before any font is scaled */
+    us_install();                  /* [Fixes] InterfaceFontSpacing: narrower 16x widths, kerned pairs (ui_font_spacing.inc) */
     g_txPct = g_cfgText;
     if (!tx_write(TX_ADD_GLYPH, 0xE9, (void*)tx_glyph_thunk, 6)) { LOG("text hook: VirtualProtect failed\r\n"); return; }
     g_txIn = 1;
@@ -1277,6 +1289,7 @@ static void tx_install(void) {
     if (g_cfgFontPlaces) fp_config_log();
 }
 static void tx_uninstall(void) {
+    if (g_cfgTextBaseline && g_txIn) LOG("text baseline: %d glyph(s) drawn at their exact scaled height ([Fixes] TextBaseline=1)\r\n", g_tbMoved);
     fp_redirect_off();             /* before anything else: the slots live in this DLL */
     if (g_afIn) { tx_restore(TX_AUTOFIT, tx_origFit, 9); g_afIn = 0; }
     {   int i;
@@ -1580,6 +1593,7 @@ static int g_tdCur = -1;     /* decoded batch of the AddTri being called */
 #include "font_pages.inc"
 #include "font_overhang.inc"   /* [Fixes] MenuFontOverhang (experimental): menu-font letters keep the face's spacing */
 #include "font_hd.inc"
+#include "ui_font_spacing.inc"  /* [Fixes] InterfaceFontSpacing (experimental): even gaps in the interface fonts */
 #include "eax_notice.inc"
 #include "wide_hud_dll.inc"
 #include "texture_log.inc"

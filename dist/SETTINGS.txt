@@ -152,6 +152,17 @@ Every setting can be left out: the game then uses the default shown here.
                           the column and the bar do not quite line up. 1 =
                           all of each piece's pixels, lined up (every HUD
                           layout). 0 = as the game draws them.
+  InterfaceFontSpacing = 1 EXPERIMENTAL: even gaps between the letters of the
+                          interface font (stats, options, inventory
+                          numbers, HUD move labels): no wide gap after a 0
+                          ("100/100"), lilac and yellow HUD labels spaced
+                          alike. Needs a text size other than 100. 0 = the
+                          old pixel font's spacing.
+  TextBaseline = 1        EXPERIMENTAL: at text sizes that are not a whole
+                          multiple (250), every letter enlarged by the same
+                          amount on one baseline (the C, E and B in "CUT"
+                          and "ENCUMBRANCE" sat a pixel taller). Needs a text
+                          size other than 100. 0 = as before.
   MenuFontOverhang = 1    EXPERIMENTAL: menu-font letters that reach past
                           their own space (f, j, R, h, r, x: the f's hook,
                           the j's tail) overlap their neighbours as the font

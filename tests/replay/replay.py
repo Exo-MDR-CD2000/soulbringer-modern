@@ -1972,6 +1972,40 @@ def font_overhang_test(cc):
           + ('' if not errs else ':\n       ' + '\n       '.join(errs)))
     return 1 if errs else 0
 
+def ui_font_spacing_test():
+    """[Fixes] InterfaceFontSpacing (src/ui_font_spacing.inc, 2026-12-07): its plain-C part runs in the font
+    selftest (menu font overhang test); here: the DLL wiring (us_install after fpg_own_install in tx_install,
+    the narrower cell in fpg_redraw_ui, spacing and kerning in us_convert) and the shipped ini."""
+    errs = []
+    main = open(os.path.join(ROOT, 'src', 'soulbringer_modern.c'), encoding='utf-8').read()
+    hd = open(os.path.join(ROOT, 'src', 'font_hd.inc'), encoding='utf-8').read()
+    us = open(os.path.join(ROOT, 'src', 'ui_font_spacing.inc'), encoding='utf-8').read()
+    if '#include "ui_font_spacing.inc"' not in main or '"Fixes", "InterfaceFontSpacing", 1' not in main: errs.append('soulbringer_modern.c: include or setting missing')
+    a, b = main.find('    fpg_own_install();'), main.find('    us_install();')
+    if a < 0 or b < a: errs.append('tx_install: us_install() must follow fpg_own_install()')
+    if 'us_cell(f, r->code, r->slot, &cell);' not in hd or 'fpg_glyph_layers(g_fpgPage, g_fpgK, &cell, &g, &L)' not in hd: errs.append('fpg_redraw_ui does not draw into the narrower cell')
+    if '1 + us_adjust(' not in us or '*(int*)(font + 0x2C) = US_SPACING;' not in us: errs.append('us_convert: kerning or letter spacing missing')
+    if not re.search(r'^InterfaceFontSpacing=1\s*$', open(os.path.join(ROOT, 'dist', 'SoulbringerModern.ini'), encoding='utf-8').read(), re.M): errs.append('shipped ini: InterfaceFontSpacing=1 missing')
+    print(('ok   ' if not errs else 'FAIL ') + 'interface font spacing: DLL wiring (install order, narrower cells in the redraw, spacing -1 and kerned letter pairs); shipped ini (widths and adjusts: font selftest)'
+          + ('' if not errs else ':' + chr(10) + '       ' + (chr(10) + '       ').join(errs)))
+    return 1 if errs else 0
+
+def text_baseline_test():
+    """[Fixes] TextBaseline (src/text_baseline.inc, 2026-12-07): its plain-C part (tb_exact) runs in the font
+    selftest (menu font overhang test); here: the DLL wiring (tb_glyph right after the texel rewrite in
+    tx_glyph, the setting, Stock) and the shipped ini."""
+    errs = []
+    main = open(os.path.join(ROOT, 'src', 'soulbringer_modern.c'), encoding='utf-8').read()
+    if '#include "text_baseline.inc"' not in main or '"Fixes", "TextBaseline", 1' not in main: errs.append('soulbringer_modern.c: include or setting missing')
+    a, b = main.find('g_txFixed += tx_fix_block('), main.find('g_cfgTextBaseline ? tb_glyph(blk, mat, ebp) : 0;')
+    if a < 0 or b < a: errs.append('tx_glyph: tb_glyph() must follow the texel rewrite')
+    c = main.find('ts_glyph(ebp, dy);')
+    if c < b or '*(int*)(ebp - 0x3C) + dy,' not in main: errs.append('tx_glyph: TextSpacing must note the glyph where tb_glyph moved it (session 7388: ENCUMBRANCE jumbled)')
+    if not re.search(r'^TextBaseline=1\s*$', open(os.path.join(ROOT, 'dist', 'SoulbringerModern.ini'), encoding='utf-8').read(), re.M): errs.append('shipped ini: TextBaseline=1 missing')
+    print(('ok   ' if not errs else 'FAIL ') + 'text baseline: DLL wiring (exact glyph heights after the texel rewrite); shipped ini (positions: font selftest)'
+          + ('' if not errs else ':' + chr(10) + '       ' + (chr(10) + '       ').join(errs)))
+    return 1 if errs else 0
+
 def eax_notice_test(cc):
     """src/eax_notice.inc, plain-C part: message per EAX state, 10 s with a fade, box and text pixels, quad."""
     import tempfile
@@ -2111,7 +2145,7 @@ def stock_test(src_override=None):
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Interface', 'CursorSize'): 'g_cfgCursor', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
-           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('Debug', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'TextSpacing'): 'g_cfgTextSpacing', ('Fixes', 'MenuFontOverhang'): 'g_cfgMenuOverhang', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Debug', 'EaxNotice'): 'g_cfgEaxNotice',
+           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('Debug', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'TextSpacing'): 'g_cfgTextSpacing', ('Fixes', 'MenuFontOverhang'): 'g_cfgMenuOverhang', ('Fixes', 'InterfaceFontSpacing'): 'g_cfgUiSpacing', ('Fixes', 'TextBaseline'): 'g_cfgTextBaseline', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Debug', 'EaxNotice'): 'g_cfgEaxNotice',
            ('Debug', 'PathfindingFix'): 'g_cfgPathFix', ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
@@ -2249,7 +2283,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_orbs_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + eax_notice_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_orbs_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + eax_notice_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

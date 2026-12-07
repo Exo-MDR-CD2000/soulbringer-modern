@@ -81,7 +81,11 @@ SETTINGS
                  line of text keeps the game's letter spacing on wide
                  screens instead of crowding together); MenuFontOverhang
                  (experimental: 1 = menu-font letters like f and j overlap
-                 their neighbours as the font intends, no gaps around them)
+                 their neighbours as the font intends, no gaps around them);
+                 InterfaceFontSpacing (experimental: 1 = even gaps between
+                 the letters of stats, numbers and HUD move labels);
+                 TextBaseline (experimental: 1 = every letter of enlarged
+                 text the same height on one line, also at 250)
     [Debug]      Log (developer log in SoulbringerModern\logs, leave at 0;
                  with Log=1 F11 saves a screenshot to the Screenshots
                  folder; FrameCapture=1 adds frame captures, FontDump=1
