@@ -163,6 +163,14 @@ Every setting can be left out: the game then uses the default shown here.
                           amount on one baseline (the C, E and B in "CUT"
                           and "ENCUMBRANCE" sat a pixel taller). Needs a text
                           size other than 100. 0 = as before.
+  TextFontSpacing = 1     EXPERIMENTAL: even gaps between the letters of the
+                          text font (tooltips, place names on the loading
+                          screen, names under the cursor, messages): each
+                          pair of letters is placed by what is drawn, so
+                          their outlines meet instead of running together
+                          and far fewer letters touch ("North Forest
+                          Shack"). Needs a text size other than 100. 0 = the
+                          letters rounded to the game's pixel grid.
   MenuFontOverhang = 1    EXPERIMENTAL: menu-font letters that reach past
                           their own space (f, j, R, h, r, x: the f's hook,
                           the j's tail) overlap their neighbours as the font

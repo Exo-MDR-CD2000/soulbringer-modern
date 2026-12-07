@@ -2317,3 +2317,46 @@ Written up in `third_party/dxwrapper/README.md` ("Other settings") and TEXTURE_L
 - **Installed:** `D3d7Lib.dll` SHA-1 `07d983c9a11f` (all three places).
 - **Check:** `text spacing: "Encumbrance" ... 11 glyph(s)` in the next log.
 - **Checked in game (session 16584, screenshots SBM_16584_001-006):** works. Text is in order on the HUD column, inventory, character screen, journal, options and quit dialog. "Encumbrance ... 11 glyph(s)" linked. Measured yellow faces: ENCUMBRANCE every letter rows 1748-1763 (session 21264 before the fix: tops 1748/1749, bottoms 1763/1764 by letter); HUD "CUT" all three rows 479-494. Edges stay sharp. The only unlinked text quads (234, two flushes) are an item letter's text ("Letter from Comoro" screen), drawn by other code; session 21264 had the same kind (72), so not new.
+
+## 2026-12-07: text font spacing (`[Fixes] TextFontSpacing`, user)
+
+- **Report:** the area name on the loading screen ("North Forest Shack", "The Eastern River") has uneven letter spacing.
+- **Not TextSpacing:** in sessions 16584, 16496 and 15528 the whole line is linked ("16 glyph(s)... moved as one line"). Frame capture 3 of 15528 shows each letter's box starting where the one before ends, and 12 px between words, which is the game's pen. (The jumbled "N o th ForestS ack" in SBM_12932_003 was the TextBaseline bug fixed in 16584.)
+- **Measured** (SBM_13816_004, 4K, `PlaceNames=350`, hbut from Soulbringer Text): ink runs "Nort" and "ck" touch, other pairs are 1-3 px apart.
+- **Cause, two parts:**
+  - (1) own cells (`fpg_new_cells`) round each advance to whole original texels (`w = (adv + k/2)/k`). At 350 % one texel is 3.5 px, so a letter can be up to 1.75 px off the face's position.
+  - (2) the face sets its letters very close. A FreeType simulation of the face's exact advances still has pairs from -1 to +0.5 px apart by ink box.
+- **Mockup** (`build/spacing_mockup/`, not committed; FreeType, no outline): A now, B the face's exact advances, C even gaps by ink. **User chose C.**
+- **Built:** `src/text_font_spacing.inc`, `[Fixes] TextFontSpacing=1` (experimental, Stock off).
+  - At layout time, `tfs_build` (from `fpg_own_layout`, after the cells; hbut, mgrn, mred) takes each ASCII pair's ink rows (`fo_ink`, GDI at the own em) and finds the pen distance at which the nearest ink is `7k/8` page px apart (3 at k = 4, about 2.6 px at 350 %), looking k rows up and down. That distance is limited to the face's own distance plus or minus `k + k/8` (4), and is the face's distance when no rows meet.
+  - After `tx_scale_font` (all three paths: scaled, found scaled, 100 %), `tx_scaled_hook` = `tfs_scaled` writes each pair's kerning adjust as `round(distance x pct / 100k) - scaled width`. These are absolute values, so a reload gives the same table.
+  - The game's word measure and draw read the same table, so wrapping and tooltip boxes follow.
+  - Spaces, other characters, magc (MenuFontOverhang) and phil (journal) are unchanged.
+- **Tests:** font selftest `tfs_pair` / `tfs_adjust`; three mutations fail (rows only level, no upper limit, 0 without meeting rows). New replay test "text font spacing" (wiring, shipped ini); stock list. Replay ALL PASSED.
+- **Installed:** `D3d7Lib.dll` SHA-1 `f1f515f09b25` (all three places); test folder ini `TextFontSpacing=1` (backup `SoulbringerModern.ini.bak-2026-12-07-textfontspacing`).
+- **Check in game:** the log lines `text font spacing: hbut: ... letter pair(s) spaced by their ink` and `text font spacing: hbut at 350%: ... kerned to the screen pixel`. Then the loading screen's area name, tooltips in gameplay and menus, a name under the cursor, a message (F11 each).
+- **Also found (not fixed yet, user's next item):** tooltips are smaller in the inventory and character screens. The game draws them from places `42C23E`, `42F01E`, `43BB1F`, which `font_places.inc` files under `[Text] Labels` (250) instead of `Tooltips` (300). Every string seen at them in 15 sessions is a hover tooltip ("Back", "Enemy", "Compass", "Place in Backpack", "Character screen", "Journal", "Hit Points", "Gold", "Ring", ...).
+
+## 2026-12-07: TextFontSpacing in game (session 15544): outlines merged, room widened (user)
+
+- **Log:** on as built. hbut, mgrn, mred each got 8836 ASCII pair distances (7639 moved, 2304 at the +-4 limit). The font objects' kerning tables hold the **2704 letter pairs** (A-Z, a-z: 52 x 52), so `kerned to the screen pixel` covers those; digits and marks keep their spacing. Scales seen: hbut 350/300/250, mgrn 300/200, mred 300.
+- **Screenshots SBM_15544_001-008:** journal (phil, unchanged), tooltips "Inventory screen", "Compass", "Ring", "Scroll", "Character screen", and the loading screen's "North Forest Shack". Every letter is in place and the line looks more regular; it is 336 px wide (was 350).
+- **Measured** (connected ink at brightness > 90, rows 1826-1880): 13 components before (SBM_13816_004), **10 after**. More pairs touch: "rt", "Sh", "ck" and others. The gaps between components were 1-4 px before, 1-3.5 after.
+- **Cause:** hbut is drawn with a **2 page px outline** (`606048`, (k+1)/2; mgrn/mred k/2 = 2). `tfs_build` measured only the fill (coverage >= 128) and left 3 page px between fills, so the two outlines overlapped by 1 px and merged. The mockup had no outline.
+- **Fix:** the room between fills is `tfs_gap(k, edge)` = max(7k/8, 2 x outline) = **4 page px** (about 3.5 screen px at 350 %; the mockup had 3). The outlines now meet without overlapping. The outline radius comes from the new `fpg_edge_px(f)` (font_hd.inc), which the redraw's styles use too, so the two cannot drift apart.
+- **Tests:** selftest `tfs_gap` (4 3 3 2); replay ALL PASSED.
+- **Installed:** `D3d7Lib.dll` SHA-1 `04ef1c1c5d82` (all three places).
+- **Check:** the area name and tooltips again. The log line now reads `fills 4 page px apart at 4x, so outlines of 2 px meet`.
+
+## 2026-12-07: TextFontSpacing second check (session 2960, user)
+
+- **Log:** `fills 4 page px apart at 4x, so outlines of 2 px meet` for hbut, mgrn, mred (7352 pairs moved, 1728 at the +-4 limit); 2704 letter pairs kerned at hbut 350/300/250, mgrn 300/200, mred 300. No errors.
+- **Screenshots SBM_2960_001-013:** loading screen "North Forest Shack"; tooltips "Inventory screen", "Compass", "Character screen", "Ring", "Scroll", "Apple"; inventory, character screen, journal. Every word reads cleanly; outlines no longer run together as in 15544.
+- **Measured** ("North Forest Shack", ink brightness > 90, nearest-pixel distance between letters):
+  - 13816 (before the fix): 13 of 16 letters separate, 350 px wide, gaps 1-4 px (mean 2.3, sd 1.2).
+  - 15544 (first build): 10 of 16 separate, 336 px, gaps 1-3.5 px (mean 1.8, sd 1.0).
+  - **2960:** 14 of 16 separate, 348 px, gaps 1-4.4 px (mean 2.1, sd 1.2).
+  - Still touching: N-o, e-s. 1 px: s-t, h-a, a-c. Widest: r-e 4.4, S-h 4.0.
+- **Why the gaps are still uneven:** the fill measured at layout (GDI coverage >= 128 of 255) is narrower than what reaches the screen; the soft edge and bilinear scaling add about 1 px per side. Pairs whose face spacing is more than 4 page px from the target are held at the limit (r-e, S-h).
+- **Possible tuning (not built):** measure the ink at a lower coverage (the drawn edge), and/or allow more than +-4 page px.
+- **User (2026-12-07): kept as it is.** Research, measurements, limits and the tuning options are collected in `docs/TEXT_FONT_SPACING.md`; the mockup is now `tools/text_spacing_mockup.py`.

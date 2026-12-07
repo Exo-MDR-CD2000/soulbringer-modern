@@ -114,6 +114,9 @@ static void tx_load(const char* dir) {
    widths are the face's advances). */
 static void (*tx_convert_hook)(unsigned char* font, int f);
 static int  (*tx_own_hook)(int f);
+/* [Fixes] TextFontSpacing (text_font_spacing.inc): a font object at its final scale (after the
+   records and kerning were scaled, or at 100 % / found scaled): rewrites its letter pairs' kerning */
+static void (*tx_scaled_hook)(unsigned char* font, int f, int pct);
 
 /* the font a drawn glyph comes from, by its texture rectangle's top-left corner: td_file index, or -1 */
 static int tx_glyph_font(int mat, int u, int v) {
@@ -189,7 +192,7 @@ static int tx_scale_font(unsigned char* font, int pct, const char** why) {
     *why = "";
     if (!readable(font, 0x30)) { *why = "not readable"; return 0; }
     if (tx_convert_hook) { int ff = tx_font_file(font); if (ff >= 0) tx_convert_hook(font, ff); }
-    if (pct == 100) { *why = "scale 100%"; return 0; }
+    if (pct == 100) { *why = "scale 100%"; if (tx_scaled_hook) { int ff = tx_font_file(font); if (ff >= 0) tx_scaled_hook(font, ff, 100); } return 0; }
     e = tx_entry(font);
     rawSp = e >= 0 && g_txFont[e].pct ? g_txFont[e].rawSp : *(int*)(font + 0x2C);
     n = *(int*)(font + 0x14);
@@ -222,6 +225,7 @@ static int tx_scale_font(unsigned char* font, int pct, const char** why) {
         if (e < 0 || !g_txFont[e].pct) rawSp = tx_mul(*(int*)(font + 0x2C), 10000 / pct);
         tx_register(font, pct, rawSp);
         *why = "found scaled already";
+        if (tx_scaled_hook) tx_scaled_hook(font, f, pct);
         return 2;
     }
 
@@ -244,6 +248,7 @@ static int tx_scale_font(unsigned char* font, int pct, const char** why) {
     }
     tx_fields(font, n, recs, pct, rawSp);
     tx_register(font, pct, rawSp);
+    if (tx_scaled_hook) tx_scaled_hook(font, f, pct);
     return 1;
 }
 

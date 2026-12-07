@@ -2,7 +2,7 @@
 
 Written 2026-12-06 (user's request; branch `text-spacing`). Status (2026-12-07): **phase 0 built (log only) and checked in game (session 8392); phase 1 (`[Fixes] TextSpacing`, one-line text anchored at its box's centre) built, on by default and checked in game (sessions 12208, 13816: labels, the save list and the copyright line right).** Wrapped paragraphs (phase 1b) to decide; the broken long item descriptions are a separate bug (section 4b, `docs/TEXT_BUFFER_OVERFLOW_PLAN.md`).
 
-Related: [TEXT_SCALING_PLAN.md](TEXT_SCALING_PLAN.md) (section 3a, the layout code), [TEXT_SPACE_LINES.md](TEXT_SPACE_LINES.md) (section 7, the interface font's widths), [HD_FONTS_PLAN.md](HD_FONTS_PLAN.md), DEVLOG 2026-12-06 "text spacing".
+Related: [TEXT_FONT_SPACING.md](TEXT_FONT_SPACING.md) (`[Fixes] TextFontSpacing`: the gaps between letters of the text font, a separate fix), [TEXT_SCALING_PLAN.md](TEXT_SCALING_PLAN.md) (section 3a, the layout code), [TEXT_SPACE_LINES.md](TEXT_SPACE_LINES.md) (section 7, the interface font's widths), [HD_FONTS_PLAN.md](HD_FONTS_PLAN.md), DEVLOG 2026-12-06 "text spacing".
 
 ## 1. Symptom
 

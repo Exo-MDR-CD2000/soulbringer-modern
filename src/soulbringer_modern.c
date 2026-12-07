@@ -110,6 +110,7 @@ static int     g_cfgUiFont;     /* [Fonts] Interface: 1 = interface fonts 16xY/1
 static int     g_cfgMenuHudOrbs = 1;    /* [Fixes] MenuHudOrbs (experimental): the bottom bar's orbs on menu screens unsmoothed (menu_orbs.inc) */
 static int     g_cfgHudTexels = 1;     /* [Fixes] HudTexels (experimental): HUD tiles sample all their texels (hud_texels.inc) */
 static int     g_cfgUiSpacing = 1;     /* [Fixes] InterfaceFontSpacing (experimental): even gaps in the redrawn interface fonts 16xY/16xB/16xX (ui_font_spacing.inc) */
+static int     g_cfgTextFontSpacing = 1; /* [Fixes] TextFontSpacing (experimental): even gaps in the text fonts hbut/mgrn/mred, letter pairs spaced by their ink (text_font_spacing.inc) */
 static int     g_cfgTextBaseline = 1;  /* [Fixes] TextBaseline (experimental): every glyph of a scaled font drawn at its exact scaled height, one baseline (text_baseline.inc) */
 static int     g_cfgMenuOverhang = 1;  /* [Fixes] MenuFontOverhang (experimental): menu-font letters whose ink reaches past their advance (f, j, R, h, r, x) keep the face's spacing (font_overhang.inc) */
 static int     g_cfgTextSpacing = 1;   /* [Fixes] TextSpacing (experimental): one-line text moved as one line, the game's letter pitch kept (text_spacing.inc) */
@@ -407,6 +408,7 @@ static void init(void) {
         g_cfgMenuOverhang = (int)GetPrivateProfileIntA("Fixes", "MenuFontOverhang", 1, ini); /* experimental, on */
         g_cfgUiSpacing = (int)GetPrivateProfileIntA("Fixes", "InterfaceFontSpacing", 1, ini); /* experimental, on */
         g_cfgTextBaseline = (int)GetPrivateProfileIntA("Fixes", "TextBaseline", 1, ini); /* experimental, on */
+        g_cfgTextFontSpacing = (int)GetPrivateProfileIntA("Fixes", "TextFontSpacing", 1, ini); /* experimental, on */
         g_cfgFontPageScale = (int)GetPrivateProfileIntA("Debug", "FontPageScale", 0, ini);
         g_cfgEaxNotice = (int)GetPrivateProfileIntA("Debug", "EaxNotice", 1, ini);
         g_cfgPathFix = (int)GetPrivateProfileIntA("Fixes", "PathfindingFix",   /* experimental: off unless set; [Fixes] since 2026-12-05, */
@@ -474,6 +476,7 @@ static void init(void) {
             g_cfgMenuOverhang = 0;     /* (the menu font is the game's under Stock anyway) */
             g_cfgUiSpacing = 0;        /* (so is the interface font) */
             g_cfgTextBaseline = 0;     /* glyph boxes rounded one by one, as the text hook did before */
+            g_cfgTextFontSpacing = 0;  /* (so are the text fonts' own cells) */
         }
         g_cfgFontPages = g_cfgUiFont || g_cfgNumFont || g_cfgCredFont || g_cfgMenuFont || g_cfgNameFont || g_cfgTipFont < 3 || g_cfgJournalFont < 3;
         if (g_cfgCursor < 50) g_cfgCursor = 50; if (g_cfgCursor > 600) g_cfgCursor = 600;
@@ -1594,6 +1597,7 @@ static int g_tdCur = -1;     /* decoded batch of the AddTri being called */
 #include "font_overhang.inc"   /* [Fixes] MenuFontOverhang (experimental): menu-font letters keep the face's spacing */
 #include "font_hd.inc"
 #include "ui_font_spacing.inc"  /* [Fixes] InterfaceFontSpacing (experimental): even gaps in the interface fonts */
+#include "text_font_spacing.inc" /* [Fixes] TextFontSpacing (experimental): even gaps in the text fonts */
 #include "eax_notice.inc"
 #include "wide_hud_dll.inc"
 #include "texture_log.inc"

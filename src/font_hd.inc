@@ -253,6 +253,8 @@ static void fpg_load_cells(void) {
 /* colours of each font from its original glyphs: the first page uploaded so far (0x4E-0x51,
    the game's indices g_fpgIdx) that holds some of them (for phil/hbut 0x4E, which gives the
    same colours as all three: checked offline; magc: 24 glyphs on 0x4E, 116 on 0x4F, 51 on 0x50) */
+/* outline radius (page pixels) of own font f's redraw; also [Fixes] TextFontSpacing's room between letters */
+static int fpg_edge_px(int f) { return f == 0 ? 0 : f == 1 ? (g_fpgK + 1) / 2 : g_fpgK > 1 ? g_fpgK / 2 : 1; }
 static void fpg_make_styles(const unsigned char* pal) {
     static unsigned char tmp[FPG_SIDE * FPG_SIDE];
     int f, i, x, y, s;
@@ -276,10 +278,10 @@ static void fpg_make_styles(const unsigned char* pal) {
         s--;
         fpg_colours(tmp, pal, &whole, 1, &bright, &dark, &darkest);
         if (f == 0) { g_fpgStyle[f].fill = darkest; g_fpgStyle[f].edge = dark; g_fpgStyle[f].edgePx = 0; g_fpgStyle[f].edgeAlpha = 0; }
-        else if (f == 1) { g_fpgStyle[f].fill = bright; g_fpgStyle[f].edge = dark; g_fpgStyle[f].edgePx = (g_fpgK + 1) / 2; g_fpgStyle[f].edgeAlpha = 220; }
+        else if (f == 1) { g_fpgStyle[f].fill = bright; g_fpgStyle[f].edge = dark; g_fpgStyle[f].edgePx = fpg_edge_px(f); g_fpgStyle[f].edgeAlpha = 220; }
         else {   /* magc: yellow letters whose strokes fade into olive/brown at the edges; mgrn/mred: light green /
                     red letters fading to dark: a thin soft edge */
-            g_fpgStyle[f].fill = bright; g_fpgStyle[f].edge = darkest; g_fpgStyle[f].edgePx = g_fpgK > 1 ? g_fpgK / 2 : 1; g_fpgStyle[f].edgeAlpha = 200;
+            g_fpgStyle[f].fill = bright; g_fpgStyle[f].edge = darkest; g_fpgStyle[f].edgePx = fpg_edge_px(f); g_fpgStyle[f].edgeAlpha = 200;
             /* magc (menus, conversation): the uncial letters fill their advance, so making room for the
                outline condensed them by one unit (k px) each and the text looked letter-spaced
                ("r e f r e s h"); the outline is nearly black on the dark backgrounds, so cut it instead */
@@ -753,6 +755,7 @@ static int fr_met(void* ctx, int em, int code, FpgMet* m) {
     return 1;
 }
 static int fpg_veto(void* ctx, int slot, int u, int v) { (void)ctx; return tx_slot(slot, u, v, 0) != 0; }
+static void tfs_build(int f, FrCtx* c, int em, const FpgNewCell* cells, int nc);   /* text_font_spacing.inc ([Fixes] TextFontSpacing) */
 
 /* FpgRec copies of a font's file records (drawn glyphs only); map[i] = index in g_txFile[f] */
 static int fpg_recs_of(int f, FpgRec* out, int* map) {
@@ -838,6 +841,7 @@ static __attribute__((noinline)) void fpg_own_layout(void) {
                     if (ink) VirtualFree(ink, 0, 0x8000 /*MEM_RELEASE*/);
                 }
             }
+            if (g_fpgOwnEm[f]) tfs_build(f, &c, g_fpgOwnEm[f], all + start[f], nc - start[f]);   /* [Fixes] TextFontSpacing: hbut, mgrn, mred */
             for (i = start[f]; i < nc; i++)
                 if (all[i].over && all[i].code == 'Q') LOG("own metrics: %s: '%c' cell %d units, the next letter starts %d unit(s) earlier, under its tail ([Fonts] MenuQTail=1)\r\n",
                                      g_fpgFontName[f], all[i].code, all[i].w, all[i].over);

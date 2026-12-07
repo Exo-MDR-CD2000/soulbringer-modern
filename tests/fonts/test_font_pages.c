@@ -30,6 +30,8 @@ typedef unsigned int DWORD;
 #include "ui_font_spacing.inc"
 #define TB_CORE_ONLY
 #include "text_baseline.inc"
+#define TFS_CORE_ONLY
+#include "text_font_spacing.inc"
 
 static int g_fail;
 #define CHECK(c, ...) do { if (!(c)) { g_fail++; printf("FAIL: " __VA_ARGS__); printf("\n"); } } while (0)
@@ -285,6 +287,35 @@ static int selftest(void) {
         /* the game's vertices sit 1/32 px above the corner: C's top moves to the row above (TextSpacing's note follows) */
         CHECK(tb_row(108.0f - 0.03125f) == 108 && tb_row(107.5f - 0.03125f) == 107 && tb_row(-0.5f) == 0 && tb_row(-0.6f) == -1,
               "text baseline: tb_row %d %d %d %d (want 108 107 0 -1)", tb_row(108.0f - 0.03125f), tb_row(107.5f - 0.03125f), tb_row(-0.5f), tb_row(-0.6f));
+    }
+    /* [Fixes] TextFontSpacing (text_font_spacing.inc): letter pairs spaced by their ink, k = 4 (gap 3, limit 4) */
+    {
+        static FoInk ia, ib;
+        FpgNewCell ca, cb;
+        int i, d1, d2, d3, d4, d5, d6;
+        memset(&ca, 0, sizeof ca); memset(&cb, 0, sizeof cb);
+        ca.w = 5; ca.left = 2; cb.w = 5; cb.left = 1;
+        #define TFS_BAR(k, t, n, l0, r0) do { (k).top = (t); (k).rows = (n); for (i = 0; i < FO_ROWS; i++) { (k).l[i] = (short)(i < (n) ? (l0) : -1); (k).r[i] = (short)(i < (n) ? (r0) : -1); } } while (0)
+        TFS_BAR(ia, 40, 41, 0, 13); TFS_BAR(ib, 40, 41, 0, 8);
+        d1 = tfs_pair(&ca, &ia, &cb, &ib, 20, 4, TFS_GAP(4), TFS_MAXD(4));     /* a's ink ends at 15, b's starts at D + 1: D = 3 + 1 + 15 - 1 = 18 */
+        TFS_BAR(ia, 40, 41, 0, 0); TFS_BAR(ib, 40, 41, 10, 12);
+        d2 = tfs_pair(&ca, &ia, &cb, &ib, 20, 4, TFS_GAP(4), TFS_MAXD(4));     /* would be -5: limited to 20 - 4 */
+        TFS_BAR(ia, 40, 41, 0, 30); TFS_BAR(ib, 40, 41, 0, 8);
+        d3 = tfs_pair(&ca, &ia, &cb, &ib, 20, 4, TFS_GAP(4), TFS_MAXD(4));     /* would be 35: limited to 20 + 4 */
+        TFS_BAR(ia, 40, 21, 0, 13); TFS_BAR(ib, 15, 10, 0, 8);                 /* a: rows 40..20, b: 15..6, 5 rows apart */
+        d4 = tfs_pair(&ca, &ia, &cb, &ib, 20, 4, TFS_GAP(4), TFS_MAXD(4));     /* no rows meet: the face's 20 */
+        TFS_BAR(ib, 18, 10, 0, 8);                                             /* b: 18..9, 2 rows below a's lowest: diagonal */
+        d5 = tfs_pair(&ca, &ia, &cb, &ib, 20, 4, TFS_GAP(4), TFS_MAXD(4));
+        TFS_BAR(ib, 16, 10, 0, 8);                                             /* 4 rows below: still within k */
+        d6 = tfs_pair(&ca, &ia, &cb, &ib, 20, 4, TFS_GAP(4), TFS_MAXD(4));
+        #undef TFS_BAR
+        CHECK(d1 == 18 && d2 == 16 && d3 == 24 && d4 == 20 && d5 == 18 && d6 == 18,
+              "text font spacing: tfs_pair %d %d %d %d %d %d (want 18 16 24 20 18 18: ink gap 3, within 4 of the face, rows within k)", d1, d2, d3, d4, d5, d6);
+        CHECK(tfs_gap(4, 2) == 4 && tfs_gap(4, 1) == 3 && tfs_gap(4, 0) == 3 && tfs_gap(2, 1) == 2,
+              "text font spacing: tfs_gap %d %d %d %d (want 4 3 3 2: at least both outlines)", tfs_gap(4, 2), tfs_gap(4, 1), tfs_gap(4, 0), tfs_gap(2, 1));
+        CHECK(tfs_adjust(18, 18, 350, 4) == -2 && tfs_adjust(20, 18, 350, 4) == 0 && tfs_adjust(16, 4, 100, 4) == 0 && tfs_adjust(18, 9, 200, 4) == 0 && tfs_adjust(19, 9, 200, 4) == 1,
+              "text font spacing: tfs_adjust %d %d %d %d %d (want -2 0 0 0 1: distance x scale / k - width, rounded)",
+              tfs_adjust(18, 18, 350, 4), tfs_adjust(20, 18, 350, 4), tfs_adjust(16, 4, 100, 4), tfs_adjust(18, 9, 200, 4), tfs_adjust(19, 9, 200, 4));
     }
     printf(g_fail ? "SELFTEST FAILED (%d)\n" : "SELFTEST PASSED\n", g_fail);
     return g_fail != 0;
