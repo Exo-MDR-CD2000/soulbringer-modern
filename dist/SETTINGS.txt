@@ -139,6 +139,25 @@ Every setting can be left out: the game then uses the default shown here.
                           wrapped text (item and map descriptions): each
                           space becomes a tiny shape that modern graphics
                           cards draw as a line. Tested. 0 = as released.
+  HudOrbTops = 1          EXPERIMENTAL: the arcs on top of the two big orbs
+                          are drawn as sharp as the rest of the bottom bar
+                          (the game smooths them: blurry next to it) and line
+                          up with it texel for texel (the game stretches them
+                          by one row and column), in every HUD layout. With
+                          Hud=extended they come from the extended HUD's own
+                          art. 0 = as the game draws them.
+  HudTexels = 1           EXPERIMENTAL: the game leaves out the last row and
+                          column of pixels of every HUD piece (action column,
+                          bottom bar, selector) and stretches the rest, so
+                          the column and the bar do not quite line up. 1 =
+                          all of each piece's pixels, lined up (every HUD
+                          layout). 0 = as the game draws them.
+  MenuHudOrbs = 1         EXPERIMENTAL: on the inventory and character
+                          screens the bottom bar's inventory, centre and
+                          portrait orbs are drawn as sharp as the bar (the
+                          game smooths them: blurry next to it), showing all
+                          of their pixels, also while the mouse button is
+                          held on one. 0 = as the game draws them.
 
 [Debug]  for troubleshooting and development: leave as shipped for play
   Stock = 0               1 = every enhancement off: the game as shipped

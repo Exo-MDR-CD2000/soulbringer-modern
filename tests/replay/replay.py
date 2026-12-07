@@ -1168,8 +1168,8 @@ def wide_bar_tests(exe):
         f += ['b 004B686A 4D 6'] + c(355.167, 455.778, 387.667, 471.333, 0, 0, 38.9/256, 13.06/256)       # enemy health
         f += ['b 0042B0BC 50 6'] + q(2436 * sw / W, 1968 * sh / H, 2452 * sw / W, 1990 * sh / H, 0.1, 0.1, 0.12, 0.12)  # name glyph
         return f + ['R', 'e']
-    def run(sw, sh, hud=2, aspect=0.0, layout=1, wide=1, extra=()):
-        inp = [f'S {sw} {sh}', f'H {hud}', f'A {aspect}', f'L {layout}', 'T 100', 'Q 0 1 1', f'w {wide}'] + frame(sw, sh) + list(extra)
+    def run(sw, sh, hud=2, aspect=0.0, layout=1, wide=1, extra=(), orb=0):
+        inp = [f'S {sw} {sh}', f'H {hud}', f'A {aspect}', f'L {layout}', 'T 100', 'Q 0 1 1', f'w {wide}', f'OT {orb}'] + frame(sw, sh) + list(extra)
         out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
         blocks, hq, other, i = [], [], [], 0
         while i < len(out):
@@ -1233,6 +1233,58 @@ def wide_bar_tests(exe):
         ref, _, _ = run(sw, sh, **{**kw, 'wide': 0})
         if h2 or [xr(b) for b in b2] != [xr(b) for b in ref]:
             errs.append(f'{label}: drew {len(h2)} quads or moved things')
+    # [Fixes] HudOrbTops (orb_tops.inc, experimental): the two orb-top sprites taken out and drawn again from
+    # slot F3 after the bar and fills, on the bar's texel grid (columns 33-94 and 929-990, rows 1-16 of 1024);
+    # the compass untouched; off (OT 0) or without the wide bar: the game's sprites as before
+    ob, ohq, _ = run(W, H, orb=1)
+    ref, _, _ = run(W, H)
+    oerrs = []
+    if xr(ob[5])[0] != xr(ob[5])[1] or xr(ob[6])[0] != xr(ob[6])[1]:
+        oerrs.append(f'orb-top sprites not taken out: x {xr(ob[5])}, {xr(ob[6])}')
+    if [h[0] for h in ohq] != ['F3'] * 6:
+        oerrs.append(f'drawn by us: {[h[0] for h in ohq]}, expected the bar, three fills and two orb tops from slot F3')
+    else:
+        for h, c0, c1, x0, x1 in ((ohq[4], 33, 94, 123.75, 352.5), (ohq[5], 929, 990, 3483.75, 3712.5)):
+            want = (x0, x1, 1826.72, 1890, c0 / 1024, c1 / 1024, 1 / 1024, 16 / 1024)
+            if not near(h[1:], want, 0.02):
+                oerrs.append(f'orb top {h[1:]}, expected {tuple(round(x, 5) for x in want)}')
+    if xr(ob[7]) != xr(ref[7]): oerrs.append(f'compass moved by the orb-top fix: {xr(ob[7])} vs {xr(ref[7])}')
+    if [xr(b) for k, b in enumerate(ob) if k not in (5, 6)] != [xr(b) for k, b in enumerate(ref) if k not in (5, 6)]:
+        oerrs.append('the orb-top fix changed other quads')
+    print(f"{'ok  ' if not oerrs else 'FAIL'} orb tops (HudOrbTops=1, Hud=extended): both sprites drawn again from slot F3 on the bar's texel grid "
+          f"(columns 33-94 / 929-990, rows 1-16), compass and other quads unchanged"
+          + ('' if not oerrs else ':\n       ' + '\n       '.join(oerrs[:10])))
+    errs += oerrs
+    # every layout (HudOrbTops=1 without the wide bar): the orb-top sprites taken out and drawn again from
+    # slot 4A (in the bar's bucket: unsmoothed like the bar) where the game placed them, with the texture
+    # coordinates widened by one texel (60 x 14 -> 61 x 15, 1:1 on the bar); every other quad unchanged;
+    # OT 0: as drawn
+    uerrs = []
+    def uvr(b):
+        return (round(min(p[2] for p in b), 2), round(max(p[2] for p in b), 2), round(min(p[3] for p in b), 2), round(max(p[3] for p in b), 2))
+    def yr(b):
+        return (round(min(p[1] for p in b), 2), round(max(p[1] for p in b), 2))
+    for hud, name in ((1, 'split'), (2, 'right'), (3, 'center'), (0, 'stretched')):
+        fb, fq, _ = run(W, H, hud=hud, wide=0, orb=1, extra=['UV 1'])
+        gb, gq, _ = run(W, H, hud=hud, wide=0, orb=0, extra=['UV 1'])
+        if uvr(gb[5]) != (33, 93, 177, 191) or uvr(gb[6]) != (161, 221, 1, 15) or gq:
+            uerrs.append(f'{name}, HudOrbTops=0: orb-top texels {uvr(gb[5])}, {uvr(gb[6])}, {len(gq)} quads of ours; expected the game\'s, none')
+        if xr(fb[5])[0] != xr(fb[5])[1] or xr(fb[6])[0] != xr(fb[6])[1]:
+            uerrs.append(f'{name}: orb-top sprites not taken out: x {xr(fb[5])}, {xr(fb[6])}')
+        if [h[0] for h in fq] != ['4A', '4A']:
+            uerrs.append(f'{name}: drawn by us {[h[0] for h in fq]}, expected the two orb tops from slot 4A')
+        else:
+            for h, g, t in ((fq[0], gb[5], (33, 94, 177, 192)), (fq[1], gb[6], (161, 222, 1, 16))):
+                want = xr(g) + yr(g) + tuple(x / 256 for x in t)
+                if not near(h[1:], want, 0.02):
+                    uerrs.append(f'{name}: orb top {h[1:]}, expected {tuple(round(x, 5) for x in want)} (where the game placed it, 61 x 15 texels)')
+        if [xr(b) for k, b in enumerate(fb) if k not in (5, 6)] != [xr(b) for k, b in enumerate(gb) if k not in (5, 6)] or \
+           [uvr(b) for k, b in enumerate(fb) if k not in (5, 6)] != [uvr(b) for k, b in enumerate(gb) if k not in (5, 6)]:
+            uerrs.append(f'{name}: other quads changed')
+    print(f"{'ok  ' if not uerrs else 'FAIL'} orb tops, every layout (HudOrbTops=1): drawn again from slot 4A in the bar's bucket where the game placed them, "
+          f"61 x 15 texels instead of 60 x 14 (split, right, center, stretched), other quads unchanged; 0 = the game's"
+          + ('' if not uerrs else ':\n       ' + '\n       '.join(uerrs[:10])))
+    errs += uerrs
     # the shipped art (dist/hud, user 2026-12-06): exactly the bar the copy runs rebuild (same checksums)
     hdir = os.path.join(ROOT, 'dist', 'hud')
     a = subprocess.run([exe], input=f'a {hdir}\n', capture_output=True, text=True).stdout.split()
@@ -1261,6 +1313,127 @@ def wide_bar_tests(exe):
           f"orb top/compass -960 px, enemy name with its gauge, HudMouse round trip, centre orb at 1920, capped 21:9; off at 16:10, split, Layout=0" + note
           + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
     return 1 if errs else 0
+
+def hud_texels_test(exe):
+    """[Fixes] HudTexels (hud_texels.inc, experimental): a gameplay frame at 4K, Hud=right, with the HUD tiles'
+    texture coordinates as the game sets them (session 8816 capture 4: each tile samples one texel less than
+    the space it fills, e.g. the column's lower tile 123 x 191 texels in 124 x 192). With HT 1 every such tile
+    samples its full texels (the far edge one texel on), positions unchanged; the gauge fill and the orb-top
+    sprite are left alone; HT 0 keeps the game's coordinates."""
+    W, H = 3840, 2160
+    sx, sy = W / 640, H / 480
+    def c(x0, y0, x1, y1, u0, v0, u1, v1):
+        pts = ((x0, y0, u0, v0), (x1, y0, u1, v0), (x1, y1, u1, v1), (x0, y0, u0, v0), (x1, y1, u1, v1), (x0, y1, u0, v1))
+        return [f'{x * sx} {y * sy} 0.0001 0.99999 {u / 256} {v / 256}' for x, y, u, v in pts]
+    f = ['F', 'b 004B686A 49 6'] + c(536.667, 0, 640, 240, 132, 0, 255, 255)            # column, upper
+    f += ['b 004B686A 49 6'] + c(536.667, 240, 640, 420, 0, 0, 123, 191)               # column, lower
+    f += ['b 004B686A 4A 6'] + c(0, 420, 213.333, 480, 0, 192, 255, 255)               # bar tiles
+    f += ['b 004B686A 4A 6'] + c(213.333, 420, 426.667, 480, 0, 96, 255, 159)
+    f += ['b 004B686A 4A 6'] + c(426.667, 420, 640, 480, 0, 16, 255, 79)
+    f += ['b 004B686A 4B 6'] + c(543.333, 73.125, 570.833, 93.75, 140, 78, 172, 99)    # selector
+    f += ['b 004B686A 4D 6'] + c(162.667, 431.333, 261.667, 446.889, 0, 0, 118, 13.06)  # health fill
+    f += ['b 004A9195 4A 6'] + c(27.5, 405.938, 78.333, 420, 33, 177, 93, 191)         # orb top (a sprite)
+    f += ['R', 'e']
+    def run(ht):
+        inp = [f'S {W} {H}', 'H 2', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', 'w 0', 'OT 0', f'HT {ht}', 'UV 1'] + f
+        out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+        blocks, i = [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); blocks.append([tuple(map(float, l.split())) for l in out[i + 1:i + 1 + n]]); i += n + 1
+            else:
+                i += 1
+        return blocks
+    def uvr(b):
+        return (round(min(p[2] for p in b), 2), round(max(p[2] for p in b), 2), round(min(p[3] for p in b), 2), round(max(p[3] for p in b), 2))
+    on, off = run(1), run(0)
+    want_on = [(132, 256, 0, 256), (0, 124, 0, 192), (0, 256, 192, 256), (0, 256, 96, 160), (0, 256, 16, 80), (140, 173, 78, 100), (0, 118, 0, 13.06), (33, 93, 177, 191)]
+    want_off = [(132, 255, 0, 255), (0, 123, 0, 191), (0, 255, 192, 255), (0, 255, 96, 159), (0, 255, 16, 79), (140, 172, 78, 99), (0, 118, 0, 13.06), (33, 93, 177, 191)]
+    names = ['column upper', 'column lower', 'bar left', 'bar middle', 'bar right', 'selector', 'health fill', 'orb-top sprite']
+    errs = []
+    if len(on) != 8 or len(off) != 8:
+        errs.append(f'{len(on)} / {len(off)} buffers, expected 8')
+    else:
+        for k in range(8):
+            if uvr(on[k]) != want_on[k]: errs.append(f'HT 1, {names[k]}: texels {uvr(on[k])}, expected {want_on[k]}')
+            if uvr(off[k]) != want_off[k]: errs.append(f'HT 0, {names[k]}: texels {uvr(off[k])}, expected the game\'s {want_off[k]}')
+            if [p[:2] for p in on[k]] != [p[:2] for p in off[k]]: errs.append(f'{names[k]}: moved by HudTexels')
+    print(f"{'ok  ' if not errs else 'FAIL'} HUD texels (HudTexels=1): column, bar and selector tiles sample their full texels "
+          f"(123 x 191 -> 124 x 192 etc.), positions unchanged, gauge fill and orb-top sprite left alone; 0 = the game's"
+          + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
+    return 1 if errs else 0
+
+
+def menu_orbs_test(exe):
+    """[Fixes] MenuHudOrbs (menu_orbs.inc, experimental): the inventory screen as in session 18644 capture 17
+    (4K): the six background tiles (the bottom three hold the bar), the three orb sprites drawn from the bottom
+    tiles' pages (59 x 63 / 63 x 63 texels in 60 x 64 / 64 x 64 of space), the compass sprite, the two gauge
+    fills. With MO 1 the three orbs are taken out and drawn again with their own material (in the
+    background's bucket) where the game placed them, sampling their full texels; the compass, the fills and
+    the tiles are unchanged. MO 0: as the game drew them. A gameplay frame with a sprite at the same place is
+    not touched."""
+    W, H = 3840, 2160
+    sx, sy = W / 640, H / 480
+    def c(x0, y0, x1, y1, u0, v0, u1, v1, s=(sx, sy)):
+        pts = ((x0, y0, u0, v0), (x1, y0, u1, v0), (x1, y1, u1, v1), (x0, y0, u0, v0), (x1, y1, u1, v1), (x0, y1, u0, v1))
+        return [f'{x * s[0]} {y * s[1]} 0.0001 0.99999 {u / 256} {v / 256}' for x, y, u, v in pts]
+    f = ['F']
+    for k, m in enumerate(('66', '67', '68', '69', '6A', '6B')):
+        x0 = (k % 3) * 213.333; y0 = (k // 3) * 240
+        f += [f'b 004B686A {m} 6'] + c(x0, y0, x0 + 213.333, y0 + 240, 0, 0, 255, 255)
+    f += ['b 004A9195 69 6'] + c(93.167, 420, 143.167, 480, 112, 192, 171, 255)       # inventory orb
+    f += ['b 004A9195 6A 6'] + c(293.333, 420, 346.667, 480, 96, 192, 159, 255)       # centre orb
+    f += ['b 004A9195 6B 6'] + c(496.667, 420, 550, 480, 84, 192, 147, 255)           # portrait orb
+    f += ['b 004B686A 4D 6'] + c(162.667, 455.778, 286.5, 471.333, 0, 16.9, 146.9, 30)  # mana fill
+    f += ['b 004A9195 59 6'] + c(36.833, 420.5, 70, 464.722, 12, 12, 51, 51)          # compass
+    f += ['R', 'e']
+    def run(mo, frame):
+        inp = [f'S {W} {H}', 'H 1', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', 'w 0', f'MO {mo}', 'UV 1'] + frame
+        out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+        blocks, hq, i = [], [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); blocks.append([tuple(map(float, l.split())) for l in out[i + 1:i + 1 + n]]); i += n + 1
+            else:
+                if out[i].startswith('HQ '): hq.append([float(x) if k else x for k, x in enumerate(out[i].split()[1:])])
+                i += 1
+        return blocks, hq
+    def xr(b): return (round(min(p[0] for p in b), 2), round(max(p[0] for p in b), 2))
+    def yr(b): return (round(min(p[1] for p in b), 2), round(max(p[1] for p in b), 2))
+    def uvr(b): return (round(min(p[2] for p in b), 2), round(max(p[2] for p in b), 2), round(min(p[3] for p in b), 2), round(max(p[3] for p in b), 2))
+    errs = []
+    on, onq = run(1, f)
+    off, offq = run(0, f)
+    if offq: errs.append(f'MO 0: {len(offq)} quads drawn by us')
+    for k in (6, 7, 8):
+        if xr(on[k])[0] != xr(on[k])[1]: errs.append(f'orb {k - 5} not taken out: x {xr(on[k])}')
+    want = [('69', (112, 172, 192, 256)), ('6A', (96, 160, 192, 256)), ('6B', (84, 148, 192, 256))]
+    if [h[0] for h in onq] != [m for m, _ in want]:
+        errs.append(f'drawn by us: {[h[0] for h in onq]}, expected the three orbs (69, 6A, 6B)')
+    else:
+        for h, (m, t), g in zip(onq, want, (off[6], off[7], off[8])):
+            exp = xr(g) + yr(g) + tuple(x / 256 for x in t)
+            if not all(abs(a - b) <= 0.02 for a, b in zip(h[1:], exp)):
+                errs.append(f'orb {m}: {h[1:]}, expected {tuple(round(x, 5) for x in exp)} (where the game placed it, full texels)')
+    if [(xr(b), yr(b), uvr(b)) for k, b in enumerate(on) if k not in (6, 7, 8)] != [(xr(b), yr(b), uvr(b)) for k, b in enumerate(off) if k not in (6, 7, 8)]:
+        errs.append('tiles, fill or compass changed')
+    # mouse button held on the inventory orb (session 14076): its pressed picture comes from page 63, same place and rectangle
+    pf = [('b 004A9195 63 6' if l == 'b 004A9195 69 6' else l) for l in f]
+    pb, pq = run(1, pf)
+    if xr(pb[6])[0] != xr(pb[6])[1]: errs.append(f'pressed orb (63) not taken out: x {xr(pb[6])}')
+    if [h[0] for h in pq] != ['63', '6A', '6B']: errs.append(f'pressed: drawn by us {[h[0] for h in pq]}, expected 63, 6A, 6B')
+    elif not all(abs(a - b) <= 0.02 for a, b in zip(pq[0][1:], onq[0][1:])): errs.append(f'pressed orb drawn at {pq[0][1:]}, expected as released {onq[0][1:]}')
+    if xr(pb[10]) != xr(off[10]) or uvr(pb[10]) != uvr(off[10]): errs.append('pressed frame: the compass changed')
+    # gameplay (no menu background): a sprite of the same page at the same place is left alone
+    g =['F', 'b 004B686A 4A 6'] + c(0, 420, 213.333, 480, 0, 192, 255, 255) + ['b 004A9195 69 6'] + c(93.167, 420, 143.167, 480, 112, 192, 171, 255) + ['R', 'e']
+    gb, gq = run(1, g)
+    gb0, _ = run(0, g)
+    if any(h[0] == '69' for h in gq) or uvr(gb[1]) != uvr(gb0[1]): errs.append('gameplay frame: the sprite was changed')
+    print(f"{'ok  ' if not errs else 'FAIL'} menu orbs (MenuHudOrbs=1): inventory screen's three bar orbs drawn again in the background's bucket "
+          f"where the game placed them, full texels (59 x 63 -> 60 x 64, 63 x 63 -> 64 x 64), also pressed (button held, page 63); tiles, fill, compass unchanged; gameplay untouched; 0 = the game's"
+          + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
+    return 1 if errs else 0
+
 
 def player_portrait_tests(exe):
     """The player's own portrait (user, 2026-11-30: still stretched in the opening cutscene), numbers
@@ -1809,7 +1982,7 @@ def stock_test(src_override=None):
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Interface', 'CursorSize'): 'g_cfgCursor', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
-           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('Debug', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Debug', 'EaxNotice'): 'g_cfgEaxNotice',
+           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('Debug', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Debug', 'EaxNotice'): 'g_cfgEaxNotice',
            ('Debug', 'PathfindingFix'): 'g_cfgPathFix', ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
@@ -1947,7 +2120,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_orbs_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)
@@ -1975,6 +2148,7 @@ def main():
             blocks, cur, bars = [], None, []
             for l in res.stdout.split('\n'):
                 if l.startswith('BARS '): bars.append(tuple(map(float, l.split()[1:])))
+                elif l.startswith('HQ '): pass   # quads drawn by us (orb tops, menu orbs): not part of the game's buffers
                 elif l.startswith('B '): cur = []; blocks.append(cur)
                 elif l.strip(): a, b = l.split(); cur.append((float(a), float(b)))
             pos, fails = 0, 0

@@ -71,7 +71,13 @@ SETTINGS
     [Fixes]      PathfindingFix (experimental, not yet tested through a
                  whole playthrough): 1 = the ferryman Allis walks down the
                  road with you at the start instead of around his hut;
-                 HideSpaceQuads (1 = no thin lines above wrapped text)
+                 HideSpaceQuads (1 = no thin lines above wrapped text);
+                 HudOrbTops (experimental: 1 = the orb tops as sharp as
+                 the rest of the bar and lined up with it); HudTexels
+                 (experimental: 1 = the HUD pieces show all their pixels
+                 and line up with each other); MenuHudOrbs (experimental:
+                 1 = the bar's orbs on the inventory and character screens
+                 as sharp as the bar)
     [Debug]      Log (developer log in SoulbringerModern\logs, leave at 0;
                  with Log=1 F11 saves a screenshot to the Screenshots
                  folder; FrameCapture=1 adds frame captures, FontDump=1

@@ -2,6 +2,13 @@
 
 Each version lists its changes by category: **New features**, **Fixes**, **Changes** (behaviour or settings that work differently), **Bundled software**, **Developer tools**, **Build and tests**, and **Known issues**. Setting names are those of the current `SoulbringerModern.ini`; the names used by 0.2.0 development builds before 2026-11-28 are mapped in [docs/DEVLOG.md](docs/DEVLOG.md) (2026-11-28, "settings file simplified").
 
+## 0.2.2 (not released yet)
+
+### Fixes
+- **Sharp orb tops** (`[Fixes] HudOrbTops=1`, experimental, on by default, every HUD layout): the arcs on top of the two big orbs looked blurry next to the rest of the bottom bar, because the game draws them as sprites, which it smooths, and the bar as tiles, which it does not. They are now drawn together with the bar, unsmoothed, and with all 61 x 15 of their texels (the game stretched 60 x 14 over that space, so one column and one row came out twice). With `[Interface] Hud=extended` they come from the extended HUD's own art. `0` = as the game draws them.
+- **HUD pieces line up** (`[Fixes] HudTexels=1`, experimental, on by default, every HUD layout): the game left out the last row and column of every HUD piece's art (the action column 123 x 191 of its 124 x 192, each bottom-bar tile 255 x 63 of 256 x 64, the selector) and stretched the rest, so the column and the bar were up to half a pixel of the art (about 2 px at 4K) apart where they meet. Every HUD piece now shows all of its texels, 1:1 with the others. `0` = as the game draws them.
+- **Sharp orbs on the inventory and character screens** (`[Fixes] MenuHudOrbs=1`, experimental, on by default): there the bottom bar is part of the screen's background, and the game draws the inventory, centre and portrait orbs over it as smoothed sprites, blurry next to the sharp bar (and one texel short, like the HUD pieces). They are now drawn together with the background, unsmoothed, with all of their texels, also while the mouse button is held on one (its pressed picture). The compass needle stays as the game draws it. `0` = as the game draws them.
+
 ## 0.2.1 (2026-12-06)
 
 The first release since 0.1.1 without a test-build suffix (versions are plain numbers from now on: no `-beta`). It contains everything of the 0.2.0 test builds, listed here. Items marked *(0.2.1)* are new since 0.2.0-beta.5.

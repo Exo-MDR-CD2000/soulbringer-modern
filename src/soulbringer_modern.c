@@ -107,6 +107,9 @@ static int     g_cfgTipFont;    /* [Fonts] Tooltips: tooltip font hbut: 1 Soulbr
 static int     g_cfgCredFont;   /* [Fonts] Credits: 1 = cred (credits, GAME OVER) from the bundled Soulbringer Credits, 0 = the game's */
 static int     g_cfgNumFont;    /* [Fonts] Numbers: 1 = combat numbers numr/numg redrawn (Montserrat ExtraBold), 0 = the game's digits */
 static int     g_cfgUiFont;     /* [Fonts] Interface: 1 = interface fonts 16xY/16xB/16xX redrawn (Montserrat ExtraBold), 0 = the game's pixel font */
+static int     g_cfgMenuHudOrbs = 1;    /* [Fixes] MenuHudOrbs (experimental): the bottom bar's orbs on menu screens unsmoothed (menu_orbs.inc) */
+static int     g_cfgHudTexels = 1;     /* [Fixes] HudTexels (experimental): HUD tiles sample all their texels (hud_texels.inc) */
+static int     g_cfgHudOrbTops = 1;     /* [Fixes] HudOrbTops (experimental): the orb tops 1:1 on the bar's texels; with Hud=extended from the wide bar's art (orb_tops.inc) */
 static int     g_cfgHideSpaceQuads = 1; /* [Debug] HideSpaceQuads: collapse the game's space quads (material-0 text, 1 px lines; docs/TEXT_SPACE_LINES.md) */
 static int     g_cfgEaxNotice = 1; /* [Debug] EaxNotice: 10-second message whether EAX is on (eax_notice.inc) */
 static int     g_cfgTexLog, g_cfgTexDump; /* [Debug] TextureLog, TextureDump: HD textures phase 0 (texture_log.inc) */
@@ -392,6 +395,9 @@ static void init(void) {
         g_cfgFontPlaces = (int)GetPrivateProfileIntA("Debug", "FontPlaces", 0, ini);
         g_cfgHideSpaceQuads = (int)GetPrivateProfileIntA("Fixes", "HideSpaceQuads",   /* [Fixes] since 2026-12-05, */
                                                           (int)GetPrivateProfileIntA("Debug", "HideSpaceQuads", 1, ini), ini);   /* [Debug] still read when [Fixes] has none */
+        g_cfgHudOrbTops = (int)GetPrivateProfileIntA("Fixes", "HudOrbTops", 1, ini);   /* experimental, on */
+        g_cfgHudTexels = (int)GetPrivateProfileIntA("Fixes", "HudTexels", 1, ini);     /* experimental, on */
+        g_cfgMenuHudOrbs = (int)GetPrivateProfileIntA("Fixes", "MenuHudOrbs", 1, ini); /* experimental, on */
         g_cfgFontPageScale = (int)GetPrivateProfileIntA("Debug", "FontPageScale", 0, ini);
         g_cfgEaxNotice = (int)GetPrivateProfileIntA("Debug", "EaxNotice", 1, ini);
         g_cfgPathFix = (int)GetPrivateProfileIntA("Fixes", "PathfindingFix",   /* experimental: off unless set; [Fixes] since 2026-12-05, */
@@ -452,6 +458,9 @@ static void init(void) {
             g_cfgHudMouse = 0; g_cfgTextHook = 0; g_cfgFontPlaces = 0; g_cfgHideSpaceQuads = 0; g_cfgUiFont = 0; g_cfgNumFont = 0; g_cfgCredFont = 0; g_cfgMenuFont = 0; g_cfgNameFont = 0; g_cfgTipFont = 3; g_cfgJournalFont = 3;
             g_cfgEaxNotice = 0;        /* the EAX message is drawn from a texture of our own */
             g_cfgPathFix = 0;          /* GOG's pathfinding hooks are part of the game as shipped */
+            g_cfgHudOrbTops = 0;       /* the orb tops as the game draws them */
+            g_cfgHudTexels = 0;        /* the HUD tiles' texture coordinates as the game sets them */
+            g_cfgMenuHudOrbs = 0;      /* the menu screens' bar orbs as the game draws them */
         }
         g_cfgFontPages = g_cfgUiFont || g_cfgNumFont || g_cfgCredFont || g_cfgMenuFont || g_cfgNameFont || g_cfgTipFont < 3 || g_cfgJournalFont < 3;
         if (g_cfgCursor < 50) g_cfgCursor = 50; if (g_cfgCursor > 600) g_cfgCursor = 600;

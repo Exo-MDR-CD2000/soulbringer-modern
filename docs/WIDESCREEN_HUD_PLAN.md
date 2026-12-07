@@ -135,6 +135,7 @@ What this settles:
 | Setting name (`WideBar=1` or a new `Hud` value) | **`[Interface] Hud=extended`**, described as a native 16:9 HUD (user, 2026-12-06; first built as `WideBar=1`, never released); falls back to `right` below 16:9 |
 | Column: keep at the right edge on the bar's end | yes: unchanged (the `right` layout already does this) |
 | Default on or off | off until play-tested |
+| Orb tops blurry next to the bar (the game draws its sprites smoothed; first thought to be the HD pack) | **an experimental fix that can be turned off, easy to remove** (user, 2026-12-06): `[Fixes] HudOrbTops=1` (default on), `src/orb_tops.inc`, the orb tops drawn from the wide bar's rows 0-15 in the bar's bucket (DEVLOG 2026-12-06 "blurry orb tops"); checked in game; extended the same day to every layout (texture coordinates 1:1, user: not all players use the extended HUD or an HD pack) |
 
 ## 8. Risks
 

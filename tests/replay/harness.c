@@ -31,6 +31,10 @@
  *                                      rewrite their texels; prints ZF / ZG lines (see below in main)
  *          N <0|1>                     text hook: skip the texel rewrite (mutation check)
  *          w <0|1>                     Hud=extended's bar (g_cfgWideBar; with Hud=right = 2), its texture taken as ready (wide_hud.inc)
+ *          OT <0|1>                    [Fixes] HudOrbTops: the orb tops 1:1 on the bar's texels, with Hud=extended from the wide bar's art (orb_tops.inc; default 1)
+ *          MO <0|1>                    [Fixes] MenuHudOrbs: the bottom bar's orbs on menu screens unsmoothed (menu_orbs.inc; default 1)
+ *          HT <0|1>                  [Fixes] HudTexels: HUD tiles sample all their texels (hud_texels.inc; default 1)
+ *          UV <0|1>                  B blocks print "x y u v" (u, v in texels of 256) instead of "x y"
  *          k <dir>                     widescreen bar: build its texture from <dir>/tpage74.b16 and tpage77.b16
  *                                      (the game's data folder); prints "k <result> <bar fnv> <fill fnv> <probe...>"
  * Output:  B <n> then n lines "x y", one block per B in input order; quads the layout code drew itself
@@ -52,6 +56,9 @@ static int g_gameCur[4]; static unsigned char g_rdrag;
 #define EXE_CURSOR (g_gameCur)
 #define EXE_RDRAG  (&g_rdrag)
 static int g_cfgHudMouse = 1, g_cfgText = 100, g_cfgHideSpaceQuads = 1;
+static int g_cfgHudOrbTops = 1; static int g_printUV = 0;
+static int g_cfgHudTexels = 1;     /* "HT <0|1>": [Fixes] HudTexels (hud_texels.inc) */
+static int g_cfgMenuHudOrbs = 1;   /* "MO <0|1>": [Fixes] MenuHudOrbs (menu_orbs.inc) */    /* "OT <0|1>": [Fixes] HudOrbTops (orb_tops.inc) */
 static int g_harnessLive = 0;    /* "V 1": tooltips take the game cursor (C) as anchor, as the DLL does */
 #define UI_LIVE_CURSOR g_harnessLive
 static int g_cfgLog = 0, g_cfgAuto = 0, g_cfgCursor = 200, g_uiOn = 1, g_cfgHud = 1, g_cfgLayout = 1, g_cfgWideBar = 0;
@@ -198,6 +205,10 @@ int main(void) {
     char t[8]; int nv = 0, nb = 0;
     while (scanf("%7s", t) == 1) {
         if (!strcmp(t, "SQ")) { if (scanf("%d", &g_cfgHideSpaceQuads) != 1) return 1; }   /* [Fixes] HideSpaceQuads */
+        else if (!strcmp(t, "OT")) { if (scanf("%d", &g_cfgHudOrbTops) != 1) return 1; }   /* [Fixes] HudOrbTops */
+        else if (!strcmp(t, "MO")) { if (scanf("%d", &g_cfgMenuHudOrbs) != 1) return 1; }   /* [Fixes] MenuHudOrbs */
+        else if (!strcmp(t, "HT")) { if (scanf("%d", &g_cfgHudTexels) != 1) return 1; }   /* [Fixes] HudTexels */
+        else if (!strcmp(t, "UV")) { if (scanf("%d", &g_printUV) != 1) return 1; }   /* B blocks with texture coordinates */
         else if (t[0] == 'S') { if (scanf("%d %d", &SW, &SH) != 2) return 1; }
         else if (t[0] == 'H') { if (scanf("%d", &g_cfgHud) != 1) return 1; }
         else if (t[0] == 'A') { if (scanf("%f", &g_cfgMaxAspect) != 1) return 1; }
@@ -501,7 +512,9 @@ int main(void) {
     fputs(g_barsOut, stdout);
     for (int i = 0; i < nb; i++) {
         printf("B %d\n", ns[i]);
-        for (int k = 0; k < ns[i]; k++) printf("%.3f %.3f\n", bufs[i][k*8], bufs[i][k*8+1]);
+        for (int k = 0; k < ns[i]; k++)
+            if (g_printUV) printf("%.3f %.3f %.3f %.3f\n", bufs[i][k*8], bufs[i][k*8+1], bufs[i][k*8+6] * 256.0f, bufs[i][k*8+7] * 256.0f);   /* "UV 1": u v in texels of 256 */
+            else printf("%.3f %.3f\n", bufs[i][k*8], bufs[i][k*8+1]);
     }
     return 0;
 }

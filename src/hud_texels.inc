@@ -1,0 +1,53 @@
+/* hud_texels.inc - [Fixes] HudTexels (experimental, default on; every HUD layout).
+ *
+ * The game's HUD tiles (caller 4B686A: the action column, the bottom bar, the column's selector piece)
+ * sample one texel too few in each direction: their texture coordinates stop at 255/256 of the last
+ * texel instead of its far edge. Measured in session 8816 (user, 2026-12-06, screenshot SBM_8816_001):
+ *     column upper tile  fills 124 x 256 texels of space, samples 123 x 255
+ *     column lower tile  fills 124 x 192,                samples 123 x 191
+ *     bar tiles (three)  fill  256 x 64,                 sample  255 x 63
+ *     selector piece     fills  33 x 22,                 samples  32 x 21
+ * (space in texels of the bar's scale: 640/768 = 0.8333 canvas units across, 60/64 = 0.9375 down).
+ * So the last column and row of each tile's art are never shown and the rest is stretched to fill the
+ * gap; the column's and the bar's texel grids are then up to half a texel (about 2 px at 4K) apart
+ * where they meet (measured in the screenshot along the seam, y 1886 vs 1894).
+ *
+ * With the fix on, every gameplay tile quad whose space is exactly one texel more than it samples, in
+ * an axis, gets the far edge of its texture rectangle moved one texel on in that axis (1/256 of the
+ * page; texture coordinates are fractions, so this holds for HD packs too). Positions never change.
+ * The gauge fills (their width follows the value) and anything else that does not fit are left alone.
+ *
+ * Self-contained so it can be removed: delete this file, its #include and the ht_fix call in
+ * ui_layout.inc, and g_cfgHudTexels (soulbringer_modern.c: declared, read, Stock; tests/replay/harness.c).
+ * Plain C (shared with tests/replay/harness.c).
+ */
+static int g_htLogged;                /* Log=1: first use logged once */
+
+/* one gameplay quad as the game drew it (game coordinates, before ui_place); returns 1 if changed */
+static int ht_fix(const UiBuf* b, float* e, float ax, float bx, float ay, float by, int menu) {
+    float u0 = 1e30f, u1 = -1e30f, v0 = 1e30f, v1 = -1e30f, sw, sh, tw, th;
+    int k, fu, fv;
+    if (!g_cfgHudTexels || menu || b->caller != C_TILES) return 0;
+    for (k = 0; k < 6; k++) {
+        float u = e[k*8+6] * 256.0f, v = e[k*8+7] * 256.0f;
+        if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v;
+    }
+    sw = (bx - ax) / g_sx * (768.0f / 640.0f);      /* the quad's space in texels of the bar's scale */
+    sh = (by - ay) / g_s  * (64.0f / 60.0f);
+    tw = u1 - u0; th = v1 - v0;                     /* what it samples */
+    fu = tw >= 4.0f && sw - tw > 0.97f && sw - tw < 1.03f;
+    fv = th >= 4.0f && sh - th > 0.97f && sh - th < 1.03f;
+    if (!fu && !fv) return 0;
+    if ((!fu && (sw - tw > 0.03f || tw - sw > 0.03f)) || (!fv && (sh - th > 0.03f || th - sh > 0.03f))) return 0;   /* the other axis must be 1:1 */
+    for (k = 0; k < 6; k++) {                       /* only the texture coordinates (floats 6, 7) */
+        if (fu && e[k*8+6] * 256.0f > u1 - 0.01f) e[k*8+6] = (u1 + 1.0f) / 256.0f;
+        if (fv && e[k*8+7] * 256.0f > v1 - 0.01f) e[k*8+7] = (v1 + 1.0f) / 256.0f;
+    }
+    if (g_cfgLog && !g_htLogged) {
+        char f[4][32];
+        LOG("hud texels: tile m=%X samples one more texel (HudTexels=1): %s x %s texels in %s x %s of space\r\n", b->mat,
+            ftoa(tw + (fu ? 1.0f : 0.0f), f[0]), ftoa(th + (fv ? 1.0f : 0.0f), f[1]), ftoa(sw, f[2]), ftoa(sh, f[3]));
+        g_htLogged = 1;
+    }
+    return 1;
+}

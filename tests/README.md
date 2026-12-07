@@ -17,6 +17,11 @@ What is checked, for every recorded session, replayed in order (each screen thre
 - the gameplay cursor and its tooltips not moved; world geometry not moved
 - tooltip boxes and their text: one-line tooltips at the cursor are scaled by `TextScale` around the cursor tip (box size, glyph size, place in the box, gap to the cursor) and kept on screen; other boxes keep their shape; text stays in place relative to its box
 
+HUD sharpness fixes (`[Fixes]`, each in its own file, harness switches `OT`, `HT`, `MO`; `UV 1` prints texture coordinates, `HQ` lines are quads drawn by us):
+- **orb tops** (`orb_tops.inc`): with `Hud=extended` drawn from the wide bar's art in the bar's bucket; in every other layout drawn again from slot 4A in the bar's bucket with 61 x 15 texels; off = the game's.
+- **HUD texels** (`hud_texels.inc`): gameplay tiles that sample exactly one texel less than their space get the far edge moved one texel on; menu tiles, text and sprites unchanged.
+- **menu orbs** (`menu_orbs.inc`): on the inventory screen the three bar orbs (and an orb's pressed picture from another page while the mouse button is held) are drawn again in the background's bucket with their full texels; tiles, fills, compass and gameplay frames unchanged.
+
 HUD click mapping (`ui_hud_aim()` in `ui_layout.inc`: which HUD part is drawn at a screen point, and where the game has that point):
 - **round trip:** HUD points on the bar and column are mapped to where they are drawn and back, for all 8 configurations at 3840×2160, 2560×1080 and 1920×1200; the result must be the same point and part. World points, points beside the moved HUD, and HUD parts not on screen must map to "world".
 - **measured offsets:** at 3840×2160 `split`, the shift must equal what was measured in game (bar `480 − 0.25·x`, column `0.25·(3840 − x)`).
