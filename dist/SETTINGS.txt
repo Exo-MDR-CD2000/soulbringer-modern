@@ -92,12 +92,13 @@ Every setting can be left out: the game then uses the default shown here.
   Size = 100              all text (default 100, the game's own size;
                           raise it for your screen). Suggested: 4K 200,
                           1440p 150, 1080p 100-125.
-  Tooltips = 0            tooltips next to the cursor
+  Tooltips = 0            tooltips next to the cursor, in the game and on
+                          the inventory and character screens
   Menus = 0               all menus, then MainMenu (and the quit dialog),
                           SaveList, Options (fixed rows: raise a little at
                           a time)
-  Screens = 0             all screens, then Character, Labels, Journal,
-                          Map, Credits
+  Screens = 0             all screens, then Character, Journal, Map,
+                          Credits
   Game = 0                all in-game text, then Conversations, HudLabels,
                           Names, Messages, PlaceNames, CombatNumbers
   Leave these at 0 unless one kind of text is too small or too large.

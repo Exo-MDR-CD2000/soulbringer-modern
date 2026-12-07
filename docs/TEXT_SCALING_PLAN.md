@@ -429,7 +429,7 @@ phil 2, mgrn/mred 2 each). No code compares font pointers.
 | other magc sites (`0x6549BF` … `0x65F9D3`, `0x66569A`, `0x665A36`, `0x665DBA`, arguments, second object `0x1E78684`) | magc | quit dialog, conversations ? (not reached yet) |
 | `0x5567BE` | hbut | HUD and world cursor tooltips (confirmed 2026-11-26) |
 | `0x556950` | hbut | item names under the cursor (confirmed) |
-| `0x43BB1F`; `0x42C23E`, `0x42F01E` | hbut | "Character screen"/"Journal"; character and equipment labels (Armour Value, Gold, Ring…; Hit Points, Mana Points) (confirmed) |
+| `0x43BB1F`; `0x42C23E`, `0x42F01E` | hbut | "Character screen"/"Journal"; character and equipment labels (Armour Value, Gold, Ring…; Hit Points, Mana Points) (confirmed). **2026-12-07: these are the menu screens' hover tooltips** (all strings in 15 sessions: "Back", "Enemy", "Compass", "Place in Backpack", ...); the `[Text] Labels` item removed, they follow `Tooltips` |
 | other hbut sites | hbut (`0x213ACF4`, `0x213F3DC`) | ? |
 | `0x556C6D` | mgrn | names of characters under the cursor (confirmed) |
 | `0x556BAA` | mred | messages ? (not seen yet) |

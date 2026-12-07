@@ -896,6 +896,10 @@ def place_groups_tests(exe):
         want = '100' if (sec, key) == ('Text', 'Size') else '0'   # the game's own size (user, 2026-12-05)
         if ini.get(sec, {}).get(key) != want:
             errs.append(f'shipped ini: [{sec}] {key}={ini.get(sec, {}).get(key)} (expected {want})')
+    known = {key.lower() for sec, key, *_ in T if sec == 'Text'}
+    extra = [k for k in ini.get('Text', {}) if k.lower() not in known]
+    if extra:
+        errs.append(f'shipped ini: [Text] keys the DLL does not read: {extra} (Labels was removed 2026-12-07)')
     raw = open(os.path.join(ROOT, 'dist', 'SoulbringerModern.ini')).read()
     old = re.findall(r'^(\w*TextScale|InterfaceFont|NumberFont|CreditsFont|MenuFont|NameFont|TooltipFont|JournalFont|FontPages|FontRedraw|FontFace|FontFile|FontWeight|FontOwnMetrics|CursorScale|HudLayout|\w+FontFace|\w+FontFile|\w+FontWeight)\s*=', raw, re.M)
     if old or re.search(r'^\[(UI|PlaceTextScale)\]', raw, re.M):
@@ -971,7 +975,7 @@ def place_groups_tests(exe):
         errs.append(f'case: kinds {ik}, by hand {hand}')
     if ig.get('Text.Foo/Bar') != -1:
         errs.append('an unknown setting was taken')
-    hand_sets = {'Text/MainMenu': (250, 0), 'Text/Options': (120, 5), 'Text/Labels': (175, 3),
+    hand_sets = {'Text/MainMenu': (250, 0), 'Text/Options': (120, 5),
                  'Text/Character': (175, 0), 'Text/Conversations': (150, 2), 'Text/HudLabels': (300, 6),
                  'Text/PlaceNames': (300, 1), 'Text/Names': (150, 0)}
     for n, w in hand_sets.items():
@@ -979,6 +983,11 @@ def place_groups_tests(exe):
             errs.append(f'case: {n} {it.get(n)}, by hand {w}')
     if size.get(0x6721CF) != 300 or im[0] != 300:
         errs.append(f'case: place names by load site {size.get(0x6721CF)}, max {im[0]} (expected 300, 300)')
+    # the menu screens' tooltips (42C23E, 42F01E, 43BB1F: "Back", "Compass", "Ring") follow Tooltips, not
+    # Screens (until 2026-12-07 an item "Labels" under Screens drew them smaller than the gameplay tooltips)
+    _, ik4, it4, size4, _ = run({'Text/Screens': 250, 'Text/Tooltips': 300})
+    if any(size4.get(a) for a in (0x42C23E, 0x42F01E, 0x43BB1F)) or ik4[1] != 300 or 'Text/Labels' in it4:
+        errs.append(f'menu tooltips: sizes {[size4.get(a) for a in (0x42C23E, 0x42F01E, 0x43BB1F)]} (expected none: the tooltip kind, {ik4[1]}), Labels item {"Text/Labels" in it4}')
     # [PlaceTextScale] override after the items
     _, _, it2, size2, _ = run(case, [(0x4471BB, 175)])
     if size2.get(0x4471BB) != 175 or size2.get(0x64EF68) != 120:

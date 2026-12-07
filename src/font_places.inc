@@ -285,6 +285,9 @@ typedef struct {
 static const TsKey ts_key[] = {
     /* 0 */ { "Text", "Size", -1, -1, -1, "all text", { 0 } },
     /* 1 */ { "Text", "Tooltips", 0, 1, -1, "tooltips next to the cursor (world, HUD, inventory, menu buttons)", { 0 } },
+              /* the menu screens' tooltips too (bar, slots, gauges: "Back", "Compass", "Ring", "Hit Points";
+                 places 42C23E, 42F01E, 43BB1F): an item "Labels" under Screens until 2026-12-07, taken for labels;
+                 every string seen there in 15 sessions was a hover tooltip, drawn smaller than the gameplay ones */
     /* 2 */ { "Text", "Menus", 0, 2, -1, "every menu below", { 0 } },
     /* 3 */ { "Text", "MainMenu", 2, -1, 2, "main menu: New Game, Load Game, Options, Credits, Quit, copyright line; the quit dialog",
               { 0x6649F7, 0x6665FF, 0x66639F, 0x66501F, 0x66525B, 0x665F9A,
@@ -306,24 +309,22 @@ static const TsKey ts_key[] = {
     /* 6 */ { "Text", "Screens", 0, 3, -1, "every screen below, and interface text not identified yet", { 0 } },
     /* 7 */ { "Text", "Character", 6, -1, 3, "character stats and numbers, Encumbrance, inventory numbers, stack counts",
               { 0x66B65E, 0x66B4DD, 0x660176, 0x670A16 } },
-    /* 8 */ { "Text", "Labels", 6, -1, 1, "character and equipment labels: Armour Value, Gold, Ring, Hit Points, Mana Points; Character screen, Journal",
-              { 0x42C23E, 0x42F01E, 0x43BB1F } },
-    /* 9 */ { "Text", "Journal", 6, 0, -1, "the journal's quest titles and entries", { 0 } },
-    /* 10 */ { "Text", "Map", 6, -1, 3, "map title and descriptions",
+    /* 8 */ { "Text", "Journal", 6, 0, -1, "the journal's quest titles and entries", { 0 } },
+    /* 9 */ { "Text", "Map", 6, -1, 3, "map title and descriptions",
               { 0x443D38, 0x67B4E9, 0x4291A8, 0x670798 } },
-    /* 11 */ { "Text", "Credits", 6, 6, -1, "credits and GAME OVER", { 0 } },
-    /* 12 */ { "Text", "Game", 0, -1, -1, "everything below", { 0 } },
-    /* 13 */ { "Text", "Conversations", 12, -1, 2, "conversations: what the character says (beside the portrait) and your choices (top left)",
+    /* 10 */ { "Text", "Credits", 6, 6, -1, "credits and GAME OVER", { 0 } },
+    /* 11 */ { "Text", "Game", 0, -1, -1, "everything below", { 0 } },
+    /* 12 */ { "Text", "Conversations", 11, -1, 2, "conversations: what the character says (beside the portrait) and your choices (top left)",
               { 0x6800EF, 0x68017B } },
-    /* 14 */ { "Text", "HudLabels", 12, -1, 3, "HUD column move labels (normal, selected, unavailable) and COMBO",
+    /* 13 */ { "Text", "HudLabels", 11, -1, 3, "HUD column move labels (normal, selected, unavailable) and COMBO",
               { 0x41E939, 0x41E9D0, 0x68A418, 0x41E960, 0x41E9A8, 0x41EA06 } },
-    /* 15 */ { "Text", "Names", 12, -1, 4, "names of characters under the cursor",
+    /* 14 */ { "Text", "Names", 11, -1, 4, "names of characters under the cursor",
               { 0x556C6D } },
-    /* 16 */ { "Text", "Messages", 12, 4, 4, "messages (\"Gained object\", \"Empty.\", \"Locked.\", \"You died!\")",
+    /* 15 */ { "Text", "Messages", 11, 4, 4, "messages (\"Gained object\", \"Empty.\", \"Locked.\", \"You died!\")",
               { 0x556BAA } },
-    /* 17 */ { "Text", "PlaceNames", 12, -1, 1, "place names (\"The Eastern River\", \"Madrigal Inn\")",
+    /* 16 */ { "Text", "PlaceNames", 11, -1, 1, "place names (\"The Eastern River\", \"Madrigal Inn\")",
               { 0x6721CF } },
-    /* 18 */ { "Text", "CombatNumbers", 12, 5, -1, "damage numbers in a fight", { 0 } },
+    /* 17 */ { "Text", "CombatNumbers", 11, 5, -1, "damage numbers in a fight", { 0 } },
 };
 #define TS_N ((int)(sizeof ts_key / sizeof ts_key[0]))
 static int g_tsVal[TS_N];          /* as read from the ini: <= 0 = unset */

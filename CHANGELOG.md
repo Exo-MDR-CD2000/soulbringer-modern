@@ -13,6 +13,8 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 
 - **Even letter gaps in the text font** (`[Fixes] TextFontSpacing=1`, experimental, on by default; needs a text size other than 100): tooltips, place names on the loading screen, names under the cursor and messages (Soulbringer Text) had uneven gaps: some letters touching ("Nort", "ck" in "North Forest Shack"), others a few pixels apart, because each letter's width was rounded to the game's pixel grid (up to 1.75 px off at 350 %) and the face sets its letters very close. Each pair of letters is now placed by what is drawn, 4 page pixels apart, so their outlines meet without merging (about 3.5 px at 350 % on a 4K screen) and never more than one texel from the face's own spacing, exact to the screen pixel at every text size. `0` = as before.
 
+- **Tooltips on the inventory and character screens as large as in the game**: they were drawn at the size of `[Text] Screens` (or `Labels`) instead of `[Text] Tooltips`, so with `Tooltips=300` and the screens at 250 "Back", "Compass", "Ring", "Hit Points" and the other tooltips there were smaller than in gameplay. The game draws them from three places of its own, which were taken for character and equipment labels; they now follow `Tooltips` like every other tooltip.
+
 - **One baseline for every letter** (`[Fixes] TextBaseline=1`, experimental, on by default; needs a text size other than 100): at sizes that are not a whole multiple (250 %), letters whose box in the game's font is a row taller (C, E, B in "CUT" and "ENCUMBRANCE") came out a pixel taller and off the line; each letter is now drawn at its exact scaled height on the line's baseline.
 
 - **Even letter gaps in the interface font** (`[Fixes] InterfaceFontSpacing=1`, experimental, on by default; needs a text size other than 100): the redrawn interface font (Montserrat ExtraBold: stats, options, inventory numbers, HUD move labels) kept the old pixel font's spacing, so a 0 left a wide gap after it ("100/100", "84/100", "33/200") and the lilac HUD move labels sat looser than the yellow ones. Each letter is now spaced by what is drawn: its box narrowed where the old one was too wide, letter pairs kerned, and all three interface fonts use the yellow font's spacing. `0` = as before.
@@ -22,6 +24,7 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 - `text spacing:` log lines (`Log=1`): for each text block on menu screens and the HUD, its text box, alignment, where its letters would be drawn letter by letter and as one line, and whether `TextSpacing` moved it ([docs/TEXT_SPACING_PLAN.md](docs/TEXT_SPACING_PLAN.md)).
 
 ### Changes
+- **`[Text] Labels` removed**: everything it sized were the menu screens' tooltips, which now follow `[Text] Tooltips`. A `Labels=` line left in an older ini is ignored.
 - **Shorter setting descriptions** in `SoulbringerModern.ini`: the experimental `[Fixes]` share one note (1 = on, 0 = as the game draws it) and two lines each; the long explanations stay in `SETTINGS.txt`.
 
 ## 0.2.2 (2026-12-06)
