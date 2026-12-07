@@ -2095,3 +2095,31 @@ Written up in `third_party/dxwrapper/README.md` ("Other settings") and TEXTURE_L
 - Play-tested at 4K (sessions 26084, 19784, 13304, 16124): colours, gauges, enemy gauge and name, tooltips, clicks on compass, inventory and centre orb, GAME OVER bands all right.
 - User's decision: the widescreen HUD is a layout value, described as a native 16:9 HUD, instead of a separate switch. `Hud=wide` = `right` + the wide bar (`g_cfgWideBar` set from the `Hud` value, `g_cfgHud` = right); it falls back to `right` below 16:9 or if the game's pages differ. `[Interface] WideBar` is no longer read (never released, so no player ini has it); removed from the shipped ini, `SETTINGS.txt`, README and the Stock key list. Test folder: `Hud=wide`, `WideBar` line removed. Replay ALL PASSED.
 - Renamed the same day to **`Hud=extended`** (user: "wide" could be read as stretched). The code checks the first letter (`e`, unused by the other layouts).
+
+## 2026-12-06: text sizes in one `[Text]` section (user)
+
+- User: the text options should fold as one block in the editor (Notepad++ folds an ini at each `[section]`, no nesting). `[Text.Menus]`, `[Text.Screens]` and `[Text.Game]` are merged into `[Text]`; the three category keys renamed, the item keys unchanged (they were already unique). Comment sub-headers (`; --- Menus ---` and so on) keep the categories readable; the explanation moved inside the section.
+- Key mapping (old keys are not read; the test folder's ini was converted, values kept, backup `SoulbringerModern.ini.bak-2026-12-06-text-sections`):
+
+| Old | New |
+|---|---|
+| `[Text.Menus] All` | `[Text] Menus` |
+| `[Text.Screens] All` | `[Text] Screens` |
+| `[Text.Game] All` | `[Text] Game` |
+| `[Text.Menus] MainMenu`, `SaveList`, `Options` | `[Text] MainMenu`, `SaveList`, `Options` |
+| `[Text.Screens] Character`, `Labels`, `Journal`, `Map`, `Credits` | same keys in `[Text]` |
+| `[Text.Game] Conversations`, `HudLabels`, `Names`, `Messages`, `PlaceNames`, `CombatNumbers` | same keys in `[Text]` |
+
+- Code: only `ts_key` (font_places.inc) changed (section and the three category keys); the lookup order is the same (item -> category -> Size -> 100). Replay "text settings" updated; ALL PASSED. Installed SHA-1 `a209bf7e1128` (all three places).
+
+## 2026-12-06: the extended HUD's art ships in `SoulbringerModern\hud` (user)
+
+- User's decision (their idea from the start): the Prototype V4 art ships with the mod, in a folder of its own. `dist/hud/` = `tpage_wide_A.b16`, `tpage_wide_B.b16`, `tpage77_wide.b16` (as in `Prototype V4`, the layout `hud_b16_tool.py` writes) + `README.txt` (what they are, made from the game's original HUD textures, may be edited); packed by `make_release.sh` into `SoulbringerModern\hud\`; `.gitattributes` `*.b16 binary`. `tpage76_wide_A/B` (the unused `tpage76` variant) are not shipped.
+- Load order (`wide_hud_dll.inc` `wh_ready_pixels`): the three shipped pages (each exactly 131072 bytes) -> `wh_build_art` (wide_hud.inc: bar quarters from A rows 176/80/0 and B row 0, fill strips with their 9-texel tails from rows 34+r / 51+r-17); any content is accepted, the log says `the art as shipped` (checksums = `WH_BAR_FNV`/`WH_FILL_FNV`) or `retouched art`. Missing or wrong-sized file: the copy-run rebuild from the player's pages as before; that failing too: `Hud=right`.
+- Test: replay "widescreen bar" loads `dist/hud` through the harness (`a <dir>`): checksums equal the copy runs' target, a changed texel is caught, `make_release.sh` packs all four files; with `SBM_GAME_DIR` the probe texels of both ways are equal. ALL PASSED. Test folder: `SoulbringerModern\hud\` copied, `D3d7Lib.dll` SHA-1 `a611cf51ff51` (all three places).
+
+## 2026-12-06: shipped HUD art checked in game; memory plan (user)
+
+- Session 9572 (4K, `Hud=extended`): the log says `bar loaded from SoulbringerModern\hud (the art as shipped; checksums F71D4137/EB6FA50A)`; the bar, fills, enemy gauge, clicks and GAME OVER look as with the rebuilt art. The red wash at GAME OVER is the game's own death effect (user). The `[Text]` sizes were read under their new keys. Still one `unknown quad over the bar` line (the `tpage89` sprite at the centre orb) and one `place: MIXED` line (the known shared-pool limit).
+- Memory questions (user): the game is 32-bit and not large-address-aware, so 2 GB; the session's `memory:` lines show about 927 MB committed, 968 MB free, largest free block 708 MB. The two HUD ways cost the same memory (the shipped pages are read into the same buffers the rebuild uses); the files are 131072 bytes each (about 14/9/3 KB compressed in the zip). HD texture compression (DXT1) applies to every enlarged slot with a pack, the game's originals included (as solid blocks), not only to pack files.
+- New plan `docs/MEMORY_PLAN.md` (nothing built): today's numbers (our DLL's `.data`/`.bss` 22.88 MB, the font, EAX, extended HUD and HD buffers, our texture slots) and items M1 (extended HUD texture 1024 x 128 with its buffers freed after upload, ~10 MB), M2 EAX notice, M3 font pages, M4 static buffers only when their feature is on, M5 HD slots only for textures the pack has, M6 DXWrapper's managed copies, M7 large-address-aware (not planned), M8 measuring; a proposed order.

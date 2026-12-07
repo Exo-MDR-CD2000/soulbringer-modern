@@ -125,9 +125,9 @@ What this settles:
 | Question | Decision |
 |---|---|
 | Build it? | **yes** (user, 2026-12-06, after the plan), on branch `widescreen-hud` |
-| Ship the art with the mod? | **yes** (user, 2026-12-06): it is derivative work and in the mod's scope. **This is an exception to the standing rule "never commit or redistribute game files"**, for this art only, decided by the user; to be noted in README/CHANGELOG with what it is derived from. Recommended: store it as in 3.4 (b), so the zip carries the user's drawn pixels and the game's pixels come from the player's own copy |
+| Ship the art with the mod? | **yes** (user, 2026-12-06): it is derivative work and in the mod's scope. **This is an exception to the standing rule "never commit or redistribute game files"**, for this art only, decided by the user; to be noted in README/CHANGELOG with what it is derived from. Recommended: store it as in 3.4 (b), so the zip carries the user's drawn pixels and the game's pixels come from the player's own copy. **Shipped as (a) with (b) as the fallback** (user, 2026-12-06: the three pages in `SoulbringerModern\hud`; checked in game, session 9572) |
 | Source art | **the original textures** (user, 2026-12-06; section 3.3a), not the HD pack |
-| Storage: (a) finished art / (b) new pixels only / (c) HD | **(b)** (2026-12-06): copy runs from the player's `tpage74`/`tpage77` (`src/wide_hud_map.inc`, numbers only), checked by checksum; (c) later |
+| Storage: (a) finished art / (b) new pixels only / (c) HD | **(a) with (b) as the fallback** (user, 2026-12-06, after the play test): the V4 pages ship in `SoulbringerModern\hud\` (`dist/hud/`: `tpage_wide_A/B.b16`, `tpage77_wide.b16`, README; loaded first, may be retouched); without them the copy runs rebuild the bar from the player's `tpage74`/`tpage77` (first built as (b) alone); (c) later |
 | The art | **the prototype bar** in `HUD_textures_private\Prototype V4\` (user, 2026-12-06; section 3.1e); the game's own green shading stays, no recolouring |
 | Compass and inventory buttons | **at the far left of the screen** (user, 2026-12-06; section 3.1a, mockup B) |
 | Gauges and centre orb | **no empty frames; player and enemy gauges extended to equal lengths; the centre orb centred between them** (user's notes on mockup B, 2026-12-06; section 3.1b, mockup C) |

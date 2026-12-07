@@ -95,3 +95,34 @@ static int wh_build(const unsigned short* t74, const unsigned short* t77, DWORD*
     *barF = hb; *fillF = hf;
     return hb != WH_BAR_FNV ? 1 : hf != WH_FILL_FNV ? 2 : 0;
 }
+
+/* Build the atlas from the shipped art (SoulbringerModern\hud\, user 2026-12-06): the prototype's own
+   pages, laid out as its hud_b16_tool.py writes them: tpage_wide_A holds the bar's first three
+   quarters at page rows 176 / 80 / 0, tpage_wide_B the last quarter at row 0; tpage77_wide holds the
+   fill strips, the first 256 texels of fill row r in row r and the last 9 in row 34 + r (health) or
+   51 + r - 17 (mana). Any content is taken (the art may be retouched); *barF / *fillF get the
+   checksums, which equal WH_BAR_FNV / WH_FILL_FNV for the art as shipped. */
+static void wh_build_art(const unsigned short* pa, const unsigned short* pb, const unsigned short* p77,
+                         DWORD* atlas, DWORD* barF, DWORD* fillF) {
+    static const int row0[4] = { 176, 80, 0, 0 };
+    DWORD hb = 2166136261u, hf = 2166136261u;
+    int i, r, k;
+    for (i = 0; i < WH_SIDE * WH_SIDE; i++) atlas[i] = 0;
+    for (r = 0; r < 80; r++)
+        for (k = 0; k < 1024; k++) {
+            int q = k >> 8;
+            unsigned t = (q < 3 ? pa : pb)[(row0[q] + r) * 256 + (k & 255)];
+            hb = wh_fnv_step(hb, t);
+            atlas[(WH_BAR_TEX_ROW0 + r) * WH_SIDE + k] = wh_argb(t);
+        }
+    for (r = 0; r < 32; r++) {
+        int tail = r < 15 ? 34 + r : 51 + (r - 17);
+        if (r == 15 || r == 16) continue;
+        for (k = 0; k < WH_FILL_W; k++) {
+            unsigned t = k < 256 ? p77[r * 256 + k] : p77[tail * 256 + k - 256];
+            hf = wh_fnv_step(hf, t);
+            atlas[(WH_FILL_TEX_ROW0 + r) * WH_SIDE + k] = wh_argb(t);
+        }
+    }
+    *barF = hb; *fillF = hf;
+}

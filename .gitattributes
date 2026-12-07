@@ -7,3 +7,4 @@
 *.dll binary
 *.zip binary
 *.ttf binary
+*.b16 binary

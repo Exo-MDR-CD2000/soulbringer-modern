@@ -851,11 +851,11 @@ def ts_table():
     return [(sec, key, int(par), int(kind), int(pk), [int(a, 16) for a in re.findall(r'0x([0-9A-F]+)', pl)]) for sec, key, par, kind, pk, pl in rows]
 
 def place_groups_tests(exe):
-    """Text size settings ([Text], [Text.Menus], [Text.Screens], [Text.Game]; ts_key in
+    """Text size settings (one [Text] section since 2026-12-06; ts_key in
     font_places.inc, 2026-11-28): the table (parents before items, one setting per font kind,
     every place known and in one item only, keys unique), the shipped ini (every setting, no
     0.2-dev key left), and the sizes: the harness against a separate implementation of the lookup
-    order (item -> category All -> Size -> 200) on fixed and random settings, an item getting
+    order (item -> category -> Size -> 100) on fixed and random settings, an item getting
     its own copies only when it differs from its font kind, a [PlaceTextScale] override winning,
     place names by load site, the tooltip rules following the Names item."""
     import re, random
@@ -962,8 +962,8 @@ def place_groups_tests(exe):
     if ik != [100] * 7 or any(size.values()) or im[0] != 0:
         errs.append(f'empty ini: kinds {ik}, max place size {im[0]} (expected all 100, no copies)')
     # a worked case, also checked by hand
-    case = {'Text/Size': 150, 'Text.Menus/All': 250, 'Text.Menus/Options': 120, 'Text.Screens/All': 175,
-            'Text.Game/HudLabels': 300, 'Text.Game/PlaceNames': 300, 'Text/Tooltips': 0, 'Text.Foo/Bar': 200}
+    case = {'Text/Size': 150, 'Text/Menus': 250, 'Text/Options': 120, 'Text/Screens': 175,
+            'Text/HudLabels': 300, 'Text/PlaceNames': 300, 'Text/Tooltips': 0, 'Text.Foo/Bar': 200}
     e, ig, ik, it, size, im = compare(case, 'case')
     errs += e
     hand = [175, 150, 250, 175, 150, 150, 175]       # journal, tooltip, menu, interface, name(messages), number, credits
@@ -971,9 +971,9 @@ def place_groups_tests(exe):
         errs.append(f'case: kinds {ik}, by hand {hand}')
     if ig.get('Text.Foo/Bar') != -1:
         errs.append('an unknown setting was taken')
-    hand_sets = {'Text.Menus/MainMenu': (250, 0), 'Text.Menus/Options': (120, 5), 'Text.Screens/Labels': (175, 3),
-                 'Text.Screens/Character': (175, 0), 'Text.Game/Conversations': (150, 2), 'Text.Game/HudLabels': (300, 6),
-                 'Text.Game/PlaceNames': (300, 1), 'Text.Game/Names': (150, 0)}
+    hand_sets = {'Text/MainMenu': (250, 0), 'Text/Options': (120, 5), 'Text/Labels': (175, 3),
+                 'Text/Character': (175, 0), 'Text/Conversations': (150, 2), 'Text/HudLabels': (300, 6),
+                 'Text/PlaceNames': (300, 1), 'Text/Names': (150, 0)}
     for n, w in hand_sets.items():
         if it.get(n) != w:
             errs.append(f'case: {n} {it.get(n)}, by hand {w}')
@@ -984,7 +984,7 @@ def place_groups_tests(exe):
     if size2.get(0x4471BB) != 175 or size2.get(0x64EF68) != 120:
         errs.append(f'override: 4471BB {size2.get(0x4471BB)} (expected 175), 64EF68 {size2.get(0x64EF68)} (expected 120)')
     # the tooltip rules follow the Names item when it is larger than the tooltip kind
-    _, _, _, _, im3 = run({"Text.Game/Names": 320})
+    _, _, _, _, im3 = run({"Text/Names": 320})
     if im3[1] != 320:
         errs.append(f'Names=320: tooltip rules size {im3[1]} (expected 320)')
     # random settings against the separate implementation
@@ -1233,18 +1233,30 @@ def wide_bar_tests(exe):
         ref, _, _ = run(sw, sh, **{**kw, 'wide': 0})
         if h2 or [xr(b) for b in b2] != [xr(b) for b in ref]:
             errs.append(f'{label}: drew {len(h2)} quads or moved things')
-    # the texture from the game's own pages
+    # the shipped art (dist/hud, user 2026-12-06): exactly the bar the copy runs rebuild (same checksums)
+    hdir = os.path.join(ROOT, 'dist', 'hud')
+    a = subprocess.run([exe], input=f'a {hdir}\n', capture_output=True, text=True).stdout.split()
+    am = subprocess.run([exe], input=f'N 1\na {hdir}\n', capture_output=True, text=True).stdout.split()
+    mp = open(os.path.join(ROOT, 'src', 'wide_hud_map.inc')).read()
+    want = [re.search(rf'#define {n}\s+0x([0-9A-F]+)u', mp).group(1) for n in ('WH_BAR_FNV', 'WH_FILL_FNV')]
+    if a[1:3] != want: errs.append(f'shipped art dist/hud: checksums {a[1:3]}, expected {want} (the bar the copy runs make)')
+    if am[1:3] == want: errs.append('mutation not caught: a changed texel of the shipped art gave the same checksums')
+    for f in ('tpage_wide_A.b16', 'tpage_wide_B.b16', 'tpage77_wide.b16', 'README.txt'):
+        if f'dist/hud/{f}' not in open(os.path.join(ROOT, 'make_release.sh')).read():
+            errs.append(f'make_release.sh does not pack dist/hud/{f}')
+    note = ', shipped art = the rebuilt bar'
+    # the texture from the game's own pages (the fallback)
     gdir = os.environ.get('SBM_GAME_DIR')
-    note = ''
     if gdir:
         d = os.path.join(gdir, 'data')
         r = subprocess.run([exe], input=f'k {d}\n', capture_output=True, text=True).stdout.split()
         m = subprocess.run([exe], input=f'N 1\nk {d}\n', capture_output=True, text=True).stdout.split()
         if r[:2] != ['k', '0']: errs.append(f'texture from the game\'s pages: {r}, expected result 0 (checksums match)')
         if m[:2] != ['k', '1']: errs.append(f'mutation not caught: a changed tpage74 texel gave {m[:2]}')
-        note = ', texture rebuilt from the game\'s pages (checksums match; a changed texel caught)'
+        if r[4:] != a[3:]: errs.append(f'probe texels: game pages {r[4:]}, shipped art {a[3:]}')
+        note += ', fallback rebuilt from the game\'s pages (checksums match; a changed texel caught)'
     else:
-        note = ' (texture check skipped: set SBM_GAME_DIR)'
+        note += ' (fallback check skipped: set SBM_GAME_DIR)'
     print(f"{'ok  ' if not errs else 'FAIL'} widescreen bar: tiles and fills taken out and drawn again from slot F3 (bar 0-3840, fills on the longer gauges), "
           f"orb top/compass -960 px, enemy name with its gauge, HudMouse round trip, centre orb at 1920, capped 21:9; off at 16:10, split, Layout=0" + note
           + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))

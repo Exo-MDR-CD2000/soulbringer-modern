@@ -88,16 +88,18 @@ Every setting can be left out: the game then uses the default shown here.
 
 [Text]  sizes in percent of the game's own (50-600): 100 = the game's
         original text size, 200 = twice as large; 0 = follow the level
-        above (an item follows its category's All, an All follows Size)
+        above (an item follows its category, a category follows Size)
   Size = 100              all text (default 100, the game's own size;
                           raise it for your screen). Suggested: 4K 200,
                           1440p 150, 1080p 100-125.
   Tooltips = 0            tooltips next to the cursor
-  [Text.Menus]    All, MainMenu (and the quit dialog), SaveList, Options
-                  (fixed rows: raise a little at a time)
-  [Text.Screens]  All, Character, Labels, Journal, Map, Credits
-  [Text.Game]     All, Conversations, HudLabels, Names, Messages,
-                  PlaceNames, CombatNumbers
+  Menus = 0               all menus, then MainMenu (and the quit dialog),
+                          SaveList, Options (fixed rows: raise a little at
+                          a time)
+  Screens = 0             all screens, then Character, Labels, Journal,
+                          Map, Credits
+  Game = 0                all in-game text, then Conversations, HudLabels,
+                          Names, Messages, PlaceNames, CombatNumbers
   Leave these at 0 unless one kind of text is too small or too large.
 
 [Fonts]

@@ -1,24 +1,27 @@
 /* wide_hud_dll.inc - widescreen HUD, the DLL part ([Interface] Hud=extended; wide_hud.inc has the plain C).
  *
- * The wide bar is rebuilt once from the player's own data\tpage74.b16 and data\tpage77.b16 (wh_build;
- * if the result does not match the prototype's checksums, the feature stays off and the log says so).
+ * The extended bar comes from the shipped art in SoulbringerModern\hud\ (tpage_wide_A.b16, tpage_wide_B.b16,
+ * tpage77_wide.b16; wh_build_art; user 2026-12-06: the art ships with the mod). If a file is missing or
+ * not a page, the bar is rebuilt from the player's own data\tpage74.b16 and data\tpage77.b16 instead
+ * (wh_build; if that does not match the prototype's checksums either, the feature stays off: Hud=right).
  * Its texture slot WH_SLOT is made like the EAX notice's (eax_notice.inc): A8R8G8B8, during the game's
  * own texture creation (so the renderer gives it a cached copy), from the font pages' descriptor;
  * written once the cached copy exists (EndFrame), again after every DestroyAllTextures.
  */
-static unsigned short g_whP74[65536], g_whP77[65536];
+static unsigned short g_whP74[65536], g_whP77[65536], g_whPB[65536];
 static DWORD g_whPix[WH_SIDE * WH_SIDE];
 static DWORD g_whDesc[16];
 static int   g_whHaveDesc, g_whCreated, g_whFilled, g_whBuilt;   /* g_whBuilt: 0 not yet, 1 built, -1 failed */
 
-static int wh_read_page(const char* name, unsigned short* dst) {
-    char path[700]; HANDLE h; DWORD got = 0; int ok;
-    wsprintfA(path, "%sdata\\%s", g_dir, name);
+/* one 256 x 256 16-bit page (131072 bytes) from <game>\<sub>\<name>; why not, in the log */
+static int wh_read_page(const char* sub, const char* name, unsigned short* dst, const char* then) {
+    char path[700]; HANDLE h; DWORD got = 0, more = 0; int ok; unsigned char extra;
+    wsprintfA(path, "%s%s\\%s", g_dir, sub, name);
     h = CreateFileA(path, 0x80000000 /*GENERIC_READ*/, 1, 0, 3 /*OPEN_EXISTING*/, 0x80, 0);
-    if (h == (HANDLE)-1) { LOG("widehud: %s not found - the widescreen bar stays off\r\n", path); return 0; }
-    ok = ReadFile(h, dst, 131072, &got, 0) && got == 131072;
+    if (h == (HANDLE)-1) { LOG("widehud: %s not found - %s\r\n", path, then); return 0; }
+    ok = ReadFile(h, dst, 131072, &got, 0) && got == 131072 && ReadFile(h, &extra, 1, &more, 0) && more == 0;   /* exactly one page */
     CloseHandle(h);
-    if (!ok) LOG("widehud: %s could not be read (%u bytes) - the widescreen bar stays off\r\n", path, got);
+    if (!ok) LOG("widehud: %s is not a 256 x 256 16-bit page - %s\r\n", path, then);
     return ok;
 }
 
@@ -26,18 +29,31 @@ static __attribute__((noinline)) int wh_ready_pixels(void) {
     DWORD bf = 0, ff = 0; int r;
     if (g_whBuilt) return g_whBuilt > 0;
     g_whBuilt = -1;
-    if (!wh_read_page("tpage74.b16", g_whP74) || !wh_read_page("tpage77.b16", g_whP77)) { g_cfgWideBar = 0; return 0; }
+    /* the shipped art first */
+    if (wh_read_page("SoulbringerModern\\hud", "tpage_wide_A.b16", g_whP74, "rebuilding the bar from the game's pages") &&
+        wh_read_page("SoulbringerModern\\hud", "tpage_wide_B.b16", g_whPB, "rebuilding the bar from the game's pages") &&
+        wh_read_page("SoulbringerModern\\hud", "tpage77_wide.b16", g_whP77, "rebuilding the bar from the game's pages")) {
+        wh_build_art(g_whP74, g_whPB, g_whP77, g_whPix, &bf, &ff);
+        g_whBuilt = 1;
+        LOG("widehud: bar loaded from SoulbringerModern\\hud (%s; checksums bar %08X, fills %08X)\r\n",
+            bf == WH_BAR_FNV && ff == WH_FILL_FNV ? "the art as shipped" : "retouched art", bf, ff);
+        return 1;
+    }
+    /* fallback: rebuilt from the player's own pages */
+    if (!wh_read_page("data", "tpage74.b16", g_whP74, "the extended bar stays off") ||
+        !wh_read_page("data", "tpage77.b16", g_whP77, "the extended bar stays off")) { g_cfgWideBar = 0; return 0; }
     r = wh_build(g_whP74, g_whP77, g_whPix, &bf, &ff);
     if (r) {
-        LOG("widehud: the game's %s differs from the one the bar was made from (checksums: bar %08X want %08X, fills %08X want %08X; pages %08X/%08X want %08X/%08X) - the widescreen bar stays off\r\n",
+        LOG("widehud: the game's %s differs from the one the bar was made from (checksums: bar %08X want %08X, fills %08X want %08X; pages %08X/%08X want %08X/%08X) - the extended bar stays off\r\n",
             r == 1 ? "tpage74.b16" : "tpage77.b16", bf, WH_BAR_FNV, ff, WH_FILL_FNV, wh_fnv_page(g_whP74, 65536), wh_fnv_page(g_whP77, 65536), WH_T74_FNV, WH_T77_FNV);
         g_cfgWideBar = 0;
         return 0;
     }
     g_whBuilt = 1;
-    LOG("widehud: bar built from the game's tpage74/tpage77 (%d + %d copy runs, checksums match)\r\n", WH_BAR_RUNS_N, WH_FILL_RUNS_N);
+    LOG("widehud: bar rebuilt from the game's tpage74/tpage77 (%d + %d copy runs, checksums match)\r\n", WH_BAR_RUNS_N, WH_FILL_RUNS_N);
     return 1;
 }
+
 
 /* every renderer call (main thread), before it is forwarded */
 static void wh_hook(int idx, const DWORD* a) {

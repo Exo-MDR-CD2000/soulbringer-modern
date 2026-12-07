@@ -360,7 +360,7 @@ static void init(void) {
            category, one switch for the fonts; the 0.2-dev keys of before are not read any more).
            [Display]   Widescreen, MaxAspect
            [Interface] Layout, Hud, CursorSize
-           [Text], [Text.Menus], [Text.Screens], [Text.Game]: text sizes (ts_key in font_places.inc)
+           [Text]: text sizes (ts_key in font_places.inc)
            [Fonts]     All = Sharp | Original, and per font: Names, Tooltips, Journal, Menu,
                        Interface, Numbers, Credits (empty = follow All)
            [Debug]     Log, FrameCapture, AutoCapture, ScreenshotKey, Stock, and the troubleshooting switches
@@ -731,7 +731,7 @@ static void fp_redirect_off(void) {
 }
 
 /* Text sizes from the ini, read once at load (before the log is open; fp_config_log logs them):
-   1. every [Text] / [Text.Menus] / [Text.Screens] / [Text.Game] setting (ts_key in font_places.inc),
+   1. every [Text] setting (ts_key in font_places.inc),
       percent, 0 / missing = its parent's; the font kinds' sizes go to g_cfgTextKind;
    2. with places (the text hook is in): the items whose size differs from their places' kind
       give those places that size (ts_groups);

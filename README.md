@@ -46,7 +46,7 @@ Edit **`SoulbringerModern.ini`** in the game folder; every option is explained i
 |---|---|---|
 | `[Display] Widescreen` | `1` | `0` = original stretched picture |
 | `[Display] MaxAspect` | `0` | limit very wide screens, e.g. `16:9` or `21:9` |
-| `[Interface] Hud` | `split` | HUD layout: `split`, `right`, `extended` (experimental: a native 16:9 HUD, the bottom bar extended across the whole screen, made from the game's own HUD textures), `center` or `stretched` |
+| `[Interface] Hud` | `split` | HUD layout: `split`, `right`, `extended` (experimental: a native 16:9 HUD, the bottom bar extended across the whole screen; its art is in `SoulbringerModern\hud`), `center` or `stretched` |
 | `[Interface] CursorSize` | `100` | cursor size in percent (100 = the game's own; suggested 200 at 4K) |
 | `[Text] Size` | `100` | text size in percent (100 = the game's own; suggested 200 at 4K, 150 at 1440p) |
 | `[Fonts] All` | `Sharp` | `Original` = the game's own letters |
@@ -95,7 +95,7 @@ Crashes found while play-testing are recorded in [docs/KNOWN_CRASHES.md](docs/KN
 
 Build with **LLVM** (clang, lld-link, llvm-dlltool) and **Python 3**: `./build.sh` builds the DLL, `./make_release.sh` packs the zip, `python3 tests/replay/replay.py` runs the tests (set `CC=clang` on Windows). GitHub Actions builds every push; a `v<version>` tag creates a draft release.
 
-Start with [CLAUDE.md](CLAUDE.md), then [docs/DEVLOG.md](docs/DEVLOG.md), [docs/ROADMAP.md](docs/ROADMAP.md) and [tests/README.md](tests/README.md).
+Start with [CLAUDE.md](CLAUDE.md), then [docs/DEVLOG.md](docs/DEVLOG.md), [docs/ROADMAP.md](docs/ROADMAP.md) and [tests/README.md](tests/README.md). Plans for upcoming work are in `docs/` (`*_PLAN.md`), among them [docs/WIDESCREEN_HUD_PLAN.md](docs/WIDESCREEN_HUD_PLAN.md) (the native 16:9 HUD) and [docs/MEMORY_PLAN.md](docs/MEMORY_PLAN.md) (memory savings within the game's 2 GB).
 
 <details>
 <summary>Supported game files</summary>
@@ -119,6 +119,7 @@ This project contains **no game code, art or data** and only works with a legall
 - [DSOAL](https://github.com/kcat/dsoal) and [OpenAL Soft](https://github.com/kcat/openal-soft) by Chris Robinson (kcat) and contributors (GNU LGPL), bundled unmodified; source with each release.
 - Fonts (SIL Open Font License): [Cardo](https://scholarsfonts.net/cardofnt.html) by David J. Perry, [Montserrat](https://github.com/JulietaUla/Montserrat) by the Montserrat Project Authors, [Eagle Lake](https://fonts.google.com/specimen/Eagle+Lake) by Astigmatic (bundled as "Soulbringer Uncial"), [MedievalSharp](https://fonts.google.com/specimen/MedievalSharp) by wmk69; Soulbringer Text and Soulbringer Credits, upscaled from the game's own fonts.
 - HelloKittyDeathMachine for the [HD Textures](https://www.nexusmods.com/soulbringer/mods/2) pack, whose format the HD textures build on.
+- Extended HUD art (`SoulbringerModern\hud`): made for this project by rearranging pixels of the game's original HUD textures.
 - GOG for the 2012 compatibility patch shipped with the game.
 - UCyborg, whose Better DirectX Compatibility Patch showed that the game's own pathfinding gets Allis's path right (`[Fixes] PathfindingFix`).
 - Banner: original artwork for this project.

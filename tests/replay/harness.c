@@ -358,7 +358,7 @@ int main(void) {
         }
         else if (t[0] == 'I') {
             /* I <n>, then n lines "<Section>/<Key> <pct>": text size settings (ts_key) as the ini gives
-               them ([Text.Menus] MainMenu=150 -> "Text.Menus/MainMenu 150"; 0 = unset), applied the way
+               them ([Text] MainMenu=150 -> "Text/MainMenu 150"; 0 = unset), applied the way
                fp_config does (ts_kinds, then ts_groups), then "IP <site> <pct>" lines (the
                [PlaceTextScale] override, applied after the items) until "IP 0 0". Prints
                "IG <section/key> <index or -1>" per input line, "IK <kind> <pct>" per font kind,
@@ -440,6 +440,25 @@ int main(void) {
             if (g_noFix) p74[200 * 256 + 100] ^= 0x0421;     /* mutation: one texel of the bar's source changed */
             r = wh_build(p74, p77, atlas, &bf, &ff);
             printf("k %d %08X %08X %08X %08X %08X %08X %08X\n", r, bf, ff, atlas[40 * WH_SIDE], atlas[40 * WH_SIDE + 300], atlas[40 * WH_SIDE + 512],
+                   atlas[40 * WH_SIDE + 900], atlas[(WH_FILL_TEX_ROW0 + 5) * WH_SIDE + 264]);
+        }
+        else if (t[0] == 'a') {
+            /* a <dir>: the extended bar's texture from the shipped art (dist/hud); prints
+               "a <bar fnv> <fill fnv>" and the same probe texels as k, or "a -1" if a page is missing */
+            static unsigned short pa[65536], pb[65536], p77[65536]; static DWORD atlas[WH_SIDE * WH_SIDE];
+            static const char* nm[3] = { "tpage_wide_A.b16", "tpage_wide_B.b16", "tpage77_wide.b16" };
+            unsigned short* dst[3] = { pa, pb, p77 };
+            char dir[600], path[700]; FILE* fp; DWORD bf = 0, ff = 0; int i, bad = 0;
+            if (scanf("%599s", dir) != 1) return 1;
+            for (i = 0; i < 3; i++) {
+                sprintf(path, "%s/%s", dir, nm[i]); fp = fopen(path, "rb");
+                if (!fp || fread(dst[i], 1, 131072, fp) != 131072) bad = 1;
+                if (fp) fclose(fp);
+            }
+            if (bad) { printf("a -1\n"); continue; }
+            if (g_noFix) pb[30 * 256 + 100] ^= 0x0421;     /* mutation: one texel of the art changed */
+            wh_build_art(pa, pb, p77, atlas, &bf, &ff);
+            printf("a %08X %08X %08X %08X %08X %08X %08X\n", bf, ff, atlas[40 * WH_SIDE], atlas[40 * WH_SIDE + 300], atlas[40 * WH_SIDE + 512],
                    atlas[40 * WH_SIDE + 900], atlas[(WH_FILL_TEX_ROW0 + 5) * WH_SIDE + 264]);
         }
         else if (t[0] == 'C') {
