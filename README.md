@@ -4,12 +4,12 @@
 
 A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run well on modern Windows PCs and widescreen monitors. It's a small drop-in DLL for your own copy of the game; the game's files are not modified.
 
-**Latest test build:** 0.2.0-beta.5 on the [Releases](https://github.com/Exo-MDR-CD2000/soulbringer-modern/releases) page · [What's new](CHANGELOG.md) · Tested at 4K (3840 × 2160, 16:9)
+**Latest release:** 0.2.1 on the [Releases](https://github.com/Exo-MDR-CD2000/soulbringer-modern/releases) page · [What's new](CHANGELOG.md) · Tested at 4K (3840 × 2160, 16:9)
 
 ## Features
 
 - **Widescreen** at the correct proportions (16:9, 16:10, 21:9…)
-- **Menus at their original 4:3 shape**, and a **HUD** that isn't stretched (four layouts)
+- **Menus at their original 4:3 shape**, and a **HUD** that isn't stretched (five layouts, among them an experimental native 16:9 HUD)
 - **Larger, sharper text**: every font redrawn at high resolution
 - **EAX audio** (reverb that changes with the place) through the bundled [DSOAL](https://github.com/kcat/dsoal)
 - **HD textures** *(in testing)* from a texture pack you add

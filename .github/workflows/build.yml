@@ -1,7 +1,7 @@
 # Builds D3d7Lib.dll, runs the offline tests and packages the release zip.
 # - every push to main and every pull request: build + tests, zip kept as a workflow artifact
 # - a pushed tag vX.Y.Z (or vX.Y.Z-beta.N): the same, then a DRAFT GitHub release with the zip
-#   (marked pre-release when the version has a suffix); publish it on GitHub after a look.
+#   (marked pre-release when the version has a suffix; since 0.2.1 versions have none); publish it on GitHub after a look.
 #   Release notes: docs/release-notes/<version>.md, written before tagging (see the README, Versioning)
 # The tag must equal SBM_VERSION in src/soulbringer_modern.c (with a leading v).
 # Tests that need game data (fonts, executables) are skipped here: run them locally with SBM_GAME_DIR.

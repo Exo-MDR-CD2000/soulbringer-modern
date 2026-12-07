@@ -138,6 +138,7 @@ DDrawCompat is treated as the cause of the `ai.dll` crash for now (KNOWN_CRASHES
   - [ ] Phase 3: `[Display] Mode` + `Stock` (done 2026-12-04: borderless default, windowed, exclusive = DXWrapper alone; plan 6.9), installer line in `dxwrapper.ini`, docs (done 2026-12-04, plan 6.10); left: the user's play test in each mode, a release candidate
 - [x] Test build 0.2.0-beta.4 with DXWrapper (2026-12-02, Releases page)
 - [x] Test build 0.2.0-beta.5: borderless and windowed display modes, `[Fixes]`, `SETTINGS.txt` (2026-12-05, Releases page)
+- [x] Release 0.2.1 (2026-12-06; user: plain version numbers from now on, no `-beta`): the native 16:9 HUD (`Hud=extended`, experimental), one `[Text]` section, the game-text fixes since beta.5
 
 ## DX6 move (user, 2026-12-02; plan: [`DX6_PLAN.md`](DX6_PLAN.md)): **on hold** (2026-12-02 late)
 On hold with UCyborg's patch work: its premise (DX7 crashes) came from sessions under DDrawCompat, which is now the suspect.
