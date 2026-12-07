@@ -77,7 +77,11 @@ SETTINGS
                  (experimental: 1 = the HUD pieces show all their pixels
                  and line up with each other); MenuHudOrbs (experimental:
                  1 = the bar's orbs on the inventory and character screens
-                 as sharp as the bar)
+                 as sharp as the bar); TextSpacing (experimental: 1 = one
+                 line of text keeps the game's letter spacing on wide
+                 screens instead of crowding together); MenuFontOverhang
+                 (experimental: 1 = menu-font letters like f and j overlap
+                 their neighbours as the font intends, no gaps around them)
     [Debug]      Log (developer log in SoulbringerModern\logs, leave at 0;
                  with Log=1 F11 saves a screenshot to the Screenshots
                  folder; FrameCapture=1 adds frame captures, FontDump=1

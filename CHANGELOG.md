@@ -2,6 +2,18 @@
 
 Each version lists its changes by category: **New features**, **Fixes**, **Changes** (behaviour or settings that work differently), **Bundled software**, **Developer tools**, **Build and tests**, and **Known issues**. Setting names are those of the current `SoulbringerModern.ini`; the names used by 0.2.0 development builds before 2026-11-28 are mapped in [docs/DEVLOG.md](docs/DEVLOG.md) (2026-11-28, "settings file simplified").
 
+## Next version (not released)
+
+### Fixes
+- **Letter spacing of one-line text** (`[Fixes] TextSpacing=1`, experimental, on by default): on screens wider than 4:3 the layout moved each letter of menu and HUD text by its own centre, so letters and words crowded together (a third closer at 16:9) and could overlap ("Bash" in the HUD column). Labels, buttons and other one-line text are now moved as a whole, with the game's letter spacing, anchored at the centre of the game's text box (or, for lists such as the save names, at the edge they share). Wrapped text (item descriptions, the journal) is unchanged for now. `0` = letter by letter, as before ([docs/TEXT_SPACING_PLAN.md](docs/TEXT_SPACING_PLAN.md)).
+
+- **Copyright sign as tall as the capitals** in the menu font (Soulbringer Uncial): Eagle Lake draws © as a small raised sign, so the main menu's copyright line showed a tiny ©; the game's own menu font draws it as tall as "C". `tools/make_menu_font.py` now scales it evenly to capital height on the baseline; no other glyph changed.
+
+- **No gaps around f and j in the menu font** (`[Fixes] MenuFontOverhang=1`, experimental, on by default): letters of Soulbringer Uncial that reach past their own space (f, j, R, h, r, x) were given extra room, so words like "Infogrames" had a gap on both sides of the f; menus, the save list, the quit dialog and conversations. They now overlap their neighbours as the font intends (the f's hook over the next letter, the j's tail under the one before) and each letter keeps its own spacing; where the overlap would make two letters touch (the f's hook and the dot of an i, "fl", "fh"), that pair keeps just enough room. `0` = with the extra room, as before.
+
+### Developer tools
+- `text spacing:` log lines (`Log=1`): for each text block on menu screens and the HUD, its text box, alignment, where its letters would be drawn letter by letter and as one line, and whether `TextSpacing` moved it ([docs/TEXT_SPACING_PLAN.md](docs/TEXT_SPACING_PLAN.md)).
+
 ## 0.2.2 (2026-12-06)
 
 ### Fixes

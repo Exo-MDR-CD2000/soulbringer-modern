@@ -152,12 +152,24 @@ Every setting can be left out: the game then uses the default shown here.
                           the column and the bar do not quite line up. 1 =
                           all of each piece's pixels, lined up (every HUD
                           layout). 0 = as the game draws them.
+  MenuFontOverhang = 1    EXPERIMENTAL: menu-font letters that reach past
+                          their own space (f, j, R, h, r, x: the f's hook,
+                          the j's tail) overlap their neighbours as the font
+                          intends, instead of getting extra room (gaps
+                          around the f in "Infogrames"). Menus, save list,
+                          quit dialog, conversations. 0 = as before.
   MenuHudOrbs = 1         EXPERIMENTAL: on the inventory and character
                           screens the bottom bar's inventory, centre and
                           portrait orbs are drawn as sharp as the bar (the
                           game smooths them: blurry next to it), showing all
                           of their pixels, also while the mouse button is
                           held on one. 0 = as the game draws them.
+  TextSpacing = 1         EXPERIMENTAL: one line of text on menus and the
+                          HUD (labels, move names, the character screen's
+                          names) keeps the game's letter spacing on wide
+                          screens; before, its letters crowded together and
+                          could overlap. Wrapped text (item descriptions,
+                          journal) is unchanged for now. 0 = as before.
 
 [Debug]  for troubleshooting and development: leave as shipped for play
   Stock = 0               1 = every enhancement off: the game as shipped

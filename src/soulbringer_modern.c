@@ -109,6 +109,8 @@ static int     g_cfgNumFont;    /* [Fonts] Numbers: 1 = combat numbers numr/numg
 static int     g_cfgUiFont;     /* [Fonts] Interface: 1 = interface fonts 16xY/16xB/16xX redrawn (Montserrat ExtraBold), 0 = the game's pixel font */
 static int     g_cfgMenuHudOrbs = 1;    /* [Fixes] MenuHudOrbs (experimental): the bottom bar's orbs on menu screens unsmoothed (menu_orbs.inc) */
 static int     g_cfgHudTexels = 1;     /* [Fixes] HudTexels (experimental): HUD tiles sample all their texels (hud_texels.inc) */
+static int     g_cfgMenuOverhang = 1;  /* [Fixes] MenuFontOverhang (experimental): menu-font letters whose ink reaches past their advance (f, j, R, h, r, x) keep the face's spacing (font_overhang.inc) */
+static int     g_cfgTextSpacing = 1;   /* [Fixes] TextSpacing (experimental): one-line text moved as one line, the game's letter pitch kept (text_spacing.inc) */
 static int     g_cfgHudOrbTops = 1;     /* [Fixes] HudOrbTops (experimental): the orb tops 1:1 on the bar's texels; with Hud=extended from the wide bar's art (orb_tops.inc) */
 static int     g_cfgHideSpaceQuads = 1; /* [Debug] HideSpaceQuads: collapse the game's space quads (material-0 text, 1 px lines; docs/TEXT_SPACE_LINES.md) */
 static int     g_cfgEaxNotice = 1; /* [Debug] EaxNotice: 10-second message whether EAX is on (eax_notice.inc) */
@@ -398,6 +400,8 @@ static void init(void) {
         g_cfgHudOrbTops = (int)GetPrivateProfileIntA("Fixes", "HudOrbTops", 1, ini);   /* experimental, on */
         g_cfgHudTexels = (int)GetPrivateProfileIntA("Fixes", "HudTexels", 1, ini);     /* experimental, on */
         g_cfgMenuHudOrbs = (int)GetPrivateProfileIntA("Fixes", "MenuHudOrbs", 1, ini); /* experimental, on */
+        g_cfgTextSpacing = (int)GetPrivateProfileIntA("Fixes", "TextSpacing", 1, ini); /* experimental, on */
+        g_cfgMenuOverhang = (int)GetPrivateProfileIntA("Fixes", "MenuFontOverhang", 1, ini); /* experimental, on */
         g_cfgFontPageScale = (int)GetPrivateProfileIntA("Debug", "FontPageScale", 0, ini);
         g_cfgEaxNotice = (int)GetPrivateProfileIntA("Debug", "EaxNotice", 1, ini);
         g_cfgPathFix = (int)GetPrivateProfileIntA("Fixes", "PathfindingFix",   /* experimental: off unless set; [Fixes] since 2026-12-05, */
@@ -461,6 +465,8 @@ static void init(void) {
             g_cfgHudOrbTops = 0;       /* the orb tops as the game draws them */
             g_cfgHudTexels = 0;        /* the HUD tiles' texture coordinates as the game sets them */
             g_cfgMenuHudOrbs = 0;      /* the menu screens' bar orbs as the game draws them */
+            g_cfgTextSpacing = 0;      /* text letters each moved by their own centre, as the layout did before */
+            g_cfgMenuOverhang = 0;     /* (the menu font is the game's under Stock anyway) */
         }
         g_cfgFontPages = g_cfgUiFont || g_cfgNumFont || g_cfgCredFont || g_cfgMenuFont || g_cfgNameFont || g_cfgTipFont < 3 || g_cfgJournalFont < 3;
         if (g_cfgCursor < 50) g_cfgCursor = 50; if (g_cfgCursor > 600) g_cfgCursor = 600;
@@ -1009,10 +1015,24 @@ static void pl_glyph(DWORD font, DWORD obj, int code, int x, int y, int x1) {
     g_plX1 = x1; g_plXp = x;
 }
 
+static void ts_note(DWORD obj, int l, int t, int r, int b, int align, const char* str, int x, int y, int h);   /* text_spacing.inc */
+/* text_spacing.inc ([Fixes] TextSpacing and its log): the glyph's text object, its text rectangle (+0x2C..+0x38),
+   alignment (+0x1C0) and string, with the glyph's unclipped top-left corner and height */
+static void ts_glyph(DWORD ebp) {
+    DWORD obj = 0, up = *(DWORD*)ebp; char str[44]; int i = 0;
+    if (*(DWORD*)(ebp + 4) == 0x432D44 && readable((const void*)(up - 0x10), 4)) obj = *(DWORD*)(up - 0x10);   /* draw word 0x432820 */
+    if (!obj || !readable((const void*)obj, 0x1E0)) return;
+    {   const unsigned short* u = readable((const void*)*(const DWORD*)obj, 2) ? (const unsigned short*)*(const DWORD*)obj : 0;
+        for (; u && i < 40 && readable(u + i, 2) && u[i]; i++) str[i] = u[i] >= 32 && u[i] < 127 && u[i] != '"' ? (char)u[i] : '?'; }
+    str[i] = 0;
+    ts_note(obj, *(const int*)(obj + 0x2C), *(const int*)(obj + 0x30), *(const int*)(obj + 0x34), *(const int*)(obj + 0x38),
+            *(const int*)(obj + 0x1C0), str, *(int*)(ebp + 0xC), *(int*)(ebp - 0x3C), *(int*)(ebp - 0x48) - *(int*)(ebp - 0x3C));
+}
 void __cdecl tx_glyph(DWORD ret, unsigned char* blk, int mat, DWORD ebp) {
     if (ret < TX_GLYPH_LO || ret >= TX_GLYPH_HI) return;    /* called from 0x433714: ebp is its frame, blk its locals */
     g_txFix++;
     g_txFixed += tx_fix_block(blk, mat, *(int*)(ebp + 0xC), *(int*)(ebp - 0x3C), *(int*)(ebp - 0x4C), *(int*)(ebp - 0x48));
+    if (g_cfgLog || g_cfgTextSpacing) ts_glyph(ebp);
     /* 0x433714: [ebp+8] character code (u16), [ebp+0xC] pen x, [ebp+0x10] pen y, [ebp-0x20] font, [ebp-0x4C] right edge */
     if (g_cfgLog && g_cfgFontPlaces) {
         /* called by draw word 0x432820 (returns to 0x432D44): it keeps its text object at [its ebp-0x10] */
@@ -1558,6 +1578,7 @@ static int g_tdCur = -1;     /* decoded batch of the AddTri being called */
 /* ---------------------------------------------------------------- font page and surface probe (HD fonts, debug only) */
 #include "font_probe.inc"
 #include "font_pages.inc"
+#include "font_overhang.inc"   /* [Fixes] MenuFontOverhang (experimental): menu-font letters keep the face's spacing */
 #include "font_hd.inc"
 #include "eax_notice.inc"
 #include "wide_hud_dll.inc"
@@ -1597,6 +1618,7 @@ void __cdecl hook_pre(DWORD* frame) {
             if (idx == IDX_EndFrame) ui_conv_end();
         }
     }
+    if (idx == IDX_EndScene) ts_frame_end();   /* text_spacing.inc: this frame's glyph notes are gone (also with the layout off) */
     if (!g_cfgLog) {                                    /* release mode: only track AddTri buffers */
         if (g_uiOn && idx == IDX_AddTri && g_depth < MAXDEPTH) {
             Frame* f = &g_stack[g_depth++];

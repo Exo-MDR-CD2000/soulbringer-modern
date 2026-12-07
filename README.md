@@ -15,6 +15,8 @@ A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run we
 - **HD textures** *(in testing)* from a texture pack you add
 - Larger mouse cursor, square conversation portraits
 - **Sharper HUD** *(experimental)*: the HUD's orbs and tiles drawn without the game's blur and one-texel gaps, also on the inventory and character screens (`[Fixes] HudOrbTops`, `HudTexels`, `MenuHudOrbs`)
+- **Text spacing fix** *(experimental)*: labels and other one-line text keep the game's letter spacing on wide screens instead of crowding together (`[Fixes] TextSpacing`)
+- **Menu font spacing fix** *(experimental)*: letters with long strokes (f, j) no longer leave gaps in menu and conversation text (`[Fixes] MenuFontOverhang`)
 - Bundled **[DXWrapper](https://github.com/elishacloud/dxwrapper)**, set up for Soulbringer, which most PCs need to run the game
 
 The pre-rendered videos stay 4:3; in-game cutscenes are widescreen.
@@ -83,6 +85,9 @@ Keep the save folders in `data\save\`; the game can't save without them.
 If the ferryman Allis walks around his hut at the start instead of down the road with you, try `[Fixes] PathfindingFix=1` (experimental, not yet tested through a whole playthrough): it undoes the pathfinding change of the GOG/Steam version's `patch.dll`.
 
 If a HUD piece looks wrong (out of place, wrong colour, missing), turn the experimental HUD fixes off one by one in `[Fixes]`: `HudOrbTops=0` (the orb tops above the bar), `HudTexels=0` (the HUD's tiles), `MenuHudOrbs=0` (the bar's orbs on the inventory and character screens).
+
+If a label or other line of text sits in the wrong place on a menu or the HUD, try `[Fixes] TextSpacing=0` (experimental) and tell us where.
+If letters of the menu font overlap badly or are cut off, try `[Fixes] MenuFontOverhang=0` (experimental).
 
 ## Known issues
 

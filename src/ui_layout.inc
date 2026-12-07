@@ -522,6 +522,7 @@ static void wh_shift(const UiBuf* b, float* e, int n, int cursor) {
     }
 }
 
+#include "text_spacing.inc"     /* [Fixes] TextSpacing (experimental): one-line text keeps the game's letter pitch */
 #include "orb_tops.inc"         /* [Fixes] HudOrbTops (experimental): the orb tops drawn from the wide bar's art */
 #include "hud_texels.inc"       /* [Fixes] HudTexels (experimental): HUD tiles sample all their texels */
 #include "menu_orbs.inc"        /* [Fixes] MenuHudOrbs (experimental): the bar's orbs on menu screens unsmoothed */
@@ -840,7 +841,11 @@ static void ui_flush(void) {
                 if (free && (g_hmDX != 0.0f || g_hmDY != 0.0f)) {        /* drawn at the real mouse */
                     int k3; for (k3 = 0; k3 < 6; k3++) { e[k3*8] += g_hmDX; e[k3*8+1] += g_hmDY; }
                 }
-                how = ui_place(e, 6, rigid, cursor, menu, free ? 0 : col, free ? 0 : bar);
+                {   /* text_spacing.inc ([Fixes] TextSpacing): one-line text moved as one line, the game's pitch kept */
+                    int th = c == C_TEXT ? ui_how(ax, bx, ay, by, menu, free ? 0 : col, free ? 0 : bar) : 0;
+                    if (c == C_TEXT) ts_quad(ax, bx, ay, by, th);
+                    how = c == C_TEXT && ts_place(e, ax, ay, th) ? th : ui_place(e, 6, rigid, cursor, menu, free ? 0 : col, free ? 0 : bar);
+                }
                 if (wide && how == 2) wh_shift(&g_ui[i], e, 6, cursor);   /* on the widescreen bar */
                 if (wide && how == 2 && ot_take(&g_ui[i], e)) { ui_note(&g_ui[i], 'W', 'O'); g_dMoved++; continue; }   /* orb_tops.inc */
                 if (menu && mo_keep(e, &g_ui[i])) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }   /* menu_orbs.inc */
@@ -853,6 +858,7 @@ static void ui_flush(void) {
     if (wide) wh_emit();                           /* the widescreen bar and its fills, after the flush's quads */
     ot_emit();                                     /* the orb tops (orb_tops.inc), in the bar's bucket */
     mo_emit();                                     /* the bar's orbs on menu screens (menu_orbs.inc), in the background's bucket */
+    ts_report(g_capturing);                        /* text_spacing.inc (log) */
     if (g_capped && !menu && !g_barsDone && g_barHave && g_uiOn) {
         ui_draw_bars(0, g_capL, g_capR, g_W, g_H, g_barBucket, g_barMat, g_barA3, g_barU, g_barV);
         g_barsDone = 1;

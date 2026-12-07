@@ -1435,6 +1435,114 @@ def menu_orbs_test(exe):
     return 1 if errs else 0
 
 
+def text_spacing_log_test(exe):
+    """[Fixes] TextSpacing (text_spacing.inc, experimental, phase 1): the character screen's "Strength" as in
+    session 14076 capture 18 (4K, 16xY at 250 %, menu, map_center) and the HUD column's "Bash" as in session
+    17788 capture 15 (16xB, Hud=right, map_right, two font pages). The add-glyph hook's notes (TG: text
+    object, rectangle, alignment, the glyph's corner and height) are linked to the quads. TextSpacing=1:
+    one-line text is moved as one line by its anchor (the game's letter pitch kept): the rect's centre,
+    or, for a list of texts sharing their left edge (two save names at x 964, session 12208), that edge.
+    A line with a low full stop is still one line (session 12208's copyright line); kept as before (each
+    glyph by its own centre, pitch x0.75): TextSpacing=0, a two-line object ("Strength" with its second
+    half one line lower), and one line wider than a third of the screen (a one-line journal entry). The
+    log line gives the game's extent and both placements; the log never changes the drawing."""
+    W, H = 3840, 2160
+    sx, sy = W / 640, H / 480
+    def tile(x0, y0, x1, y1):
+        pts = ((x0, y0), (x1, y0), (x1, y1), (x0, y0), (x1, y1), (x0, y1))
+        return [f'{x * sx} {y * sy} 0.0001 0.99999 0 0' for x, y in pts]
+    def quad(x, y, w, h):
+        pts = ((x, y), (x + w, y), (x + w, y + h), (x, y), (x + w, y + h), (x, y + h))
+        return [f'{a} {b} 0 1 0.5 0.5' for a, b in pts]
+    def tg(obj, rect, word, glyphs):
+        return [f'TG {obj} {rect[0]} {rect[1]} {rect[2]} {rect[3]} 2 {round(x + 0.031)} {round(y + 0.031)} {round(h)} {word}' for x, y, w, h in glyphs]
+    def run_of(x0, y0, n, pitch=20, w=18.063, h=25.063):
+        return [(x0 + k * pitch + 0.969, y0 + 0.969, w, h) for k in range(n)]
+    strength = [(301.969, 96.969, 23.063, 28.063), (324.969, 96.969, 20.063, 25.063), (344.969, 98.969, 20.063, 25.063),
+                (364.969, 96.969, 18.063, 28.063), (382.969, 98.969, 20.063, 25.063), (402.969, 96.969, 23.063, 28.063),
+                (425.969, 96.969, 20.063, 25.063), (445.969, 98.969, 19.063, 23.063)]
+    wrapped = [(x + 500, y + 300 + (40 if k >= 4 else 0), w, h) for k, (x, y, w, h) in enumerate(strength)]   # two lines
+    stop = run_of(1500, 200, 4) + [(1581.969, 220.969, 6.063, 6.063), (1590.969, 200.969, 8.063, 8.063)]   # "Copy.(c)": a low full stop, a small high sign
+    long_ = run_of(700, 548, 100)                                             # 2000 px: a one-line paragraph
+    save1, save2 = run_of(964, 800, 25), run_of(964, 850, 19)                 # a list lined up on x 964
+    # (word, object, rect, glyphs, anchor or None = kept, verdict with TextSpacing=1)
+    mobjs = [('Strength', '1E4B100', (300, 97, 467, 126), strength, 383.5, 'moved as one line'),
+             ('Strength2', '1E4B300', (800, 397, 967, 466), wrapped, None, 'kept: wrapped text'),
+             ('Copy.', '1E4B400', (1500, 201, 1600, 227), stop, 1550.0, 'moved as one line'),
+             ('Ferryman', '1E4B500', (700, 548, 2700, 574), long_, None, 'kept: one long line'),
+             ('firstsave', '1E4B600', (964, 801, 1464, 827), save1, 964.0, 'moved as one line'),
+             ('gotmessed', '1E4B700', (964, 851, 1344, 877), save2, 964.0, 'moved as one line')]
+    menu = ['F']
+    for k, m in enumerate(('66', '67', '68', '69', '6A', '6B')):
+        x0 = (k % 3) * 213.333; y0 = (k // 3) * 240
+        menu += [f'b 004B686A {m} 6'] + tile(x0, y0, x0 + 213.333, y0 + 240)
+    mglyphs = sum((g for w, o, r, g, A, v in mobjs), [])
+    menu += sum((tg(o, r, w, g) for w, o, r, g, A, v in mobjs), [])
+    menu += [f'b 0042B0BC 50 {6 * len(mglyphs)}'] + sum((quad(*g) for g in mglyphs), []) + ['R', 'e']
+    bash = {'4F': [(3473.969, 473.969, 20.063, 28.063), (3522.969, 473.969, 23.063, 28.063)],
+            '50': [(3496.969, 473.969, 23.063, 25.063), (3548.969, 475.969, 20.063, 23.063)]}
+    game = ['F', 'b 004B686A 49 6'] + tile(536.667, 0, 640, 240)
+    game += tg('2130000', (3400, 474, 3640, 502), 'Bash', bash['4F'] + bash['50'])
+    for m, g in bash.items():
+        game += [f'b 0042B0BC {m} {6 * len(g)}'] + sum((quad(*q) for q in g), [])
+    game += ['R', 'e']
+    def run(frame, hud, log, ts):
+        inp = [f'S {W} {H}', f'H {hud}', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', 'w 0', f'G {log}', f'TS {ts}'] + frame
+        res = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True)
+        lines = [l for l in res.stderr.split('\n') if l.startswith('text spacing: "')]
+        return res.stdout, lines
+    def blocks(out):
+        out, res, i = out.split('\n'), [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); res.append([tuple(map(float, l.split()[:2])) for l in out[i + 1:i + 1 + n]]); i += n + 1
+            else:
+                i += 1
+        return res
+    def nums(line, key):
+        m = re.search(key + r' x ([-0-9.]+)\.\.([-0-9.]+)', line)
+        return (float(m.group(1)), float(m.group(2))) if m else None
+    errs = []
+    m = lambda x: 480 + 0.75 * x            # map_center at 4K
+    r = lambda x: 960 + 0.75 * x            # map_right at 4K
+    gobjs = [('Bash', '2130000', None, sorted(bash['4F'] + bash['50']), 3520.0, 'moved as one line')]
+    for name, frame, hud, objs, order, f, ntext in (
+            ('menu', menu, 1, mobjs, [(g, A) for w, o, rr, gg, A, v in mobjs for g in gg], m, 1),
+            ('HUD', game, 2, gobjs, [(g, 3520.0) for g in bash['4F'] + bash['50']], r, 2)):
+        for ts in (1, 0):
+            out1, lines = run(frame, hud, 1, ts)
+            out0, none = run(frame, hud, 0, ts)
+            if out1 != out0: errs.append(f'{name}, TextSpacing={ts}: the log changed the drawing')
+            if none: errs.append(f'{name}: logged without Log=1')
+            for word, o, rect, g, A, verdict in objs:
+                g = sorted(g)
+                hit = [l for l in lines if f'"{word}"' in l]
+                if len(hit) != 1: errs.append(f'{word}: {len(hit)} log lines, expected 1: {lines}'); continue
+                today = (min(f(x + w / 2) - w / 2 for x, y, w, h in g), max(f(x + w / 2) + w / 2 for x, y, w, h in g))
+                fix = (f(A) + g[0][0] - A, f(A) + g[-1][0] + g[-1][2] - A) if A is not None else today
+                for key, want in (('each glyph by its centre', today), ('the line by its anchor', fix), ('game', (g[0][0], g[-1][0] + g[-1][2]))):
+                    got = nums(hit[0], key)
+                    if not got or abs(got[0] - want[0]) > 0.02 or abs(got[1] - want[1]) > 0.02:
+                        errs.append(f'{word}: {key} x {got}, expected {tuple(round(v, 3) for v in want)}')
+                if f'{len(g)} glyph(s)' not in hit[0]: errs.append(f'{word}: not every glyph linked: {hit[0]}')
+                want_v = verdict if ts or A is None else 'kept: TextSpacing=0'
+                if want_v not in hit[0]: errs.append(f'{word}, TextSpacing={ts}: expected "{want_v}": {hit[0][-60:]}')
+                kind = 'left edge' if A is not None and rect and A == rect[0] else 'centre'
+                if A is not None and f'anchor {kind}' not in hit[0]: errs.append(f'{word}: expected anchor {kind}: {hit[0][-120:]}')
+            # the drawing: each glyph quad's left edge
+            text = sum(blocks(out0)[-ntext:], [])
+            got = [round(min(p[0] for p in text[6 * k:6 * k + 6]), 2) for k in range(len(text) // 6)]
+            want = [round(x + f(A) - A if ts and A is not None else f(x + w / 2) - w / 2, 2) for (x, y, w, h), A in order]
+            if len(got) != len(want) or any(abs(a - b) > 0.02 for a, b in zip(got, want)):
+                bad = [(k, a, b) for k, (a, b) in enumerate(zip(got, want)) if abs(a - b) > 0.02][:6]
+                errs.append(f'{name}, TextSpacing={ts}: {len(got)} glyphs drawn, {len(want)} expected; first differences (glyph, got, expected) {bad}')
+    print(f"{'ok  ' if not errs else 'FAIL'} text spacing (TextSpacing): one-line text moved as one line by its rect's centre (\"Strength\" menu, \"Bash\" HUD "
+          f"column on two font pages, a line with a low full stop) or by the left edge it shares with another text (a save list); kept as before: "
+          f"TextSpacing=0, two-line text, one line wider than a third of the screen; log lines; drawing unchanged by the log"
+          + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
+    return 1 if errs else 0
+
+
 def player_portrait_tests(exe):
     """The player's own portrait (user, 2026-11-30: still stretched in the opening cutscene), numbers
     from session 7332 capture 9 (4K): letterbox bands, the portrait on the LEFT (0x4A9195 m=6E,
@@ -1843,6 +1951,27 @@ def menu_font_tests():
         print('       ' + e)
     return 1 if errs else 0
 
+def font_overhang_test(cc):
+    """[Fixes] MenuFontOverhang (src/font_overhang.inc, 2026-12-07): test_font_pages selftest (own cells, Q tail, and
+    f/j cells that hang over / under their neighbours with their advance kept); the DLL wires it (call in
+    fpg_own_layout, kerning adjust per second letter in fpg_convert); the shipped ini has the key at 1."""
+    import tempfile
+    exe = os.path.join(tempfile.gettempdir(), 'sbm_test_font_pages' + ('.exe' if os.name == 'nt' else ''))
+    subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(ROOT, 'tests', 'fonts', 'test_font_pages.c'), '-I' + os.path.join(ROOT, 'src')])
+    r = subprocess.run([exe, 'selftest'], capture_output=True, text=True)
+    errs = []
+    if r.returncode != 0 or 'SELFTEST PASSED' not in r.stdout: errs.append('test_font_pages selftest: ' + (r.stdout + r.stderr).strip().replace('\n', ' | ')[-400:])
+    hd = open(os.path.join(ROOT, 'src', 'font_hd.inc'), encoding='utf-8').read()
+    main = open(os.path.join(ROOT, 'src', 'soulbringer_modern.c'), encoding='utf-8').read()
+    if 'fo_overhang(g_fpgK' not in hd or 'g_cfgMenuOverhang' not in hd: errs.append('font_hd.inc does not call fo_overhang for the menu font')
+    if 'fo_table(all + start[f]' not in hd or 'g_foAdj[code - 33][second - 33]' not in hd: errs.append('font_hd.inc does not space the overhang pairs by their ink (fo_table, the pair table in fpg_convert)')
+    if 'und[second]' not in hd: errs.append("font_hd.inc does not give the letters' under back through the kerning")
+    if '#include "font_overhang.inc"' not in main or '"Fixes", "MenuFontOverhang", 1' not in main: errs.append('soulbringer_modern.c: include or setting missing')
+    if not re.search(r'^MenuFontOverhang=1\s*$', open(os.path.join(ROOT, 'dist', 'SoulbringerModern.ini'), encoding='utf-8').read(), re.M): errs.append('shipped ini: MenuFontOverhang=1 missing')
+    print(('ok   ' if not errs else 'FAIL ') + 'menu font overhang: f/j cells over/under their neighbours, advance kept, Q tail and plain letters untouched; pairs spaced by their ink (f-i, f-f room, f-o overlap); DLL wiring; shipped ini'
+          + ('' if not errs else ':\n       ' + '\n       '.join(errs)))
+    return 1 if errs else 0
+
 def eax_notice_test(cc):
     """src/eax_notice.inc, plain-C part: message per EAX state, 10 s with a fade, box and text pixels, quad."""
     import tempfile
@@ -1982,7 +2111,7 @@ def stock_test(src_override=None):
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Interface', 'CursorSize'): 'g_cfgCursor', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
-           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('Debug', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Debug', 'EaxNotice'): 'g_cfgEaxNotice',
+           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('Debug', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'TextSpacing'): 'g_cfgTextSpacing', ('Fixes', 'MenuFontOverhang'): 'g_cfgMenuOverhang', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Debug', 'EaxNotice'): 'g_cfgEaxNotice',
            ('Debug', 'PathfindingFix'): 'g_cfgPathFix', ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
@@ -2120,7 +2249,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_orbs_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_orbs_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + eax_notice_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

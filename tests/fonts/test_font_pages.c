@@ -25,6 +25,7 @@
 
 typedef unsigned int DWORD;
 #include "font_pages.inc"
+#include "font_overhang.inc"
 
 static int g_fail;
 #define CHECK(c, ...) do { if (!(c)) { g_fail++; printf("FAIL: " __VA_ARGS__); printf("\n"); } } while (0)
@@ -52,6 +53,10 @@ static int q_metrics(void* ctx, int em, int code, FpgMet* g) {
     (void)ctx; (void)em;
     if (code == 'Q') { g->bbx = 72; g->bby = 44; g->ox = 2; g->oy = 40; g->adv = 48; return 1; }
     if (code == 'u') { g->bbx = 28; g->bby = 24; g->ox = 2; g->oy = 24; g->adv = 32; return 1; }
+    /* [Fixes] MenuFontOverhang: Soulbringer Uncial at 52 px em, k = 4 (f: hook to the right, j: tail to the left) */
+    if (code == 'f') { g->bbx = 33; g->bby = 40; g->ox = 1; g->oy = 38; g->adv = 26; return 1; }
+    if (code == 'j') { g->bbx = 30; g->bby = 44; g->ox = -17; g->oy = 30; g->adv = 17; return 1; }
+    if (code == 'o') { g->bbx = 31; g->bby = 24; g->ox = 2; g->oy = 24; g->adv = 36; return 1; }
     return 0;
 }
 static int selftest(void) {
@@ -203,6 +208,50 @@ static int selftest(void) {
         CHECK(nq == 2 && c[0].w == 19 && c[0].over == 7 && c[0].left == 2, "Q tail on: cell %d over %d left %d (want 19, 7, 2: ink from the pen)", c[0].w, c[0].over, c[0].left);
         CHECK(c[0].w - c[0].over == 12, "Q tail on: the next letter must start at the Q's advance (12 units)");
         CHECK(c[1].w == 8 && c[1].over == 0, "Q tail on: u untouched (cell %d over %d)", c[1].w, c[1].over);
+    }
+    /* [Fixes] MenuFontOverhang (font_overhang.inc): f and j keep their advance, o untouched, a Q tail cell left alone */
+    {
+        FpgRec q[4]; FpgNewCell c[4]; int nq, ch;
+        memset(q, 0, sizeof q);
+        q[0].code = 'f'; q[0].yoff = 2; q[0].c.h = 12;
+        q[1].code = 'j'; q[1].yoff = 6; q[1].c.h = 12;
+        q[2].code = 'o'; q[2].yoff = 8; q[2].c.h = 6;
+        q[3].code = 'Q'; q[3].yoff = 4; q[3].c.h = 10;
+        nq = fpg_new_cells(q, 4, 4, 52, 14, 19, 0, q_metrics, 0, c, 4, "Q");
+        CHECK(nq == 4 && c[0].w == 9 && c[1].w == 8 && c[0].under == 0 && c[1].under == 0, "overhang off: f %d j %d units (want 9 and 8: widened cells)", c[0].w, c[1].w);
+        ch = fo_overhang(4, 52, q_metrics, 0, c, nq);
+        CHECK(ch == 2, "overhang: %d cells changed (want 2: f and j)", ch);
+        CHECK(c[0].w == 9 && c[0].under == 0 && c[0].over == 2 && c[0].left == 2, "overhang f: cell %d under %d over %d left %d (want 9, 0, 2, 2: advance 7, the hook 2 units over the next letter)", c[0].w, c[0].under, c[0].over, c[0].left);
+        CHECK(c[1].w == 9 && c[1].under == 5 && c[1].over == 0 && c[1].left == 3, "overhang j: cell %d under %d over %d left %d (want 9, 5, 0, 3: advance 4, the tail 5 units under the previous letter)", c[1].w, c[1].under, c[1].over, c[1].left);
+        CHECK(c[2].w == 9 && c[2].under == 0 && c[2].over == 0, "overhang: o untouched (cell %d)", c[2].w);
+        CHECK(c[3].over == 7 && c[3].under == 0 && c[3].w == 19, "overhang: the Q tail cell left alone (cell %d over %d)", c[3].w, c[3].over);
+        CHECK(fo_under(c, nq, 'j') == 5 && fo_under(c, nq, 'f') == 0 && fo_under(c, nq, 'x') == 0, "overhang: fo_under");
+    }
+    /* pairs spaced by their ink: the f's hook (rows 38..33 above the baseline, ink to x 32) and an i
+       whose dot sits at rows 36..31 need room; an o (x-height, 24 rows) keeps the overlap */
+    {
+        static FoInk fi[3]; static signed char adj[FO_N][FO_N];
+        FpgNewCell f, i, o, cs[3]; int y, p1, p2, n;
+        memset(&f, 0, sizeof f); memset(&i, 0, sizeof i); memset(&o, 0, sizeof o);
+        f.code = 'f'; f.w = 9; f.left = 2; f.over = 2;
+        i.code = 'i'; i.w = 5; i.left = 1;
+        o.code = 'o'; o.w = 9; o.left = 2;
+        fi[0].top = 38; fi[0].rows = 40; for (y = 0; y < 40; y++) { fi[0].l[y] = 0; fi[0].r[y] = (short)(y < 6 ? 32 : 14); }
+        fi[1].top = 36; fi[1].rows = 36; for (y = 0; y < 36; y++) { fi[1].l[y] = (short)(y == 7 || y == 8 ? -1 : 2); fi[1].r[y] = (short)(fi[1].l[y] < 0 ? -1 : 10); }
+        fi[2].top = 24; fi[2].rows = 24; for (y = 0; y < 24; y++) { fi[2].l[y] = 0; fi[2].r[y] = 30; }
+        p1 = fo_pair(&f, &fi[0], &i, &fi[1], 4, 4);
+        p2 = fo_pair(&f, &fi[0], &o, &fi[2], 4, 4);
+        CHECK(p1 == 0, "ink pairs: f-i adjust %d (want 0: the hook kept off the dot, the f's full cell)", p1);
+        CHECK(p2 == -2, "ink pairs: f-o adjust %d (want -2: the hook over the o)", p2);
+        {   /* fo_table: the same through the table, by code (f-i and f-f get room, f-i one unit more: FO_DOT_ROOM); pairs of plain letters 0 */
+            static FoInk all[FO_N];
+            memset(all, 0, sizeof all);
+            all['f' - 33] = fi[0]; all['i' - 33] = fi[1]; all['o' - 33] = fi[2];
+            cs[0] = f; cs[1] = i; cs[2] = o;
+            n = fo_table(cs, 3, all, 4, 4, adj);
+            CHECK(n == 2 && adj['f' - 33]['f' - 33] > -2 && adj['f' - 33]['i' - 33] == FO_DOT_ROOM && adj['f' - 33]['o' - 33] == -2 && adj['o' - 33]['i' - 33] == 0 && adj['i' - 33]['f' - 33] == 0,
+                  "ink pairs: table (roomier %d, fi %d fo %d oi %d if %d)", n, adj['f' - 33]['i' - 33], adj['f' - 33]['o' - 33], adj['o' - 33]['i' - 33], adj['i' - 33]['f' - 33]);
+        }
     }
     printf(g_fail ? "SELFTEST FAILED (%d)\n" : "SELFTEST PASSED\n", g_fail);
     return g_fail != 0;

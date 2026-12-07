@@ -74,6 +74,10 @@ static int    g_fpgMenu;
    the next letter starts at the Q's own advance, under the tail (no gap in "Quit"); 0 = the next letter
    starts after the tail (as before). Only with the menu font redrawn into its own cells. */
 static int    g_fpgMenuQTail;
+/* [Fixes] MenuFontOverhang (font_overhang.inc): magc's kerning adjust per ASCII pair, from the letters' ink */
+static signed char g_foAdj[FO_N][FO_N];
+static int    g_foReady;
+__declspec(dllimport) BOOL WINAPI VirtualFree(void*, DWORD, DWORD);
 /* [Fonts] Names: the name/message fonts mgrn (green: names under the cursor, "Gained object: ...")
    and mred (red: "Locked.", "Empty.") - the same letters in two colours - redrawn into their own
    cells from one face: 1 = Text (bundled SoulbringerText-Regular.ttf, family "Soulbringer Text",
@@ -794,8 +798,39 @@ static __attribute__((noinline)) void fpg_own_layout(void) {
             g_fpgOwnEm[f] = fpg_choose_em(r, n, g_fpgK, fr_met, &c, &Bn[f], &L[f]);
             if (g_fpgOwnEm[f]) nc += fpg_new_cells(r, n, g_fpgK, g_fpgOwnEm[f], Bn[f], L[f], 0, fr_met, &c, all + nc, 1024 - nc,
                                                    f == 2 && g_fpgMenuQTail ? "Q" : 0);
+            if (f == 2 && g_cfgMenuOverhang && g_fpgOwnEm[f]) {   /* [Fixes] MenuFontOverhang (font_overhang.inc) */
+                int ch = fo_overhang(g_fpgK, g_fpgOwnEm[f], fr_met, &c, all + start[f], nc - start[f]);
+                for (i = start[f]; i < nc; i++)
+                    if (all[i].under || (all[i].over && all[i].code != 'Q'))
+                        LOG("own metrics: %s: '%c' cell %d units from %d before the pen, %d past its advance ([Fixes] MenuFontOverhang=1)\r\n",
+                            g_fpgFontName[f], all[i].code, all[i].w, all[i].under, all[i].over);
+                LOG("own metrics: %s: %d letter(s) reach past their advance and keep the face's spacing ([Fixes] MenuFontOverhang=1)\r\n", g_fpgFontName[f], ch);
+                g_foReady = 0;
+                {   /* pairs spaced by their ink: the f's hook kept off the i's dot */
+                    FoInk* ink = (FoInk*)VirtualAlloc(0, sizeof(FoInk) * FO_N, 0x3000 /*MEM_COMMIT|MEM_RESERVE*/, 4 /*PAGE_READWRITE*/);
+                    static unsigned char cov[FPG_MAXW * FPG_MAXW];
+                    if (ink && fr_size(&c, g_fpgOwnEm[f])) {
+                        int cw, chh, top, a, b, room;
+                        char s[FO_N + 1];
+                        for (i = start[f]; i < nc; i++)
+                            if (all[i].code >= 33 && all[i].code <= 126 && fr_glyph(&c, all[i].code, cov, &cw, &chh, &top))
+                                fo_ink(&ink[all[i].code - 33], cov, cw, chh, top);
+                        room = fo_table(all + start[f], nc - start[f], ink, g_fpgK, g_fpgK > 1 ? g_fpgK / 2 : 1, g_foAdj);   /* half a game pixel: the face's own r-n, f-i come within 0-1 px */
+                        g_foReady = 1;
+                        for (a = 0; a < FO_N; a++) {        /* per overhanging letter: the letters it keeps room before */
+                            int n2 = 0, base = 0;
+                            for (i = start[f]; i < nc; i++) if (all[i].code == a + 33) base = -all[i].over;
+                            for (b = 0; b < FO_N; b++) if (g_foAdj[a][b] > base - fo_under(all + start[f], nc - start[f], (unsigned)(b + 33))) s[n2++] = (char)(b + 33);
+                            s[n2] = 0;
+                            if (n2) LOG("own metrics: %s: '%c' keeps room before %d letter(s) its ink would touch: %s\r\n", g_fpgFontName[f], a + 33, n2, s);
+                        }
+                        LOG("own metrics: %s: %d pair(s) spaced by their ink (at least %d px apart)\r\n", g_fpgFontName[f], room, g_fpgK > 1 ? g_fpgK / 2 : 1);
+                    } else LOG("own metrics: %s: pairs not spaced by their ink (no memory or face)\r\n", g_fpgFontName[f]);
+                    if (ink) VirtualFree(ink, 0, 0x8000 /*MEM_RELEASE*/);
+                }
+            }
             for (i = start[f]; i < nc; i++)
-                if (all[i].over) LOG("own metrics: %s: '%c' cell %d units, the next letter starts %d unit(s) earlier, under its tail ([Fonts] MenuQTail=1)\r\n",
+                if (all[i].over && all[i].code == 'Q') LOG("own metrics: %s: '%c' cell %d units, the next letter starts %d unit(s) earlier, under its tail ([Fonts] MenuQTail=1)\r\n",
                                      g_fpgFontName[f], all[i].code, all[i].w, all[i].over);
             for (i = start[f]; i < nc; i++) { all[i].src = map[f][all[i].src]; fontOf[i] = (unsigned char)f; }   /* index into g_txFile */
             {   FpgMet sp; g_fpgSpaceW[f] = g_fpgOwnEm[f] && fr_met(&c, g_fpgOwnEm[f], ' ', &sp) ? (sp.adv + g_fpgK / 2) / g_fpgK : 0; }
@@ -900,17 +935,24 @@ static void fpg_convert(unsigned char* font, int ff) {
             for (i = 0; i < 256; i++) if (*(int*)(d + i * 32 + 4) != -1) fpg_convert_rec(f, d + i * 32);
     }
     {   /* kerning was made for the original shapes: 0, except after a letter whose tail reaches under the
-           next one (FpgNewCell.over, [Fonts] MenuQTail): minus that, so the next letter starts at its advance */
+           next one (FpgNewCell.over, [Fonts] MenuQTail): minus that, so the next letter starts at its advance;
+           and minus the units a second letter starts before the pen (FpgNewCell.under, [Fixes] MenuFontOverhang) */
         unsigned char* k = (unsigned char*)*(DWORD*)(font + 0x24);
         int nk = *(int*)(font + 0x28);
+        int und[128], c, ink = f == 2 && g_foReady;  /* magc with [Fixes] MenuFontOverhang: the pair table */
+        for (c = 0; c < 128; c++) und[c] = fo_under(g_fpgCell[f], g_fpgNCell[f], (unsigned)c);
         if (k && nk > 0 && nk <= 1024 && readable(k, (DWORD)nk * 12))
             for (i = 0; i < nk; i++) {
                 unsigned char* p = (unsigned char*)*(DWORD*)(k + i * 12 + 4);
-                int np = *(int*)(k + i * 12 + 8), adj = 0, c;
+                int np = *(int*)(k + i * 12 + 8), adj = 0;
                 unsigned short code = *(unsigned short*)(k + i * 12);
                 for (c = 0; c < g_fpgNCell[f]; c++) if (g_fpgCell[f][c].code == code && g_fpgCell[f][c].over) adj = -g_fpgCell[f][c].over;
                 if (p && np > 0 && np <= 1024 && readable(p, (DWORD)np * 8))
-                    for (j = 0; j < np; j++) *(int*)(p + j * 8 + 4) = adj;
+                    for (j = 0; j < np; j++) {
+                        unsigned short second = *(unsigned short*)(p + j * 8);
+                        *(int*)(p + j * 8 + 4) = ink && code >= 33 && code <= 126 && second >= 33 && second <= 126
+                                                 ? g_foAdj[code - 33][second - 33] : adj - (second < 128 ? und[second] : 0);
+                    }
             }
     }
     *(int*)(font + 0x2C) = 0;                                  /* letter spacing: the new widths are the face's advances */
