@@ -2,7 +2,7 @@
 
 Each version lists its changes by category: **New features**, **Fixes**, **Changes** (behaviour or settings that work differently), **Bundled software**, **Developer tools**, **Build and tests**, and **Known issues**. Setting names are those of the current `SoulbringerModern.ini`; the names used by 0.2.0 development builds before 2026-11-28 are mapped in [docs/DEVLOG.md](docs/DEVLOG.md) (2026-11-28, "settings file simplified").
 
-## 0.2.2 (not released yet)
+## 0.2.2 (2026-12-06)
 
 ### Fixes
 - **Sharp orb tops** (`[Fixes] HudOrbTops=1`, experimental, on by default, every HUD layout): the arcs on top of the two big orbs looked blurry next to the rest of the bottom bar, because the game draws them as sprites, which it smooths, and the bar as tiles, which it does not. They are now drawn together with the bar, unsmoothed, and with all 61 x 15 of their texels (the game stretched 60 x 14 over that space, so one column and one row came out twice). With `[Interface] Hud=extended` they come from the extended HUD's own art. `0` = as the game draws them.
