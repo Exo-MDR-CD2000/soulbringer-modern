@@ -1,6 +1,6 @@
 # Widescreen HUD: plan
 
-**Status (2026-12-06): building, on branch `widescreen-hud`** (user: kept off `main` until it works). Phase 0 done (section 3.6), phase 1 (art) done, phase 2 next. The user's idea.
+**Status (2026-12-06): building, on branch `widescreen-hud`** (user: kept off `main` until it works). Phase 0 done (section 3.6), phase 1 (art) done, phase 2 built and play-tested (2026-12-06, `[Interface] Hud=extended`). The user's idea.
 
 ## 1. Goal
 
@@ -91,7 +91,7 @@ What this settles:
 
 **3.3a Source art: the original textures** (user's question, 2026-12-06; decided: originals). The strip is drawn from the game's own pages (`tpage74`/`76`, 256x256 1x, `HUD_textures_private\original_1x\` and `original_4x_pixels\`), at the game's page scale (a 256-wide strip, 1-bit transparency), because: (1) it matches what every player has, with or without an HD pack; (2) the joins are checked against exact original pixels; (3) the HD pack is a third party's upscale and must not be the source of shipped art; (4) the mod's ship decision covers art derived from the game, not from other mods. Reference screenshots for the joins are taken with `[Textures] Interface=0`. An HD player would see a 1x strip next to an HD bar (softer); (c) addresses that later.
 
-**3.5 Setting.** On top of `Hud=right`: a switch such as `[Interface] WideBar=1` (the bar extended to the left edge); with `split`/`center` the bar is centred, so an extension would need pieces on both sides (later, if wanted). Off with `Stock`, `Layout=0`, `Hud=stretched`. In the shipped ini, `SETTINGS.txt`, README.
+**3.5 Setting.** Built as a layout value, **`[Interface] Hud=extended`** (user, 2026-12-06: "a native 16:9 HUD"; first a `WideBar=1` switch, then `Hud=wide`, both never released): `right` with the bar extended to the left edge, `right` below 16:9; with `split`/`center` the bar is centred, so an extension would need pieces on both sides (later, if wanted). Off with `Stock`, `Layout=0`, `Hud=stretched`. In the shipped ini, `SETTINGS.txt`, README.
 
 ## 4. Things to keep working
 
@@ -116,7 +116,7 @@ What this settles:
 |---|---|---|---|
 | 0 | **Map the bar**: from a gameplay frame capture (`FrameCapture=1`, or existing logs if they hold one): every bar/column piece (page, UV rectangle, screen rectangle, draw order); what is drawn on the bar (compass needle and highlights, inventory item, centre orb states, portrait) and the gauge fill quads (`tpage76`/`77`) with how their length follows the values; the `HudMouse` areas; confirm the scales measured on the screenshot (3.75 px per texel across, 4.21875 down; column top piece `tpage73/75` cols 128-255 at x 3360-3840, y 0-1080, lower piece cols 0-127 at x 3375, y 1080-2160) and which column elements come from `tpage73` (lit) or `tpage75` (dim). No game build needed if a capture exists. | A table of the bar's pieces and overlays. | **done 2026-12-06** (section 3.6; sessions 4272 and 3368; later-game states logged in phase 2) |
 | 1 | **Art**: the prototype bar (3.1e), from original texels only, with the PNG <-> `.b16` tool and previews (private). | User happy with the preview. | **done** (2026-12-06), unless the user retouches it |
-| 2 | **Drawing in game**: own texture slots built from `tpage74` (storage (b): the column map), the game's three bar tiles replaced by the prototype bar with `Hud=right`, overlays and gauge fills moved/stretched, `HudMouse` areas moved, the switch (`WideBar` or a `Hud` value); replay tests (placement at 4K and 1080p, MaxAspect, Stock and Layout=0 untouched, draw order). | Replay ALL PASSED; user's F11 screenshots at 4K. | not started |
+| 2 | **Drawing in game**: own texture slots built from `tpage74` (storage (b): the column map), the game's three bar tiles replaced by the prototype bar with `Hud=right`, overlays and gauge fills moved/stretched, `HudMouse` areas moved, the switch (`WideBar` or a `Hud` value); replay tests (placement at 4K and 1080p, MaxAspect, Stock and Layout=0 untouched, draw order). | Replay ALL PASSED; user's F11 screenshots at 4K. | **done** 2026-12-06 (DEVLOG "phase 2 built" and after; replay passes; play-tested at 4K: colours, gauges, enemy gauge and name, tooltips, clicks, GAME OVER) |
 | 3 | **HD version and shipping**: 4x art or pieces from the HD page; packaging (`make_release.sh`), installer, README credit and licence note. | Zip checked; user's play test with and without the HD pack. | not started |
 | 4 | **Other aspects** (16:10, 1440p, 1080p): piece lengths per aspect. | Deferred resolution pass (ROADMAP "Later"). | not started |
 
@@ -127,14 +127,14 @@ What this settles:
 | Build it? | **yes** (user, 2026-12-06, after the plan), on branch `widescreen-hud` |
 | Ship the art with the mod? | **yes** (user, 2026-12-06): it is derivative work and in the mod's scope. **This is an exception to the standing rule "never commit or redistribute game files"**, for this art only, decided by the user; to be noted in README/CHANGELOG with what it is derived from. Recommended: store it as in 3.4 (b), so the zip carries the user's drawn pixels and the game's pixels come from the player's own copy |
 | Source art | **the original textures** (user, 2026-12-06; section 3.3a), not the HD pack |
-| Storage: (a) finished art / (b) new pixels only / (c) HD | open (proposed: b, which with the prototype is only a column map of `tpage74`, then c) |
+| Storage: (a) finished art / (b) new pixels only / (c) HD | **(b)** (2026-12-06): copy runs from the player's `tpage74`/`tpage77` (`src/wide_hud_map.inc`, numbers only), checked by checksum; (c) later |
 | The art | **the prototype bar** in `HUD_textures_private\Prototype V4\` (user, 2026-12-06; section 3.1e); the game's own green shading stays, no recolouring |
 | Compass and inventory buttons | **at the far left of the screen** (user, 2026-12-06; section 3.1a, mockup B) |
 | Gauges and centre orb | **no empty frames; player and enemy gauges extended to equal lengths; the centre orb centred between them** (user's notes on mockup B, 2026-12-06; section 3.1b, mockup C) |
 | Which layout | **`Hud=right`, bar extended to the left** (user, 2026-12-06; reference screenshot `SBM_10060_001.bmp`) |
-| Setting name (`WideBar=1` or a new `Hud` value) | open |
+| Setting name (`WideBar=1` or a new `Hud` value) | **`[Interface] Hud=extended`**, described as a native 16:9 HUD (user, 2026-12-06; first built as `WideBar=1`, never released); falls back to `right` below 16:9 |
 | Column: keep at the right edge on the bar's end | yes: unchanged (the `right` layout already does this) |
-| Default on or off | open (proposed: off until play-tested) |
+| Default on or off | off until play-tested |
 
 ## 8. Risks
 

@@ -76,8 +76,12 @@ Every setting can be left out: the game then uses the default shown here.
                           stretched menus and HUD.
   Hud = split             where the HUD sits: split (bar at the bottom
                           centre, action column at the right edge), right
-                          (all of it bottom right), center, stretched (the
-                          original).
+                          (all of it bottom right), extended (experimental:
+                          a native 16:9 HUD, the bottom bar extended across
+                          the whole screen, compass and inventory at the
+                          far left, longer gauges; narrower screens get
+                          right),
+                          center, stretched (the original).
   CursorSize = 100        mouse cursor size in percent (50-600); 100 = the
                           game's own cursor (the default).
                           Suggested: 4K 200, 1440p 150, 1080p 100-125.

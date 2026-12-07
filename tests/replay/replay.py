@@ -1137,6 +1137,119 @@ def conversation_tests(exe):
           + ('' if not errs else ':\n       ' + '\n       '.join(errs)))
     return 1 if errs else 0
 
+def wide_bar_tests(exe):
+    """Widescreen bar ([Interface] Hud=extended = Hud=right + the native 16:9 bar; docs/WIDESCREEN_HUD_PLAN.md, wide_hud.inc). A frame
+    as in session 3368 capture 19 (4K): column tiles, the three bar tiles (tpage74 rows 192-255 / 96-159 / 16-79),
+    the two orb-top sprites, the compass, health at 118 of 147 texels, mana full, the enemy's health, the
+    enemy's name. With the bar on: the tiles and fills are taken out (zero width) and drawn again from slot F3
+    (bar 0-3840 x 1890-2160, texture rows 16-80 of 1024; fills where the longer gauges are, 265 texels when
+    full); the left orb top and the compass move 960 px left, the right orb top stays, the name moves with the
+    enemy gauge; HudMouse maps every drawn bar point back to the game's. Off (16:10, Hud=split, Layout=0,
+    Hud=right): nothing drawn, nothing moved. With SBM_GAME_DIR: the texture rebuilt from the game's pages
+    matches the prototype (and a changed texel is caught)."""
+    W, H = 3840, 2160
+    def q(x0, y0, x1, y1, u0=0.0, v0=0.0, u1=0.0, v1=0.0):
+        pts = ((x0, y0, u0, v0), (x1, y0, u1, v0), (x1, y1, u1, v1), (x0, y0, u0, v0), (x1, y1, u1, v1), (x0, y1, u0, v1))
+        return [f'{x} {y} 0.0001 0.99999 {u} {v}' for x, y, u, v in pts]
+    def frame(sw, sh):
+        sx, sy = sw / 640, sh / 480
+        def c(x0, y0, x1, y1, *uv):
+            return q(x0 * sx, y0 * sy, x1 * sx, y1 * sy, *uv)
+        f = ['F', 'b 004B686A 49 6'] + c(536.667, 0, 640, 240, 132/256, 0, 1, 1)
+        f += ['b 004B686A 49 6'] + c(536.667, 240, 640, 420, 0, 0, 123/256, 191/256)
+        f += ['b 004B686A 4A 6'] + c(0, 420, 213.333, 480, 0, 192/256, 1, 1)
+        f += ['b 004B686A 4A 6'] + c(213.333, 420, 426.667, 480, 0, 96/256, 1, 160/256)
+        f += ['b 004B686A 4A 6'] + c(426.667, 420, 640, 480, 0, 16/256, 1, 80/256)
+        f += ['b 004A9195 4A 6'] + c(27.5, 405.938, 78.333, 420, 33/256, 177/256, 93/256, 191/256)       # orb top, left
+        f += ['b 004A9195 4A 6'] + c(560.833, 405.938, 611.667, 420, 161/256, 1/256, 221/256, 15/256)    # orb top, right
+        f += ['b 004A9195 59 6'] + q(182.64, 1853.33, 458.75, 2129.44, 12/256, 12/256, 51/256, 51/256)  # compass (square)
+        f += ['b 004B686A 4D 6'] + c(162.667, 431.333, 261.667, 446.889, 0, 0, 118/256, 13.06/256)        # health 118/147
+        f += ['b 004B686A 4D 6'] + c(162.667, 455.778, 286.5, 471.333, 0, 16.9/256, 146.9/256, 30/256)    # mana full
+        f += ['b 004B686A 4D 6'] + c(355.167, 455.778, 387.667, 471.333, 0, 0, 38.9/256, 13.06/256)       # enemy health
+        f += ['b 0042B0BC 50 6'] + q(2436 * sw / W, 1968 * sh / H, 2452 * sw / W, 1990 * sh / H, 0.1, 0.1, 0.12, 0.12)  # name glyph
+        return f + ['R', 'e']
+    def run(sw, sh, hud=2, aspect=0.0, layout=1, wide=1, extra=()):
+        inp = [f'S {sw} {sh}', f'H {hud}', f'A {aspect}', f'L {layout}', 'T 100', 'Q 0 1 1', f'w {wide}'] + frame(sw, sh) + list(extra)
+        out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+        blocks, hq, other, i = [], [], [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); blocks.append([tuple(map(float, l.split())) for l in out[i + 1:i + 1 + n]]); i += n + 1
+            else:
+                if out[i].startswith('HQ '): hq.append([float(x) if k else x for k, x in enumerate(out[i].split()[1:])])
+                elif out[i][:2] in ('U ', 'P '): other.append(out[i].split())
+                i += 1
+        return blocks, hq, other
+    def xr(b):
+        return (round(min(p[0] for p in b), 2), round(max(p[0] for p in b), 2))
+    def near(a, b, tol=0.05):
+        return all(abs(x - y) <= tol for x, y in zip(a, b))
+    errs = []
+    blocks, hq, _ = run(W, H)
+    # blocks: 0,1 column; 2-4 bar tiles; 5,6 orb tops; 7 compass; 8-10 fills; 11 glyph
+    for k in (2, 3, 4, 8, 9, 10):
+        if xr(blocks[k])[0] != xr(blocks[k])[1]:
+            errs.append(f'game quad {k} not taken out: x {xr(blocks[k])}')
+    if [h[0] for h in hq] != ['F3'] * 4:
+        errs.append(f'drawn by us: {[h[0] for h in hq]}, expected the bar and three fills from slot F3')
+    else:
+        if not near(hq[0][1:], (0, 3840, 1890, 2160, 0, 1, 16 / 1024, 80 / 1024), 0.01):
+            errs.append(f'bar quad {hq[0][1:]}, expected x 0-3840, y 1890-2160, u 0-1, v 16/1024-80/1024')
+        n0 = 206 + 0.2 * 265 / 147                      # the health fill starts at texel 195.2 of the game's bar
+        want = (n0 * 3.75, (n0 + 265 * 118 / 147) * 3.75, 1941, 2011, 0, 265 * 118 / 147 / 1024, 96 / 1024, (96 + 13.06) / 1024)
+        if not near(hq[1][1:], want, 0.02):
+            errs.append(f'health fill {hq[1][1:]}, expected {tuple(round(x, 4) for x in want)}')
+        if not near(hq[2][1:3], (n0 * 3.75, (n0 + 265 * 146.9 / 147) * 3.75), 0.05) or not near(hq[2][7:9], ((96 + 16.9) / 1024, (96 + 30) / 1024), 0.0005):
+            errs.append(f'mana fill {hq[2][1:]}, expected full length from {n0 * 3.75:.2f}, tpage77 rows 16.9-30')
+        e0 = 553 + 0.2 * 265 / 147
+        if not near(hq[3][1:3], (e0 * 3.75, (e0 + 265 * 38.9 / 147) * 3.75), 0.05):
+            errs.append(f'enemy fill {hq[3][1:3]}, expected from {e0 * 3.75:.2f}')
+    if not near(xr(blocks[5]), (123.75, 352.5)) or not near(xr(blocks[6]), (3483.75, 3712.5)):
+        errs.append(f'orb tops at {xr(blocks[5])} and {xr(blocks[6])}, expected (123.75, 352.5) and (3483.75, 3712.5)')
+    if not near(xr(blocks[7]), (1062.47 - 960 - 0.02, 1338.57 - 960 + 0.02), 0.1):
+        errs.append(f'compass at {xr(blocks[7])}, expected 960 px left of Hud=right (102.5-378.6)')
+    gx = (xr(blocks[11])[0] + xr(blocks[11])[1]) / 2
+    o = (3840 - (640 - 2444 / 6) * 4.5 - 960) / 3.75
+    want = (553 + (o - 426) * 265 / 147) * 3.75
+    if abs(gx - want) > 0.1:
+        errs.append(f'enemy name glyph centre {gx:.2f}, expected {want:.2f} (moved with the enemy gauge)')
+    # HudMouse: every point of the drawn bar maps back to the game's; the centre orb is at the screen centre
+    pts = [(x * 6, y * 4.5) for x in range(0, 641, 8) for y in (410, 422, 450, 479)]
+    _, _, fw = run(W, H, extra=[f'P {x} {y}' for x, y in pts])
+    _, _, bk = run(W, H, extra=[f'U {float(d[1])} {y} 1 1' for d, (x, y) in zip(fw, pts)])
+    bad = [f'({x / 6:.0f},{y / 4.5:.0f}) -> {float(d[1]):.1f} -> {b[1]} {float(b[2]) / 6:.2f}' for (x, y), d, b in zip(pts, fw, bk)
+           if b[1] != ('2' if x / 6 >= 536.667 and y / 4.5 < 420 else '1') or abs(float(b[2]) - x) > 0.05]
+    if bad: errs.append('round trip: ' + ', '.join(bad[:6]))
+    _, _, c = run(W, H, extra=['P 1920 2025', 'U 1 2100 1 1', 'U 3839 2100 1 1'])
+    if abs(float(c[0][1]) - 1920) > 0.05: errs.append(f'centre orb drawn at {c[0][1]}, expected the screen centre 1920')
+    if c[1][1] != '1' or abs(float(c[1][2]) / 6 - 0.0) > 0.5: errs.append(f'left screen edge maps to {c[1]}, expected the bar\'s left end (canvas ~0)')
+    # aspect cap 16:9 on 21:9: the bar fills the capped area
+    _, hqc, _ = run(2560, 1080, aspect=16 / 9)
+    if not hqc or not near(hqc[0][1:3], (320, 2240), 0.05): errs.append(f'21:9 capped to 16:9: bar {hqc[:1]}, expected x 320-2240')
+    # off: nothing drawn, nothing moved
+    for label, kw in (('16:10', dict(sw=1920, sh=1200)), ('Hud=split', dict(hud=1)), ('Layout=0', dict(layout=0)), ('Hud=right', dict(wide=0))):
+        sw, sh = kw.pop('sw', W), kw.pop('sh', H)
+        b2, h2, _ = run(sw, sh, **kw)
+        ref, _, _ = run(sw, sh, **{**kw, 'wide': 0})
+        if h2 or [xr(b) for b in b2] != [xr(b) for b in ref]:
+            errs.append(f'{label}: drew {len(h2)} quads or moved things')
+    # the texture from the game's own pages
+    gdir = os.environ.get('SBM_GAME_DIR')
+    note = ''
+    if gdir:
+        d = os.path.join(gdir, 'data')
+        r = subprocess.run([exe], input=f'k {d}\n', capture_output=True, text=True).stdout.split()
+        m = subprocess.run([exe], input=f'N 1\nk {d}\n', capture_output=True, text=True).stdout.split()
+        if r[:2] != ['k', '0']: errs.append(f'texture from the game\'s pages: {r}, expected result 0 (checksums match)')
+        if m[:2] != ['k', '1']: errs.append(f'mutation not caught: a changed tpage74 texel gave {m[:2]}')
+        note = ', texture rebuilt from the game\'s pages (checksums match; a changed texel caught)'
+    else:
+        note = ' (texture check skipped: set SBM_GAME_DIR)'
+    print(f"{'ok  ' if not errs else 'FAIL'} widescreen bar: tiles and fills taken out and drawn again from slot F3 (bar 0-3840, fills on the longer gauges), "
+          f"orb top/compass -960 px, enemy name with its gauge, HudMouse round trip, centre orb at 1920, capped 21:9; off at 16:10, split, Layout=0" + note
+          + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
+    return 1 if errs else 0
+
 def player_portrait_tests(exe):
     """The player's own portrait (user, 2026-11-30: still stretched in the opening cutscene), numbers
     from session 7332 capture 9 (4K): letterbox bands, the portrait on the LEFT (0x4A9195 m=6E,
@@ -1822,7 +1935,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + eax_notice_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

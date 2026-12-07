@@ -82,6 +82,7 @@ static int     g_cfgWide = 1;   /* [Display] Widescreen */
 static int     g_cfgLayout = 1; /* [Interface] Layout */
 static int     g_cfgCursor = 100; /* [Interface] CursorSize, percent (100 = the game's own cursor, the default since 2026-12-05) */
 static int     g_cfgHud = 1;    /* [Interface] Hud, see ui_layout.inc */
+static int     g_cfgWideBar;    /* [Interface] Hud=extended: Hud=right with the native 16:9 bar running to the left edge (wide_hud.inc) */
 static float   g_cfgMaxAspect;  /* [Display] MaxAspect, width/height; 0 = no cap */
 static int     g_uiOn;          /* UI layout active in this process */
 static int     g_cfgAuto = 0;   /* [Debug] AutoCapture: capture each new screen automatically (only with FrameCapture) */
@@ -374,7 +375,8 @@ static void init(void) {
         g_cfgCursor = (int)GetPrivateProfileIntA("Interface", "CursorSize", 100, ini);
         GetPrivateProfileStringA("Interface", "Hud", "split", t, sizeof t, ini);
         {   char c0 = t[0] | 0x20;                  /* lower case first letter */
-            g_cfgHud = c0 == 'r' ? 2 : c0 == 'c' ? 3 : (c0 == 's' && (t[1] | 0x20) == 't') ? 0 : 1;
+            g_cfgWideBar = c0 == 'e';             /* extended = right + the native 16:9 bar (falls back to right) */
+            g_cfgHud = c0 == 'r' || c0 == 'e' ? 2 : c0 == 'c' ? 3 : (c0 == 's' && (t[1] | 0x20) == 't') ? 0 : 1;
         }
         g_cfgLog  = (int)GetPrivateProfileIntA("Debug", "Log", 0, ini);
         g_cfgAuto = (int)GetPrivateProfileIntA("Debug", "AutoCapture", 0, ini);
@@ -446,6 +448,7 @@ static void init(void) {
                measuring stays: Log, AutoCapture, ScreenshotKey, TextureLog, TextureDump. The replay
                test "stock" fails when a setting is added without being listed as one or the other. */
             g_cfgWide = 0; g_cfgLayout = 0; g_cfgMaxAspect = 0; g_cfgCursor = 100;
+            g_cfgWideBar = 0;          /* the widescreen bar is drawn from a texture of our own */
             g_cfgHudMouse = 0; g_cfgTextHook = 0; g_cfgFontPlaces = 0; g_cfgHideSpaceQuads = 0; g_cfgUiFont = 0; g_cfgNumFont = 0; g_cfgCredFont = 0; g_cfgMenuFont = 0; g_cfgNameFont = 0; g_cfgTipFont = 3; g_cfgJournalFont = 3;
             g_cfgEaxNotice = 0;        /* the EAX message is drawn from a texture of our own */
             g_cfgPathFix = 0;          /* GOG's pathfinding hooks are part of the game as shipped */
@@ -526,7 +529,8 @@ static void init(void) {
             if (g_cfgMaxAspect > 0) { char fa[16]; LOG("aspect cap: %s (wider screens are pillarboxed)\r\n", ftoa(g_cfgMaxAspect, fa)); }
             else LOG("aspect cap: none\r\n");
             LOG("ui layout: %s (cursor scale %d%%, text scale %d%%, HUD mouse %s, HUD %s)\r\n", g_uiOn ? "on" : "off", g_cfgCursor, g_cfgText, g_cfgHudMouse ? "on" : "off",
-                g_cfgHud == 0 ? "stretched" : g_cfgHud == 2 ? "right" : g_cfgHud == 3 ? "center" : "split");
+                g_cfgHud == 0 ? "stretched" : g_cfgHud == 2 ? (g_cfgWideBar ? "extended" : "right") : g_cfgHud == 3 ? "center" : "split");
+            if (g_cfgWideBar) LOG("widehud: on ([Interface] Hud=extended)%s\r\n", g_cfgLayout ? "" : " - but it needs Layout=1: not drawn");
             if (g_cfgMenuWanted && !g_cfgMenuFont && !g_cfgStock) LOG("menu font: [Fonts] Menu needs the text hook ([Debug] TextHook=0 is set) - the game's menu letters stay\r\n");
             else if (g_cfgMenuFont) LOG("menu font: %s (magc redrawn into its own cells)\r\n", g_cfgMenuFont == 1 ? "Eagle Lake with lining figures (Soulbringer Uncial)" : g_cfgMenuFont == 2 ? "MedievalSharp" : g_cfgMenuFace);
             if (g_cfgMenuFont == 3) LOG("menu font: from %s (face \"%s\", weight %d)\r\n", g_cfgMenuFile, g_cfgMenuFace, g_cfgMenuWeight);
@@ -1377,7 +1381,7 @@ static void ui_draw_quad(DWORD bucket, DWORD mat, DWORD a3, const float* v6) {
     float* p = ((AddTriFn)g_fn[IDX_AddTri])(bucket, mat, 2, a3);
     int k;
     if (!p) return;
-    for (k = 0; k < 48; k++) p[k] = v6[k];
+    for (k = 0; k < 48; k++) ((DWORD*)p)[k] = ((const DWORD*)v6)[k];   /* as words: an x87 float copy turns the colour FF808080 (a signalling NaN) into FFC08080 */
     ((CommitTriFn)g_fn[IDX_CommitTri])(bucket, mat, 2);
 }
 
@@ -1493,7 +1497,7 @@ __attribute__((noinline)) static void dump_capture(void) {
     float sx = 640.0f / (W > 0 ? W : 640.0f), sy = 480.0f / (H > 0 ? H : 480.0f);
     LOG("\r\n%%%%%%%%%%%%%%%% FRAME CAPTURE %d: %d calls%s, screen %d x %d, fingerprint %08X, %s. Units: screen px, [canvas 640x480] %%%%%%%%%%%%%%%%\r\n",
         g_marker, g_ncap, g_capDropped ? " (TRUNCATED)" : "", *EXE_SCREEN_W, *EXE_SCREEN_H, g_curSig, g_mode == 1 ? "menu" : "game");
-    LOG("layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouched, * mixed;  S stretched, G rigid, C cursor, D 3D model, Z space quad hidden\r\n");
+    LOG("layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouched, * mixed;  S stretched, G rigid, C cursor, D 3D model, Z space quad hidden, W widescreen bar (taken out, drawn again from slot F3)\r\n");
     for (i = 0; i < g_ncap; i++) {
         Cap* c = &g_cap[i];
         if (!c->n) {
@@ -1547,6 +1551,7 @@ static int g_tdCur = -1;     /* decoded batch of the AddTri being called */
 #include "font_pages.inc"
 #include "font_hd.inc"
 #include "eax_notice.inc"
+#include "wide_hud_dll.inc"
 #include "texture_log.inc"
 
 void __cdecl hook_pre(DWORD* frame) {
@@ -1567,6 +1572,8 @@ void __cdecl hook_pre(DWORD* frame) {
 
     en_hook(idx, a, caller);                            /* EAX notice: texture of its own, state of the game's EAX */
     if (idx == IDX_EndFrame) en_frame();
+    wh_hook(idx, a);                                    /* widescreen bar: texture of its own */
+    if (idx == IDX_EndFrame) wh_frame();
     process_pending();
     if (idx == IDX_DestroyAllTextures) g_barHave = 0;    /* remembered HUD material is gone */
     if (g_cfgLog) fp_probe(idx, a);

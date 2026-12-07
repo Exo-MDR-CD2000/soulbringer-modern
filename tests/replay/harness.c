@@ -30,7 +30,11 @@
  *                                      ("code x y clipL clipT clipR clipB" lines) as 0x433714 does and
  *                                      rewrite their texels; prints ZF / ZG lines (see below in main)
  *          N <0|1>                     text hook: skip the texel rewrite (mutation check)
- * Output:  B <n> then n lines "x y", one block per B in input order
+ *          w <0|1>                     Hud=extended's bar (g_cfgWideBar; with Hud=right = 2), its texture taken as ready (wide_hud.inc)
+ *          k <dir>                     widescreen bar: build its texture from <dir>/tpage74.b16 and tpage77.b16
+ *                                      (the game's data folder); prints "k <result> <bar fnv> <fill fnv> <probe...>"
+ * Output:  B <n> then n lines "x y", one block per B in input order; quads the layout code drew itself
+ *          (ui_draw_quad) first, as "HQ <material> x0 x1 y0 y1 u0 u1 v0 v1"
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -50,7 +54,7 @@ static int g_gameCur[4]; static unsigned char g_rdrag;
 static int g_cfgHudMouse = 1, g_cfgText = 100, g_cfgHideSpaceQuads = 1;
 static int g_harnessLive = 0;    /* "V 1": tooltips take the game cursor (C) as anchor, as the DLL does */
 #define UI_LIVE_CURSOR g_harnessLive
-static int g_cfgLog = 0, g_cfgAuto = 0, g_cfgCursor = 200, g_uiOn = 1, g_cfgHud = 1, g_cfgLayout = 1;
+static int g_cfgLog = 0, g_cfgAuto = 0, g_cfgCursor = 200, g_uiOn = 1, g_cfgHud = 1, g_cfgLayout = 1, g_cfgWideBar = 0;
 static float g_cfgMaxAspect = 0;
 /* bars drawn by the layout code are printed as "BARS x0 x1 x2 x3 h" lines (collected, printed at the end) */
 static char g_barsOut[1 << 20]; static int g_barsLen;
@@ -59,10 +63,12 @@ static void ui_draw_bars(float x0, float x1, float x2, float x3, float h, DWORD 
     if (g_barsLen < (int)sizeof(g_barsOut) - 100) g_barsLen += sprintf(g_barsOut + g_barsLen, "BARS %.2f %.2f %.2f %.2f %.2f\n", x0, x1, x2, x3, h);
 }
 static void ui_draw_quad(DWORD bucket, DWORD mat, DWORD a3, const float* v6) {
-    float x0 = 1e30f, x1 = -1e30f; int k;
+    float m[4][2] = { { 1e30f, -1e30f }, { 1e30f, -1e30f }, { 1e30f, -1e30f }, { 1e30f, -1e30f } };   /* x y u v ranges */
+    static const int f[4] = { 0, 1, 6, 7 }; int k, j;
     (void)bucket; (void)a3;
-    for (k = 0; k < 6; k++) { if (v6[k*8] < x0) x0 = v6[k*8]; if (v6[k*8] > x1) x1 = v6[k*8]; }
-    if (g_barsLen < (int)sizeof(g_barsOut) - 100) g_barsLen += sprintf(g_barsOut + g_barsLen, "HQ %X %.2f %.2f\n", (unsigned)mat, x0, x1);
+    for (k = 0; k < 6; k++) for (j = 0; j < 4; j++) { float x = v6[k*8+f[j]]; if (x < m[j][0]) m[j][0] = x; if (x > m[j][1]) m[j][1] = x; }
+    if (g_barsLen < (int)sizeof(g_barsOut) - 200) g_barsLen += sprintf(g_barsOut + g_barsLen, "HQ %X %.2f %.2f %.2f %.2f %.5f %.5f %.5f %.5f\n",
+        (unsigned)mat, m[0][0], m[0][1], m[1][0], m[1][1], m[2][0], m[2][1], m[3][0], m[3][1]);
 }
 static int g_capturing = 0, g_capReq = 0, g_marker = 0, g_ncap = 0;
 typedef struct { const float* v; int n; void* s; DWORD caller; int idx; DWORD a0, a1, a2, a3; int td; } Pending;
@@ -422,6 +428,20 @@ int main(void) {
             printf("EF %d %d %d\n", r, nw, nh);
         }
         else if (t[0] == 'V') { if (scanf("%d", &g_harnessLive) != 1) return 1; }
+        else if (t[0] == 'w') { if (scanf("%d", &g_cfgWideBar) != 1) return 1; g_whReady = g_cfgWideBar; }
+        else if (t[0] == 'k') {
+            /* k <dir>: the widescreen bar's texture from the game's pages; prints the result, both checksums
+               and probe texels (atlas ARGB at: bar row 40 cols 0, 300, 512, 900; health strip row 5 col 264) */
+            static unsigned short p74[65536], p77[65536]; static DWORD atlas[WH_SIDE * WH_SIDE];
+            char dir[600], path[700]; FILE* fp; DWORD bf = 0, ff = 0; int r;
+            if (scanf("%599s", dir) != 1) return 1;
+            sprintf(path, "%s/tpage74.b16", dir); fp = fopen(path, "rb"); if (!fp || fread(p74, 1, 131072, fp) != 131072) { printf("k -1\n"); if (fp) fclose(fp); continue; } fclose(fp);
+            sprintf(path, "%s/tpage77.b16", dir); fp = fopen(path, "rb"); if (!fp || fread(p77, 1, 131072, fp) != 131072) { printf("k -1\n"); if (fp) fclose(fp); continue; } fclose(fp);
+            if (g_noFix) p74[200 * 256 + 100] ^= 0x0421;     /* mutation: one texel of the bar's source changed */
+            r = wh_build(p74, p77, atlas, &bf, &ff);
+            printf("k %d %08X %08X %08X %08X %08X %08X %08X\n", r, bf, ff, atlas[40 * WH_SIDE], atlas[40 * WH_SIDE + 300], atlas[40 * WH_SIDE + 512],
+                   atlas[40 * WH_SIDE + 900], atlas[(WH_FILL_TEX_ROW0 + 5) * WH_SIDE + 264]);
+        }
         else if (t[0] == 'C') {
             if (scanf("%d %d", &g_gameCur[0], &g_gameCur[1]) != 2) return 1;
         }
