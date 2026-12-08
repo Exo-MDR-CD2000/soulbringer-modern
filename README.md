@@ -76,7 +76,7 @@ There's no upscaling tool in this project yet; you'll need your own (plans in [d
 
 ## Troubleshooting
 
-If double-clicking `install.bat` seems to do nothing: 0.2.3 and earlier stopped at once in folders such as `C:\Program Files (x86)\...` (fixed in the next version). Otherwise, check that you extracted the whole zip into the game folder (starting `install.bat` from inside the zip doesn't work). If Windows shows "Windows protected your PC", choose **More info** -> **Run anyway**; or before extracting, right-click the zip -> **Properties** -> tick **Unblock**. To read any message, open a Command Prompt in the game folder and type `install.bat`.
+If double-clicking `install.bat` seems to do nothing: 0.2.3 and earlier stopped at once in folders such as `C:\Program Files (x86)\...` (fixed in 0.2.4). Otherwise, check that you extracted the whole zip into the game folder (starting `install.bat` from inside the zip doesn't work). If Windows shows "Windows protected your PC", choose **More info** -> **Run anyway**; or before extracting, right-click the zip -> **Properties** -> tick **Unblock**. To read any message, open a Command Prompt in the game folder and type `install.bat`.
 
 If something looks wrong, set `[Debug] Stock=1` in `SoulbringerModern.ini`. That turns every enhancement off. If the problem goes away, the ini file lists finer switches to narrow it down.
 
