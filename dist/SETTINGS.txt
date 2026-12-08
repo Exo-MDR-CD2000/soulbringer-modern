@@ -2,14 +2,15 @@ Soulbringer Modern - settings reference
 
 Every setting in one place: what it does, its default, and what we
 recommend. The defaults are the recommended settings: after install.bat
-you only need to choose your resolution in the game's launcher.
+you only need to choose the renderer and resolution in the game's
+launcher.
 Only 3840x2160 (4K, 16:9) has been play-tested; the suggestions for other
 screens below are starting points.
 
 Files:
   SoulbringerModern.ini   Soulbringer Modern's settings (this sheet, part 2)
   dxwrapper.ini           DXWrapper's settings (part 3)
-  The game's launcher     resolution, sound (part 1)
+  The game's launcher     renderer, resolution, sound (part 1)
 Changes take effect the next time the game starts.
 
 
@@ -17,6 +18,14 @@ Changes take effect the next time the game starts.
 1. BEFORE YOU PLAY
 ============================================================================
   Game's launcher
+    Renderer     a DirectX 7 entry: its name starts with "Dx7:" (not
+                 "Dx6:"). Soulbringer Modern only works with the DirectX
+                 7 renderer. With several monitors or graphics cards
+                 there can be several "Dx7:" entries with the same name,
+                 one per display: pick the one for the monitor you play
+                 on (normally the first, the main monitor); if the game
+                 has no widescreen or opens on the wrong monitor, try
+                 the next "Dx7:" entry.
     Resolution   your monitor's own (native) resolution, e.g. 3840x2160.
                  A lower one works too: in borderless mode it is scaled up
                  to fill the screen.

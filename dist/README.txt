@@ -16,7 +16,16 @@ INSTALL
      GOG's), not only this mod's. Turn it off in Windows Security, App &
      browser control, Smart App Control settings: Off. On some Windows 11
      versions it cannot be turned on again without resetting Windows.
-  3. In the launcher: choose your native resolution, leave EAX off.
+  3. In the launcher:
+     - Renderer: pick a DirectX 7 entry, one whose name starts with
+       "Dx7:" (not "Dx6:"); the mod only works with that renderer.
+       With several monitors or graphics cards there can be several
+       "Dx7:" entries with the same name, one per display: pick the
+       one for the monitor you play on (normally the first, your main
+       monitor); if the game has no widescreen or opens on the wrong
+       monitor, try the next "Dx7:" entry.
+     - Resolution: your native resolution.
+     - EAX: off.
   4. Play. With EAX working, "EAX 2.0 on (DSOAL)" shows for 10 seconds.
 
   Updating: back up your SoulbringerModern.ini first (this zip contains the
