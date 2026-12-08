@@ -2,7 +2,7 @@
 
 Each version lists its changes by category: **New features**, **Fixes**, **Changes** (behaviour or settings that work differently), **Bundled software**, **Developer tools**, **Build and tests**, and **Known issues**. Setting names are those of the current `SoulbringerModern.ini`; the names used by 0.2.0 development builds before 2026-11-28 are mapped in [docs/DEVLOG.md](docs/DEVLOG.md) (2026-11-28, "settings file simplified").
 
-## Next version (not released)
+## 0.2.3 (2026-12-07)
 
 ### Fixes
 - **`install.bat` and `uninstall.bat` work in folders with brackets in their path**: in the GOG and Steam default folders under `C:\Program Files (x86)\...` the installer stopped at once with a script error (`\GOG was unexpected at this time.`), and a double-clicked window closed before anything showed, so it looked as if nothing happened. Nothing was installed. Both scripts now run in any folder (also with `&`, `!`, `%` or spaces in its path, or a network path). When the game folder needs administrator rights to change (under Program Files), they now ask Windows for them and continue in a new window, instead of failing on every file; if the rights are not given they say so and wait for a key. A wrong folder also tells you not to start `install.bat` from inside the zip.

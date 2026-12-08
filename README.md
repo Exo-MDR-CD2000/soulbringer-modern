@@ -107,7 +107,7 @@ Crashes found while play-testing are recorded in [docs/KNOWN_CRASHES.md](docs/KN
 
 ## For developers
 
-Build with **LLVM** (clang, lld-link, llvm-dlltool) and **Python 3**: `./build.sh` builds the DLL, `./make_release.sh` packs the zip, `python3 tests/replay/replay.py` runs the tests (set `CC=clang` on Windows). GitHub Actions builds every push; a `v<version>` tag creates a draft release.
+Build with **LLVM** (clang, lld-link, llvm-dlltool) and **Python 3**: `./build.sh` builds the DLL, `./make_release.sh` packs the zip, `python3 tests/replay/replay.py` runs the tests (set `CC=clang` on Windows). GitHub Actions builds every push; a `v<version>` tag publishes a release.
 
 Start with [CLAUDE.md](CLAUDE.md), then [docs/DEVLOG.md](docs/DEVLOG.md), [docs/ROADMAP.md](docs/ROADMAP.md) and [tests/README.md](tests/README.md). Plans for upcoming work are in `docs/` (`*_PLAN.md`), among them [docs/WIDESCREEN_HUD_PLAN.md](docs/WIDESCREEN_HUD_PLAN.md) (the native 16:9 HUD) and [docs/MEMORY_PLAN.md](docs/MEMORY_PLAN.md) (memory savings within the game's 2 GB).
 
