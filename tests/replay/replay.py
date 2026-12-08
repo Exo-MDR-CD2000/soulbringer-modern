@@ -1541,6 +1541,68 @@ def compass_dialog_tests(exe):
     return 1 if errs else 0
 
 
+def long_text_test(exe):
+    """[Fixes] LongText (text_buffer.inc, experimental, 2026-12-07; docs/TEXT_BUFFER_OVERFLOW_PLAN.md): the
+    renderer keeps one vertex buffer per material (2000 vertices); an AddTri that does not fit makes it draw
+    that buffer at once and start it again (session 26492 capture 19, the letter from Andrus at 4K: 2184
+    vertices of page 0x50). The harness simulates that (RB) and prints what is drawn (DR blocks). Frame: the
+    six menu tiles, then 40 text batches of 10 glyph quads (2400 vertices) in one pass. LT 1: every glyph
+    drawn exactly once, where the layout places it without the simulation. LT 0: some glyphs drawn at the
+    game's place or moved twice (the bug). Guard alone (the fix told a wrong size, so it never flushes
+    early): nothing moved twice. Mutation: guard off too: glyphs moved twice, the check must see it."""
+    W, H = 3840, 2160
+    frame = ['F']
+    for k, mat in enumerate(('66', '67', '68', '69', '6A', '6B')):
+        x0 = (k % 3) * W / 3; y0 = (k // 3) * H / 2; x1 = x0 + W / 3; y1 = y0 + H / 2
+        frame += [f'B 004B686A {mat} 6'] + [f'{x} {y} 0.0001 1' for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y0), (x1, y1), (x0, y1))]
+    game = []                                     # each glyph's top-left corner as the game draws it
+    for b in range(40):
+        frame.append('B 0042B0BC 50 60')
+        for g in range(10):
+            x0 = 2300 + g * 100 + (b % 4) * 7; y0 = 400 + b * 41; x1 = x0 + 20; y1 = y0 + 28
+            game.append((round(x0, 3), round(y0, 3)))
+            frame += [f'{x} {y} 0.0001 1' for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y0), (x1, y1), (x0, y1))]
+    frame += ['R', 'e']
+    def run(sets):
+        inp = [f'S {W} {H}', 'H 2', 'A 0', 'L 1', 'T 100', 'Q 1 0 0', 'w 0'] + sets + frame
+        return subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+    def corners(vs): return [(round(min(x for x, _ in vs[q:q + 6]), 3), round(min(y for _, y in vs[q:q + 6]), 3)) for q in range(0, len(vs), 6)]
+    def drawn(out, mat='50'):
+        got, i = [], 0
+        while i < len(out):
+            if out[i].startswith('DR '):
+                _, m, n = out[i].split(); n = int(n)
+                if m == mat: got += corners([tuple(map(float, l.split())) for l in out[i + 1:i + 1 + n]])
+                i += n + 1
+            else: i += 1
+        return got
+    ref, i = [], 0                                # the layout's places without the simulation (no early draw)
+    out = run(['LT 1'])
+    while i < len(out):
+        if out[i].startswith('B '):
+            n = int(out[i].split()[1]); blk = [tuple(map(float, l.split())) for l in out[i + 1:i + 1 + n]]; i += n + 1
+            if n == 60: ref += corners(blk)
+        else: i += 1
+    errs = []
+    if len(ref) != 400: errs.append(f'reference: {len(ref)} glyphs, expected 400')
+    moved = {g: r for g, r in zip(game, ref)}
+    if ref and all(g == r for g, r in zip(game, ref)): errs.append('reference: the layout did not move the text (menu pillarbox expected)')
+    fix = drawn(run(['RB 2000', 'LT 1']))
+    if sorted(fix) != sorted(ref): errs.append(f'LT 1: {len(fix)} glyphs drawn, {len(set(fix) & set(ref))} where the layout places them (expected all 400, once each)')
+    bug = drawn(run(['RB 2000', 'LT 0']))
+    if sorted(bug) == sorted(ref): errs.append('LT 0: drawn as with the fix (the simulation shows no overflow?)')
+    ok_places = set(game) | set(ref)
+    guard = drawn(run(['RB 2000', 'RF 4000', 'LT 1']))
+    twice = [g for g in guard if g not in ok_places]
+    if twice or len(guard) != 400: errs.append(f'guard alone: {len(twice)} glyph(s) moved twice, {len(guard)} drawn')
+    mut = drawn(run(['RB 2000', 'RF 4000', 'LT 1', 'TN 1']))
+    if not [g for g in mut if g not in ok_places]: errs.append('mutation (guard off, fix told a wrong size): no glyph moved twice, so the check cannot see the bug')
+    print(f"{'ok  ' if not errs else 'FAIL'} long text (LongText=1): 2400 text vertices in one pass with a 2000-vertex renderer buffer: every glyph drawn once where the layout places it; "
+          f"0 = drawn unmoved or moved twice; the guard alone moves nothing twice (mutation checked)"
+          + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
+    return 1 if errs else 0
+
+
 def text_spacing_log_test(exe):
     """[FontFixes] WideTextLines (text_spacing.inc, experimental, phase 1): the character screen's "Strength" as in
     session 14076 capture 18 (4K, 16xY at 250 %, menu, map_center) and the HUD column's "Bash" as in session
@@ -2278,7 +2340,7 @@ def stock_test(src_override=None):
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Interface', 'CursorSize'): 'g_cfgCursor', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
-           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice',
+           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice',
            ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
@@ -2358,6 +2420,30 @@ def dsoal_bundle_test():
     un = open(os.path.join(ROOT, 'dist', 'uninstall.bat'), encoding='utf-8').read()
     if 'dsoal.installed' not in ins or 'fc /b' not in ins or 'noeax' not in ins: errs.append('install.bat: DSOAL install without the marker, the foreign-dsound check or noeax')
     if 'dsoal.installed' not in un: errs.append('uninstall.bat removes DSOAL without checking the marker')
+    # no path through %...% inside a ( ) block: a ")" in it, as in "C:\Program Files (x86)\..." (GOG and Steam
+    # defaults), ends the block at parse time and cmd stops before line 1 (0.2.3: install.bat "did nothing");
+    # inside blocks paths are read as !...! (DEVLOG 2026-12-07, "install.bat did nothing")
+    def bat_block_paths(text):
+        bad, depth = [], 0
+        pathvar = re.compile(r'%(CD|__CD__|TEMP|TMP|USERPROFILE|APPDATA|LOCALAPPDATA|ProgramFiles[^%]*|WINDIR|SystemRoot|'
+                             r'SBM_RUNTIME_DIR|RTDIR|SBM_SELF)%|%~[a-z$:]*[0-9*]', re.I)
+        for n, line in enumerate(text.replace('\r', '').split('\n'), 1):
+            s = line.strip()
+            if s.lower().startswith(('rem ', '::')) or s.lower() == 'rem': continue
+            inq, esc, inblock = False, False, depth > 0
+            for ch in s:
+                if esc: esc = False; continue
+                if ch == '^' and not inq: esc = True; continue
+                if ch == '"': inq = not inq
+                elif not inq and ch == '(': depth += 1; inblock = True
+                elif not inq and ch == ')' and depth > 0: depth -= 1
+            if inblock and pathvar.search(s): bad.append(n)
+        return bad
+    for name, text in (('install.bat', ins), ('uninstall.bat', un)):
+        b = bat_block_paths(text)
+        if b: errs.append(name + ': a path through %...% inside a ( ) block, line(s) ' + ', '.join(map(str, b)) + ' (use !...!)')
+    if bat_block_paths('if not exist "x" (\r\n    echo   %CD%\r\n)\r\n') != [2] or bat_block_paths('pushd "%~dp0" || goto :x\r\n') != []:
+        errs.append('the block-path check of the .bat files no longer finds the 0.2.3 mistake (mutation)')
     # DXWrapper (third_party/dxwrapper): the same rules
     dd = os.path.join(ROOT, 'third_party', 'dxwrapper')
     ddr = open(os.path.join(dd, 'README.md'), encoding='utf-8').read()
@@ -2416,7 +2502,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_orbs_test(exe) + compass_dialog_tests(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_orbs_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

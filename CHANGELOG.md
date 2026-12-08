@@ -2,6 +2,15 @@
 
 Each version lists its changes by category: **New features**, **Fixes**, **Changes** (behaviour or settings that work differently), **Bundled software**, **Developer tools**, **Build and tests**, and **Known issues**. Setting names are those of the current `SoulbringerModern.ini`; the names used by 0.2.0 development builds before 2026-11-28 are mapped in [docs/DEVLOG.md](docs/DEVLOG.md) (2026-11-28, "settings file simplified").
 
+## 0.2.4 (2026-12-07)
+
+### Fixes
+- **`install.bat` and `uninstall.bat` work in folders with brackets in their path**: in the GOG and Steam default folders under `C:\Program Files (x86)\...` the installer stopped at once with a script error (`\GOG was unexpected at this time.`), and a double-clicked window closed before anything showed, so it looked as if nothing happened. Nothing was installed. Both scripts now run in any folder (also with `&`, `!`, `%` or spaces in its path, or a network path). When the game folder needs administrator rights to change (under Program Files), they now ask Windows for them and continue in a new window, instead of failing on every file; if the rights are not given they say so and wait for a key. A wrong folder also tells you not to start `install.bat` from inside the zip.
+- **Long item descriptions drawn whole** (`[Fixes] LongText=1`, experimental, on by default; checked in game at 4K): at 4K with smaller text sizes, long descriptions (the letter from Andrus) ran past their box at the game's position, with dots and commas away from their words and a second copy of the title in the middle of the screen. The game's renderer holds 2000 vertices of one font page per draw pass; when a description needs more, it draws the full buffer at once and starts it again, before Soulbringer Modern has placed the text. The layout is now applied just before that happens, and nothing is moved twice. Costs no extra memory (the renderer's buffers are not enlarged). `0` = as before.
+
+### Developer tools
+- `text buffer:` log lines (`Log=1`): the vertex buffer size the game asks the renderer for, each new peak of 1200+ vertices of one material in one draw pass and every pass over the size, buffers the renderer started again, its own vertex buffer count, and a summary at the end (`src/text_buffer_log.inc`).
+
 ## 0.2.3 (2026-12-07)
 
 ### Fixes

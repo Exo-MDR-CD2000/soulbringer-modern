@@ -1,10 +1,23 @@
 @echo off
-setlocal EnableExtensions
+rem Never put a path into a ( ) block through %...%: a ")" in it, as in "C:\Program Files (x86)\...",
+rem ends the block early and cmd stops before anything shows (see install.bat).
+setlocal EnableExtensions DisableDelayedExpansion
 title Soulbringer Modern - uninstall
-cd /d "%~dp0"
+pushd "%~dp0" || goto :nofolder
+set "SBM_ELEV=/c ""%~f0" elevated %*""
 
 echo Soulbringer Modern uninstaller
 echo.
+rem the game folder must be writable (under Program Files it needs administrator rights)
+set ELEVATED=0
+for %%A in (%*) do if /i "%%~A"=="elevated" set ELEVATED=1
+call :can_write
+if errorlevel 1 if "%ELEVATED%"=="1" (
+    echo ERROR: the game folder cannot be changed, even with administrator rights.
+    echo Check that the game is not running and that no other program locks its files.
+    goto :fail
+)
+if errorlevel 1 goto :elevate
 call :restore "."
 call :restore "data\Stealth\Render"
 if exist "data\Stealth\Render\SoulbringerModern.ini" del "data\Stealth\Render\SoulbringerModern.ini"
@@ -49,3 +62,41 @@ if not exist "%DIR%\D3d7Lib_orig.dll" exit /b 0
 if exist "%DIR%\D3d7Lib.dll" del "%DIR%\D3d7Lib.dll"
 ren "%DIR%\D3d7Lib_orig.dll" "D3d7Lib.dll" && echo   %DIR%\D3d7Lib.dll restored
 exit /b 0
+
+rem ---- 0 when a file can be made in the game folder and in data\Stealth\Render
+:can_write
+set "PROBE=sbm_write_test_%RANDOM%.tmp"
+(echo test>"%PROBE%") 2>nul
+if not exist "%PROBE%" exit /b 1
+del "%PROBE%" >nul 2>&1
+if not exist "data\Stealth\Render\" exit /b 0
+(echo test>"data\Stealth\Render\%PROBE%") 2>nul
+if not exist "data\Stealth\Render\%PROBE%" exit /b 1
+del "data\Stealth\Render\%PROBE%" >nul 2>&1
+exit /b 0
+
+rem ---- start uninstall.bat again with administrator rights (Windows asks first)
+:elevate
+echo The game folder cannot be changed without administrator rights
+echo ^(usual under C:\Program Files or C:\Program Files ^(x86^)^).
+echo Windows will ask for permission; the uninstaller then continues in a new window.
+powershell -NoProfile -Command "Start-Process -FilePath $env:ComSpec -ArgumentList $env:SBM_ELEV -Verb RunAs -ErrorAction Stop" >nul 2>&1
+if errorlevel 1 (
+    echo.
+    echo ERROR: administrator rights were not given. Right-click uninstall.bat and
+    echo choose "Run as administrator".
+    goto :fail
+)
+exit /b 0
+
+:nofolder
+echo ERROR: could not open the folder of uninstall.bat:
+echo   %~dp0
+pause
+exit /b 1
+
+:fail
+echo.
+echo Nothing more was changed.
+pause
+exit /b 1

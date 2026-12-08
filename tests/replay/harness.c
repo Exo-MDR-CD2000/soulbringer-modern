@@ -37,6 +37,13 @@
  *          DB <0|1>                    [Fixes] DialogBoxes: the quit/load dialog box unsmoothed (dialog_boxes.inc; default 0, as in the DLL)
  *          HT <0|1>                  [Fixes] HudTexels: HUD tiles sample all their texels (hud_texels.inc; default 1)
  *          UV <0|1>                  B blocks print "x y u v" (u, v in texels of 256) instead of "x y"
+ *          LT <0|1>                    [Fixes] LongText (text_buffer.inc; default 1, as in the DLL)
+ *          RB <size>                   renderer buffers simulated: B/b blocks go into one buffer of <size> vertices per
+ *                                      material, as the renderer does; one that does not fit draws the buffer first
+ *                                      ("DR <material> <n>" + n lines "x y", what is on screen) and starts it again;
+ *                                      R and e draw every buffer after the layout's flush. Also tells the fix the size
+ *          RF <size>                   the size the fix assumes (after RB; mutation check: a wrong size)
+ *          TN <0|1>                    text_buffer.inc's guard switched off (mutation check)
  *          k <dir>                     widescreen bar: build its texture from <dir>/tpage74.b16 and tpage77.b16
  *                                      (the game's data folder); prints "k <result> <bar fnv> <fill fnv> <probe...>"
  * Output:  B <n> then n lines "x y", one block per B in input order; quads the layout code drew itself
@@ -63,6 +70,9 @@ static int g_cfgTextSpacing = 1;   /* "TS <0|1>": [FontFixes] WideTextLines (tex
 static int g_cfgHudTexels = 1;     /* "HT <0|1>": [Fixes] HudTexels (hud_texels.inc) */
 static int g_cfgHudCompass = 0;    /* "HC <0|1>": [Fixes] HudCompass (hud_compass.inc); 0 so the older tests see the game's compass */
 static int g_cfgDialogBoxes = 0;   /* "DB <0|1>": [Fixes] DialogBoxes (dialog_boxes.inc) */
+static int g_cfgTextBufferFlush = 1;   /* "LT <0|1>": [Fixes] LongText (text_buffer.inc) */
+static int g_tbfNoGuard = 0;           /* "TN 1": its guard off (mutation check) */
+#define TBF_NO_GUARD g_tbfNoGuard
 static int g_cfgMenuHudOrbs = 1;   /* "MO <0|1>": [Fixes] MenuHudOrbs (menu_orbs.inc) */    /* "OT <0|1>": [Fixes] HudOrbTops (orb_tops.inc) */
 static int g_harnessLive = 0;    /* "V 1": tooltips take the game cursor (C) as anchor, as the DLL does */
 #define UI_LIVE_CURSOR g_harnessLive
@@ -204,6 +214,18 @@ static DWORD g_diDown, g_diPress; static void* g_diDev; static void di_try_hook(
 #define MAXV 2000000
 #define MAXB 200000
 static float vb[MAXV][8];
+/* RB: the renderer's vertex buffers, one per material, drawn when full or at R/e */
+#define SIMB 8
+#define SIMV 8192
+static float simv[SIMB][SIMV][8]; static unsigned simMat[SIMB]; static int simUsed[SIMB], nsim, simSize;
+static int sim_slot(unsigned m) { int i; for (i = 0; i < nsim; i++) if (simMat[i] == m) return i; if (nsim == SIMB) return -1; simMat[nsim] = m; simUsed[nsim] = 0; return nsim++; }
+static void sim_draw(int i) {
+    int k; if (!simUsed[i]) return;
+    printf("DR %X %d\n", simMat[i], simUsed[i]);
+    for (k = 0; k < simUsed[i]; k++) printf("%.3f %.3f\n", simv[i][k][0], simv[i][k][1]);
+    simUsed[i] = 0;
+}
+static void sim_draw_all(void) { int i; for (i = 0; i < nsim; i++) sim_draw(i); tbf_pass_end(); }
 static float* bufs[MAXB]; static int ns[MAXB];
 
 int main(void) {
@@ -224,6 +246,10 @@ int main(void) {
             if (scanf("%x %d %d %d %d %d %d %d %d %43s", &obj, &l, &tt, &r, &bb, &al, &x, &y, &h, w) != 10) return 1;
             ts_note(obj, l, tt, r, bb, al, w, x, y, h);
         }
+        else if (!strcmp(t, "LT")) { if (scanf("%d", &g_cfgTextBufferFlush) != 1) return 1; }   /* [Fixes] LongText */
+        else if (!strcmp(t, "TN")) { if (scanf("%d", &g_tbfNoGuard) != 1) return 1; }
+        else if (!strcmp(t, "RB")) { if (scanf("%d", &simSize) != 1 || simSize < 6 || simSize > SIMV) return 1; tbf_size((DWORD)simSize); }
+        else if (!strcmp(t, "RF")) { int f; if (scanf("%d", &f) != 1) return 1; tbf_size((DWORD)f); }
         else if (!strcmp(t, "UV")) { if (scanf("%d", &g_printUV) != 1) return 1; }   /* B blocks with texture coordinates */
         else if (t[0] == 'S') { if (scanf("%d %d", &SW, &SH) != 2) return 1; }
         else if (t[0] == 'H') { if (scanf("%d", &g_cfgHud) != 1) return 1; }
@@ -232,8 +258,8 @@ int main(void) {
         else if (t[0] == 'T') { if (scanf("%d", &g_cfgText) != 1) return 1; }
         else if (t[0] == 'L') { if (scanf("%d", &g_cfgLayout) != 1) return 1; }
         else if (t[0] == 'F') ui_frame_start();
-        else if (t[0] == 'R') ui_flush();
-        else if (t[0] == 'e') { ui_flush(); ui_conv_end(); ts_frame_end(); }   /* EndFrame (and EndScene: the glyph notes cleared) */
+        else if (t[0] == 'R') { ui_flush(); if (simSize) sim_draw_all(); else tbf_pass_end(); }
+        else if (t[0] == 'e') { ui_flush(); if (simSize) sim_draw_all(); else tbf_pass_end(); ui_conv_end(); ts_frame_end(); }   /* EndFrame (and EndScene: the glyph notes cleared) */
         else if (t[0] == 'P') {
             float x, y; if (scanf("%f %f", &x, &y) != 2) return 1;
             printf("P %.4f\n", ui_hud_place(x, y, 1, 1));
@@ -515,6 +541,23 @@ int main(void) {
             unsigned c, m; int n, k; Pending p;
             if (scanf("%x %x %d", &c, &m, &n) != 3) return 1;
             if (nv + n > MAXV || nb >= MAXB) return 2;
+            if (simSize && n % 3 == 0 && n <= simSize) {      /* RB: into the material's renderer buffer, as the DLL sees it */
+                int sl = sim_slot(m); float* dst;
+                if (sl < 0) return 2;
+                tbf_before(c, 0, m, (DWORD)(n / 3));             /* hook_pre at AddTri: may flush the layout */
+                if (simUsed[sl] + n > simSize) sim_draw(sl);     /* the renderer: draws the full buffer, starts again */
+                dst = simv[sl][simUsed[sl]];
+                for (k = 0; k < n; k++) {
+                    memset(dst + k * 8, 0, 32);
+                    if (scanf("%f %f %f %f", &dst[k*8], &dst[k*8+1], &dst[k*8+2], &dst[k*8+3]) != 4) return 1;
+                    if (t[0] == 'b' && scanf("%f %f", &dst[k*8+6], &dst[k*8+7]) != 2) return 1;
+                }
+                simUsed[sl] += n;
+                memset(&p, 0, sizeof p);
+                p.v = dst; p.n = n; p.caller = c; p.a1 = m; p.td = g_lastX; g_lastX = -1;
+                ui_record(&p);
+                continue;                                        /* what is drawn is printed by sim_draw (DR) */
+            }
             for (k = 0; k < n; k++) {
                 if (scanf("%f %f %f %f", &vb[nv+k][0], &vb[nv+k][1], &vb[nv+k][2], &vb[nv+k][3]) != 4) return 1;
                 if (t[0] == 'b' && scanf("%f %f", &vb[nv+k][6], &vb[nv+k][7]) != 2) return 1;

@@ -15,6 +15,7 @@ A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run we
 - **HD textures** *(in testing)* from a texture pack you add
 - Larger mouse cursor, square conversation portraits
 - **Sharper HUD** *(experimental)*: the HUD's orbs and tiles drawn without the game's blur and one-texel gaps, also on the inventory and character screens (`[Fixes] HudOrbTops`, `HudTexels`, `MenuHudOrbs`; the compass and the quit/load box too with `HudCompass=1`, `DialogBoxes=1`, off by default)
+- **Long text** *(experimental)*: long item descriptions drawn whole and inside their box at high resolutions (`[Fixes] LongText`)
 - **Font fixes** *(experimental, all in `[FontFixes]`, sorted by font)*: for all fonts, labels and other one-line text keep the game's letter spacing on wide screens instead of crowding together (`WideTextLines`) and every letter of enlarged text is the same height on one line, also at sizes like 250 (`EvenLetterHeights`); Menu font: letters with long strokes (f, j) no longer leave gaps in menu and conversation text (`MenuSpacing`); Interface font: even gaps in stats, numbers and HUD move labels (`InterfaceSpacing`); Names and Tooltips fonts: even gaps in tooltips, place names, names and messages (`NamesTooltipsSpacing`)
 - Bundled **[DXWrapper](https://github.com/elishacloud/dxwrapper)**, set up for Soulbringer, which most PCs need to run the game
 
@@ -30,7 +31,7 @@ The pre-rendered videos stay 4:3; in-game cutscenes are widescreen.
 
 1. Download the zip from [Releases](https://github.com/Exo-MDR-CD2000/soulbringer-modern/releases).
 2. Extract it into your Soulbringer folder (the one with `SoulbringeVC.exe`), for example `C:\Program Files (x86)\Steam\steamapps\common\Soulbringer`.
-3. Double-click **`install.bat`**.
+3. Double-click **`install.bat`**. Under `C:\Program Files (x86)` Windows asks for administrator rights; say yes, and the installer continues in a new window.
 4. In the game's launcher, pick your monitor's **native resolution** and leave **EAX off** (EAX still works through DSOAL).
 5. Play. If EAX is working, "EAX 2.0 on (DSOAL)" shows at the top for 10 seconds.
 
@@ -74,6 +75,8 @@ Soulbringer Modern can replace the game's textures with versions four times larg
 There's no upscaling tool in this project yet; you'll need your own (plans in [docs/OWN_TEXTURE_PACK_PLAN.md](docs/OWN_TEXTURE_PACK_PLAN.md)). The dumped and upscaled files are the game's art: keep them for your own use.
 
 ## Troubleshooting
+
+If double-clicking `install.bat` seems to do nothing: 0.2.3 and earlier stopped at once in folders such as `C:\Program Files (x86)\...` (fixed in 0.2.4). Otherwise, check that you extracted the whole zip into the game folder (starting `install.bat` from inside the zip doesn't work). If Windows shows "Windows protected your PC", choose **More info** -> **Run anyway**; or before extracting, right-click the zip -> **Properties** -> tick **Unblock**. To read any message, open a Command Prompt in the game folder and type `install.bat`.
 
 If something looks wrong, set `[Debug] Stock=1` in `SoulbringerModern.ini`. That turns every enhancement off. If the problem goes away, the ini file lists finer switches to narrow it down.
 
