@@ -526,6 +526,8 @@ static void wh_shift(const UiBuf* b, float* e, int n, int cursor) {
 #include "orb_tops.inc"         /* [Fixes] HudOrbTops (experimental): the orb tops drawn from the wide bar's art */
 #include "hud_texels.inc"       /* [Fixes] HudTexels (experimental): HUD tiles sample all their texels */
 #include "menu_orbs.inc"        /* [Fixes] MenuHudOrbs (experimental): the bar's orbs on menu screens unsmoothed */
+#include "hud_compass.inc"      /* [Fixes] HudCompass (experimental): the compass unsmoothed */
+#include "dialog_boxes.inc"     /* [Fixes] DialogBoxes (experimental): the quit/load dialog box unsmoothed */
 
 #define MAXTIP 16
 /* this frame's tooltips, followed by the previous frame's: the game may draw
@@ -794,6 +796,8 @@ static void ui_flush(void) {
             ot_fix_uv(&g_ui[i], e, ay, by);            /* orb_tops.inc: the orb tops 1:1 on the bar's texels (every layout) */
             ht_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* hud_texels.inc: HUD tiles sample all their texels (every layout) */
             mo_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* menu_orbs.inc: the bar's orbs on menu screens */
+            hc_fix(&g_ui[i], e, ay, by, menu);         /* hud_compass.inc: the compass */
+            db_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* dialog_boxes.inc: the quit/load dialog box */
             if (wide && wh_take(&g_ui[i], e, ax, bx, ay, by)) { ui_note(&g_ui[i], 'W', 'S'); g_dMoved++; continue; }   /* drawn again by wh_emit */
             cursor = c == C_SPRITE && n == 6 && w > 31.5f && w < 32.5f && h > 31.5f && h < 32.5f;
             rigid  = c == C_TEXT || cursor || (c == C_SPRITE && n == 6 && w - h < 1.0f && h - w < 1.0f);
@@ -849,6 +853,8 @@ static void ui_flush(void) {
                 if (wide && how == 2) wh_shift(&g_ui[i], e, 6, cursor);   /* on the widescreen bar */
                 if (wide && how == 2 && ot_take(&g_ui[i], e)) { ui_note(&g_ui[i], 'W', 'O'); g_dMoved++; continue; }   /* orb_tops.inc */
                 if (menu && mo_keep(e, &g_ui[i])) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }   /* menu_orbs.inc */
+                if (hc_keep(e, &g_ui[i])) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }           /* hud_compass.inc */
+                if (db_keep(e, &g_ui[i])) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }           /* dialog_boxes.inc */
                 if (!wide && ot_keep(e)) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }      /* orb_tops.inc: in the bar's bucket */
                 ui_note(&g_ui[i], how_char(how, menu), cursor ? 'C' : rigid ? 'G' : 'S');
             }
@@ -858,6 +864,8 @@ static void ui_flush(void) {
     if (wide) wh_emit();                           /* the widescreen bar and its fills, after the flush's quads */
     ot_emit();                                     /* the orb tops (orb_tops.inc), in the bar's bucket */
     mo_emit();                                     /* the bar's orbs on menu screens (menu_orbs.inc), in the background's bucket */
+    hc_emit();                                     /* the compass (hud_compass.inc), after the orb tops: drawn over them */
+    db_emit();                                     /* the quit/load dialog box (dialog_boxes.inc), in the background's bucket */
     ts_report(g_capturing);                        /* text_spacing.inc (log) */
     if (g_capped && !menu && !g_barsDone && g_barHave && g_uiOn) {
         ui_draw_bars(0, g_capL, g_capR, g_W, g_H, g_barBucket, g_barMat, g_barA3, g_barU, g_barV);

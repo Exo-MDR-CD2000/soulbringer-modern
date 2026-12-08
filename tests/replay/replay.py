@@ -975,7 +975,7 @@ def place_groups_tests(exe):
         errs.append(f'case: kinds {ik}, by hand {hand}')
     if ig.get('Text.Foo/Bar') != -1:
         errs.append('an unknown setting was taken')
-    hand_sets = {'Text/MainMenu': (250, 0), 'Text/Options': (120, 5),
+    hand_sets = {'Text/MainMenu': (250, 0), 'Text/Options': (120, 7),
                  'Text/Character': (175, 0), 'Text/Conversations': (150, 2), 'Text/HudLabels': (300, 6),
                  'Text/PlaceNames': (300, 1), 'Text/Names': (150, 0)}
     for n, w in hand_sets.items():
@@ -1444,6 +1444,103 @@ def menu_orbs_test(exe):
     return 1 if errs else 0
 
 
+def compass_dialog_tests(exe):
+    """[Fixes] HudCompass (hud_compass.inc) and [Fixes] DialogBoxes (dialog_boxes.inc), experimental (user,
+    2026-12-07): the game draws both as smoothed sprites. Compass (texture slot 59, texels 12-51, canvas
+    36.833-70 x 420.5-464.722 at rest): in gameplay (with HudOrbTops on) and on the inventory screen it is
+    taken out and drawn again with its own material in the bottom tiles' bucket, where the game placed it,
+    in gameplay in a pass of its own after the HUD's (session 6180 capture 11), so the bucket is kept from
+    that pass and the orb tops are already under it (HudOrbTops on or off); grown (its animation) or HC 0:
+    as the game drew it. Dialog box (sessions 872 / 16796): the save list's six tiles in one flush,
+    then the box in a flush of its own: frame (B, 255 x 191 texels in 256 x 192) and two halves (C, 126 x 71
+    in 127 x 72); with DB 1 all three taken out and drawn again where the game placed them, frame first,
+    full texels; DB 0, a gameplay frame, a sprite inside the box's place without the frame, or the in-game
+    options pass (its own sprites before the box, session 6180 capture 14): untouched."""
+    W, H = 3840, 2160
+    sx, sy = W / 640, H / 480
+    def c(x0, y0, x1, y1, u0, v0, u1, v1):
+        pts = ((x0, y0, u0, v0), (x1, y0, u1, v0), (x1, y1, u1, v1), (x0, y0, u0, v0), (x1, y1, u1, v1), (x0, y1, u0, v1))
+        return [f'{x * sx} {y * sy} 0.0001 0.99999 {u / 256} {v / 256}' for x, y, u, v in pts]
+    def run(sets, frame):
+        inp = [f'S {W} {H}', 'H 2', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', 'w 0', 'UV 1'] + sets + frame
+        out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+        blocks, hq, i = [], [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); blocks.append([tuple(map(float, l.split())) for l in out[i + 1:i + 1 + n]]); i += n + 1
+            else:
+                if out[i].startswith('HQ '): hq.append([float(x) if k else x for k, x in enumerate(out[i].split()[1:])])
+                i += 1
+        return blocks, hq
+    def xr(b): return (round(min(p[0] for p in b), 2), round(max(p[0] for p in b), 2))
+    def yr(b): return (round(min(p[1] for p in b), 2), round(max(p[1] for p in b), 2))
+    def uvr(b): return (round(min(p[2] for p in b), 2), round(max(p[2] for p in b), 2), round(min(p[3] for p in b), 2), round(max(p[3] for p in b), 2))
+    def flat(b): return xr(b)[0] == xr(b)[1]
+    def same(a, b, skip=()): return [(xr(x), yr(x), uvr(x)) for k, x in enumerate(a) if k not in skip] == [(xr(x), yr(x), uvr(x)) for k, x in enumerate(b) if k not in skip]
+    def at(h, g, t): return all(abs(a - b) <= 0.02 for a, b in zip(h[1:], xr(g) + yr(g) + tuple(x / 256 for x in t)))
+    errs = []
+    # --- compass, gameplay (Hud=right): the HUD pass (bar tiles, left orb top), then the compass in a pass of its own
+    compass = ['b 004A9195 59 6'] + c(36.833, 420.5, 70, 464.722, 12, 12, 51, 51)
+    g = ['F', 'b 004B686A 4A 6'] + c(0, 420, 213.333, 480, 0, 192, 255, 255) + ['b 004B686A 4A 6'] + c(213.333, 420, 426.667, 480, 0, 96, 255, 159) \
+        + ['b 004A9195 4A 6'] + c(27.5, 405.938, 78.333, 420, 33, 177, 93, 191) + ['R'] + compass + ['R', 'e']
+    on, onq = run(['OT 1', 'HC 1'], g)
+    off, offq = run(['OT 1', 'HC 0'], g)
+    if not flat(on[3]): errs.append(f'gameplay: compass not taken out: x {xr(on[3])}')
+    if [h[0] for h in onq] != ['4A', '59']: errs.append(f'gameplay: drawn by us {[h[0] for h in onq]}, expected the orb top, then the compass (over it)')
+    elif not at(onq[1], off[3], (12, 51, 12, 51)): errs.append(f'gameplay: compass drawn at {onq[1][1:]}, expected where the game placed it, texels 12-51')
+    if not same(on, off, (2, 3)): errs.append('gameplay: other quads changed')
+    nb, nq = run(['OT 0', 'HC 1'], g)
+    if not flat(nb[3]) or [h[0] for h in nq] != ['59']: errs.append(f'gameplay with HudOrbTops=0: compass {xr(nb[3])}, drawn by us {[h[0] for h in nq]} (expected taken: the orb top is in the earlier pass)')
+    grown = ['F', 'b 004B686A 4A 6'] + c(0, 420, 213.333, 480, 0, 192, 255, 255) + ['b 004A9195 59 6'] + c(29.979, 411.533, 76.664, 473.78, 12, 12, 51, 51) + ['R', 'e']
+    gb, gq = run(['OT 1', 'HC 1'], grown)
+    if flat(gb[1]) or gq: errs.append('grown compass (animation) was taken')
+    # --- compass, inventory screen (six background tiles)
+    m = ['F']
+    for k, mat in enumerate(('66', '67', '68', '69', '6A', '6B')):
+        x0 = (k % 3) * 213.333; y0 = (k // 3) * 240
+        m += [f'b 004B686A {mat} 6'] + c(x0, y0, x0 + 213.333, y0 + 240, 0, 0, 255, 255)
+    m += compass + ['R', 'e']
+    mb, mq = run(['MO 1', 'HC 1'], m)
+    mb0, _ = run(['MO 1', 'HC 0'], m)
+    if not flat(mb[6]) or [h[0] for h in mq] != ['59'] or (mq and not at(mq[0], mb0[6], (12, 51, 12, 51))):
+        errs.append(f'inventory screen: compass {xr(mb[6])}, drawn by us {mq}')
+    # --- dialog box: the save list, then the box in its own flush
+    bg = ['F']
+    for k, mat in enumerate(('66', '67', '68', '69', '6A', '6B')):
+        x0 = (k % 3) * 213.333; y0 = (k // 3) * 240
+        bg += [f'b 004B686A {mat} 6'] + c(x0, y0, x0 + 213.333, y0 + 240, 0, 0, 255, 255)
+    box = ['b 004A9195 B 6'] + c(213.333, 120, 426.667, 300, 0, 0, 255, 191) \
+        + ['b 004A9195 C 6'] + c(213.333, 232.444, 319.167, 300, 0, 120, 126, 191) \
+        + ['b 004A9195 C 6'] + c(320.833, 232.444, 426.667, 300, 129, 120, 255, 191)
+    d = bg + ['R'] + box + ['R', 'e']
+    don, donq = run(['DB 1'], d)
+    doff, doffq = run(['DB 0'], d)
+    if doffq: errs.append(f'DialogBoxes=0: {len(doffq)} quads drawn by us')
+    if not all(flat(don[k]) for k in (6, 7, 8)): errs.append(f'dialog: box pieces not taken out: {[xr(don[k]) for k in (6, 7, 8)]}')
+    want = [('B', (0, 256, 0, 192)), ('C', (0, 127, 120, 192)), ('C', (129, 256, 120, 192))]
+    if [h[0] for h in donq] != [w for w, _ in want]: errs.append(f'dialog: drawn by us {[h[0] for h in donq]}, expected B, C, C')
+    else:
+        for h, (_, t), k in zip(donq, want, (6, 7, 8)):
+            if not at(h, doff[k], t): errs.append(f'dialog {h[0]}: {h[1:]}, expected where the game placed it with texels {t}')
+    if not same(don, doff, (6, 7, 8)): errs.append('dialog: the background changed')
+    # a sprite inside the box's place without the frame, and a gameplay frame: untouched
+    lone = bg + ['R'] + box[7:] + ['R', 'e']
+    lb, lq = run(['DB 1'], lone)
+    if lq or flat(lb[6]): errs.append('a half of the box without its frame was taken')
+    # the in-game options: the screen's own sprites (a row) before the box in the same pass, the cursor after
+    opt = bg + ['b 004A9195 67 6'] + c(213.333, 150, 295.833, 181.778, 0, 0, 98, 37) + box + ['b 004A9195 52 6'] + c(331.5, 303.333, 336.833, 310.444, 0, 0, 31, 31) + ['R', 'e']
+    ob, oq = run(['DB 1'], opt)
+    if oq or any(flat(ob[k]) for k in (7, 8, 9)): errs.append(f'in-game options (a row sprite before the box): the box was taken ({[h[0] for h in oq]})')
+    gd = ['F', 'b 004B686A 4A 6'] + c(0, 420, 213.333, 480, 0, 192, 255, 255) + box + ['R', 'e']
+    gdb, gdq = run(['DB 1'], gd)
+    if gdq or flat(gdb[1]): errs.append('gameplay: the box was taken')
+    print(f"{'ok  ' if not errs else 'FAIL'} compass and dialog box (HudCompass=1, DialogBoxes=1): compass drawn again in the bottom tiles' bucket "
+          f"(gameplay, in its own pass, and inventory; grown: the game's); quit/load box drawn again in the background's bucket when first in its pass (in-game options: the game's), "
+          f"frame 256 x 192 and halves 127 x 72 texels where the game placed them; 0 = the game's"
+          + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
+    return 1 if errs else 0
+
+
 def text_spacing_log_test(exe):
     """[FontFixes] WideTextLines (text_spacing.inc, experimental, phase 1): the character screen's "Strength" as in
     session 14076 capture 18 (4K, 16xY at 250 %, menu, map_center) and the HUD column's "Bash" as in session
@@ -1610,7 +1707,7 @@ def space_quad_tests(exe):
     """The game's space characters (docs/TEXT_SPACE_LINES.md): in wrapped text it adds a glyph for each
     space with material 0 (no texture) and zero height; the flush's -1/32 / +1/32 corners make it 1/16 px
     tall and Direct3D 7 draws a 1 px line. Session 14812 capture 24, batch 32: six 8.063 x 0.063 quads
-    above the lines of the map description. With [Fixes] HideSpaceQuads=1 (default) every material-0
+    above the lines of the map description. With [FontFixes] HideSpaceQuads=1 (default) every material-0
     text triangle has zero area; a real letter (material 0x50) beside them keeps its corners and
     texels; with HideSpaceQuads=0 the space quads are drawn as the game wrote them."""
     spaces = [(2812.969, 548.969), (2860.969, 548.969), (3040.969, 548.969), (2299.969, 580.969), (2401.969, 612.969), (2408.969, 612.969)]
@@ -2181,7 +2278,7 @@ def stock_test(src_override=None):
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Interface', 'CursorSize'): 'g_cfgCursor', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
-           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('Fixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice',
+           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice',
            ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
@@ -2319,7 +2416,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_orbs_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_orbs_test(exe) + compass_dialog_tests(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

@@ -108,6 +108,8 @@ static int     g_cfgCredFont;   /* [Fonts] Credits: 1 = cred (credits, GAME OVER
 static int     g_cfgNumFont;    /* [Fonts] Numbers: 1 = combat numbers numr/numg redrawn (Montserrat ExtraBold), 0 = the game's digits */
 static int     g_cfgUiFont;     /* [Fonts] Interface: 1 = interface fonts 16xY/16xB/16xX redrawn (Montserrat ExtraBold), 0 = the game's pixel font */
 static int     g_cfgMenuHudOrbs = 1;    /* [Fixes] MenuHudOrbs (experimental): the bottom bar's orbs on menu screens unsmoothed (menu_orbs.inc) */
+static int     g_cfgHudCompass = 0;     /* [Fixes] HudCompass (experimental, off by default: user 2026-12-07, the original look until all smoothing can go; docs/OPTIONS_SCREEN_SHARPNESS.md): the compass unsmoothed (hud_compass.inc) */
+static int     g_cfgDialogBoxes = 0;    /* [Fixes] DialogBoxes (experimental, off by default, as HudCompass): the quit/load dialog box unsmoothed, full texels (dialog_boxes.inc) */
 static int     g_cfgHudTexels = 1;     /* [Fixes] HudTexels (experimental): HUD tiles sample all their texels (hud_texels.inc) */
 static int     g_cfgUiSpacing = 1;     /* [FontFixes] InterfaceSpacing (experimental): even gaps in the redrawn interface fonts 16xY/16xB/16xX (ui_font_spacing.inc) */
 static int     g_cfgTextFontSpacing = 1; /* [FontFixes] NamesTooltipsSpacing (experimental): even gaps in the text fonts hbut/mgrn/mred, letter pairs spaced by their ink (text_font_spacing.inc) */
@@ -115,7 +117,7 @@ static int     g_cfgTextBaseline = 1;  /* [FontFixes] EvenLetterHeights (experim
 static int     g_cfgMenuOverhang = 1;  /* [FontFixes] MenuSpacing (experimental): menu-font letters whose ink reaches past their advance (f, j, R, h, r, x) keep the face's spacing (font_overhang.inc) */
 static int     g_cfgTextSpacing = 1;   /* [FontFixes] WideTextLines (experimental): one-line text moved as one line, the game's letter pitch kept (text_spacing.inc) */
 static int     g_cfgHudOrbTops = 1;     /* [Fixes] HudOrbTops (experimental): the orb tops 1:1 on the bar's texels; with Hud=extended from the wide bar's art (orb_tops.inc) */
-static int     g_cfgHideSpaceQuads = 1; /* [Fixes] HideSpaceQuads: collapse the game's space quads (material-0 text, 1 px lines; docs/TEXT_SPACE_LINES.md) */
+static int     g_cfgHideSpaceQuads = 1; /* [FontFixes] HideSpaceQuads: collapse the game's space quads (material-0 text, 1 px lines; docs/TEXT_SPACE_LINES.md) */
 static int     g_cfgEaxNotice = 1; /* [Sound] EaxNotice: 10-second message whether EAX is on (eax_notice.inc) */
 static int     g_cfgTexLog, g_cfgTexDump; /* [Debug] TextureLog, TextureDump: HD textures phase 0 (texture_log.inc) */
 static void    tl_config(const char* ini);   /* texture_log.inc */
@@ -374,7 +376,7 @@ static void init(void) {
                        Interface, Numbers, Credits (empty = follow All)
            [Debug]     Log, FrameCapture, AutoCapture, ScreenshotKey, Stock, and the troubleshooting switches
                        TextHook, HudMouse, FontPlaces, FontPageScale
-           [FontFixes], [Sound] EaxNotice, [Fixes] (HideSpaceQuads, PathfindingFix, the HUD fixes) */
+           [FontFixes] (with HideSpaceQuads), [Sound] EaxNotice, [Fixes] (PathfindingFix, the HUD fixes) */
         char t[300];
         int sharp;
         g_cfgWide = (int)GetPrivateProfileIntA("Display", "Widescreen", 1, ini);
@@ -399,10 +401,12 @@ static void init(void) {
         g_cfgTextHook = (int)GetPrivateProfileIntA("Debug", "TextHook", 1, ini);
         g_cfgHudMouse = (int)GetPrivateProfileIntA("Debug", "HudMouse", 1, ini);
         g_cfgFontPlaces = (int)GetPrivateProfileIntA("Debug", "FontPlaces", 0, ini);
-        g_cfgHideSpaceQuads = (int)GetPrivateProfileIntA("Fixes", "HideSpaceQuads", 1, ini);   /* [Fixes] since 2026-12-05 ([Debug] no longer read since 2026-12-07) */
+        g_cfgHideSpaceQuads = (int)GetPrivateProfileIntA("FontFixes", "HideSpaceQuads", 1, ini);   /* [FontFixes] since 2026-12-07 (before: [Fixes], from 2026-12-05 [Debug]; old places not read) */
         g_cfgHudOrbTops = (int)GetPrivateProfileIntA("Fixes", "HudOrbTops", 1, ini);   /* experimental, on */
         g_cfgHudTexels = (int)GetPrivateProfileIntA("Fixes", "HudTexels", 1, ini);     /* experimental, on */
         g_cfgMenuHudOrbs = (int)GetPrivateProfileIntA("Fixes", "MenuHudOrbs", 1, ini); /* experimental, on */
+        g_cfgHudCompass = (int)GetPrivateProfileIntA("Fixes", "HudCompass", 0, ini);   /* experimental, off */
+        g_cfgDialogBoxes = (int)GetPrivateProfileIntA("Fixes", "DialogBoxes", 0, ini); /* experimental, off */
         g_cfgTextSpacing = (int)GetPrivateProfileIntA("FontFixes", "WideTextLines", 1, ini); /* experimental, on */
         g_cfgMenuOverhang = (int)GetPrivateProfileIntA("FontFixes", "MenuSpacing", 1, ini); /* experimental, on */
         g_cfgUiSpacing = (int)GetPrivateProfileIntA("FontFixes", "InterfaceSpacing", 1, ini); /* experimental, on */
@@ -470,6 +474,8 @@ static void init(void) {
             g_cfgHudOrbTops = 0;       /* the orb tops as the game draws them */
             g_cfgHudTexels = 0;        /* the HUD tiles' texture coordinates as the game sets them */
             g_cfgMenuHudOrbs = 0;      /* the menu screens' bar orbs as the game draws them */
+            g_cfgHudCompass = 0;       /* the compass as the game draws it */
+            g_cfgDialogBoxes = 0;      /* the quit/load dialog box as the game draws it */
             g_cfgTextSpacing = 0;      /* text letters each moved by their own centre, as the layout did before */
             g_cfgMenuOverhang = 0;     /* (the menu font is the game's under Stock anyway) */
             g_cfgUiSpacing = 0;        /* (so is the interface font) */

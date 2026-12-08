@@ -14,7 +14,7 @@ A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run we
 - **EAX audio** (reverb that changes with the place) through the bundled [DSOAL](https://github.com/kcat/dsoal)
 - **HD textures** *(in testing)* from a texture pack you add
 - Larger mouse cursor, square conversation portraits
-- **Sharper HUD** *(experimental)*: the HUD's orbs and tiles drawn without the game's blur and one-texel gaps, also on the inventory and character screens (`[Fixes] HudOrbTops`, `HudTexels`, `MenuHudOrbs`)
+- **Sharper HUD** *(experimental)*: the HUD's orbs and tiles drawn without the game's blur and one-texel gaps, also on the inventory and character screens (`[Fixes] HudOrbTops`, `HudTexels`, `MenuHudOrbs`; the compass and the quit/load box too with `HudCompass=1`, `DialogBoxes=1`, off by default)
 - **Font fixes** *(experimental, all in `[FontFixes]`, sorted by font)*: for all fonts, labels and other one-line text keep the game's letter spacing on wide screens instead of crowding together (`WideTextLines`) and every letter of enlarged text is the same height on one line, also at sizes like 250 (`EvenLetterHeights`); Menu font: letters with long strokes (f, j) no longer leave gaps in menu and conversation text (`MenuSpacing`); Interface font: even gaps in stats, numbers and HUD move labels (`InterfaceSpacing`); Names and Tooltips fonts: even gaps in tooltips, place names, names and messages (`NamesTooltipsSpacing`)
 - Bundled **[DXWrapper](https://github.com/elishacloud/dxwrapper)**, set up for Soulbringer, which most PCs need to run the game
 

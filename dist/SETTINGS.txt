@@ -94,7 +94,7 @@ Every setting can be left out: the game then uses the default shown here.
                           1440p 150, 1080p 100-125.
   Tooltips = 0            tooltips next to the cursor, in the game and on
                           the inventory and character screens
-  Menus = 0               all menus, then MainMenu (and the quit dialog),
+  Menus = 0               all menus, then MainMenu (quit and load dialogs),
                           SaveList, Options (fixed rows: raise a little at
                           a time)
   Screens = 0             all screens, then Character, Journal, Map,
@@ -128,6 +128,11 @@ Every setting can be left out: the game then uses the default shown here.
                           baseline (the C, E and B in "CUT" and
                           "ENCUMBRANCE" sat a pixel taller). Needs a text
                           size other than 100.
+  HideSpaceQuads = 1      hides the thin white lines the game draws above
+                          wrapped text (item and map descriptions): each
+                          space becomes a tiny shape that modern graphics
+                          cards draw as a line. Tested, not experimental;
+                          any font and text size. 0 = as released.
   Menu font (menus, save list, quit dialog, conversations):
   MenuQTail = 1           1 = the letter after the Q starts under its long
                           tail (no gap in "Quit"; tested, not experimental);
@@ -180,10 +185,6 @@ Every setting can be left out: the game then uses the default shown here.
                           patch.dll: the ferryman Allis walks down the road
                           with you at the start instead of around his hut.
                           Try it if you see that; 0 = as released.
-  HideSpaceQuads = 1      hides the thin white lines the game draws above
-                          wrapped text (item and map descriptions): each
-                          space becomes a tiny shape that modern graphics
-                          cards draw as a line. Tested. 0 = as released.
   HudOrbTops = 1          EXPERIMENTAL: the arcs on top of the two big orbs
                           are drawn as sharp as the rest of the bottom bar
                           (the game smooths them: blurry next to it) and line
@@ -203,6 +204,23 @@ Every setting can be left out: the game then uses the default shown here.
                           game smooths them: blurry next to it), showing all
                           of their pixels, also while the mouse button is
                           held on one. 0 = as the game draws them.
+  HudCompass = 0          EXPERIMENTAL, off by default: the compass at the bottom left of
+                          the HUD is drawn as sharp as the bar (the game
+                          smooths it: blurry next to it), in the game and
+                          on the inventory and character screens. While it
+                          briefly grows (its animation) it stays smooth.
+                          0 = as the game draws it (recommended: the
+                          rest of the menus stay smooth too).
+  DialogBoxes = 0         EXPERIMENTAL, off by default: the yes/no box ("Quit the game?",
+                          "Load this game?") is drawn as sharp as the
+                          screen behind it (the game smooths it) and shows
+                          all of its pixels (the game leaves out its last
+                          row and column), on the main menu and the save
+                          list. From the in-game options it stays as the
+                          game draws it (the options screen's own pieces
+                          are drawn with it and would cover it). 0 = as
+                          the game draws it (recommended, for the same
+                          look from both places).
 
 [Debug]  for troubleshooting and development: leave as shipped for play
   Stock = 0               1 = every enhancement off: the game as shipped
@@ -259,7 +277,7 @@ ones set for Soulbringer:
 4. IF SOMETHING LOOKS WRONG
 ============================================================================
   Try one at a time, in this order:
-    [Fixes] HideSpaceQuads=0, [Debug] HudMouse=0, [Fonts] All=Original,
+    [FontFixes] HideSpaceQuads=0, [Debug] HudMouse=0, [Fonts] All=Original,
     [Debug] TextHook=0, [Interface] Hud=stretched, [Interface] Layout=0,
     [Textures] Compress=0, [Textures] Interface=0 and World=0.
   [Debug] Stock=1 turns every enhancement off.

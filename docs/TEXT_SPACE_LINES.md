@@ -1,6 +1,6 @@
 # Report: white lines above and below wrapped text (space quads), and letter spacing
 
-Written 2026-11-30. Status: **fix implemented 2026-11-30** (commit after `2734a25`; `[Debug] HideSpaceQuads=1`, replay test "space quads" with a mutation check; **confirmed in game by the user 2026-12-01**). As built, the rule sits in `ui_flush`'s per-quad loop (each quad's 6 vertices set to its first), logged as kind `Z` in frame captures. This report is the reference for the fix and for undoing it: section 6 says how to go back to the state before it.
+Written 2026-11-30. Status: **fix implemented 2026-11-30** (commit after `2734a25`; the setting is `[FontFixes] HideSpaceQuads=1` since 2026-12-07 (`[Fixes]` from 2026-12-05, `[Debug]` before; old places not read), replay test "space quads" with a mutation check; **confirmed in game by the user 2026-12-01**). As built, the rule sits in `ui_flush`'s per-quad loop (each quad's 6 vertices set to its first), logged as kind `Z` in frame captures. This report is the reference for the fix and for undoing it: section 6 says how to go back to the state before it.
 
 Related: [DEVLOG.md](DEVLOG.md) (2026-11-30 entry pointing here), [TEXT_SCALING_PLAN.md](TEXT_SCALING_PLAN.md) (text hook, section 3a: the layout code), [HD_FONTS_PLAN.md](HD_FONTS_PLAN.md) (redrawn fonts), [RENDERER_API.md](RENDERER_API.md) (drawing model).
 
@@ -88,7 +88,7 @@ Also in the release path (`!g_cfgLog`), where only `AddTri` buffers are tracked 
 
 ### 4.2 Switch
 
-`[Fixes] HideSpaceQuads=1` (default on; in `[Debug]` with the troubleshooting switches until 2026-12-05, still read there): `0` = the game's own drawing (the lines come back). `[Debug] Stock=1` sets it to 0 with the other enhancements, so reference screenshots stay those of the unmodified game.
+`[FontFixes] HideSpaceQuads=1` (default on; "All fonts" group since 2026-12-07; in `[Fixes]` 2026-12-05 to 2026-12-07 and `[Debug]` before that, neither read any more): `0` = the game's own drawing (the lines come back). `[Debug] Stock=1` sets it to 0 with the other enhancements, so reference screenshots stay those of the unmodified game.
 
 ### 4.3 Why this way
 
@@ -115,7 +115,7 @@ Also in the release path (`!g_cfgLog`), where only `AddTri` buffers are tracked 
 
 ## 5. Implementation checklist (when approved)
 
-1. `src/soulbringer_modern.c`: `g_cfgHideSpaceQuads` (default 1), read from `[Debug] HideSpaceQuads`, forced 0 by `Stock=1`; harness stand-in in `tests/replay/harness.c`.
+1. `src/soulbringer_modern.c`: `g_cfgHideSpaceQuads` (default 1), read from `[FontFixes] HideSpaceQuads` (earlier `[Debug]`, then `[Fixes]`), forced 0 by `Stock=1`; harness stand-in in `tests/replay/harness.c`.
 2. `src/ui_layout.inc`: the rule of 4.1.
 3. `dist/SoulbringerModern.ini`: the switch with a comment in `[Debug]`; README settings block; `README.txt` troubleshooting order.
 4. Test of 4.4; full replay suite.
@@ -130,7 +130,7 @@ Before the fix, the repository is at commit **`580f8d8`** ("Fix the player's own
 
 If the fix causes a problem:
 
-1. **Without rebuilding:** set `[Debug] HideSpaceQuads=0` in `SoulbringerModern.ini`. The proxy then leaves every text quad as the game drew it (the lines come back, nothing else changes). This is the first thing to try.
+1. **Without rebuilding:** set `[FontFixes] HideSpaceQuads=0` in `SoulbringerModern.ini`. The proxy then leaves every text quad as the game drew it (the lines come back, nothing else changes). This is the first thing to try.
 2. **Back to the previous DLL:** rebuild at the commit before the fix (`git checkout 580f8d8 -- src/` then `./build.sh`, or `git revert <fix commit>`), and deploy `build/D3d7Lib.dll` to the game folder and `data\Stealth\Render\` as usual (CLAUDE.md, "Testing on the user's PC").
 3. **What to report** if something looks wrong with the fix: a screenshot (F11 with `Log=1`) and the session log; the frame capture shows each text batch's material and whether it was collapsed.
 
