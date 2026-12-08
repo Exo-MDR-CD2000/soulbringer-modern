@@ -11,6 +11,9 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 ### Developer tools
 - `text buffer:` log lines (`Log=1`): the vertex buffer size the game asks the renderer for, each new peak of 1200+ vertices of one material in one draw pass and every pass over the size, buffers the renderer started again, its own vertex buffer count, and a summary at the end (`src/text_buffer_log.inc`).
 
+### Known issues
+- *(found after the release, 2026-12-07)* **Windows 11 Smart App Control** blocks DLLs without a publisher signature: "Part of this app has been blocked ... we can't confirm who published `D3d7Lib_orig.dll`" (and `patch.dll`). It blocks the game's own files (GOG's `patch.dll`, the game's original renderer), not only this mod's. Turning it off fixes it (confirmed by a Windows 11 player: 0.2.4 installs and runs); README "Troubleshooting" and the zip's `README.txt` say how, from the next version.
+
 ## 0.2.3 (2026-12-07)
 
 ### Fixes

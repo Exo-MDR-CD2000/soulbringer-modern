@@ -10,6 +10,12 @@ INSTALL
      does not work from inside the zip). If Windows says "Windows protected
      your PC", choose More info, then Run anyway (or before extracting:
      right-click the zip, Properties, tick Unblock).
+     Windows 11: if messages say "Part of this app has been blocked ...
+     we can't confirm who published D3d7Lib_orig.dll" (or patch.dll), that
+     is Smart App Control. It blocks the game's own files too (patch.dll is
+     GOG's), not only this mod's. Turn it off in Windows Security, App &
+     browser control, Smart App Control settings: Off. On some Windows 11
+     versions it cannot be turned on again without resetting Windows.
   3. In the launcher: choose your native resolution, leave EAX off.
   4. Play. With EAX working, "EAX 2.0 on (DSOAL)" shows for 10 seconds.
 
