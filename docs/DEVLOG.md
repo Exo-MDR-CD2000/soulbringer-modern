@@ -2590,3 +2590,7 @@ Both with the pre-release test build `530c90a20699` (logs say 0.2.2; its LongTex
 
 - The DLL's default (`GetPrivateProfileIntA` fallback, `soulbringer_modern.c`) and the shipped ini are now 1; `Stock=1` still turns it off (GOG's hooks are part of the game as shipped). `DragGrabMargin` was already shipped at 8.
 - Ini, `SETTINGS.txt`, `dist/README.txt`, README troubleshooting and CHANGELOG updated; the "not yet tested through a whole playthrough" note dropped from the player-facing text (still experimental).
+
+## 2026-12-08: `[Interface] Hud=extended` by default (user)
+
+- The DLL's fallback (`GetPrivateProfileStringA` in `soulbringer_modern.c`) and the shipped ini are now `extended` (was `split`); below 16:9 it gives `right`, Stock still turns the wide bar off. SETTINGS, README (table, and a sentence that the mod is preconfigured for 16:9 screens) and CHANGELOG updated.

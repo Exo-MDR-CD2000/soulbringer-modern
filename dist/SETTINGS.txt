@@ -83,7 +83,7 @@ Every setting can be left out: the game then uses the default shown here.
   Layout = 1              1 = menus and full screens at their original 4:3
                           shape, HUD with correct proportions. 0 = original
                           stretched menus and HUD.
-  Hud = split             where the HUD sits: split (bar at the bottom
+  Hud = extended          where the HUD sits: split (bar at the bottom
                           centre, action column at the right edge), right
                           (all of it bottom right), extended (experimental:
                           a native 16:9 HUD, the bottom bar extended across

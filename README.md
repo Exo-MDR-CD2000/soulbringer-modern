@@ -44,13 +44,15 @@ Don't set a Windows compatibility mode on the game's exe.
 
 ## Settings
 
+The mod comes preconfigured for 16:9 screens; on other screens the defaults work too, but you may want to adjust the HUD and text size.
+
 Edit **`SoulbringerModern.ini`** in the game folder; every option is explained inside, and `SETTINGS.txt` lists each one with its default. Most experimental settings are on by default and can be turned off one by one. The ones you're most likely to change:
 
 | Setting | Default | What it does |
 |---|---|---|
 | `[Display] Mode` | `borderless` | `borderless`, `windowed` or `exclusive` |
 | `[Display] MaxAspect` | `0` | limit very wide screens, e.g. `16:9` or `21:9` |
-| `[Interface] Hud` | `split` | `split`, `right`, `extended` (experimental native 16:9 HUD), `center` or `stretched` |
+| `[Interface] Hud` | `extended` | `extended` (experimental native 16:9 HUD; narrower screens get `right`), `split`, `right`, `center` or `stretched` |
 | `[Interface] CursorSize` | `100` | cursor size in percent (suggested 200 at 4K) |
 | `[Text] Size` | `100` | text size in percent (suggested 200 at 4K, 150 at 1440p) |
 | `[Fonts] All` | `Sharp` | `Original` = the game's own letters |

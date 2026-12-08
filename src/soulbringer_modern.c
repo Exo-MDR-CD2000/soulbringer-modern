@@ -393,7 +393,7 @@ static void init(void) {
         g_cfgCursor = (int)GetPrivateProfileIntA("Interface", "CursorSize", 100, ini);
         g_cfgDragScroll = (int)GetPrivateProfileIntA("Interface", "DragScrollBar", 1, ini);   /* experimental, on */
         g_cfgDragMargin = (int)GetPrivateProfileIntA("Interface", "DragGrabMargin", 8, ini);  /* only with DragScrollBar */
-        GetPrivateProfileStringA("Interface", "Hud", "split", t, sizeof t, ini);
+        GetPrivateProfileStringA("Interface", "Hud", "extended", t, sizeof t, ini);   /* default extended since 2026-12-08 (user) */
         {   char c0 = t[0] | 0x20;                  /* lower case first letter */
             g_cfgWideBar = c0 == 'e';             /* extended = right + the native 16:9 bar (falls back to right) */
             g_cfgHud = c0 == 'r' || c0 == 'e' ? 2 : c0 == 'c' ? 3 : (c0 == 's' && (t[1] | 0x20) == 't') ? 0 : 1;
