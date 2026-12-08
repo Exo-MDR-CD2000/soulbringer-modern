@@ -63,6 +63,7 @@ static float g_curGX, g_curGY, g_curDX, g_curDY; static int g_curSeen;
 static int   g_btn[3];
 
 #include "hover_log.inc"
+#include "text_buffer.inc"       /* [Fixes] LongText (experimental): the layout flushed before the renderer draws a full buffer early */
 
 static int near(float a, float b) { float d = a - b; return d > -0.6f && d < 0.6f; }
 
@@ -96,6 +97,7 @@ static void ui_record(const Pending* p) {
         for (i = 0; i < g_nsig; i++) if (g_sigPair[i][0] == p->caller && g_sigPair[i][1] == p->a1) break;
         if (i == g_nsig && g_nsig < MAXSIG) { g_sigPair[g_nsig][0] = p->caller; g_sigPair[g_nsig][1] = p->a1; g_nsig++; }
     }
+    tbf_guard(v, p->n, p->a0, p->a1);   /* text_buffer.inc: nothing of ours moved twice after the renderer restarted a buffer */
     if (g_nui < MAXUI) {
         UiBuf* b = &g_ui[g_nui++];
         b->v = v; b->n = p->n; b->caller = p->caller; b->mat = p->a1; b->bucket = p->a0; b->a3 = p->a3;

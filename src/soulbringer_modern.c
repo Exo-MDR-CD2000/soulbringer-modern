@@ -108,6 +108,7 @@ static int     g_cfgCredFont;   /* [Fonts] Credits: 1 = cred (credits, GAME OVER
 static int     g_cfgNumFont;    /* [Fonts] Numbers: 1 = combat numbers numr/numg redrawn (Montserrat ExtraBold), 0 = the game's digits */
 static int     g_cfgUiFont;     /* [Fonts] Interface: 1 = interface fonts 16xY/16xB/16xX redrawn (Montserrat ExtraBold), 0 = the game's pixel font */
 static int     g_cfgMenuHudOrbs = 1;    /* [Fixes] MenuHudOrbs (experimental): the bottom bar's orbs on menu screens unsmoothed (menu_orbs.inc) */
+static int     g_cfgTextBufferFlush = 1; /* [Fixes] LongText (experimental, 2026-12-07): the layout flushed before the renderer draws a full vertex buffer early, so long text (item descriptions at 4K) is placed whole (text_buffer.inc) */
 static int     g_cfgHudCompass = 0;     /* [Fixes] HudCompass (experimental, off by default: user 2026-12-07, the original look until all smoothing can go; docs/OPTIONS_SCREEN_SHARPNESS.md): the compass unsmoothed (hud_compass.inc) */
 static int     g_cfgDialogBoxes = 0;    /* [Fixes] DialogBoxes (experimental, off by default, as HudCompass): the quit/load dialog box unsmoothed, full texels (dialog_boxes.inc) */
 static int     g_cfgHudTexels = 1;     /* [Fixes] HudTexels (experimental): HUD tiles sample all their texels (hud_texels.inc) */
@@ -406,6 +407,7 @@ static void init(void) {
         g_cfgHudTexels = (int)GetPrivateProfileIntA("Fixes", "HudTexels", 1, ini);     /* experimental, on */
         g_cfgMenuHudOrbs = (int)GetPrivateProfileIntA("Fixes", "MenuHudOrbs", 1, ini); /* experimental, on */
         g_cfgHudCompass = (int)GetPrivateProfileIntA("Fixes", "HudCompass", 0, ini);   /* experimental, off */
+        g_cfgTextBufferFlush = (int)GetPrivateProfileIntA("Fixes", "LongText", 1, ini);   /* experimental, on */
         g_cfgDialogBoxes = (int)GetPrivateProfileIntA("Fixes", "DialogBoxes", 0, ini); /* experimental, off */
         g_cfgTextSpacing = (int)GetPrivateProfileIntA("FontFixes", "WideTextLines", 1, ini); /* experimental, on */
         g_cfgMenuOverhang = (int)GetPrivateProfileIntA("FontFixes", "MenuSpacing", 1, ini); /* experimental, on */
@@ -475,6 +477,7 @@ static void init(void) {
             g_cfgHudTexels = 0;        /* the HUD tiles' texture coordinates as the game sets them */
             g_cfgMenuHudOrbs = 0;      /* the menu screens' bar orbs as the game draws them */
             g_cfgHudCompass = 0;       /* the compass as the game draws it */
+            g_cfgTextBufferFlush = 0;  /* the layout flushed only at the game's own RenderAllBuffers */
             g_cfgDialogBoxes = 0;      /* the quit/load dialog box as the game draws it */
             g_cfgTextSpacing = 0;      /* text letters each moved by their own centre, as the layout did before */
             g_cfgMenuOverhang = 0;     /* (the menu font is the game's under Stock anyway) */
@@ -1412,6 +1415,7 @@ static void ui_draw_quad(DWORD bucket, DWORD mat, DWORD a3, const float* v6);
 #include "screenshot.inc"
 static void ui_draw_bars(float x0, float x1, float x2, float x3, float h, DWORD bucket, DWORD mat, DWORD a3, float u, float v) {
     float* p = ((AddTriFn)g_fn[IDX_AddTri])(bucket, mat, 4, a3);
+    tbf_add(bucket, mat, 12);   /* text_buffer.inc: the renderer's count of this buffer */
     float r[2][2] = { { x0, x1 }, { x2, x3 } };
     int q, k;
     static const int cx[6] = { 0, 1, 1, 0, 1, 0 }, cy[6] = { 0, 0, 1, 0, 1, 1 };
@@ -1428,6 +1432,7 @@ static void ui_draw_bars(float x0, float x1, float x2, float x3, float h, DWORD 
 /* one more quad (6 vertices of 8 floats, as the game wrote them) into the game's buffers */
 static void ui_draw_quad(DWORD bucket, DWORD mat, DWORD a3, const float* v6) {
     float* p = ((AddTriFn)g_fn[IDX_AddTri])(bucket, mat, 2, a3);
+    tbf_add(bucket, mat, 6);    /* text_buffer.inc: the renderer's count of this buffer */
     int k;
     if (!p) return;
     for (k = 0; k < 48; k++) ((DWORD*)p)[k] = ((const DWORD*)v6)[k];   /* as words: an x87 float copy turns the colour FF808080 (a signalling NaN) into FFC08080 */
@@ -1436,6 +1441,7 @@ static void ui_draw_quad(DWORD bucket, DWORD mat, DWORD a3, const float* v6) {
 
 static void tl_draw(const Pending* p);   /* texture_log.inc */
 static int  g_tlOn;
+#include "text_buffer_log.inc"   /* text buffer overflow: vertices per pass and the renderer's buffers ([Debug] Log=1 only) */
 static void process_pending(void) {
     int i, k;
     for (i = 0; i < g_npend; i++) {
@@ -1445,6 +1451,7 @@ static void process_pending(void) {
         if (n <= 0 || n > 100000 || !readable(v, (DWORD)n * 32)) continue;
         cap_verts(&g_pend[i]);
         if (g_tlOn) tl_draw(&g_pend[i]);
+        tb_note(&g_pend[i]);
         if ((g_uiOn || g_cfgLog) && g_pend[i].idx == IDX_AddTri) ui_record(&g_pend[i]);
         if (!s) continue;
         s->verts += n;
@@ -1627,6 +1634,8 @@ void __cdecl hook_pre(DWORD* frame) {
     wh_hook(idx, a);                                    /* widescreen bar: texture of its own */
     if (idx == IDX_EndFrame) wh_frame();
     process_pending();
+    if (idx == IDX_Initialise && readable((const void*)a[0], 0x2C)) tbf_size(*(const DWORD*)(a[0] + 0x28));   /* text_buffer.inc: vertices per renderer buffer */
+    if (idx == IDX_AddTri && (g_uiOn || g_cfgLog)) tbf_before(caller, a[0], a[1], a[2]);   /* text_buffer.inc: flush the layout before the renderer draws a full buffer early */
     if (idx == IDX_DestroyAllTextures) g_barHave = 0;    /* remembered HUD material is gone */
     if (g_cfgLog) fp_probe(idx, a);
     if (idx == IDX_EndFrame) g_endFrames++;
@@ -1637,6 +1646,8 @@ void __cdecl hook_pre(DWORD* frame) {
         if (idx == IDX_StartScene) ui_frame_start();
         else if (idx == IDX_RenderAllBuffers || idx == IDX_EndFrame || idx == IDX_EndScene) {
             ui_flush();
+            tbf_pass_end();   /* text_buffer.inc: the renderer draws every buffer now */
+            tb_pass_end();
             if (idx == IDX_EndFrame) ui_conv_end();
         }
     }
@@ -1673,6 +1684,7 @@ void __cdecl hook_pre(DWORD* frame) {
             LOG("\r\n");
             g_modesDumped = 0;
         }
+        if (idx == IDX_Initialise) tb_init_args(a);
         flush();
     }
 
@@ -1756,6 +1768,6 @@ BOOL WINAPI DllMain(HMODULE h, DWORD reason, void* r) {
     if (reason == 0) di_unhook();   /* the vtable lives in dinput.dll: never leave it pointing at this DLL */
     if (reason == 0 && r == 0) { restore_widescreen(); af_restore(); tx_uninstall(); }
     if (reason == 0 && g_inited) tl_unload();       /* texture counts, classes and memory; closes the dump index */
-    if (reason == 0) { if (g_inited && g_cfgLog) { fp_summary(); dump_window("unload"); LOG("\r\nunloading\r\n"); flush(); if (g_log != (HANDLE)-1) { CloseHandle(g_log); g_log = (HANDLE)-1; } } }
+    if (reason == 0) { if (g_inited && g_cfgLog) { fp_summary(); tb_summary(); dump_window("unload"); LOG("\r\nunloading\r\n"); flush(); if (g_log != (HANDLE)-1) { CloseHandle(g_log); g_log = (HANDLE)-1; } } }
     return 1;
 }

@@ -1,7 +1,16 @@
 @echo off
-setlocal EnableExtensions EnableDelayedExpansion
+rem Never put a path into a ( ) block through %...%: a path with ")" such as
+rem "C:\Program Files (x86)\..." (where GOG and Steam install the game) ends the block early,
+rem cmd stops with "... was unexpected at this time." and a double-clicked window closes before
+rem anything shows (0.2.3 and earlier). Inside blocks paths are read with !...! (after parsing).
+rem Delayed expansion is switched on only after the folder change, so a "!" in the path survives.
+setlocal EnableExtensions DisableDelayedExpansion
 title Soulbringer Modern - install
-cd /d "%~dp0"
+rem pushd: also works when the zip was extracted to a network path (\\server\share)
+pushd "%~dp0" || goto :nofolder
+rem for a second start with administrator rights (see :elevate)
+set "SBM_ELEV=/c ""%~f0" elevated %*""
+setlocal EnableDelayedExpansion
 
 echo Soulbringer Modern installer
 echo.
@@ -9,14 +18,29 @@ echo.
 rem ---- must be run from the game folder (GOG or Steam release)
 if not exist "SoulbringeVCnoeax.exe" if not exist "SoulbringeVC.exe" (
     echo ERROR: Soulbringer was not found in this folder:
-    echo   %CD%
-    echo Extract the Soulbringer Modern zip into the folder that contains
+    echo   !CD!
+    echo Extract the whole Soulbringer Modern zip into the folder that contains
     echo SoulbringeVC.exe / SoulbringeVCnoeax.exe and run install.bat from there.
+    echo Starting install.bat from inside the zip ^(without extracting^) does not work.
     goto :fail
 )
 if not exist "SoulbringerModern\D3d7Lib.dll" (
     echo ERROR: SoulbringerModern\D3d7Lib.dll is missing. Extract the whole zip.
     goto :fail
+)
+
+rem ---- the game folder must be writable (under Program Files it needs administrator rights)
+set ELEVATED=0
+for %%A in (%*) do if /i "%%~A"=="elevated" set ELEVATED=1
+call :can_write
+if errorlevel 1 (
+    if "!ELEVATED!"=="1" (
+        echo ERROR: the game folder cannot be changed, even with administrator rights:
+        echo   !CD!
+        echo Check that the game is not running and that no other program locks its files.
+        goto :fail
+    )
+    goto :elevate
 )
 
 set INSTALLED=0
@@ -210,6 +234,39 @@ copy /y "SoulbringerModern\dsoal\dsoal-aldrv.dll" "dsoal-aldrv.dll" >nul || (ech
 echo installed by Soulbringer Modern install.bat>"SoulbringerModern\dsoal.installed"
 echo   dsound.dll, dsoal-aldrv.dll  installed ^(DSOAL: EAX environmental audio^)
 exit /b 0
+
+rem ---- 0 when a file can be made in the game folder and in data\Stealth\Render
+:can_write
+set "PROBE=sbm_write_test_%RANDOM%.tmp"
+(echo test>"%PROBE%") 2>nul
+if not exist "%PROBE%" exit /b 1
+del "%PROBE%" >nul 2>&1
+if not exist "data\Stealth\Render\" exit /b 0
+(echo test>"data\Stealth\Render\%PROBE%") 2>nul
+if not exist "data\Stealth\Render\%PROBE%" exit /b 1
+del "data\Stealth\Render\%PROBE%" >nul 2>&1
+exit /b 0
+
+rem ---- start install.bat again with administrator rights (Windows asks first); its new window does the work
+:elevate
+echo The game folder cannot be changed without administrator rights
+echo ^(usual under C:\Program Files or C:\Program Files ^(x86^)^).
+echo Windows will ask for permission; the installer then continues in a new window.
+powershell -NoProfile -Command "Start-Process -FilePath $env:ComSpec -ArgumentList $env:SBM_ELEV -Verb RunAs -ErrorAction Stop" >nul 2>&1
+if errorlevel 1 (
+    echo.
+    echo ERROR: administrator rights were not given. Right-click install.bat and choose
+    echo "Run as administrator", or move the game to a folder outside Program Files.
+    goto :fail
+)
+exit /b 0
+
+:nofolder
+echo ERROR: could not open the folder of install.bat:
+echo   %~dp0
+echo Extract the whole Soulbringer Modern zip into the game folder and run install.bat there.
+pause
+exit /b 1
 
 :fail
 echo.

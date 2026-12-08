@@ -185,6 +185,15 @@ Every setting can be left out: the game then uses the default shown here.
                           patch.dll: the ferryman Allis walks down the road
                           with you at the start instead of around his hut.
                           Try it if you see that; 0 = as released.
+  LongText = 1            EXPERIMENTAL: on wide screens long text (item
+                          descriptions, e.g. the letter from Andrus at 4K
+                          with small text) could be drawn partly where the
+                          game puts it, past its box, with dots and commas
+                          away from their words and a second title in the
+                          middle. The game's renderer draws a full buffer of
+                          text early, before Soulbringer Modern has placed
+                          it; with 1 the text is placed first. Costs no
+                          extra memory. 0 = as before.
   HudOrbTops = 1          EXPERIMENTAL: the arcs on top of the two big orbs
                           are drawn as sharp as the rest of the bottom bar
                           (the game smooths them: blurry next to it) and line

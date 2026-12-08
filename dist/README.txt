@@ -3,7 +3,13 @@ Soulbringer Modern - fixes for Soulbringer on modern PCs
 INSTALL
   1. Extract this zip into your Soulbringer folder (the one containing
      SoulbringeVC.exe). Steam: ...\steamapps\common\Soulbringer
-  2. Run install.bat
+  2. Run install.bat (double-click it). Under C:\Program Files (x86)
+     Windows asks for administrator rights: say yes, and the installer
+     continues in a new window.
+     If nothing seems to happen: extract the whole zip first (install.bat
+     does not work from inside the zip). If Windows says "Windows protected
+     your PC", choose More info, then Run anyway (or before extracting:
+     right-click the zip, Properties, tick Unblock).
   3. In the launcher: choose your native resolution, leave EAX off.
   4. Play. With EAX working, "EAX 2.0 on (DSOAL)" shows for 10 seconds.
 
@@ -86,6 +92,8 @@ SETTINGS
     [Fixes]      PathfindingFix (experimental, not yet tested through a
                  whole playthrough): 1 = the ferryman Allis walks down the
                  road with you at the start instead of around his hut;
+                 LongText (experimental: 1 = long item descriptions drawn
+                 whole and in their box on wide screens);
                  HudOrbTops (experimental: 1 = the orb tops as sharp as
                  the rest of the bar and lined up with it); HudTexels
                  (experimental: 1 = the HUD pieces show all their pixels
