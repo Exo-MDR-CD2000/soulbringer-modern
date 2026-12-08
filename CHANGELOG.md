@@ -2,7 +2,7 @@
 
 Each version lists its changes by category: **New features**, **Fixes**, **Changes** (behaviour or settings that work differently), **Bundled software**, **Developer tools**, **Build and tests**, and **Known issues**. Setting names are those of the current `SoulbringerModern.ini`; the names used by 0.2.0 development builds before 2026-11-28 are mapped in [docs/DEVLOG.md](docs/DEVLOG.md) (2026-11-28, "settings file simplified").
 
-## Next version (not released)
+## 0.2.3 (2026-12-07)
 
 ### Fixes
 - **Sharp compass and quit/load box, optional** (`[Fixes] HudCompass`, `[Fixes] DialogBoxes`, experimental, **off by default**: the rest of the menus stay smooth, so the original look is kept; set to 1 to try them): the game draws the compass at the bottom left and the "Quit the game?" / "Load this game?" box smoothed, so at high resolutions they look blurry next to the sharp HUD and menus. With the settings on both are drawn sharp; the box also shows its last row and column of pixels, which the game left out. The compass stays smooth during its short grow animation; the box stays as the game draws it when opened from the in-game options (the options screen's own pieces are drawn together with it and would cover it).

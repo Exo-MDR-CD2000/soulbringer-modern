@@ -1,7 +1,7 @@
 # Builds D3d7Lib.dll, runs the offline tests and packages the release zip.
 # - every push to main and every pull request: build + tests, zip kept as a workflow artifact
-# - a pushed tag vX.Y.Z (or vX.Y.Z-beta.N): the same, then a DRAFT GitHub release with the zip
-#   (marked pre-release when the version has a suffix; since 0.2.1 versions have none); publish it on GitHub after a look.
+# - a pushed tag vX.Y.Z: the same, then a PUBLISHED GitHub release with the zip, marked Latest
+#   (since 0.2.3, user 2026-12-07; a tag with a suffix, vX.Y.Z-beta.N, still makes a draft pre-release).
 #   Release notes: docs/release-notes/<version>.md, written before tagging (see the README, Versioning)
 # The tag must equal SBM_VERSION in src/soulbringer_modern.c (with a leading v).
 # Tests that need game data (fonts, executables) are skipped here: run them locally with SBM_GAME_DIR.
@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write   # create the draft release on tags
+  contents: write   # create the release on tags
 
 jobs:
   build:
@@ -64,7 +64,7 @@ jobs:
           path: release/SoulbringerModern-${{ steps.ver.outputs.version }}.zip
           if-no-files-found: error
 
-      - name: Draft release
+      - name: Release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -95,8 +95,9 @@ jobs:
           curl -fsSL -o "DSOAL-source-$DSOAL_C.zip" "https://github.com/kcat/dsoal/archive/$DSOAL_C.zip"
           curl -fsSL -o "OpenALSoft-source-$ALS_C.zip" "https://github.com/kcat/openal-soft/archive/$ALS_C.zip"
           printf '\nBundled: [DSOAL](https://github.com/kcat/dsoal/tree/%s) and [OpenAL Soft](https://github.com/kcat/openal-soft/tree/%s) (GNU LGPL; their source is attached below).\n' "$DSOAL_C" "$ALS_C" >> notes.md
-          PRE=""
-          case "$VER" in *-*) PRE="--prerelease" ;; esac
+          # plain versions are published at once and marked Latest; a suffix makes a draft pre-release
+          MODE="--latest"
+          case "$VER" in *-*) MODE="--draft --prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" "release/SoulbringerModern-$VER.zip" \
             "DSOAL-source-$DSOAL_C.zip" "OpenALSoft-source-$ALS_C.zip" \
-            --draft $PRE --title "Soulbringer Modern $VER" --notes-file notes.md
+            $MODE --title "Soulbringer Modern $VER" --notes-file notes.md
