@@ -426,7 +426,7 @@ static void init(void) {
         g_cfgTextFontSpacing = (int)GetPrivateProfileIntA("FontFixes", "NamesTooltipsSpacing", 1, ini); /* experimental, on */
         g_cfgFontPageScale = (int)GetPrivateProfileIntA("Debug", "FontPageScale", 0, ini);
         g_cfgEaxNotice = (int)GetPrivateProfileIntA("Sound", "EaxNotice", 1, ini);
-        g_cfgPathFix = (int)GetPrivateProfileIntA("Fixes", "PathfindingFix", 0, ini);   /* experimental: off unless set; [Fixes] since 2026-12-05 ([Debug] no longer read since 2026-12-07) */
+        g_cfgPathFix = (int)GetPrivateProfileIntA("Fixes", "PathfindingFix", 1, ini);   /* experimental: on by default since 2026-12-08 (user); [Fixes] since 2026-12-05 ([Debug] no longer read since 2026-12-07) */
         tl_config(ini);            /* TextureLog, TextureDump */
         {
             /* MaxAspect: "0"/"off"/"none", "16:9", "21:9", "64/27", "2.39" ... */

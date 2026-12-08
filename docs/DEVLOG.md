@@ -2585,3 +2585,8 @@ Both with the pre-release test build `530c90a20699` (logs say 0.2.2; its LongTex
 - `thumb_cover.inc`: our copy of the cover ends at canvas 128.25 (`TC_BOTTOM`) instead of the game's 127.5, past the painted thumb's orange last row (127.06-128.0) into black row 136; the rest of the cover as the game placed it. Part of `ScrollThumbOnTop` (0 = the game's cover, line included).
 - Replay "scroll thumb on top" checks the new bottom (1080p: 288.56 instead of 286.88). ALL PASSED. `D3d7Lib.dll` SHA-1 `76deb8cf1fbd` installed (all three places).
 - **Checked in game** (session 16968, 1080p, 9 screenshots at scroll 0-4 of 16): the orange line is gone (orange pixels below the cover: 120 in session 20132, 0 now apart from the mouse cursor passing over it in two shots); the thumb whole at every place; `scroll thumb:` line logged, the cover `MO` in every capture.
+
+## 2026-12-08: `[Fixes] PathfindingFix` on by default (user)
+
+- The DLL's default (`GetPrivateProfileIntA` fallback, `soulbringer_modern.c`) and the shipped ini are now 1; `Stock=1` still turns it off (GOG's hooks are part of the game as shipped). `DragGrabMargin` was already shipped at 8.
+- Ini, `SETTINGS.txt`, `dist/README.txt`, README troubleshooting and CHANGELOG updated; the "not yet tested through a whole playthrough" note dropped from the player-facing text (still experimental).

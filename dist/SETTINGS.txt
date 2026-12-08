@@ -187,12 +187,11 @@ Every setting can be left out: the game then uses the default shown here.
                           but EAX is off"); nothing without DSOAL. 0 = never.
 
 [Fixes]  fixes for bugs in the game itself
-  PathfindingFix = 0      EXPERIMENTAL (not yet tested through a whole
-                          playthrough). 1 = the game's own pathfinding
-                          instead of the changed version in the GOG/Steam
-                          patch.dll: the ferryman Allis walks down the road
-                          with you at the start instead of around his hut.
-                          Try it if you see that; 0 = as released.
+  PathfindingFix = 1      EXPERIMENTAL: the game's own pathfinding instead
+                          of the changed version in the GOG/Steam patch.dll:
+                          the ferryman Allis walks down the road with you at
+                          the start instead of around his hut. 0 = as
+                          released.
   LongText = 1            EXPERIMENTAL: on wide screens long text (item
                           descriptions, e.g. the letter from Andrus at 4K
                           with small text) could be drawn partly where the

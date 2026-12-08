@@ -94,7 +94,7 @@ The 10-second EAX message at the start only appears with DSOAL installed; `[Soun
 
 If you used an ini from an earlier version, settings that moved section are not read in their old place: replace your ini with the one in the zip, or set them again where the new one has them (see CHANGELOG.md).
 
-If the ferryman Allis walks around his hut at the start instead of down the road with you, try `[Fixes] PathfindingFix=1` (experimental, not yet tested through a whole playthrough): it undoes the pathfinding change of the GOG/Steam version's `patch.dll`.
+`[Fixes] PathfindingFix=1` (experimental, on by default) undoes the pathfinding change of the GOG/Steam version's `patch.dll`, so the ferryman Allis walks down the road with you at the start instead of around his hut. If characters find their way oddly or the game crashes near moving characters, try `PathfindingFix=0`.
 
 If a HUD piece looks wrong (out of place, wrong colour, missing), turn the experimental HUD fixes off one by one in `[Fixes]`: `HudOrbTops=0` (the orb tops above the bar), `HudTexels=0` (the HUD's tiles), `MenuHudOrbs=0` (the bar's orbs on the inventory and character screens).
 

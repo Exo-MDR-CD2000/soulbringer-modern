@@ -95,9 +95,9 @@ SETTINGS
                  (memory always left free for the game)
     [Sound]      EaxNotice = 1: with DSOAL in the game folder, show for
                  10 seconds whether EAX is on
-    [Fixes]      PathfindingFix (experimental, not yet tested through a
-                 whole playthrough): 1 = the ferryman Allis walks down the
-                 road with you at the start instead of around his hut;
+    [Fixes]      PathfindingFix = 1 (experimental): the ferryman Allis
+                 walks down the road with you at the start instead of
+                 around his hut;
                  LongText (experimental: 1 = long item descriptions drawn
                  whole and in their box on wide screens);
                  HudOrbTops (experimental: 1 = the orb tops as sharp as

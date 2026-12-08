@@ -9,6 +9,7 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 - `[Interface] DragScrollBar` (experimental, on; off with `Stock`): the item description's scroll bar can be held and dragged; the thumb follows the mouse and the text follows a line at a time. The game itself only moved it one line per click (`src/scroll_drag.inc`, DESCRIPTION_SPACING_PLAN section 7). `[Interface] DragGrabMargin` (default 8 px at 1080p, scaled with the height): how far above or below the thumb a press still grabs it.
 
 ### Fixes
+- **`[Fixes] PathfindingFix` on by default** (experimental; off with `Stock`): the game's own pathfinding instead of the GOG/Steam `patch.dll` change, so the ferryman Allis walks down the road with you at the start. `0` = as released (the old default). Players with an ini from an earlier version keep their own value.
 - **Scroll thumb no longer hidden by a black box** (`[Fixes] ScrollThumbOnTop`, experimental, on; off with `Stock`): an oversight of the original game. The item description's thumb is cut out of the inventory background (`data\exatru.b16`), and the game covers the painted original with a black box, but draws that box over the moving thumb too, so the thumb vanished one line down. The box is now drawn under the thumb, and half a texel taller, so the painted thumb's orange bottom edge no longer shows below it (`src/thumb_cover.inc`).
 
 ### Developer tools
