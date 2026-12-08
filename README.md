@@ -4,7 +4,7 @@
 
 A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run well on modern Windows PCs and widescreen monitors. It's a small drop-in DLL for your own copy of the game; the game's files are not modified.
 
-**Latest release:** 0.2.2 on the [Releases](https://github.com/Exo-MDR-CD2000/soulbringer-modern/releases) page · [What's new](CHANGELOG.md) · Tested at 4K (3840 × 2160, 16:9)
+**Latest release:** 0.2.4 on the [Releases](https://github.com/Exo-MDR-CD2000/soulbringer-modern/releases) page · [What's new](CHANGELOG.md) · Tested at 4K (3840 × 2160, 16:9)
 
 ## Features
 
@@ -16,7 +16,8 @@ A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run we
 - Larger mouse cursor, square conversation portraits
 - **Sharper HUD** *(experimental)*: the HUD's orbs and tiles drawn without the game's blur and one-texel gaps, also on the inventory and character screens (`[Fixes] HudOrbTops`, `HudTexels`, `MenuHudOrbs`; the compass and the quit/load box too with `HudCompass=1`, `DialogBoxes=1`, off by default)
 - **Long text** *(experimental)*: long item descriptions drawn whole and inside their box at high resolutions (`[Fixes] LongText`)
-- **Font fixes** *(experimental, all in `[FontFixes]`, sorted by font)*: for all fonts, labels and other one-line text keep the game's letter spacing on wide screens instead of crowding together (`WideTextLines`) and every letter of enlarged text is the same height on one line, also at sizes like 250 (`EvenLetterHeights`); Menu font: letters with long strokes (f, j) no longer leave gaps in menu and conversation text (`MenuSpacing`); Interface font: even gaps in stats, numbers and HUD move labels (`InterfaceSpacing`); Names and Tooltips fonts: even gaps in tooltips, place names, names and messages (`NamesTooltipsSpacing`)
+- **Draggable scroll bar** *(experimental)*: hold and drag the item description's scroll bar; the text follows a line at a time (`[Interface] DragScrollBar`, grab distance `DragGrabMargin`). The thumb no longer vanishes behind a black box one line down, a slip in the original game (`[Fixes] ScrollThumbOnTop`)
+- **Font fixes** *(experimental, all in `[FontFixes]`, sorted by font)*: for all fonts, labels and other one-line text keep the game's letter spacing on wide screens instead of crowding together (`WideTextLines`), and so do item descriptions, wrapped at the width their box has on screen (`DescriptionSpacing`); every letter of enlarged text is the same height on one line, also at sizes like 250 (`EvenLetterHeights`); Menu font: letters with long strokes (f, j) no longer leave gaps in menu and conversation text (`MenuSpacing`); Interface font: even gaps in stats, numbers and HUD move labels (`InterfaceSpacing`); Names and Tooltips fonts: even gaps in tooltips, place names, names and messages (`NamesTooltipsSpacing`)
 - Bundled **[DXWrapper](https://github.com/elishacloud/dxwrapper)**, set up for Soulbringer, which most PCs need to run the game
 
 The pre-rendered videos stay 4:3; in-game cutscenes are widescreen.
@@ -51,6 +52,9 @@ Edit **`SoulbringerModern.ini`** in the game folder; every option is explained i
 | `[Display] MaxAspect` | `0` | limit very wide screens, e.g. `16:9` or `21:9` |
 | `[Interface] Hud` | `split` | HUD layout: `split`, `right`, `extended` (experimental: a native 16:9 HUD, the bottom bar extended across the whole screen; its art is in `SoulbringerModern\hud`), `center` or `stretched` |
 | `[Interface] CursorSize` | `100` | cursor size in percent (100 = the game's own; suggested 200 at 4K) |
+| `[Interface] DragScrollBar` | `1` | experimental: drag the item description's scroll bar; `0` = the game's bar (a line per click) |
+| `[Interface] DragGrabMargin` | `8` | how near the scroll thumb a press still grabs it (px at 1080p); `2` = only on the thumb |
+| `[Fixes] ScrollThumbOnTop` | `1` | experimental: the scroll thumb no longer vanishes behind a black box one line down (original game slip) |
 | `[Text] Size` | `100` | text size in percent (100 = the game's own; suggested 200 at 4K, 150 at 1440p) |
 | `[Fonts] All` | `Sharp` | `Original` = the game's own letters |
 
@@ -94,7 +98,8 @@ If the ferryman Allis walks around his hut at the start instead of down the road
 
 If a HUD piece looks wrong (out of place, wrong colour, missing), turn the experimental HUD fixes off one by one in `[Fixes]`: `HudOrbTops=0` (the orb tops above the bar), `HudTexels=0` (the HUD's tiles), `MenuHudOrbs=0` (the bar's orbs on the inventory and character screens).
 
-If a label or other line of text sits in the wrong place on a menu or the HUD, try `[FontFixes] WideTextLines=0` (experimental) and tell us where.
+If a label or other line of text sits in the wrong place on a menu or the HUD, try `[FontFixes] WideTextLines=0` (experimental) and tell us where; for item descriptions, `[FontFixes] DescriptionSpacing=0`.
+If the item description's scroll bar misbehaves (clicks taken, the text jumping), try `[Interface] DragScrollBar=0`; if a black box or line shows in its track, `[Fixes] ScrollThumbOnTop=0` and tell us.
 If letters of the menu font overlap badly or are cut off, try `[FontFixes] MenuSpacing=0` (experimental); for the interface font (stats, numbers, HUD labels), `[FontFixes] InterfaceSpacing=0`. If letters of enlarged text look stretched or blurry, try `[FontFixes] EvenLetterHeights=0`. If letters of tooltips, place names or messages overlap or sit too far apart, try `[FontFixes] NamesTooltipsSpacing=0`.
 
 ## Known issues

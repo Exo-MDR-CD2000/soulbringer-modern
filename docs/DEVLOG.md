@@ -2470,3 +2470,118 @@ Written up in `third_party/dxwrapper/README.md` ("Other settings") and TEXTURE_L
 Both with the pre-release test build `530c90a20699` (logs say 0.2.2; its LongText code is the same as in 0.2.4).
 - **4K (session 17304, launcher mode 39, screenshots `SBM_17304_001`-`003`): passed.** Bucket 3 material 50 peaked at 2124 on the Andrus letter; 808 passes over, 808 wraps, each preceded by `1944 + 60 vertices would not fit in 2000: layout flushed first`: 808 early layout flushes, 0 records dropped; 19 vertex buffers made. Screenshots: the Andrus letter whole inside its box (one title, no stray dots or commas), the Comoro letter and the map of Madrigal right, HUD unchanged.
 - **1080p (session 24312, launcher mode 32 = 1920 x 1080, the user's 4K text sizes, screenshots `SBM_24312_001`-`008`): passed.** Peak 1506 of 2000 (Andrus letter; Comoro 1374), no pass over, no wrap: the fix never acted (0 flushes, 0 drops), as measured before the fix (session 15128). Screenshots: both letters scrolled from start to end, text inside the box, nothing drawn twice. The shortened title ("LETTER FROM COM...") and titles over the frame come from the large text size, not from the fix.
+
+## 2026-12-07: item description spacing, phase 0 (the description box found, log built)
+
+- **User:** the item descriptions' letters are crowded and words run together (sessions 17304, 24312: "WELCOMENEPHEW", "YOUMAKE"), at every resolution; fix next, measure first.
+- **Cause:** the pillarbox mapping moves each text quad by its own centre: letter and word distances at 0.75 at 16:9 (TEXT_SPACING_PLAN section 2). `WideTextLines` covers only glyphs of draw word `0x432820`; the description is drawn by other code.
+- **Static analysis (`docs/DESCRIPTION_SPACING_PLAN.md` section 3):** the callers of draw glyph `0x433714` are `0x432D3F` (draw word), `0x442FCB`/`0x44369A` (an edit field: `0x442E94` blinks a cursor every 250 ms, `+0x860`/`+0x868`), `0x44676D` and `0x446DDB`. The last two belong to a scrolling text box: draw `0x445D34` walks a list of wrapped lines from the scroll position `+0x08`, one line per `0x446380` (or `0x446C70` for text marked `0x9999`), down to the rectangle's bottom; rectangle `+0x64..+0x70` (also every glyph's clip), font `+0x48`; layout `0x586E10` runs when `right - left` / `bottom - top` differ from the cached `+0x1CC`/`+0x1D0`, and the line builder `0x587F50` wraps at `+0x1CC`. So a narrower wrap needs a narrower width at layout time; the game would then make more lines and scroll further (to confirm).
+- **Phase 0 built (log only):** `src/text_box_log.inc`; `tx_glyph` passes every glyph; those returning to `0x446772` (box = draw glyph's saved `edi`, `[ebp-0x250]`) or `0x446DE0` (saved `ebx`, `[ebp-0x258]`) are gathered per box and frame; at EndFrame one `text box:` line when the rectangle, wrap size, scroll, glyph count, lines or drawn x extent change (at most 200 lines). Fixed 4-record table, no allocation; nothing changes the picture. Build and replay ALL PASSED; `D3d7Lib.dll` SHA-1 `55fd0e68a447` installed in the test folder (three places).
+- **Next:** one 4K session: the Andrus and Comoro letters and the map, each scrolled to the end, F11 on each; then the journal, a shop or dialogue if at hand (plan Q3).
+
+## 2026-12-07: item description spacing, phase 0 runs (4K, 1080p) and the wrap found
+
+- **4K (session 18368, 3 screenshots):** one box (`505E5500`), rectangle 2299..3349 x 485..1328 (1050 x 843), font line 38+3, spacing -3; Andrus 12 lines drawn 2297..3345 (1048 of 1050), Comoro 9 lines (1053 of 1050), the map 5 lines; no scrolling (all fits). Only the `0x446380` path.
+- **1080p (session 864, 13 screenshots, the user's 4K text sizes):** rectangle 1149..1674 x 242..664 (525 x 422); lines 521-530 of 525 wide; the scroll position `+0x08` is a line index: Andrus 0..12, Comoro 0..4, the map none. The scroll range follows the line list.
+- **Both:** the lines fill the box's full (unmapped) width: the game wraps wide and the 0.75 mapping squeezes. `+0x1CC`/`+0x1D0` ("laid out for 0 x 0") belong to the box's DirectDraw-surface mode (`0x586E10`/`0x587F50`, cached surface at `+0x1C8`), unused under Direct3D: plan section 3 corrected.
+- **The wrap:** rectangle setter `0x5E8E54` (callers `0x667314`, `0x675715`, `0x677391`) stores the rectangle and rebuilds the line list with `0x5DD7B4`, which wraps at `(right - left) - [box+0x7C]` (`0x5DD816`); a second breaker `0x5E6DF4` computes the same at `0x5E7287`. Phase 1 can scale that width by the mapping's slope (plan section 3a, phase 1 row). Q3 (other screens with this box) still open.
+
+## 2026-12-07: item description spacing, phase 1 built (`[FontFixes] DescriptionSpacing`)
+
+- **What:** the item description box wraps at the width it has on screen and its glyphs are moved by the box's left edge (DESCRIPTION_SPACING_PLAN section 4b). `src/text_box.inc` (layout part, shared with the harness: `bx_slope`, `bx_wrap_width`, `bx_note`, `bx_place` before `ts_place` in `ui_flush`, `bx_frame_end` at EndScene) and `src/text_box_hook.inc` (DLL: five byte-checked patches, all or none: breaker stores `0x5DD82B` / `0x5E7299` -> stubs asking `bx_wrap_box`; per-line calls `0x4462FD`, `0x44636A`, `0x446C61` -> stubs noting the box's rectangle; restored at unload).
+- **Why per-line calls, not the text hook:** `tx_install` stops when every text size is 100 (the shipped default), so `tx_glyph` (phase 0's recognition) is not there for most players.
+- **Setting:** `[FontFixes] DescriptionSpacing=1` (experimental; Stock off; shipped ini, SETTINGS.txt, README, CHANGELOG). Memory: 64 bytes of boxes, a few words.
+- **Tests:** replay "description spacing" (wrap 767 instead of 1030 for a 1050 px box at 4K, the game's width at 4:3, with DS 0 and with the layout off; glyphs in a noted box keep the game's pitch, one outside and DS 0 each by its centre; mutation: no box noted). Build and replay ALL PASSED (the three font tests that need Python `fontTools` fail with `SBM_GAME_DIR` set, as before).
+- **Installed in the test folder:** `D3d7Lib.dll` SHA-1 `ca25b64e0047` (all three places); ini `[FontFixes] DescriptionSpacing=1` (backup `SoulbringerModern.ini.bak-2026-12-07-descspacing`).
+- **Checked in game** (sessions 26448 at 4K, 27004 at 1080p): installed at 5 of 5 sites; lines at most 787 of 1050 (4K) and 394 of 525 (1080p) game px wide, the 0.75 slope; the Andrus letter 15 lines at 4K (was 12), scroll 0..16 at 1080p (was 0..12); screenshots: the game's letter and word spacing, all lines inside the box. Seen, not from this fix: uneven gaps after M, S, L in that font ("M AY", "TRUS TED"). DESCRIPTION_SPACING_PLAN 4c.
+
+## 2026-12-07: uneven gaps in the description font noted (not started)
+
+- **Seen** (sessions 26448 at 4K, 27004 at 1080p, with `DescriptionSpacing=1`): a wider gap after M, S and L than after other letters ("M AY", "S UGGEST", "TRUS TED", "L AEN", "M ORE"). The squeeze hid it before; the letters are now at the game's own advances with spacing -3.
+- **Noted** as DESCRIPTION_SPACING_PLAN phase 1d and a ROADMAP item (user: note it, the scroll bar first). First step when taken up: which font file the box draws with (`+0x48`) and whether `[Fonts]` redraws it, then the cause per letter.
+
+## 2026-12-07: scroll bar dragging, measuring step built
+
+- **Found** (session 27004 frame captures 7-16, 1080p): the description box's scroll thumb is a 32 x 27 px sprite of slot `0x62` drawn through `0x4A9195` at x 1717..1749, its top from y 227 (scroll 0) to y 658 (scroll 16). Not found by reading the exe: the track click handler and where the thumb's y is computed (the box draw `0x445D34` does not draw it).
+- **Built** (`Log=1` only): `scroll bar:` lines in `src/text_box_log.inc` (`tbx_sprite` from `process_pending`, `tbx_bar_box` from the per-line hook and `tbx_glyph`, `tbx_bar_frame` at EndFrame): scroll, line count, thumb rectangle, game cursor and button bytes, the box's first ten words; a line on every change, at most 400. Plan section 7 (questions S1-S4, design sketch).
+- **Build and test:** replay ALL PASSED; `D3d7Lib.dll` SHA-1 `fcdbe85274a2` installed in the test folder (all three places).
+
+## 2026-12-07: scroll bar, first measuring run (session 14948, 1080p)
+
+- **No `scroll bar:` lines:** `tbx_bar_box` noted the box with the frame count before EndFrame raised it, so `tbx_bar_frame` never matched. Fixed (`g_endFrames + 1`); replay ALL PASSED; `D3d7Lib.dll` SHA-1 `2a5bc350159e` installed (all three places).
+- **From the click and text box lines:** each left click on the track moves the description one line toward the click, about 6 frames later, whatever the distance (frames 703-796: scroll 4 -> 14 in ten clicks). DESCRIPTION_SPACING_PLAN section 7.
+
+## 2026-12-07: scroll bar, second measuring run (session 11128, 1080p)
+
+- 330 `scroll bar:` lines. Only `+0x08` changes in the box's first ten words (`+0x18` = 25 lines, `+0x24` = 8; max scroll probably `+0x18 - (+0x24 + 1)` = 16). Thumb 27 px tall, top = 227 + 26.9 x scroll. The game moves one line **on release**, toward where the button went down; holding does nothing, dragging gives at most one line (the user: dragging does not work, the game has no such feature). No arrows, no wheel.
+- Design proposed in DESCRIPTION_SPACING_PLAN section 7: a press on the thumb hides the left button from the game until release; the thumb follows the cursor, the text follows by whole lines (`+0x08`). Nothing built.
+
+## 2026-12-07: scroll bar dragging built (`[Interface] DragScrollBar`)
+
+- **What:** `src/scroll_drag.inc` (shared with the harness): a press on the description's scroll thumb starts a drag; the left button is hidden from the game until the release (`dinput_mouse.inc`: `GetDeviceState` byte 12, `GetDeviceData` button-0 events and peeks), so the game's own one-line step never fires; while held, the thumb follows the cursor and `+0x08` is the nearest line, clamped to `+0x18 - (+0x24 + 1)`; the step is learned from the game's thumb after a change. DESCRIPTION_SPACING_PLAN section 7 "As built".
+- **Hooks:** the per-line calls of `text_box_hook.inc` now also serve `DragScrollBar` alone (the wrap sites only with `DescriptionSpacing`); log line renamed `description box hooks:`.
+- **Setting:** `[Interface] DragScrollBar=1` (experimental; Stock off; shipped ini, SETTINGS.txt, README, CHANGELOG).
+- **Tests:** replay "scroll drag" (press on the thumb hidden until release, scroll 6 then clamped 16, thumb at the cursor, step 26.9 learned; beside the thumb, `DG 0`, no box: the game keeps its click). Build and replay ALL PASSED.
+- **Installed:** `D3d7Lib.dll` SHA-1 `cb97c799ab51` (all three places); ini `[Interface] DragScrollBar=1` (backup `SoulbringerModern.ini.bak-2026-12-07-dragscroll`). Not yet seen in game.
+
+## 2026-12-07: scroll bar drag, first in-game run (session 21984, 1080p) and fix
+
+- **Seen:** the drag moves the text, but on release the thumb jumps to the bottom (the user). The log: the game keeps drawing its thumb where it was (y 227) during the drag; its next track click works the place out from `+0x08` (the bottom). The step was taken as the thumb's height (27.4) but the game spreads a fixed track: `trunc(227 + scroll x 431 / max)` at 1080p (17 lines: 54 px a line), canvas 101.25 + 191.56 scaled by H / 480 (4K: 455.625). `max = +0x18 - (+0x24 + 1)` confirmed (8 and 16).
+- **Fixed:** step = track / max from those canvas numbers; after a drag the thumb is drawn at its line until the game draws it there itself; while it is out of date, track clicks are taken over (one line toward the click on release; the game would step from its old thumb). Replay "scroll drag" updated; ALL PASSED. `D3d7Lib.dll` SHA-1 `d6e651454119` installed (all three places). DESCRIPTION_SPACING_PLAN section 7.
+
+## 2026-12-08: scroll bar drag, second in-game run (session 23128, 1080p): passed
+
+- **Log:** 32 drags (25 lines, step 26.938; 17 lines, step 53.877); each starts at the thumb as we drew it after the last (scroll 4: top 335.566), the scroll follows the cursor both ways to 0 and the last line, and stays at the release value.
+- **Screenshots (10):** the thumb's middle at its line's place (scroll 3 of 8: y 403, 1 of 8: 296, 0: 242, 7 of 8: 619, 1080p px), text matching.
+- **Near misses:** two presses 4-6 px above the drawn thumb were track clicks, one line up (13 -> 12, 2 -> 1), as in the game (grab margin 2 px). The game's own steps without a drag unchanged.
+- 4K not yet seen. DESCRIPTION_SPACING_PLAN section 7.
+
+## 2026-12-08: `[Interface] DragGrabMargin` (scroll bar grab margin)
+
+- **Why:** the two near misses of session 23128 (presses 4-6 px above the thumb became one-line track clicks). The user asked for 8 px, as a setting so the two margins can be compared.
+- **Built:** `sd_margin()` in `scroll_drag.inc`: a press up to `DragGrabMargin` px (at 1080p, scaled with the height, clamped 0-40) above or below the thumb grabs it; across stays 2 px. Default and shipped 8; `2` = the old behaviour. Only with `DragScrollBar` (stock_test FOLLOW). Shipped ini, SETTINGS.txt, README, CHANGELOG.
+- **Test:** replay "scroll drag": a press 6 px above grabs with 8, not with 2; 16 px above never. ALL PASSED.
+- **Installed:** `D3d7Lib.dll` SHA-1 `da8d0362ab2b` (all three places); test folder ini `DragGrabMargin=8` (backup `SoulbringerModern.ini.bak-2026-12-08-dragmargin`). Not yet seen in game.
+
+## 2026-12-08: grab margin checked in game; the black box in the scroll track
+
+- **Grab margin** (session 9860, 1080p, `DragGrabMargin=8`): 30 drags, grabbed from 0.8 px above the thumb to 3.9 px below its bottom; the user: much more forgiving.
+- **The black box** (the user: a black box a little below the thumb's starting place): the game's own. In every frame that draws the description's thumb, the game draws one more `0x4A9195` sprite right after it, in the same bucket: slot `0x4D` (`tpage77`), x 1722.5-1745, y 257.3-286.9 at 1080p (canvas 574.2-581.7 x 114.4-127.5; 4K the same canvas place), its texture rectangle a single texel (u 250/256, v 1/256), which is `0x8000` = opaque black on that page. So it is a solid black rectangle at a fixed place, whatever the scroll; it is never drawn without the thumb. Seen in sessions 11128, 14948, 21984, 23128, 26448, 27004 and 9860, also in frames where the game itself drew its thumb (e.g. at y 253 for scroll 1: the box, drawn after it, covers most of the thumb). Its purpose is not known: most likely a second piece of the scroll bar whose texture rectangle is empty (0 x 0 texels), so it comes out black. Not hidden (nothing changed yet).
+
+## 2026-12-08: tracing the black box in the exe
+
+- **Static search (no result):** the box's texel rectangle (page 77, u 250, v 1) and the thumb's (page 98, 176..185 x 124..135) are in no table of the exe or the data files; no float constant of their places (canvas 101.25, 114.375, 572.5, 191.5625) is in the exe. The sprite routine `0x4A9120` (AddTri at `0x4A918F`) has no direct callers (no `call`/`jmp` to it, no pointer to it in the file): sprites are drawn from records reached through pointers. Its record: ebx, u of the four corners at +0x02/+0x06/+0x0A/+0x0E, v at +0x12/+0x16/+0x1A/+0x1E (texels), page byte +0x20; screen corners in ebp. False leads: `0x6AAD4B`/`0x6AAF19` (C runtime `strftime`), `0x641605` (texture page loading 0x60-0x6C).
+- **Built (Log=1 only):** `sprite trace:` lines (`tbx_trace`, `text_box_log.inc`): for the thumb (page 0x62) and the box (page 0x4D at 250, 1), once per record: the record, the 64 bytes before it and up to 12 checked return addresses on the game's stack. `D3d7Lib.dll` SHA-1 `261280304b04` installed (all three places). Replay ALL PASSED.
+
+## 2026-12-08: the black box traced: it covers a thumb painted into the background
+
+- **Run** (session 11672, `sprite trace:` lines): the thumb's record is `0x1E4BFA4` (page byte set at `0x679FB4`), the box's `0x3556360`; both drawn from the same sprite queue (return `0x6311AE`).
+- **The box's record** is set up at `0x6863E3` by `0x44D26C(record, u 250, v 1, 1, 1)`: a 1 x 1 texel sprite of page 77's black pixel, i.e. the game's **black fill brush**; 33 places in the exe draw with it (`0x428BED` ... `0x667C60`).
+- **The inventory screen's draw function** queues, through `0x44C638(record, x0, y0, x1, y1)` with fractions of the screen size (doubles at `0x36A3F00`-`0x36A3F50`): at `0x667A8A` the thumb at its rest place (0.89453 W, 0.21094 H - 0.91146 W, 0.23633 H = 1717.5-1750 x 227.8-255.2 at 1080p); at `0x667C3B` `0x44C8DC` with the whole track (0.89453 W, 0.21094 H - 0.90885 W, 0.63281 H = to y 683.4); at `0x667C97` the black brush at 0.89714 W, 0.23828 H - 0.90885 W, 0.26563 H (1722.5-1745 x 257.3-286.9).
+- **Under it:** the inventory background's top-right tile (slot 0x68, `data\exatru.b16` = `exatrd.b16`) has a brass thumb painted into the track at texels about 177-185 x 124-137, a little below where the code puts the live thumb. The black box exactly covers it, so the empty track looks empty.
+- **Verdict:** deliberate (it hides the painted thumb), with one oversight: it is queued after the live thumb in the same bucket, so a thumb passing over it (scroll 1 with 25 lines, partly at 17) is covered. In the unmodified game too.
+
+## 2026-12-08: the thumb's texture is the background tile itself
+
+- The thumb sprite samples slot 0x62 at texels 176-185 x 124-135. Of all the game's 16-bit texture files, only `data\exatru.b16` and `exatrd.b16` (byte-identical, FNV-1a 64 `c11cb76eca4196d1`; the inventory background's top-right tile, slot 0x68) hold those pixels at those texels (best match of every other file differs by more than 1000), and they match the thumb in the screenshots. So the inventory loads the same tile a second time into slot 0x62 (logged only once, as slot 68: `texture: new` lines are per hash) and **cuts the thumb out of the background picture** at the place it is painted, draws it at the top of the track, and covers the painted original with the black brush (canvas 114.4-127.5 = texels about 122-137, the painted thumb's bottom line at 136 included). The `slot 62 = invtrd.b16` line of that session is gameplay's slot 0x62 (t=12 s), not the inventory's.
+- So the painted thumb is the thumb's art; the box only hides it at its painted place.
+
+## 2026-12-08: `[Fixes] ScrollThumbOnTop` (the original game's oversight with the scroll thumb)
+
+- **The oversight, in short** (the three entries above): the inventory's description scroll thumb is cut out of the background tile `data\exatru.b16` (loaded twice: slot 0x68 as background, slot 0x62 for the thumb, texels 176-185 x 124-135). The game draws it at the top of the track (`0x667A8A`), then hides the painted original with its black fill brush (record `0x3556360`, page 77 texel 250/1, `0x667C97`, canvas 574.167-581.667 x 114.375-127.5). Both are bucket 2 sprites and the renderer draws material 0x62 before 0x4D, so the cover is drawn over the live thumb wherever they meet: one line down on a 25-line description the thumb is almost entirely black, on a 17-line one partly. The developers likely never saw it: the track moved the thumb one line per click and the thumb sits there only at scroll 1. Present in the unmodified game (frame captures of sessions 11128 and 14948, the game's own thumb at y 253 with the box over it).
+- **Fix** (`src/thumb_cover.inc`, user's request: an optional fix): in menu frames the cover is recognised by its texel and its exact place (the brush's 32 other uses untouched), taken out after placement and drawn again in the menu background tiles' bucket after the tiles (as `DialogBoxes`/`MenuHudOrbs` do): it still hides the painted thumb, and the thumb and every other sprite are drawn over it. One quad of memory. `[Fixes] ScrollThumbOnTop=1` (experimental, default on; Stock off). Shipped ini, SETTINGS.txt, README, CHANGELOG.
+- **Test:** replay "scroll thumb on top": the cover drawn again where the game placed it, the thumb unchanged; the brush elsewhere, a gameplay frame and `0` untouched. ALL PASSED.
+- **Installed:** `D3d7Lib.dll` SHA-1 `f50814ed4edf` (all three places); test folder ini `[Fixes] ScrollThumbOnTop=1` (backup `SoulbringerModern.ini.bak-2026-12-08-thumbontop`). Not yet seen in game.
+
+## 2026-12-08: `ScrollThumbOnTop` checked in game (session 20132, 1080p); the cover is half a texel short
+
+- **Log:** `scroll thumb: the game's black cover drawn in the background's bucket 0, under the thumb`; frame captures: the cover `MO` (taken out), the thumb unchanged, the brush's other uses (the gauge strips of slot 4D) untouched.
+- **Screenshots (12, scroll 0-3 of 16):** the thumb whole at every place, also at scroll 1 where the game hid it.
+- **Seen besides:** a short orange line just below the cover's place (also in the earlier, unfixed screenshots: the game's own). It is the painted thumb's bottom row: `exatru.b16` row 135, texels 177-184 (`E243`-`E663`, orange; rows 136 and below black). The background tile spreads 255 texel rows over 240 canvas units (uv 0-0.996), so row 135 spans canvas 127.06-128.0, and the game's cover ends at 127.5: the lower half of that row stays visible (a second, smaller oversight of the same cover, from the tiles sampling one texel short; cf. `HudTexels`). Not changed yet.
+- **A texture edit instead (the user's question), weighed:** not cheaper. (1) The thumb sprite is cut from the same picture at the same texels, so blanking the painted thumb would erase the live thumb too; only the background's copy (slot 0x68, same hash as slot 0x62's) could be edited, by slot. (2) The cover would still be drawn over the moving thumb, so it would have to be dropped as well: two changes instead of one. (3) The texture reaches the renderer as the original, an HD pack file (the test folder's pack has this hash) or a DXT1-compressed copy, so the edit would be needed in each path, at 4x for the packs. (4) Editing the file on disk breaks the rule that no game file is modified or shipped. The current fix costs one quad (192 bytes) and a few comparisons per menu sprite.
+
+## 2026-12-08: the cover extended half a texel (user)
+
+- `thumb_cover.inc`: our copy of the cover ends at canvas 128.25 (`TC_BOTTOM`) instead of the game's 127.5, past the painted thumb's orange last row (127.06-128.0) into black row 136; the rest of the cover as the game placed it. Part of `ScrollThumbOnTop` (0 = the game's cover, line included).
+- Replay "scroll thumb on top" checks the new bottom (1080p: 288.56 instead of 286.88). ALL PASSED. `D3d7Lib.dll` SHA-1 `76deb8cf1fbd` installed (all three places).
+- **Checked in game** (session 16968, 1080p, 9 screenshots at scroll 0-4 of 16): the orange line is gone (orange pixels below the cover: 120 in session 20132, 0 now apart from the mouse cursor passing over it in two shots); the thumb whole at every place; `scroll thumb:` line logged, the cover `MO` in every capture.

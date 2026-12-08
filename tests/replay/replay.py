@@ -1444,6 +1444,58 @@ def menu_orbs_test(exe):
     return 1 if errs else 0
 
 
+def thumb_cover_test(exe):
+    """[Fixes] ScrollThumbOnTop (thumb_cover.inc, experimental, 2026-12-08): the original game hides the scroll
+    thumb painted into the inventory background (exatru.b16) with its black brush (slot 4D, one texel u 250
+    v 1, canvas 574.167-581.667 x 114.375-127.5), queued after the live thumb in the same bucket, so the thumb
+    is hidden behind it where they meet. With TO 1 the cover is taken out and drawn again where the game
+    placed it in the background tiles' bucket (HQ 4D), its bottom at canvas 128.25 instead of 127.5 (past the
+    painted thumb's orange last row, 127.06-128.0); the brush elsewhere, a gameplay frame and TO 0:
+    untouched."""
+    W, H = 1920, 1080
+    sx, sy = W / 640, H / 480
+    def c(x0, y0, x1, y1, u0, v0, u1, v1):
+        pts = ((x0, y0, u0, v0), (x1, y0, u1, v0), (x1, y1, u1, v1), (x0, y0, u0, v0), (x1, y1, u1, v1), (x0, y1, u0, v1))
+        return [f'{x * sx} {y * sy} 0.0001 0.99999 {u / 256} {v / 256}' for x, y, u, v in pts]
+    def run(sets, frame):
+        inp = [f'S {W} {H}', 'H 1', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', 'w 0', 'UV 1'] + sets + frame
+        out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+        blocks, hq, i = [], [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); blocks.append([tuple(map(float, l.split())) for l in out[i + 1:i + 1 + n]]); i += n + 1
+            else:
+                if out[i].startswith('HQ '): hq.append([float(x) if k else x for k, x in enumerate(out[i].split()[1:])])
+                i += 1
+        return blocks, hq
+    def xr(b): return (round(min(p[0] for p in b), 2), round(max(p[0] for p in b), 2))
+    def yr(b): return (round(min(p[1] for p in b), 2), round(max(p[1] for p in b), 2))
+    def flat(b): return xr(b)[0] == xr(b)[1]
+    errs = []
+    tiles = ['F']
+    for k, mat in enumerate(('66', '67', '68', '69', '6A', '6B')):
+        x0 = (k % 3) * 213.333; y0 = (k // 3) * 240
+        tiles += [f'b 004B686A {mat} 6'] + c(x0, y0, x0 + 213.333, y0 + 240, 0, 0, 255, 255)
+    thumb = ['b 004A9195 62 6'] + c(572.5, 101.25, 583.333, 113.438, 176, 124, 185, 135)
+    cover = ['b 004A9195 4D 6'] + c(574.167, 114.375, 581.667, 127.5, 250, 1, 250, 1)
+    other = ['b 004A9195 4D 6'] + c(100, 200, 140, 230, 250, 1, 250, 1)     # the brush elsewhere
+    f = tiles + thumb + cover + other + ['R', 'e']
+    on, onq = run(['TO 1'], f)
+    off, offq = run(['TO 0'], f)
+    if offq: errs.append(f'ScrollThumbOnTop=0: {len(offq)} quads drawn by us')
+    if not flat(on[7]): errs.append(f'cover not taken out: x {xr(on[7])}')
+    if [h[0] for h in onq] != ['4D']: errs.append(f'drawn by us {[h[0] for h in onq]}, expected the cover (4D) once')
+    elif any(abs(a - b) > 0.02 for a, b in zip(onq[0][1:5], xr(off[7]) + (yr(off[7])[0], 128.25 * sy))): errs.append(f'cover drawn at {onq[0][1:5]}, expected where the game placed it {xr(off[7]) + yr(off[7])}, bottom at canvas 128.25 ({128.25 * sy:.2f})')
+    if flat(on[6]) or xr(on[6]) != xr(off[6]) or yr(on[6]) != yr(off[6]): errs.append('the thumb changed')
+    if flat(on[8]) or xr(on[8]) != xr(off[8]): errs.append('the brush elsewhere was taken')
+    g = ['F', 'b 004B686A 4A 6'] + c(0, 420, 213.333, 480, 0, 192, 255, 255) + cover + ['R', 'e']
+    gb, gq = run(['TO 1'], g)
+    if gq or flat(gb[1]): errs.append('gameplay frame: the cover was taken')
+    print(f"{'ok  ' if not errs else 'FAIL'} scroll thumb on top (ScrollThumbOnTop=1): the game's black cover in the scroll track drawn again in the background's bucket "
+          f"where the game placed it (under the thumb); the brush elsewhere, gameplay and 0: the game's" + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
+    return 1 if errs else 0
+
+
 def compass_dialog_tests(exe):
     """[Fixes] HudCompass (hud_compass.inc) and [Fixes] DialogBoxes (dialog_boxes.inc), experimental (user,
     2026-12-07): the game draws both as smoothed sprites. Compass (texture slot 59, texels 12-51, canvas
@@ -1602,6 +1654,137 @@ def long_text_test(exe):
           + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
     return 1 if errs else 0
 
+
+def description_spacing_test(exe):
+    """[FontFixes] DescriptionSpacing (text_box.inc, experimental, 2026-12-07; docs/DESCRIPTION_SPACING_PLAN.md):
+    the scrolling item description box (session phase 0 at 4K: box 1050 x 843 game px). BW: the width the
+    patched line breakers wrap at, (right - left) x slope - margin: 767 at 4K 16:9 (slope 0.75), the game's
+    1030 with DescriptionSpacing=0, at 4:3 and with the layout and the cap off. Frame: the six menu tiles, a
+    box noted by the per-line hook (BX), two lines of glyphs inside it and one glyph outside. DS 1: the
+    glyphs inside moved by the box's left edge (the game's pitch kept), the one outside by its own centre.
+    DS 0 (and the mutation: no box noted): every glyph by its own centre (pitch x0.75)."""
+    W, H = 3840, 2160
+    L, T, R, B = 1500, 400, 2550, 1243
+    def tile(x0, y0, x1, y1):
+        return [f'{x} {y} 0.0001 0.99999 0 0' for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y0), (x1, y1), (x0, y1))]
+    def quad(x, y, w=20, h=28):
+        return [f'{a} {b} 0 1 0.5 0.5' for a, b in ((x, y), (x + w, y), (x + w, y + h), (x, y), (x + w, y + h), (x, y + h))]
+    inside = [(1520 + k * 40, 420 + ln * 50) for ln in range(2) for k in range(10)]
+    outside = [(600, 300)]
+    def frame(box=True):
+        f = ['F']
+        for k, m in enumerate(('66', '67', '68', '69', '6A', '6B')):
+            x0 = (k % 3) * W / 3; y0 = (k // 3) * H / 2
+            f += [f'b 004B686A {m} 6'] + tile(x0, y0, x0 + W / 3, y0 + H / 2)
+        if box: f.append(f'BX {L} {T} {R} {B}')
+        g = inside + outside
+        f += [f'b 0042B0BC 50 {6 * len(g)}'] + sum((quad(x, y) for x, y in g), []) + ['R', 'e']
+        return f
+    def run(ds, body, sw=W, sh=H, layout=1):
+        inp = [f'S {sw} {sh}', 'H 1', 'A 0', f'L {layout}', 'T 100', 'Q 0 1 1', 'w 0', 'G 0', 'TS 0', f'DS {ds}'] + body
+        return subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout
+    def lefts(out):
+        out, res, i = out.split('\n'), [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); vs = [tuple(map(float, l.split()[:2])) for l in out[i + 1:i + 1 + n]]; i += n + 1
+                if n == 6 * (len(inside) + len(outside)):
+                    res = [round(min(x for x, _ in vs[q:q + 6]), 3) for q in range(0, n, 6)]
+            else:
+                i += 1
+        return res
+    errs = []
+    m = lambda x: 480 + 0.75 * x            # map_center at 4K
+    for ds, sw, sh, layout, want in ((1, W, H, 1, 767), (0, W, H, 1, 1030), (1, 1440, 1080, 1, 1030), (1, W, H, 0, 1030)):
+        got = run(ds, [f'BW {L} {R} 20 1030'], sw, sh, layout).split()
+        if got[:2] != ['BW', str(want)]: errs.append(f'wrap width DS={ds} {sw}x{sh} layout={layout}: {got[:2]}, expected {want}')
+    own = [round(m(x + 10) - 10, 3) for x, _ in inside + outside]
+    fix = [round(m(L) + x - L, 3) for x, _ in inside] + own[len(inside):]
+    for ds, box, want, what in ((1, True, fix, "moved by the box's left edge"), (0, True, own, 'each by its own centre (DS 0)')):
+        got = lefts(run(ds, frame(box)))
+        if len(got) != len(want) or any(abs(a - b) > 0.02 for a, b in zip(got, want)): errs.append(f'DS {ds}: expected {what}: {got[:4]} .. vs {want[:4]} ..')
+    mut = lefts(run(1, frame(False)))                # mutation: the box never noted
+    if mut == fix: errs.append('mutation (no box noted) not seen by the check')
+    if mut and any(abs(a - b) > 0.02 for a, b in zip(mut, own)): errs.append(f'no box noted: not each by its own centre: {mut[:4]}')
+    print(f"{'ok  ' if not errs else 'FAIL'} description spacing (DescriptionSpacing=1): wrap 767 instead of 1030 at 4K 16:9, the game's width otherwise; "
+          f"letters in a noted box keep the game's pitch (x {fix[0]}..{fix[9]}), outside it and with DS 0 each by its centre")
+    for e in errs: print('     ' + e)
+    return 1 if errs else 0
+
+def scroll_drag_test(exe):
+    """[Interface] DragScrollBar (scroll_drag.inc, experimental, 2026-12-07; DESCRIPTION_SPACING_PLAN section 7).
+    Session 21984 at 1080p: the description box at x 1149..1674, y 242..664, the Andrus letter 25 lines,
+    +0x24 = 8 (max scroll 16); the thumb a 32 x 27.4 px sprite of slot 0x62 (0x4A9195). Its track: top
+    227.81 (canvas 101.25 x 2.25), 431.02 px long (canvas 191.56), so 26.94 px per line here (53.88 with
+    17 lines). The game keeps drawing its thumb where it was until its next track click. A press on the
+    thumb hides the button from the game (MB 1) until the real release (also hidden); while held, the
+    thumb follows the cursor (kept where it was grabbed, on the track) and the scroll is the nearest
+    line; after the release the thumb stays at its line's place until the game draws it there itself.
+    A press beside the thumb, DragScrollBar=0 and no box drawn (mutation) leave the click to the game."""
+    W, H = 1920, 1080
+    L, T, R, B = 1149, 242, 1674, 664
+    top, track = 101.25 * 2.25, 191.5625 * 2.25
+    def tile(x0, y0, x1, y1):
+        return [f'{x} {y} 0.0001 0.99999 0 0' for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y0), (x1, y1), (x0, y1))]
+    def frame(game_y, box=True, lines=25):
+        """one menu frame: the box (its scroll is kept: SB with -1 leaves it), the thumb where the game draws it"""
+        f = ['F']
+        for k, m in enumerate(('66', '67', '68', '69', '6A', '6B')):
+            x0 = (k % 3) * W / 3; y0 = (k // 3) * H / 2
+            f += [f'b 004B686A {m} 6'] + tile(x0, y0, x0 + W / 3, y0 + H / 2)
+        if box: f.append(f'SB -1 {lines} 8 {L} {T} {R} {B}')
+        y = game_y
+        f += ['b 004A9195 62 6'] + [f'{x} {yy} 0 1 0.7 0.5' for x, yy in ((1717.5, y), (1750, y), (1750, y + 27.42), (1717.5, y), (1750, y + 27.42), (1717.5, y + 27.42))]
+        return f + ['R', 'e']
+    def run(cmds, dg=1):
+        inp = [f'S {W} {H}', 'H 1', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', 'w 0', 'G 0', f'DG {dg}'] + cmds
+        return subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout
+    def thumbs(out):
+        out, res, i = out.split('\n'), [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); vs = [tuple(map(float, l.split()[:2])) for l in out[i + 1:i + 1 + n]]; i += n + 1
+                if n == 6 and min(x for x, _ in vs) > 1400 and max(y for _, y in vs) - min(y for _, y in vs) < 30: res.append(round(min(y for _, y in vs), 2))
+            else:
+                i += 1
+        return res
+    def vals(out, key): return [int(l.split()[1]) for l in out.split('\n') if l.startswith(key + ' ')]
+    errs = []
+    g0 = round(top, 4)
+    # 25 lines: press on the thumb (12.19 px below its top), drag to y 400, then past the bottom, release;
+    # the game keeps drawing its thumb at the top all along; then its next click puts it at line 16 (658)
+    cmds = ['SB 0 25 8 0 0 0 0'] + frame(g0) + ['C 1730 240'] + frame(g0) + ['MB 1', 'C 1730 400'] + frame(g0) + ['SS'] + frame(g0) + ['SS', 'C 1730 2000'] + frame(g0) + ['SS'] + frame(g0) + ['MB 0', 'MB 0', 'SS'] + frame(g0) + frame(658) + frame(g0)
+    out = run(cmds)
+    mb, ss, th = vals(out, 'MB'), vals(out, 'SS'), thumbs(out)
+    end = round(top + track, 2)
+    if mb != [1, 1, 0]: errs.append(f'buttons hidden {mb}, expected [1, 1, 0] (press and release hidden, the next report not)')
+    if ss != [6, 6, 16, 16]: errs.append(f'scroll {ss}, expected [6, 6, 16, 16] (nearest line at 26.94 px a line, clamped to 16)')
+    want = [round(top, 2), round(top, 2), 387.81, 387.81, end, end, end, 658.0, round(top, 2)]   # game's, cursor's, track's end, its line's after release, the game's again (stale cleared)
+    if len(th) != len(want) or any(abs(a - b) > 0.05 for a, b in zip(th, want)): errs.append(f'thumb tops {th}, expected {want}')
+    # after a drag the game's thumb is out of date: a track click above our thumb is taken over (hidden), one line up
+    o = run(['SB 0 25 8 0 0 0 0'] + frame(g0) + ['C 1730 240'] + frame(g0) + ['MB 1', 'C 1730 2000'] + frame(g0) + ['MB 0'] + frame(g0) + ['C 1730 400'] + frame(g0) + ['MB 1', 'MB 0', 'SS'] + frame(g0))
+    if vals(o, 'MB') != [1, 1, 1, 1] or vals(o, 'SS') != [15]: errs.append(f'track click after a drag: buttons {vals(o, "MB")}, scroll {vals(o, "SS")}, expected [1, 1, 1, 1] and [15]')
+    if not thumbs(o) or abs(thumbs(o)[-1] - round(top + 15 * track / 16, 2)) > 0.05: errs.append(f'track click after a drag: thumb {thumbs(o)[-1:]}, expected {round(top + 15 * track / 16, 2)}')
+    # 17 lines (max 8, 53.88 px a line): the cursor at 400 is line 3
+    o = run(['SB 0 17 8 0 0 0 0'] + frame(g0, lines=17) + ['C 1730 240'] + frame(g0, lines=17) + ['MB 1', 'C 1730 400'] + frame(g0, lines=17) + ['SS', 'MB 0'], 1)
+    if vals(o, 'SS') != [3]: errs.append(f'17 lines: scroll {vals(o, "SS")}, expected [3] (53.88 px a line)')
+    # DragGrabMargin: a press 6 px above the thumb (y 221.8) grabs it with 8 (the default), not with 2; 16 px above never
+    for name, mg, y, want_mb in (('6 px above, margin 8', 8, 221.8, [1, 1]), ('6 px above, margin 2', 2, 221.8, [0, 0]), ('16 px above, margin 8', 8, 211.8, [0, 0])):
+        o = run([f'DM {mg}', 'SB 0 25 8 0 0 0 0'] + frame(g0) + [f'C 1730 {y}'] + frame(g0) + ['MB 1', 'C 1730 400'] + frame(g0) + ['SS', 'MB 0'])
+        if vals(o, 'MB') != want_mb: errs.append(f'{name}: buttons hidden {vals(o, "MB")}, expected {want_mb}')
+    # a press beside the thumb, DragScrollBar=0, no box drawn (mutation): the game keeps its button
+    for name, c, dg in (('beside the thumb', ['SB 0 25 8 0 0 0 0'] + frame(g0) + ['C 1730 600'] + frame(g0) + ['MB 1', 'C 1730 400'] + frame(g0) + ['SS', 'MB 0'], 1),
+                        ('DragScrollBar=0', ['SB 0 25 8 0 0 0 0'] + frame(g0) + ['C 1730 240'] + frame(g0) + ['MB 1', 'C 1730 400'] + frame(g0) + ['SS', 'MB 0'], 0),
+                        ('no box drawn (mutation)', frame(g0, False) + ['C 1730 240'] + frame(g0, False) + ['MB 1', 'C 1730 400'] + frame(g0, False) + ['MB 0'], 1)):
+        o = run(c, dg)
+        if vals(o, 'MB') != [0, 0]: errs.append(f'{name}: buttons hidden {vals(o, "MB")}, expected [0, 0]')
+        if vals(o, 'SS') not in ([], [0]): errs.append(f'{name}: scroll {vals(o, "SS")}, expected 0')
+        if any(abs(a - round(top, 2)) > 0.05 for a in thumbs(o)): errs.append(f'{name}: thumb moved {thumbs(o)}')
+    print(f"{'ok  ' if not errs else 'FAIL'} scroll drag (DragScrollBar=1): a press on the thumb hides the button from the game until release; the thumb follows the cursor on the "
+          f"game's track (431 px at 1080p), the text the nearest line (6, then 16; 3 with 17 lines); after the release the thumb stays at its line until the game puts it there; "
+          f"beside the thumb, with DragScrollBar=0 and without a box the game keeps its click; DragGrabMargin 8 grabs a press 6 px above the thumb, 2 does not")
+    for e in errs: print('     ' + e)
+    return 1 if errs else 0
 
 def text_spacing_log_test(exe):
     """[FontFixes] WideTextLines (text_spacing.inc, experimental, phase 1): the character screen's "Strength" as in
@@ -2340,7 +2523,7 @@ def stock_test(src_override=None):
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Interface', 'CursorSize'): 'g_cfgCursor', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
-           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice',
+           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice',
            ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
@@ -2349,7 +2532,7 @@ def stock_test(src_override=None):
                    ('Debug', 'TextureDxtTest'): ('texture_dxt.inc', 'g_cfgStock ? 0'),
                    ('Display', 'Mode'): ('display/sbm_display.c', '"Stock", 0, ini) == 1) return;')}   # the display module does nothing under Stock
     # only matter while a feature Stock switches off is on
-    FOLLOW = {('Interface', 'Hud'), ('Fonts', 'All'), ('FontFixes', 'MenuQTail'), ('Debug', 'FontPageScale'), ('Textures', 'CacheMB'), ('Textures', 'Compress'), ('Textures', 'DiskCache'), ('Textures', 'MaxSize'),
+    FOLLOW = {('Interface', 'Hud'), ('Interface', 'DragGrabMargin'), ('Fonts', 'All'), ('FontFixes', 'MenuQTail'), ('Debug', 'FontPageScale'), ('Textures', 'CacheMB'), ('Textures', 'Compress'), ('Textures', 'DiskCache'), ('Textures', 'MaxSize'),
               ('Textures', 'ReserveMB'), ('Textures', 'PackDir'),
               ('Launcher', 'Device'), ('Launcher', 'GraphicsMode')}   # [Launcher]: GOG's LauncherConfig.ini, read only in windowed mode (2c)
     # record or measure only: nothing on screen changes
@@ -2502,7 +2685,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_orbs_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_orbs_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

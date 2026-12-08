@@ -29,6 +29,8 @@ static volatile DWORD g_diDown, g_diPress;   /* bit 0 = left, 1 = right, 2 = mid
 static int g_diTries;
 
 static void ui_hud_mouse(int* st, int oldx, int oldy);   /* ui_layout.inc */
+static int  sd_button(int down);                         /* scroll_drag.inc (via ui_layout.inc) */
+static int  g_sdHide;
 static int  ui_hud_mouse_active(void);
 
 static long __stdcall di_get_state(void* d, DWORD cb, void* data) {
@@ -44,10 +46,18 @@ static long __stdcall di_get_state(void* d, DWORD cb, void* data) {
         g_diPress |= m & ~g_diDown;
         g_diDown = m;
     }
+    if (d == g_diDev && r >= 0 && data && (cb == 16 || cb == 20) && GetCurrentThreadId() == g_mainThread) {   /* scroll_drag.inc: hidden while the scroll bar is dragged */
+        unsigned char* b = (unsigned char*)data + 12;
+        if (sd_button((b[0] & 0x80) != 0)) b[0] &= 0x7F;
+    }
     return r;
 }
 static long __stdcall di_get_data(void* d, DWORD cbo, void* rg, DWORD* n, DWORD flags) {
     long r = g_diGetData(d, cbo, rg, n, flags);
+    if (d == g_diDev && r >= 0 && rg && n && (flags & 1) && cbo >= 8 && g_sdHide) {   /* a peek sees it hidden too */
+        DWORD i;
+        for (i = 0; i < *n; i++) { DWORD* o = (DWORD*)((char*)rg + i * cbo); if (o[0] == 12) o[1] = 0; }
+    }
     if (d == g_diDev && r >= 0 && rg && n && !(flags & 1 /*DIGDD_PEEK*/) && cbo >= 8) {
         DWORD i;
         for (i = 0; i < *n; i++) {
@@ -56,6 +66,9 @@ static long __stdcall di_get_data(void* d, DWORD cbo, void* rg, DWORD* n, DWORD 
                 DWORD bit = 1u << (o[0] - 12);
                 if (o[1] & 0x80) { if (!(g_diDown & bit)) g_diPress |= bit; g_diDown |= bit; }
                 else g_diDown &= ~bit;
+            }
+            if (o[0] == 12 && GetCurrentThreadId() == g_mainThread) {     /* scroll_drag.inc: button 0 hidden while the scroll bar is dragged */
+                if (sd_button((o[1] & 0x80) != 0)) ((DWORD*)o)[1] = 0;
             }
         }
     }

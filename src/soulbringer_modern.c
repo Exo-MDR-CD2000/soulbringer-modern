@@ -110,12 +110,16 @@ static int     g_cfgUiFont;     /* [Fonts] Interface: 1 = interface fonts 16xY/1
 static int     g_cfgMenuHudOrbs = 1;    /* [Fixes] MenuHudOrbs (experimental): the bottom bar's orbs on menu screens unsmoothed (menu_orbs.inc) */
 static int     g_cfgTextBufferFlush = 1; /* [Fixes] LongText (experimental, 2026-12-07): the layout flushed before the renderer draws a full vertex buffer early, so long text (item descriptions at 4K) is placed whole (text_buffer.inc) */
 static int     g_cfgHudCompass = 0;     /* [Fixes] HudCompass (experimental, off by default: user 2026-12-07, the original look until all smoothing can go; docs/OPTIONS_SCREEN_SHARPNESS.md): the compass unsmoothed (hud_compass.inc) */
+static int     g_cfgThumbOnTop = 1;     /* [Fixes] ScrollThumbOnTop (experimental): the description's scroll thumb drawn over the game's black cover (thumb_cover.inc) */
 static int     g_cfgDialogBoxes = 0;    /* [Fixes] DialogBoxes (experimental, off by default, as HudCompass): the quit/load dialog box unsmoothed, full texels (dialog_boxes.inc) */
 static int     g_cfgHudTexels = 1;     /* [Fixes] HudTexels (experimental): HUD tiles sample all their texels (hud_texels.inc) */
 static int     g_cfgUiSpacing = 1;     /* [FontFixes] InterfaceSpacing (experimental): even gaps in the redrawn interface fonts 16xY/16xB/16xX (ui_font_spacing.inc) */
 static int     g_cfgTextFontSpacing = 1; /* [FontFixes] NamesTooltipsSpacing (experimental): even gaps in the text fonts hbut/mgrn/mred, letter pairs spaced by their ink (text_font_spacing.inc) */
 static int     g_cfgTextBaseline = 1;  /* [FontFixes] EvenLetterHeights (experimental): every glyph of a scaled font drawn at its exact scaled height, one baseline (text_baseline.inc) */
 static int     g_cfgMenuOverhang = 1;  /* [FontFixes] MenuSpacing (experimental): menu-font letters whose ink reaches past their advance (f, j, R, h, r, x) keep the face's spacing (font_overhang.inc) */
+static int     g_cfgDragMargin = 8;    /* [Interface] DragGrabMargin: px above/below the thumb that still grab it, at 1080p (scroll_drag.inc) */
+static int     g_cfgDragScroll = 1;    /* [Interface] DragScrollBar (experimental): the item description's scroll bar dragged with the mouse (scroll_drag.inc) */
+static int     g_cfgDescSpacing = 1;   /* [FontFixes] DescriptionSpacing (experimental): item descriptions wrapped at the box's width on screen, lines moved by its left edge (text_box.inc, text_box_hook.inc) */
 static int     g_cfgTextSpacing = 1;   /* [FontFixes] WideTextLines (experimental): one-line text moved as one line, the game's letter pitch kept (text_spacing.inc) */
 static int     g_cfgHudOrbTops = 1;     /* [Fixes] HudOrbTops (experimental): the orb tops 1:1 on the bar's texels; with Hud=extended from the wide bar's art (orb_tops.inc) */
 static int     g_cfgHideSpaceQuads = 1; /* [FontFixes] HideSpaceQuads: collapse the game's space quads (material-0 text, 1 px lines; docs/TEXT_SPACE_LINES.md) */
@@ -125,6 +129,8 @@ static void    tl_config(const char* ini);   /* texture_log.inc */
 static int     g_cfgFontPageScale; /* [Debug] FontPageScale: 0 = the largest text size /100 rounded up (always 4 with redrawn fonts) */
 static int     g_fpgK;          /* font page scale while the larger font pages are on, 0 = off (font_hd.inc) */
 static void    fpg_config(void);   /* font_hd.inc: the redraw choices from the [Fonts] settings */
+static void    bh_install(void);              /* text_box_hook.inc: [FontFixes] DescriptionSpacing */
+static void    bh_uninstall(void);
 static void    us_install(void);              /* ui_font_spacing.inc: [FontFixes] InterfaceSpacing, from tx_install() */
 static void    fpg_own_install(void);         /* font_hd.inc: own metrics for phil/hbut (step 5), from tx_install() */
 static int     g_txPct = 100;   /* game-side text scale in percent while the text hook is in */
@@ -385,6 +391,8 @@ static void init(void) {
         g_cfgOldIni = t[0] != 0;
         g_cfgLayout = (int)GetPrivateProfileIntA("Interface", "Layout", 1, ini);
         g_cfgCursor = (int)GetPrivateProfileIntA("Interface", "CursorSize", 100, ini);
+        g_cfgDragScroll = (int)GetPrivateProfileIntA("Interface", "DragScrollBar", 1, ini);   /* experimental, on */
+        g_cfgDragMargin = (int)GetPrivateProfileIntA("Interface", "DragGrabMargin", 8, ini);  /* only with DragScrollBar */
         GetPrivateProfileStringA("Interface", "Hud", "split", t, sizeof t, ini);
         {   char c0 = t[0] | 0x20;                  /* lower case first letter */
             g_cfgWideBar = c0 == 'e';             /* extended = right + the native 16:9 bar (falls back to right) */
@@ -409,7 +417,9 @@ static void init(void) {
         g_cfgHudCompass = (int)GetPrivateProfileIntA("Fixes", "HudCompass", 0, ini);   /* experimental, off */
         g_cfgTextBufferFlush = (int)GetPrivateProfileIntA("Fixes", "LongText", 1, ini);   /* experimental, on */
         g_cfgDialogBoxes = (int)GetPrivateProfileIntA("Fixes", "DialogBoxes", 0, ini); /* experimental, off */
+        g_cfgThumbOnTop = (int)GetPrivateProfileIntA("Fixes", "ScrollThumbOnTop", 1, ini); /* experimental, on */
         g_cfgTextSpacing = (int)GetPrivateProfileIntA("FontFixes", "WideTextLines", 1, ini); /* experimental, on */
+        g_cfgDescSpacing = (int)GetPrivateProfileIntA("FontFixes", "DescriptionSpacing", 1, ini); /* experimental, on */
         g_cfgMenuOverhang = (int)GetPrivateProfileIntA("FontFixes", "MenuSpacing", 1, ini); /* experimental, on */
         g_cfgUiSpacing = (int)GetPrivateProfileIntA("FontFixes", "InterfaceSpacing", 1, ini); /* experimental, on */
         g_cfgTextBaseline = (int)GetPrivateProfileIntA("FontFixes", "EvenLetterHeights", 1, ini); /* experimental, on */
@@ -478,8 +488,11 @@ static void init(void) {
             g_cfgMenuHudOrbs = 0;      /* the menu screens' bar orbs as the game draws them */
             g_cfgHudCompass = 0;       /* the compass as the game draws it */
             g_cfgTextBufferFlush = 0;  /* the layout flushed only at the game's own RenderAllBuffers */
+            g_cfgThumbOnTop = 0;       /* the scroll thumb under the game's black cover, as shipped */
             g_cfgDialogBoxes = 0;      /* the quit/load dialog box as the game draws it */
             g_cfgTextSpacing = 0;      /* text letters each moved by their own centre, as the layout did before */
+            g_cfgDragScroll = 0;       /* the description's scroll bar moves by the game's clicks only */
+            g_cfgDescSpacing = 0;      /* item descriptions wrapped at the game's width, letters moved by their own centre */
             g_cfgMenuOverhang = 0;     /* (the menu font is the game's under Stock anyway) */
             g_cfgUiSpacing = 0;        /* (so is the interface font) */
             g_cfgTextBaseline = 0;     /* glyph boxes rounded one by one, as the text hook did before */
@@ -558,6 +571,7 @@ static void init(void) {
             af_apply();
             tx_install();
             g_uiOn = g_cfgLayout || g_cfgMaxAspect > 0;
+            if (g_uiOn) bh_install(); /* text_box_hook.inc: [FontFixes] DescriptionSpacing (needs the layout or the aspect cap) */
             if (g_cfgMaxAspect > 0) { char fa[16]; LOG("aspect cap: %s (wider screens are pillarboxed)\r\n", ftoa(g_cfgMaxAspect, fa)); }
             else LOG("aspect cap: none\r\n");
             LOG("ui layout: %s (cursor scale %d%%, text scale %d%%, HUD mouse %s, HUD %s)\r\n", g_uiOn ? "on" : "off", g_cfgCursor, g_cfgText, g_cfgHudMouse ? "on" : "off",
@@ -1033,6 +1047,7 @@ static void pl_glyph(DWORD font, DWORD obj, int code, int x, int y, int x1) {
     g_plX1 = x1; g_plXp = x;
 }
 
+#include "text_box_log.inc"     /* item description spacing, phase 0: the description box's glyphs ([Debug] Log=1 only) */
 static void ts_note(DWORD obj, int l, int t, int r, int b, int align, const char* str, int x, int y, int h);   /* text_spacing.inc */
 /* text_spacing.inc ([FontFixes] WideTextLines and its log): the glyph's text object, its text rectangle (+0x2C..+0x38),
    alignment (+0x1C0) and string, with the glyph's unclipped top-left corner and height; dy = rows its top
@@ -1053,6 +1068,7 @@ void __cdecl tx_glyph(DWORD ret, unsigned char* blk, int mat, DWORD ebp) {
     g_txFixed += tx_fix_block(blk, mat, *(int*)(ebp + 0xC), *(int*)(ebp - 0x3C), *(int*)(ebp - 0x4C), *(int*)(ebp - 0x48));
     {   int dy = g_cfgTextBaseline ? tb_glyph(blk, mat, ebp) : 0;   /* after the texel rewrite, before anything reads the corners */
         if (g_cfgLog || g_cfgTextSpacing) ts_glyph(ebp, dy);      /* noted where tb_glyph put the glyph's top */
+        if (g_cfgLog) tbx_glyph(ebp);                            /* text_box_log.inc: the description box's glyphs */
     }
     /* 0x433714: [ebp+8] character code (u16), [ebp+0xC] pen x, [ebp+0x10] pen y, [ebp-0x20] font, [ebp-0x4C] right edge */
     if (g_cfgLog && g_cfgFontPlaces) {
@@ -1412,6 +1428,7 @@ static void ui_draw_quad(DWORD bucket, DWORD mat, DWORD a3, const float* v6);
 #include "dinput_mouse.inc"
 #define UI_LIVE_CURSOR readable((const void*)EXE_CURSOR, 8)   /* tooltip anchor: the game's cursor this frame */
 #include "ui_layout.inc"
+#include "text_box_hook.inc"    /* [FontFixes] DescriptionSpacing: the two line breakers and the box's per-line calls */
 #include "screenshot.inc"
 static void ui_draw_bars(float x0, float x1, float x2, float x3, float h, DWORD bucket, DWORD mat, DWORD a3, float u, float v) {
     float* p = ((AddTriFn)g_fn[IDX_AddTri])(bucket, mat, 4, a3);
@@ -1452,6 +1469,7 @@ static void process_pending(void) {
         cap_verts(&g_pend[i]);
         if (g_tlOn) tl_draw(&g_pend[i]);
         tb_note(&g_pend[i]);
+        if (g_cfgLog && g_pend[i].idx == IDX_AddTri) tbx_sprite(&g_pend[i]);   /* text_box_log.inc: the scroll bar's thumb (before the layout moves it) */
         if ((g_uiOn || g_cfgLog) && g_pend[i].idx == IDX_AddTri) ui_record(&g_pend[i]);
         if (!s) continue;
         s->verts += n;
@@ -1638,7 +1656,9 @@ void __cdecl hook_pre(DWORD* frame) {
     if (idx == IDX_AddTri && (g_uiOn || g_cfgLog)) tbf_before(caller, a[0], a[1], a[2]);   /* text_buffer.inc: flush the layout before the renderer draws a full buffer early */
     if (idx == IDX_DestroyAllTextures) g_barHave = 0;    /* remembered HUD material is gone */
     if (g_cfgLog) fp_probe(idx, a);
+    if (g_cfgLog && idx == IDX_AddTri) tbx_trace(frame, caller, a);   /* text_box_log.inc: the scroll bar's sprites traced */
     if (idx == IDX_EndFrame) g_endFrames++;
+    if (g_cfgLog && idx == IDX_EndFrame) { tbx_frame(); tbx_bar_frame(); }   /* text_box_log.inc: one line per changed description box */
     if (g_cfgLog && idx == IDX_EndFrame) snd_watch();
     if (g_cfgLog && !g_tdLoaded) td_load(g_dir);
     g_tdCur = (g_cfgLog && idx == IDX_AddTri && caller == TEXT_CALLER) ? td_decode((const unsigned char*)frame[-9]) : -1;   /* frame[-9] = the game's edi = glyph batch */
@@ -1651,7 +1671,7 @@ void __cdecl hook_pre(DWORD* frame) {
             if (idx == IDX_EndFrame) ui_conv_end();
         }
     }
-    if (idx == IDX_EndScene) ts_frame_end();   /* text_spacing.inc: this frame's glyph notes are gone (also with the layout off) */
+    if (idx == IDX_EndScene) { ts_frame_end(); bx_frame_end(); sd_frame_end(); }   /* text_spacing.inc: this frame's glyph notes are gone (also with the layout off) */
     if (!g_cfgLog) {                                    /* release mode: only track AddTri buffers */
         if (g_uiOn && idx == IDX_AddTri && g_depth < MAXDEPTH) {
             Frame* f = &g_stack[g_depth++];
@@ -1766,7 +1786,7 @@ BOOL WINAPI DllMain(HMODULE h, DWORD reason, void* r) {
        calling into this DLL after it's unloaded. At process exit (r != NULL)
        nothing runs any more and memory may already be gone: leave it. */
     if (reason == 0) di_unhook();   /* the vtable lives in dinput.dll: never leave it pointing at this DLL */
-    if (reason == 0 && r == 0) { restore_widescreen(); af_restore(); tx_uninstall(); }
+    if (reason == 0 && r == 0) { restore_widescreen(); af_restore(); tx_uninstall(); bh_uninstall(); }
     if (reason == 0 && g_inited) tl_unload();       /* texture counts, classes and memory; closes the dump index */
     if (reason == 0) { if (g_inited && g_cfgLog) { fp_summary(); tb_summary(); dump_window("unload"); LOG("\r\nunloading\r\n"); flush(); if (g_log != (HANDLE)-1) { CloseHandle(g_log); g_log = (HANDLE)-1; } } }
     return 1;

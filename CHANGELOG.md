@@ -2,6 +2,19 @@
 
 Each version lists its changes by category: **New features**, **Fixes**, **Changes** (behaviour or settings that work differently), **Bundled software**, **Developer tools**, **Build and tests**, and **Known issues**. Setting names are those of the current `SoulbringerModern.ini`; the names used by 0.2.0 development builds before 2026-11-28 are mapped in [docs/DEVLOG.md](docs/DEVLOG.md) (2026-11-28, "settings file simplified").
 
+## Next version (not released)
+
+### New features
+- `[FontFixes] DescriptionSpacing` (experimental, on; off with `Stock`): on screens wider than 4:3 the item description box no longer crowds its letters together. Its lines are wrapped at the width the box has on screen and moved as a whole by the box's left edge, so the game's letter and word spacing is kept; long descriptions get a few more lines to scroll; checked at 4K and 1080p (`src/text_box.inc`, `src/text_box_hook.inc`, `docs/DESCRIPTION_SPACING_PLAN.md`).
+- `[Interface] DragScrollBar` (experimental, on; off with `Stock`): the item description's scroll bar can be held and dragged; the thumb follows the mouse and the text follows a line at a time. The game itself only moved it one line per click (`src/scroll_drag.inc`, DESCRIPTION_SPACING_PLAN section 7). `[Interface] DragGrabMargin` (default 8 px at 1080p, scaled with the height): how far above or below the thumb a press still grabs it.
+
+### Fixes
+- **Scroll thumb no longer hidden by a black box** (`[Fixes] ScrollThumbOnTop`, experimental, on; off with `Stock`): an oversight of the original game. The item description's thumb is cut out of the inventory background (`data\exatru.b16`), and the game covers the painted original with a black box, but draws that box over the moving thumb too, so the thumb vanished one line down. The box is now drawn under the thumb, and half a texel taller, so the painted thumb's orange bottom edge no longer shows below it (`src/thumb_cover.inc`).
+
+### Developer tools
+- `sprite trace:` log lines (`Log=1`): the description's scroll thumb and the black box: their sprite records and the exe code that draws them.
+- `text box:` log lines (`Log=1`): the scrolling box that draws item descriptions: its rectangle, the width its lines were wrapped for, font, scroll position, glyphs and lines drawn, the drawn width (`src/text_box_log.inc`; first step of the item description spacing fix, `docs/DESCRIPTION_SPACING_PLAN.md`). Also `scroll bar:` lines: the description box's scroll thumb, scroll position, cursor and mouse buttons, for the planned scroll-bar dragging.
+
 ## 0.2.4 (2026-12-07)
 
 ### Fixes

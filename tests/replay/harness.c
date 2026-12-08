@@ -67,9 +67,13 @@ static int g_gameCur[4]; static unsigned char g_rdrag;
 static int g_cfgHudMouse = 1, g_cfgText = 100, g_cfgHideSpaceQuads = 1;
 static int g_cfgHudOrbTops = 1; static int g_printUV = 0;
 static int g_cfgTextSpacing = 1;   /* "TS <0|1>": [FontFixes] WideTextLines (text_spacing.inc) */
+static int g_cfgDragMargin = 8;    /* "DM <px>": [Interface] DragGrabMargin (scroll_drag.inc) */
+static int g_cfgDragScroll = 1;    /* "DG <0|1>": [Interface] DragScrollBar (scroll_drag.inc) */
+static int g_cfgDescSpacing = 1;   /* "DS <0|1>": [FontFixes] DescriptionSpacing (text_box.inc) */
 static int g_cfgHudTexels = 1;     /* "HT <0|1>": [Fixes] HudTexels (hud_texels.inc) */
 static int g_cfgHudCompass = 0;    /* "HC <0|1>": [Fixes] HudCompass (hud_compass.inc); 0 so the older tests see the game's compass */
 static int g_cfgDialogBoxes = 0;   /* "DB <0|1>": [Fixes] DialogBoxes (dialog_boxes.inc) */
+static int g_cfgThumbOnTop = 1;    /* "TO <0|1>": [Fixes] ScrollThumbOnTop (thumb_cover.inc) */
 static int g_cfgTextBufferFlush = 1;   /* "LT <0|1>": [Fixes] LongText (text_buffer.inc) */
 static int g_tbfNoGuard = 0;           /* "TN 1": its guard off (mutation check) */
 #define TBF_NO_GUARD g_tbfNoGuard
@@ -236,8 +240,26 @@ int main(void) {
         else if (!strcmp(t, "MO")) { if (scanf("%d", &g_cfgMenuHudOrbs) != 1) return 1; }   /* [Fixes] MenuHudOrbs */
         else if (!strcmp(t, "HC")) { if (scanf("%d", &g_cfgHudCompass) != 1) return 1; }    /* [Fixes] HudCompass */
         else if (!strcmp(t, "DB")) { if (scanf("%d", &g_cfgDialogBoxes) != 1) return 1; }   /* [Fixes] DialogBoxes */
+        else if (!strcmp(t, "TO")) { if (scanf("%d", &g_cfgThumbOnTop) != 1) return 1; }    /* [Fixes] ScrollThumbOnTop */
         else if (!strcmp(t, "HT")) { if (scanf("%d", &g_cfgHudTexels) != 1) return 1; }   /* [Fixes] HudTexels */
         else if (!strcmp(t, "TS")) { if (scanf("%d", &g_cfgTextSpacing) != 1) return 1; }   /* [FontFixes] WideTextLines */
+        else if (!strcmp(t, "DM")) { if (scanf("%d", &g_cfgDragMargin) != 1) return 1; }   /* [Interface] DragGrabMargin */
+        else if (!strcmp(t, "DG")) { if (scanf("%d", &g_cfgDragScroll) != 1) return 1; }   /* [Interface] DragScrollBar */
+        else if (!strcmp(t, "SB")) {   /* SB <scroll> <lines> <+0x24> <l> <t> <r> <b>: a description box drawn this frame (the per-line hook, scroll_drag.inc sd_box) */
+            static int box[0x80]; int sc, ln, vi, l, tt, r, bb;
+            if (scanf("%d %d %d %d %d %d %d", &sc, &ln, &vi, &l, &tt, &r, &bb) != 7) return 1;
+            if (sc >= 0) box[2] = sc; box[6] = ln; box[9] = vi; box[0x64 / 4] = l; box[0x68 / 4] = tt; box[0x6C / 4] = r; box[0x70 / 4] = bb;
+            sd_box((unsigned char*)box);
+        }
+        else if (!strcmp(t, "SS")) { printf("SS %d\n", g_sdBox ? *(int*)(g_sdBox + 8) : -1); }   /* the box's scroll position */
+        else if (!strcmp(t, "MB")) { int dn; if (scanf("%d", &dn) != 1) return 1; printf("MB %d\n", sd_button(dn)); }   /* the left button as DirectInput reports it; 1 = hidden from the game */
+        else if (!strcmp(t, "DS")) { if (scanf("%d", &g_cfgDescSpacing) != 1) return 1; }   /* [FontFixes] DescriptionSpacing */
+        else if (!strcmp(t, "BX")) {   /* BX <l> <t> <r> <b>: a description box draws a line this frame (the DLL's per-line hook, text_box.inc bx_note) */
+            int l, tt, r, bb; if (scanf("%d %d %d %d", &l, &tt, &r, &bb) != 4) return 1; bx_note(l, tt, r, bb);
+        }
+        else if (!strcmp(t, "BW")) {   /* BW <l> <r> <margin> <game width>: the width the patched line breakers wrap at */
+            int l, r, m, w; if (scanf("%d %d %d %d", &l, &r, &m, &w) != 4) return 1; printf("BW %d\n", bx_wrap_width(l, r, m, w));
+        }
         else if (!strcmp(t, "TG")) {
             /* TG <obj hex> <l> <t> <r> <b> <align> <x> <y> <h> <word>: one glyph as the add-glyph hook notes it
                (text_spacing.inc ts_note); its text object's rectangle, alignment and string (one word), the
@@ -259,7 +281,7 @@ int main(void) {
         else if (t[0] == 'L') { if (scanf("%d", &g_cfgLayout) != 1) return 1; }
         else if (t[0] == 'F') ui_frame_start();
         else if (t[0] == 'R') { ui_flush(); if (simSize) sim_draw_all(); else tbf_pass_end(); }
-        else if (t[0] == 'e') { ui_flush(); if (simSize) sim_draw_all(); else tbf_pass_end(); ui_conv_end(); ts_frame_end(); }   /* EndFrame (and EndScene: the glyph notes cleared) */
+        else if (t[0] == 'e') { ui_flush(); if (simSize) sim_draw_all(); else tbf_pass_end(); ui_conv_end(); ts_frame_end(); bx_frame_end(); sd_frame_end(); }   /* EndFrame (and EndScene: the glyph notes cleared) */
         else if (t[0] == 'P') {
             float x, y; if (scanf("%f %f", &x, &y) != 2) return 1;
             printf("P %.4f\n", ui_hud_place(x, y, 1, 1));

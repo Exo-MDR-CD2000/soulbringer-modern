@@ -85,6 +85,12 @@ Every setting can be left out: the game then uses the default shown here.
   CursorSize = 100        mouse cursor size in percent (50-600); 100 = the
                           game's own cursor (the default).
                           Suggested: 4K 200, 1440p 150, 1080p 100-125.
+  DragScrollBar = 1       EXPERIMENTAL: drag the item description's scroll
+                          bar; the text follows a line at a time. 0 = the
+                          game's bar (a line a click).
+  DragGrabMargin = 8      how near the scroll thumb a press still grabs it,
+                          in pixels at 1080p (0-40); 2 = only on the thumb.
+                          Needs DragScrollBar=1.
 
 [Text]  sizes in percent of the game's own (50-600): 100 = the game's
         original text size, 200 = twice as large; 0 = follow the level
@@ -121,8 +127,10 @@ Every setting can be left out: the game then uses the default shown here.
                           move names, the character screen's names) keeps
                           the game's letter spacing on wide screens; before,
                           its letters crowded together and could overlap.
-                          Wrapped text (item descriptions, journal) is
-                          unchanged for now.
+                          Wrapped text (journal) is unchanged for now.
+  DescriptionSpacing = 1  on screens wider than 4:3, item descriptions
+                          wrap to their box on screen, so their letters no
+                          longer crowd (a few more lines to scroll).
   EvenLetterHeights = 1   at text sizes that are not a whole multiple (250),
                           every letter enlarged by the same amount on one
                           baseline (the C, E and B in "CUT" and
@@ -230,6 +238,10 @@ Every setting can be left out: the game then uses the default shown here.
                           are drawn with it and would cover it). 0 = as
                           the game draws it (recommended, for the same
                           look from both places).
+  ScrollThumbOnTop = 1    EXPERIMENTAL: the item description's scroll
+                          thumb no longer vanishes behind a black box one
+                          line down (a slip in the original game). 0 = as
+                          the game draws it.
 
 [Debug]  for troubleshooting and development: leave as shipped for play
   Stock = 0               1 = every enhancement off: the game as shipped
