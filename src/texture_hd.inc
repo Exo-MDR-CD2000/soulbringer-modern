@@ -14,8 +14,8 @@
  *              MaxSize=2048  the largest slot side (1024/2048/4096): larger files averaged down
  *              DiskCache=1   with Compress: each HD file compressed once, ever, and kept in
  *                            SoulbringerModern\texture_cache\<hash>.dxt (64-byte header + the blocks)
- *   [Debug]    TexturePackDir=      folder holding hd\ and hd_b16\ (empty = HDTextures\ in the game folder)
- *              TextureReserveMB=384 free address space that must remain after the enlarged slots
+ *   [Textures] PackDir=             folder holding hd\ and hd_b16\ (empty = HDTextures\ in the game folder)
+ *              ReserveMB=384        free address space that must remain after the enlarged slots
  *
  * How (texture_log.inc calls in here from tl_hook):
  *   - start-up (BeginTextureCreation): the pack index, the interface list, the file pool allocated
@@ -231,11 +231,11 @@ static void th_config(const char* ini, int stock) {
     g_cfgThCacheMB = (int)GetPrivateProfileIntA("Textures", "CacheMB", 64, ini);
     g_cfgThDisk = (int)GetPrivateProfileIntA("Textures", "DiskCache", 1, ini);
     g_cfgThMaxSize = th_max_size((int)GetPrivateProfileIntA("Textures", "MaxSize", 2048, ini));
-    g_cfgThReserve = (int)GetPrivateProfileIntA("Debug", "TextureReserveMB", 384, ini);
+    g_cfgThReserve = (int)GetPrivateProfileIntA("Textures", "ReserveMB", 384, ini);
     if (g_cfgThCacheMB < 0) g_cfgThCacheMB = 0;
     if (g_cfgThCacheMB > 1024) g_cfgThCacheMB = 1024;
     if (g_cfgThReserve < 0) g_cfgThReserve = 0;
-    GetPrivateProfileStringA("Debug", "TexturePackDir", "", t, sizeof t, ini);
+    GetPrivateProfileStringA("Textures", "PackDir", "", t, sizeof t, ini);
     while (t[n] && t[n] != ';') n++;
     while (n > 0 && (t[n - 1] == ' ' || t[n - 1] == '\t')) n--;
     t[n] = 0;

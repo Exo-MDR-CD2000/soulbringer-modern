@@ -2172,3 +2172,259 @@ Written up in `third_party/dxwrapper/README.md` ("Other settings") and TEXTURE_L
 
 - **User:** go back to the HUD fade plan, review it, update the doc, build nothing.
 - **Review** (`docs/HUD_FADE_PLAN.md` section 2b and the tables): captures already print vertex colours (phase 0 (a) done; every HUD quad `FF808080`, U3 answered); buckets 0 and 2 have their own sampling state, so blending is checked per bucket; the extended bar (`wh_emit`) and orb tops (`ot_emit`) are drawn by the mod at the end of `ui_flush` and must be faded too (one helper); world geometry is drawn under the HUD (session 21928 capture 5: 419 of 990 world draws); new U7 (extended bar's layers); U6 (the HUD submitted before the world) raised to the first risk; hide-only (`HudFade=0`) noted as the safest first piece. Proposed order: phase 0 (b)/(c), phase 1 screenshots in `right` and `extended`, then fade or hide-only.
+
+## 2026-12-06: text spacing: letters squeezed on menu screens and the HUD; phase 0 log (user; branch `text-spacing`)
+
+- **User:** text spacing and alignment look off (HUD labels, inventory, character screen). Investigate first; then (asked) a branch `text-spacing` and phase 0 of fix 1.
+- **Finding:** ours, not the game's. `ui_flush` moves each text quad rigidly by its own centre's mapping; `map_center` (menus) and `map_right` (HUD) have slope 0.75 at 16:9, so letter and word distances shrink to 75 % while letters keep their size. Character screen "STRENGTH" (session 14076 capture 18, 16xY 250 %): cells 18-23 px with no gap in the game's layout, overlapping 5-6 px on screen; run 163 px at the game's pitch, 127.5 predicted and 123 px of ink measured. HUD column "BASH" (session 17788 capture 15): 2.75-3.5 px overlap. Every `layout MG`/`RG` text is affected; tooltips (moved as one piece) and world text are not; `HideSpaceQuads` is unrelated. Secondary: the interface font's widths (TEXT_SPACE_LINES section 7). Alignment small: labels 2-5 px above their box's middle, centred HUD labels 6-9 px left. Plan: [TEXT_SPACING_PLAN.md](TEXT_SPACING_PLAN.md).
+- **Built, phase 0 (log only, nothing drawn differently):** `src/text_spacing.inc`. The add-glyph hook (`tx_glyph` -> `ts_glyph`) notes each glyph's text object (draw word's `[ebp-0x10]`), its text rect `+0x2C..+0x38`, alignment `+0x1C0`, string and the glyph's unclipped corner; `ui_flush` links each text quad it is about to move rigidly (`ts_quad`), and `ts_report` logs `text spacing: "<string>" text <obj> rect x l..r y t..b align left|right|centre, menu|HUD, n glyph(s) at y ..: game x .., today x .. (letter pitch x0.75), with the fix x .. (anchor A -> map(A))` the first time (up to 1500 lines) and in every frame capture, plus `text spacing: this flush: n text quad(s) linked ..., m not` per capture flush. Needs `Log=1` and the text hook.
+- **Tests:** replay "text spacing log": "Strength" (menu, one page) and "Bash" (HUD column, glyphs on pages 4F and 50) linked, today's and the fix's extents as computed by hand, drawing identical with and without the log; mutation (anchor always the left edge) fails it. Harness command `TG`. ALL PASSED. `D3d7Lib.dll` SHA-1 `ab8fca4cbc2a`, installed in the test folder (all three places).
+- **Next:** one session with F11 on the character screen, inventory, options, main menu, journal and the HUD; check the logged rects, alignments and link counts; then phase 1 (`[Fixes] TextSpacing`).
+- **In game (session 8392, 13 screenshots):** every text quad of the main menu, options, save list, HUD, inventory, character screen and journal linked (0 not linked); the item description panel's paragraph (the letter) is drawn by another path (234 not linked). 93 of 94 one-line labels have a text rect exactly as wide as their letters and mostly "left" alignment: the screen code centres the box itself, so the anchor must be the **rect's centre**, not its alignment edge (left would move "Strength" 20 px off centre). The one wrapped paragraph (journal entry, rect 2166 px, filled to 2155) cannot just be moved: at the game's pitch it is a third wider than the mapped page. Plan revised (TEXT_SPACING_PLAN 4a): phase 1 one-line text anchored at its box's centre; phase 1b (narrower wrap for paragraphs) to decide.
+- **The broken item description (user, session 26492, `SBM_26492_001`, the letter from Andrus): a separate bug.** The paragraph is drawn at the game's own x (unmoved, past the right frame), its punctuation where the layout moves it, and a second title and the "WE" of "WELCOME" in the middle column. Capture 19: 37 batches of page 0x50 (2184 vertices) before one `RenderAllBuffers`; the first four batches' vertices have other y values at our flush (902-1013 -> 362-603, the title's rows), and our layout never changes y. So the renderer's text buffer filled up (about 2000 vertices), was drawn by the renderer mid-frame (never through our layout) and refilled from its start, over the first batches, which our layout then moved a second time. The game had the same overflow without harm. Fix direction in TEXT_SPACING_PLAN 4b (renderer capacity, flush our layout before an overflowing `AddTri`, never move a buffer twice); its own work and setting.
+
+## 2026-12-07: text spacing phase 1 built: `[Fixes] TextSpacing` for one-line text (user; branch `text-spacing`)
+
+- **User:** build phase 1 for the labels; draft a plan for the long item descriptions' overflow; `HideSpaceQuads=0` in the test folder from now on (user's change, for testing the text spacing with spaces drawn).
+- **Built:** `[Fixes] TextSpacing` (experimental, default 1, Stock off), `src/text_spacing.inc`:
+  - The add-glyph hook notes every glyph (unclipped top-left corner, height `[ebp-0x48] - [ebp-0x3C]`) with its text object, also without `Log=1`, in a per-frame hash table (4,096 glyphs, 512 objects). It is cleared at `EndScene` (`ts_frame_end`, also with the layout off).
+  - In `ui_flush` a rigid text quad (caller `0x42B0BC`) is looked up by its top-left corner (`ts_place`). If its object is one line, all six vertices are moved by `map(A) - A` with `A` = the text rect's centre; otherwise `ui_place` as before.
+  - One line = every glyph top within half the tallest glyph's height (letters' own y offsets differ by 2-3 px; the next line is a whole line step lower). Spaces (height 0) do not count.
+  - Wrapped paragraphs, glyphs from other code (edit fields, lists, the item description paragraph) and unmatched quads are not changed.
+  - The log lines now name both placements ("each glyph by its centre", "the line by its rect's centre") and end in `moved as one line (TextSpacing=1)`, `kept: wrapped text`, `kept: TextSpacing=0` or `kept`. Each capture flush gets a count of the quads moved.
+  - Renamed while building: `tsp_key`/`tsp_find` (`ts_key` and `ts_find` already exist in `font_places.inc`).
+- **Tests:** the replay test "text spacing" (harness `TG <obj> l t r b align x y h word`, `TS <0|1>`) checks:
+  - with `TS 1`, "Strength" (menu) and "Bash" (HUD column, two pages) glyph left edges = game x + map(A) - A;
+  - with `TS 0`, each glyph by its own centre;
+  - a two-line "Strength" copy is never moved as one line;
+  - the log lines' extents and verdicts;
+  - the drawing is identical with and without the log.
+
+  Mutation (anchor = the rect's left edge) fails as expected. `stock` test lists `TextSpacing`. Replay ALL PASSED.
+- **Installed:** `D3d7Lib.dll` SHA-1 `7813ed34e35b` in the test folder (root, `data\Stealth\Render\`, `SoulbringerModern\`); the test folder's ini has `[Fixes] TextSpacing=1` (backup `SoulbringerModern.ini.bak-2026-12-07-textspacing`) and `HideSpaceQuads=0` (user).
+- **Overflow plan:** [`TEXT_BUFFER_OVERFLOW_PLAN.md`](TEXT_BUFFER_OVERFLOW_PLAN.md), a draft: symptom, cause from capture 19, open questions:
+  - Q1: why it looks normal at lower resolutions;
+  - Q2: the renderer's capacity;
+  - Q3: how to detect an overflow;
+  - Q4: other screens.
+
+  Fix directions: flush our layout before an overflowing `AddTri`, never move a buffer twice. Planned setting: `[Fixes] TextBufferFlush`. Nothing built.
+- **Next:** the play test (labels on the character screen, inventory, options, main menu, HUD column and bar, with F11 on each), then decide phase 1b (wrapped paragraphs).
+
+## 2026-12-07: text spacing phase 1 played (session 12208); three faults fixed (user; branch `text-spacing`)
+
+- **User:** played with build `7813ed34e35b` and took 22 F11 screenshots. `HideSpaceQuads=0`: white marks between words are the game's space quads.
+- **Right:** HUD column labels, the character screen, inventory labels, the inventory title box, journal titles, the options screen, the quit dialog. The log has 556 text objects moved as one line and 12 kept.
+- **Unchanged, as planned:** item description text (other draw code, not linked) and wrapped journal paragraphs. The letter from Andrus is still broken (the buffer overflow, `TEXT_BUFFER_OVERFLOW_PLAN.md`).
+- **Faults found in the log, fixed:**
+  1. Punctuation fooled the one-line test: the copyright line and the one-line entry "The Ferryman, Allis Ham, has asked…" were logged as wrapped, because a full stop's top is 20 px below a capital's. Now one line = the glyphs' vertical extents overlap (`bmin`, the highest glyph bottom: `ymax < bmin`).
+  2. A one-line paragraph must not move: that entry is 2008 px wide and would span 754..2762 against a page starting at about 960. `ts_long`: one line wider than a third of the screen is kept, logged as `kept: one long line (a paragraph)`.
+  3. Lists: the save names share rect left 964, so centring each moved their left edges by w/8 (49-64 px). `ts_anchor_kind`: a text sharing its left (right) edge with another text object in this frame is anchored at that edge. The choice is made once per flush and logged as `anchor left edge (a list)`.
+- **Tests:** the replay test "text spacing" adds four cases: a line with a low full stop (one line), a 2000 px one-line paragraph (kept), and two save names at x 964 (left edge). Each of the three new rules was removed in turn as a mutation, and each removal fails the test. Replay ALL PASSED.
+- **Installed:** `D3d7Lib.dll` SHA-1 `4592e3c53468` (all three places in the test folder).
+- **Next:** check the save list (names lined up on the left) and the main menu (copyright line at the bottom right) in game, then decide phase 1b.
+
+## 2026-12-07: text spacing second check (session 13816); copyright line fixed (user; branch `text-spacing`)
+
+- **User:** played with build `4592e3c53468` and took 14 screenshots: main menu, options, save list, an area title, the HUD, inventory, two item descriptions, the character screen, the journal.
+- **Right:** the save list lines up on the left (`anchor left edge (a list)` for the names, "Level" and the dates). Also right: the main menu buttons, options, "North Forest Shack", the HUD column, inventory, the character screen and journal titles.
+- **Still squeezed:** the copyright line, logged `kept: wrapped text`. Text decode: one line, 1141 x 57 px; the full stop's glyph at y 2099..2108; the (c) sign (decoded "?") is small and high, so the highest glyph bottom lies above the lowest glyph top.
+- **Fix:** `ts_one_line` now looks only at full-size glyphs (height at least half the tallest) and tests whether their vertical extents overlap. `TsGlyph` keeps each glyph's height. The result is kept per object (`line`) and made again when the object gets a new glyph.
+- **Tests:** "Copy." in the replay test now also has a small (c) sign high up. The mutation "every glyph takes part" fails, as expected. Replay ALL PASSED.
+- **Installed:** `D3d7Lib.dll` SHA-1 `3f7193125607` (all three places).
+- **Next:** check the copyright line in the main menu.
+- Session note: for a few minutes the tool permission check gave no verdict, so the screenshots could only be converted after it recovered. Nothing was lost.
+
+## 2026-12-07: copyright sign enlarged in Soulbringer Uncial (user)
+
+- **User:** the © on the main menu's copyright line looks extremely small now that the line has the game's letter spacing (session 27272).
+- **Finding:** the size is unchanged (same 16 x 16 px in sessions 13816 and 27272 at 4K, next to a 29 px "C"). The game's own `magc.fnt` draws © (code 169) 9 x 9 texels at the same top as "C" (10 x 9): as tall as the capitals. Eagle Lake, and so Soulbringer Uncial, draws © as a raised lowercase-height sign (y 319..1116 against capitals -65..1481). MedievalSharp's © is about 88 % of its capitals and was left alone.
+- **User's choice:** fix it in the font file, not the redraw code. `tools/make_menu_font.py` now also scales © evenly (x1.981) to the flat capitals' average span (-65..1514) on the baseline. The left side bearing is kept and the advance widened by the same amount (1155 -> 2001). It also records this in the name table (version string, description) and updates `hhea.advanceWidthMax`. ® is a normal superscript and stays as it is.
+- **Checked:** only the glyph `copyright` (and its metrics) differs from the previous font. Rendered at 200 px: © 195 x 155 against "C" 152 x 152. fontTools 4.69.1 installed for this (`pip install --user fonttools`, user's OK).
+- **Tests:** replay ALL PASSED. With `SBM_GAME_DIR`, the font file checks of "menu font" pass (family, lining digits). Its layout step and the "number font" and "credits font" tests cannot run on this PC: their tools call `cc` and `fc-match`, which this Windows machine does not have. That is a gap that existed before; nothing here caused it.
+- **Installed:** `dist/fonts/SoulbringerUncial-Regular.ttf` SHA-1 `8e91a7419eaf` in the test folder's `SoulbringerModern\fonts\` (previous file kept as `.bak-2026-12-07-copyright`, `9dcbc446f4d9`). The DLL is unchanged (`3f7193125607`).
+- **Checked in game** (session 16572, `SBM_16572_001.bmp`, user): the © is now as tall as "C" and sits on the baseline. The line is a little wider and starts about 30 px further left, still at the bottom right.
+
+## 2026-12-07: menu font letters that reach past their advance (`[Fixes] MenuFontOverhang`, user)
+
+- **User:** the f and o in "Infogrames" (main menu copyright line) look spaced too far apart; does it affect dialogue too?
+- **Cause:** not TextSpacing and not the © change. Own cells (`fpg_new_cells`, font_pages.inc) make a glyph's cell its advance, but ink more than one unit wider widens the cell and centres the advance in it, and the game moves the pen by the record's width. Soulbringer Uncial at magc's 52 px em, k = 4: f 6 -> 9 units (hook 325 font units past its 1006 advance), j 4 -> 8 (tail 664 units left of the pen), R, h, r, x +1 each; Q is handled by `[Fonts] MenuQTail`. The font's own f-o kerning (-47 units) is dropped too, as all kerning of redrawn fonts (about 1 px, minor). So every magc text has it: menu buttons, save list, quit dialog, conversations (dialogue and choices).
+- **Built (user: one fix for all of them, modular, its own experimental setting):** `[Fixes] MenuFontOverhang` (default 1, Stock 0) in its own file `src/font_overhang.inc` (plain C, its removal steps in its header). `fo_overhang` makes the widened ASCII cells (33-126) of the menu font again: the cell starts `under` units left of the pen (new field `FpgNewCell.under`) and reaches as far right as the ink (`over`). `fpg_convert` (font_hd.inc) sets each kerning pair (a, b) to -over(a) - under(b), so every letter still moves the pen by its own advance. A Q with its tail cell is left alone; non-ASCII letters (no kerning pairs) keep the widened cell. Log: `own metrics: magc: 'f' cell .. units from .. before the pen, .. past its advance` and a count line.
+- **Tests:** new replay test "menu font overhang" (builds `test_font_pages selftest`, now with an f and a j cell, an untouched o and Q; wiring; shipped ini); replay ALL PASSED; stock test lists the key as switched off.
+- **Limits:** a j at the very start of a text has no pair before it and is drawn its `under` further right (as before the fix). A text object with kerning off (`+0x1B8` = 0; none seen) would overlap these letters.
+- **Installed:** `D3d7Lib.dll` SHA-1 `a9ff8097d950` in the test folder (root, `data\Stealth\Render\`, `SoulbringerModern\`); its ini gained `MenuFontOverhang=1` (backup `SoulbringerModern.ini.bak-2026-12-07-overhang`).
+- **Next:** in game: the copyright line ("Infogrames"), a conversation and the save list; the log's `own metrics: magc:` lines list the changed letters.
+
+## 2026-12-07: MenuFontOverhang in game, and f-i pairs spaced by their ink (user)
+
+- **In game (session 25728, screenshots 001-006):** user: "looks better for sure". The log lists the changed magc cells under GDI's metrics: f (9 units, 2 past its advance), j (5 before the pen), r (2 past); R, h, x stay within one unit there (the offline estimate from the font file differed). "Infogrames", the conversations ("fighting", "favour", "follow") have no gaps.
+- **Left:** the f's hook overlaps the dot of a following i ("fighting", screenshot 002). Soulbringer Uncial joins f+i and f+l into ligatures (GSUB `fi`, `fl`) and has no f-i kerning; the game draws one letter per character. Measured with the face's own advances: f-i comes within 1 px, f-l and f-h overlap by 7 px, r-n within 0 px, r-i and r-t 1 px (at 52 px em).
+- **Built:** pairs spaced by their ink (`font_overhang.inc`: `FoInk` row extents of each ASCII glyph, `fo_pair`, `fo_table`). For each pair whose first letter reaches past its advance or whose second starts before the pen, the overlap is given back only as far as the two letters' ink stays `gap` px apart in every row (and one row up and down); `fpg_convert` takes the adjust from that table for magc. Gap = half a game pixel (k / 2 = 2 page px): one whole pixel would undo the fix for r, which the face itself brings within 0-1 px of n, i and t. A Q tail cell (MenuQTail) keeps its own rule. The glyph rows (~37 KB) are allocated only during the layout and freed. Log: `own metrics: magc: 'f' keeps room before N letter(s) its ink would touch: ...` and a count line.
+- **Tests:** selftest (f-i adjust 0, f-o -2, table: f-i and f-f roomier, plain pairs 0); replay ALL PASSED (wiring check extended).
+- **Installed:** `D3d7Lib.dll` SHA-1 `bffa930c96de` (all three places).
+- **Checked in game** (session 12780, `SBM_12780_001.bmp`, the same line as 25728's screenshot 002): the f's hook now clears the i's dot in "fighting"; the rest of the line ("just", "strangest", "glowing") as before. Log: 46 pairs spaced by their ink; f keeps room before `)[]`+"`"+`bhijkl}`, r before 26 letters (mostly one unit: the face brings its arm within 0-1 px of them), and the j's tail keeps room after g, q, v, w, x, j, Q, R, }.
+- **f before i/j one unit wider (user, 2026-12-07):** "slightly more space, an extremely small amount" between f and i. Measured in session 12780: the hook ends about 1 screen px from the dot; one font unit is about 3.7 screen px at 4K (the f is 37 px tall, 10 units), and kerning adjusts are whole units, so one unit is the smallest step. `FO_DOT_ROOM` (1) in `fo_table` adds it to f-i and f-j (the j has the same dot) once their ink needed room; no other pair changes. Selftest and replay ALL PASSED; installed `D3d7Lib.dll` SHA-1 `e5d601258fb1` (all three places). To check in game: "fighting".
+- **Checked in game** (session 4164, `SBM_4164_001.bmp`): hook to dot about 6 px at 4K (about 3 px with the previous build, touching before the ink spacing); the rest of the line unchanged. Comparison image `build/fi_compare.png` (not committed).
+
+## 2026-12-07: interface font spacing (`[Fixes] InterfaceFontSpacing`, user via the next-session request)
+
+- **Request:** even letter gaps in the redrawn interface fonts (Montserrat ExtraBold in 16xY/16xB/16xX), on the `text-spacing` branch. Findings from screenshots SBM_19840_001-003 (4K): a 0 leaves 7-8 px after it vs 4-5 px elsewhere ("100/100", "84/100", "33/200"); the lilac HUD move labels (16xB, "CUT LOW") have 8-9 px gaps, the yellow ones ("CUT", "COMBO", 16xY) 4-7 px. Alignment is fine.
+- **TextSpacing is not the cause:** it moves each line as one piece and keeps the game's letter pitch. Before it, the layout squeezed every letter gap by a quarter, which hid some of this unevenness.
+- **Cause, from the font files and the log (session 19840):** the three fonts have the same rectangle widths (the 0 is 10 texels, the other digits 8, 8 is 9), and their kerning tables cover letters only (A-Z, a-z, Latin-1; adjust 1, a few L-T/L-Y pairs 0). Digits, '/' and space advance by width + spacing + a constant 1 px. The game's setter `0x691F50` gives only 16xY the spacing -1, so 16xB/16xX letters sit one texel (2.5 px at 250 %) further apart. "CUT" (16xY) and "CUT LOW" (16xB) are both at 250 % (places `41E939`/`41E960`). Montserrat at the 16x em (39 px, k = 4, rings 4 px) is wider than most rectangles, so most letters are already condensed to fill them: their rings touch. Narrow glyphs leave the rest of their rectangle as gap (the 0: 35 px drawn in 40). The model matches the measurements: 8 page px of rings between yellow faces = 5 screen px at 250 %, plus 4 page px = 7.5 px for lilac.
+- **Built (modular, `src/ui_font_spacing.inc`, default 1, Stock 0):**
+  - `us_install` (called from `tx_install` after `fpg_own_install`, only with `[Fonts] Interface` redrawn) gives each glyph of the three fonts the narrowest width that holds letter + rings (`us_width`; never wider than its rectangle, same corner) and records the slack.
+  - `fpg_redraw_ui` draws each letter centred in that width (`us_cell`; the font-file reading split out as `fpg_ui_read_recs`).
+  - At each load (`tx_convert_hook`, chained), `us_convert` writes the new widths, sets every letter pair's adjust to 1 + `us_adjust` (closing half of both slacks) and the letter spacing to -1 in all three fonts (16xY's value; before scaling, so `text_scale.inc` takes it as the raw spacing).
+  - Digits and marks keep less than one texel of slack, as tight as 16xY's digits were.
+  - Only with the text hook installed (some text size not 100 %), like the other own-metrics fonts.
+- **Expected:** 0 10 -> 9 texels; lilac labels as tight as yellow ones; letters otherwise where they were in 16xY.
+- **Tests:** font selftest (`us_width`, `us_adjust`), replay "interface font spacing" (wiring, shipped ini), stock list; replay ALL PASSED.
+- **Installed:** `D3d7Lib.dll` SHA-1 `4d6eaf4d3ba4` (all three places), test folder ini `InterfaceFontSpacing=1` (backup `SoulbringerModern.ini.bak-2026-12-07-uispacing`).
+- **Next:** F11 screenshots of the character screen, the inventory (ENCUMBRANCE) and the HUD column with a lilac label; the log line `interface font spacing: on ... ('0' 10 -> 9 ...)`.
+
+## 2026-12-07: letters of enlarged text off the line (`[Fixes] TextBaseline`, user)
+
+- **Report:** "CUT" and "ENCUMBRANCE" look uneven, the C slightly above the other letters (session 21264, screenshots SBM_21264_001 (inventory) and 003 (character screen)).
+- **Finding:** in a 5x crop of ENCUMBRANCE (x 2350-2590, y 1735-1775) E, C and B are a pixel taller than N, U, M, R, A, and their bottoms differ (1763-1765). The cause is not the spacing fix. In 16xY, C, E and B have boxes 11 rows tall from row 3, while N, U and R are 10 rows from row 4 (M and A: 10 rows from row 3; baseline B = 13, 'H'). The text hook scales and rounds each record's y offset and height separately (`tx_scale_rec`). At 250 % an 11-row box becomes 28 px (x2.545) and a 10-row box 25 px (x2.5). The redrawn Montserrat letters (same em, on the cell's baseline in the page) are stretched by different amounts and their baselines land at 32.5 / 33.0 / 33.45 px. Exact at 200 % and 300 %.
+- **Records stay as they are:** `tx_scale_font` recognises its own scaled fonts (second DLL load, reloads) by exact record values.
+- **Built (modular, `src/text_baseline.inc`, `[Fixes] TextBaseline`, default 1, Stock 0):**
+  - `tb_glyph` runs in `tx_glyph` right after the texel rewrite.
+  - For a glyph of a font the text hook scaled (registered, pct not 100), it finds the file record (code and material) whose scaled height matches the quad.
+  - It moves the four corners' y to the exact places: line top + yoff x s and + (yoff + h) x s, fractional, with clipped corners mapped proportionally. The line top is y0 minus the rounded scaled yoff.
+  - Texel rows are unchanged, so every glyph of a line gets the same scale and baseline.
+  - Every scaled font, not only the interface font.
+  - The count is logged at unload: `text baseline: N glyph(s) drawn at their exact scaled height`.
+- **Tests:** font selftest `tb_exact` (16xY at 250 %: C 107.5..135, N 110..135); replay "text baseline" (wiring after the texel rewrite, shipped ini), stock list. Replay ALL PASSED.
+- **Installed:** `D3d7Lib.dll` SHA-1 `81cf2880076f` (all three places); test folder ini `TextBaseline=1` (backup `SoulbringerModern.ini.bak-2026-12-07-baseline`).
+- **Next:** F11 screenshots of "CUT" (HUD column) and "ENCUMBRANCE"; the `text baseline:` line at the end of the log. Watch for softer letter edges (the quads now have fractional edges; the HD font pages are sampled with filtering).
+
+## 2026-12-07: TextBaseline jumbled the text (session 7388, user)
+
+- **Report:** "not working properly and is breaking the text". Screenshots SBM_7388_004-006: ENCUMBRANCE reads "N! UMBFA CE", the character screen's labels ("STRENGTH", "HIT POINTS") and the journal have letters out of place, overlapping or missing.
+- **Cause:** TextSpacing (`text_spacing.inc`) links each drawn text quad to its line through the glyph's top-left corner noted at add glyph (`ts_note` from `[ebp-0x3C]`, looked up by `tsp_find` with the vertex y rounded half up). The game's vertices sit 1/32 px above the whole-pixel corner (1744.969). TextBaseline moved the top of C, E, B, M, A up by half a pixel, which rounds to the row above, so the lookup missed. Those letters were then placed one by one (each by its centre, letter pitch x0.75) and landed among the others. The log shows it: "Encumbrance ... 4 glyph(s)" linked, only N, U, R, N, whose top did not move.
+- **Fix:** `tb_glyph` returns how many rows the quad's top moved as `tsp_find` rounds it (`tb_row`, before and after). `ts_glyph(ebp, dy)` notes the glyph at `[ebp-0x3C] + dy`. Clipped glyphs keep their old behaviour.
+- **Tests:** font selftest `tb_row` (108 - 1/32 -> 108, 107.5 - 1/32 -> 107, -0.5 -> 0, -0.6 -> -1); replay "text baseline" also checks that `ts_glyph` gets the shift. Replay ALL PASSED.
+- **Installed:** `D3d7Lib.dll` SHA-1 `9802ec54ca5e` (all three places).
+- **Also seen:** the session's only `text baseline:` line is from the first renderer load (0 glyphs); the second load's line was not written, because the game was closed without unloading the DLL.
+
+## 2026-12-07: TextBaseline still jumbled (session 12932, user: "still broken", check for a conflict with the earlier fixes)
+
+- **Log:** "Encumbrance ... 4 glyph(s)" linked again, as in 7388; 11 in 21264 and 13600. The frame capture shows the word's quads from 1742.469 (C's new top) as expected.
+- **Why the first repair did nothing:** the -1/32 px corner offset is added when the game flushes the glyphs (ui_layout.inc, the space-quad note), not at add glyph. At add glyph C's top is 1742.5 (row 1743) and was 1743 (row 1743): shift 0. At the flush it is 1742.469 (row 1742) against the note's 1743: lost.
+- **Fix:** `tb_glyph` takes the rows at the flush's y (`TB_FLUSH_DY` = -1/32): C's note moves to 1742.
+- **Other fixes checked for conflicts:** TextSpacing is the only consumer of the glyph corners. MenuFontOverhang and InterfaceFontSpacing change metrics before drawing. The HUD texel/orb fixes, tooltips (`in_tip`, by centre) and font detection (`tx_glyph_font`, by texels) do not use the exact top.
+- **Tests:** selftest (C's row shift -1, N's row 110 with the flush offset); replay ALL PASSED.
+- **Installed:** `D3d7Lib.dll` SHA-1 `07d983c9a11f` (all three places).
+- **Check:** `text spacing: "Encumbrance" ... 11 glyph(s)` in the next log.
+- **Checked in game (session 16584, screenshots SBM_16584_001-006):** works. Text is in order on the HUD column, inventory, character screen, journal, options and quit dialog. "Encumbrance ... 11 glyph(s)" linked. Measured yellow faces: ENCUMBRANCE every letter rows 1748-1763 (session 21264 before the fix: tops 1748/1749, bottoms 1763/1764 by letter); HUD "CUT" all three rows 479-494. Edges stay sharp. The only unlinked text quads (234, two flushes) are an item letter's text ("Letter from Comoro" screen), drawn by other code; session 21264 had the same kind (72), so not new.
+
+## 2026-12-07: text font spacing (`[Fixes] TextFontSpacing`, user)
+
+- **Report:** the area name on the loading screen ("North Forest Shack", "The Eastern River") has uneven letter spacing.
+- **Not TextSpacing:** in sessions 16584, 16496 and 15528 the whole line is linked ("16 glyph(s)... moved as one line"). Frame capture 3 of 15528 shows each letter's box starting where the one before ends, and 12 px between words, which is the game's pen. (The jumbled "N o th ForestS ack" in SBM_12932_003 was the TextBaseline bug fixed in 16584.)
+- **Measured** (SBM_13816_004, 4K, `PlaceNames=350`, hbut from Soulbringer Text): ink runs "Nort" and "ck" touch, other pairs are 1-3 px apart.
+- **Cause, two parts:**
+  - (1) own cells (`fpg_new_cells`) round each advance to whole original texels (`w = (adv + k/2)/k`). At 350 % one texel is 3.5 px, so a letter can be up to 1.75 px off the face's position.
+  - (2) the face sets its letters very close. A FreeType simulation of the face's exact advances still has pairs from -1 to +0.5 px apart by ink box.
+- **Mockup** (`build/spacing_mockup/`, not committed; FreeType, no outline): A now, B the face's exact advances, C even gaps by ink. **User chose C.**
+- **Built:** `src/text_font_spacing.inc`, `[Fixes] TextFontSpacing=1` (experimental, Stock off).
+  - At layout time, `tfs_build` (from `fpg_own_layout`, after the cells; hbut, mgrn, mred) takes each ASCII pair's ink rows (`fo_ink`, GDI at the own em) and finds the pen distance at which the nearest ink is `7k/8` page px apart (3 at k = 4, about 2.6 px at 350 %), looking k rows up and down. That distance is limited to the face's own distance plus or minus `k + k/8` (4), and is the face's distance when no rows meet.
+  - After `tx_scale_font` (all three paths: scaled, found scaled, 100 %), `tx_scaled_hook` = `tfs_scaled` writes each pair's kerning adjust as `round(distance x pct / 100k) - scaled width`. These are absolute values, so a reload gives the same table.
+  - The game's word measure and draw read the same table, so wrapping and tooltip boxes follow.
+  - Spaces, other characters, magc (MenuFontOverhang) and phil (journal) are unchanged.
+- **Tests:** font selftest `tfs_pair` / `tfs_adjust`; three mutations fail (rows only level, no upper limit, 0 without meeting rows). New replay test "text font spacing" (wiring, shipped ini); stock list. Replay ALL PASSED.
+- **Installed:** `D3d7Lib.dll` SHA-1 `f1f515f09b25` (all three places); test folder ini `TextFontSpacing=1` (backup `SoulbringerModern.ini.bak-2026-12-07-textfontspacing`).
+- **Check in game:** the log lines `text font spacing: hbut: ... letter pair(s) spaced by their ink` and `text font spacing: hbut at 350%: ... kerned to the screen pixel`. Then the loading screen's area name, tooltips in gameplay and menus, a name under the cursor, a message (F11 each).
+- **Also found (not fixed yet, user's next item):** tooltips are smaller in the inventory and character screens. The game draws them from places `42C23E`, `42F01E`, `43BB1F`, which `font_places.inc` files under `[Text] Labels` (250) instead of `Tooltips` (300). Every string seen at them in 15 sessions is a hover tooltip ("Back", "Enemy", "Compass", "Place in Backpack", "Character screen", "Journal", "Hit Points", "Gold", "Ring", ...).
+
+## 2026-12-07: TextFontSpacing in game (session 15544): outlines merged, room widened (user)
+
+- **Log:** on as built. hbut, mgrn, mred each got 8836 ASCII pair distances (7639 moved, 2304 at the +-4 limit). The font objects' kerning tables hold the **2704 letter pairs** (A-Z, a-z: 52 x 52), so `kerned to the screen pixel` covers those; digits and marks keep their spacing. Scales seen: hbut 350/300/250, mgrn 300/200, mred 300.
+- **Screenshots SBM_15544_001-008:** journal (phil, unchanged), tooltips "Inventory screen", "Compass", "Ring", "Scroll", "Character screen", and the loading screen's "North Forest Shack". Every letter is in place and the line looks more regular; it is 336 px wide (was 350).
+- **Measured** (connected ink at brightness > 90, rows 1826-1880): 13 components before (SBM_13816_004), **10 after**. More pairs touch: "rt", "Sh", "ck" and others. The gaps between components were 1-4 px before, 1-3.5 after.
+- **Cause:** hbut is drawn with a **2 page px outline** (`606048`, (k+1)/2; mgrn/mred k/2 = 2). `tfs_build` measured only the fill (coverage >= 128) and left 3 page px between fills, so the two outlines overlapped by 1 px and merged. The mockup had no outline.
+- **Fix:** the room between fills is `tfs_gap(k, edge)` = max(7k/8, 2 x outline) = **4 page px** (about 3.5 screen px at 350 %; the mockup had 3). The outlines now meet without overlapping. The outline radius comes from the new `fpg_edge_px(f)` (font_hd.inc), which the redraw's styles use too, so the two cannot drift apart.
+- **Tests:** selftest `tfs_gap` (4 3 3 2); replay ALL PASSED.
+- **Installed:** `D3d7Lib.dll` SHA-1 `04ef1c1c5d82` (all three places).
+- **Check:** the area name and tooltips again. The log line now reads `fills 4 page px apart at 4x, so outlines of 2 px meet`.
+
+## 2026-12-07: TextFontSpacing second check (session 2960, user)
+
+- **Log:** `fills 4 page px apart at 4x, so outlines of 2 px meet` for hbut, mgrn, mred (7352 pairs moved, 1728 at the +-4 limit); 2704 letter pairs kerned at hbut 350/300/250, mgrn 300/200, mred 300. No errors.
+- **Screenshots SBM_2960_001-013:** loading screen "North Forest Shack"; tooltips "Inventory screen", "Compass", "Character screen", "Ring", "Scroll", "Apple"; inventory, character screen, journal. Every word reads cleanly; outlines no longer run together as in 15544.
+- **Measured** ("North Forest Shack", ink brightness > 90, nearest-pixel distance between letters):
+  - 13816 (before the fix): 13 of 16 letters separate, 350 px wide, gaps 1-4 px (mean 2.3, sd 1.2).
+  - 15544 (first build): 10 of 16 separate, 336 px, gaps 1-3.5 px (mean 1.8, sd 1.0).
+  - **2960:** 14 of 16 separate, 348 px, gaps 1-4.4 px (mean 2.1, sd 1.2).
+  - Still touching: N-o, e-s. 1 px: s-t, h-a, a-c. Widest: r-e 4.4, S-h 4.0.
+- **Why the gaps are still uneven:** the fill measured at layout (GDI coverage >= 128 of 255) is narrower than what reaches the screen; the soft edge and bilinear scaling add about 1 px per side. Pairs whose face spacing is more than 4 page px from the target are held at the limit (r-e, S-h).
+- **Possible tuning (not built):** measure the ink at a lower coverage (the drawn edge), and/or allow more than +-4 page px.
+- **User (2026-12-07): kept as it is.** Research, measurements, limits and the tuning options are collected in `docs/TEXT_FONT_SPACING.md`; the mockup is now `tools/text_spacing_mockup.py`.
+
+## 2026-12-07: menu tooltips follow Tooltips (`[Text] Labels` removed, user)
+
+- **Report:** tooltip text is smaller on the inventory and character screens than in gameplay (SBM_15528_001 "Inventory screen" against SBM_15528_002 "Back").
+- **Log (15528):** `text hook: copy for place 42C23E font hbut.fnt ... at 250% (place size)`, and the same for `42F01E` and `43BB1F`. The gameplay tooltip places (`5567BE`, ...) were at 300 %. "Back" was drawn 27.6 px tall.
+- **Cause:** in `ts_key` (font_places.inc) these three places were the item `[Text] Labels` (parent Screens, place kind Tooltip). They were taken in 2026-11 for character and equipment labels (TEXT_SCALING_PLAN place map). Every string drawn at them in the last 15 sessions is a hover tooltip: "Back", "Enemy", "Compass", "Place in Backpack", "Character screen", "Journal", "Hit Points", "Mana Points", "Gold", "Ring", "Held Weapon", "Armour Value". With `Labels=250` (or Screens at 250) and `Tooltips=300` they got their own font copies at 250.
+- **Fix:** the item is removed from `ts_key`. The places are in no item, so they follow their font kind, `[Text] Tooltips`. The items after it are renumbered and their parents checked (Game's items 12 -> 11). A note at the Tooltips item says where the places went. `Labels=` is removed from the shipped ini, SETTINGS.txt (Tooltips now says "in the game and on the inventory and character screens") and the test folder's ini (`Labels=250`; backup `SoulbringerModern.ini.bak-2026-12-07-labels`). A `Labels=` left in an old ini is ignored.
+- **Tests:** in the replay "text settings" test, the worked case no longer has Labels. New check: Screens=250 + Tooltips=300 gives the three places no size of their own and the tooltip kind 300. New check: the shipped ini's `[Text]` may hold only keys the DLL reads (it failed while `Labels=0` was still there). Replay ALL PASSED.
+- **Installed:** `D3d7Lib.dll` SHA-1 `ce347cbc33c5` (all three places).
+- **Check in game:** hover the bar orbs, slots and gauges on the inventory and character screens. The tooltips should be as large as "Inventory screen" in gameplay, and the log should show no `copy for place 42C23E ... (place size)` line.
+- **Checked in game (session 12964, user):** the three places get copies at 300 % with no `(place size)`; "Back" is now drawn 71.1 x 33.1 px (was 61.1 x 27.6 in 15528, the ratio 300/250). In screenshots SBM_12964_002 (gameplay) and 005 (inventory screen) the "Compass" tooltip is the same size; Ring, Scroll and Character screen look the same as in gameplay. Fixed.
+
+## 2026-12-07: text fixes sorted by font (settings renamed, user)
+
+- **Request (user):** the five new text fixes in `[Fixes]` all sounded alike, and some change one font only; make clear which fix affects which font.
+- **What each fix touches (from the code):** `TextSpacing` = all fonts (where one-line text sits on wide screens, `text_spacing.inc`); `TextBaseline` = every scaled font (`text_baseline.inc`); `MenuFontOverhang` = magc only (`fo_overhang`, `f == 2` in `fpg_own_layout`); `InterfaceFontSpacing` = 16xY/16xB/16xX only (`us_install`, needs `g_cfgUiFont`); `TextFontSpacing` = hbut, mgrn, mred only (`tfs_slot`: Tooltips and Names, any face; phil, the journal, not).
+- **Chosen (user):** first the font-only fixes under their font in `[Fonts]`; then (user, same day) all five in their own section `[FontFixes]` right after `[Fonts]`, with sub-headers by font (All fonts / Menu / Interface / Names and Tooltips). Mapping (old -> new; the old keys are not read):
+  - `[Fixes] TextSpacing` -> `[FontFixes] WideTextLines`
+  - `[Fixes] TextBaseline` -> `[FontFixes] EvenLetterHeights`
+  - `[Fixes] MenuFontOverhang` -> `[FontFixes] MenuSpacing`
+  - `[Fixes] InterfaceFontSpacing` -> `[FontFixes] InterfaceSpacing`
+  - `[Fixes] TextFontSpacing` -> `[FontFixes] NamesTooltipsSpacing`
+  - `[Fonts] MenuQTail` -> `[FontFixes] MenuQTail` (user, same day; released in 0.2.1, default 1: only a player's `MenuQTail=0` is lost, noted in CHANGELOG)
+- **Also moved out of `[Debug]` (user, same day):** `[Debug] EaxNotice` -> `[Sound] EaxNotice` (new section, between `[Textures]` and `[Fixes]`); `[Debug] TexturePackDir` -> `[Textures] PackDir`; `[Debug] TextureReserveMB` -> `[Textures] ReserveMB` (`th_config`, texture_hd.inc). All three were in releases: noted in CHANGELOG. The replay's settings-sheet check now reads `(empty)` as an empty value. `TextHook` and `HudMouse` stay in `[Debug]` (user) with new descriptions. The `[Debug]` fallback reads of `PathfindingFix` and `HideSpaceQuads` (kept since they moved to `[Fixes]` on 2026-12-05) are dropped too (user), and their `[Debug]` entries removed from the replay key list.
+- **Changed:** `init()` reads the new sections/keys (`g_cfg` variable names and source file names unchanged); shipped ini (`[FontFixes]` between `[Fonts]` and `[Textures]`), SETTINGS.txt, README.md, dist/README.txt, CHANGELOG, tests/README.md, the plans and code comments; the replay key lists (`stock_test`) and the shipped-ini checks. DEVLOG entries before this one keep the old names. Never released, so only the test folder's ini needed converting (backup `SoulbringerModern.ini.bak-2026-12-07-fonts-sections`).
+- **Tests:** build and replay ALL PASSED. **Installed:** `D3d7Lib.dll` SHA-1 `5f8b7a1cc5cb` (all three places).
+
+## 2026-12-07: load dialog follows MainMenu; options text small after the load dialog's No (places 65DEF8, 449448)
+
+- **User:** "Load this game?" is not the size of the quit dialog (the quit dialog was fixed 2026-12-06, the load dialog never checked); after No in the load dialog, some options text is small (as after Quit -> No, fixed 2026-12-06 with 664658).
+- **Log (sessions 21440, 872; screenshots `SBM_872_001` load dialog, `SBM_872_002` options after No):** the dialog is magc places `65EA05` "Load this game?", `65ED6A` Yes, `65F0C3` No (in no item: followed `[Text] Menus`). The small options text (Music, Sound FX, Speech, 35, 26, Load, Save, Quit) was drawn with two more clears of the shared 16xy pool: `65DEF8` (in 872) and `449448` (in 21440 and 872); `place: MIXED` lines named both. In every log in the test folder those two places drew only options text.
+- **Fix:** `65EA05`/`65ED6A`/`65F0C3` added to the `MainMenu` item, `65DEF8`/`449448` to `Options` (`ts_key`, font_places.inc); `FP_GMAX` 12 -> 16 (MainMenu now has 15 places). Descriptions in the shipped ini and SETTINGS.txt name the load dialog. Not added: magc `65F4D7`/`65F830`/`65F9D3`, probably a second copy of the dialog (as the quit dialog has two), never seen drawing in a log.
+- **Tests:** build and replay ALL PASSED (Options hand count 5 -> 7). **Installed:** `D3d7Lib.dll` SHA-1 `3ebf39a7b21b` (all three places).
+- **Checked in game (session 27080, user: both fixed):** `65EA05` and the quit dialog's `6549BF`/`66569A` copies all at 300 % (`MainMenu=300`; before: `Menus` -> `Size=200`); "Load this game?" now 1737..2104 wide next to "Quit the game?" 1746..2095 (was 1797..2043); the options after No drawn through `449448` (copy at 300 %, `Options=300`), `65DEF8` copy also at 300 %; no `place: MIXED`, no `place: CUT`.
+
+## 2026-12-07: HideSpaceQuads moved to [FontFixes]
+
+- **User:** `HideSpaceQuads` belongs with the font fixes. It is a general one: it collapses every text quad without a texture (material 0, the game's space characters in wrapped text) in `ui_flush`, whatever the font and at any text size, also with `[Fonts] All=Original` and `TextHook=0` (docs/TEXT_SPACE_LINES.md).
+- **Changed:** read from `[FontFixes] HideSpaceQuads` (default 1, Stock off as before); `[Fixes]` and `[Debug]` no longer read (old keys are not read). Shipped ini and SETTINGS.txt: in the "All fonts" group after `EvenLetterHeights`, marked tested, not experimental; the troubleshooting order in SETTINGS.txt and README.txt names `[FontFixes] HideSpaceQuads=0`; the replay's key lists and harness comment follow. The test folder's ini converted (backup `SoulbringerModern.ini.bak-2026-12-07-hidespacequads`).
+- **Tests:** build and replay ALL PASSED. **Installed:** `D3d7Lib.dll` SHA-1 `16857aba05bf` (all three places).
+
+## 2026-12-07: compass and quit/load box smoothed; `[Fixes] HudCompass`, `[Fixes] DialogBoxes` (user)
+
+- **User:** the compass (noted 2026-12-06 as a smoothed sprite, left as drawn) and the quit/load dialog box look smoothed; check, then build fixes for both with a setting each.
+- **Measured** (share of 1-2 px colour runs along rows, as for the orbs): `SBM_16796_001` quit dialog (main menu) frame 0.91, lower part 0.93, sides 0.94, main menu background 0.03; `SBM_16796_002` / `SBM_872_001` load dialog 0.91 / 0.93, save list 0.00; `SBM_16796_003` gameplay compass 0.72 (the window takes in some bar), bar 0.00, inventory orb 0.01, centre orb 0.04.
+- **Frame captures** (872 captures 6/7/10/11, 16796 captures 12-14): the box (main menu Quit, in-game options Quit, save list Load: the same) is drawn in a pass of its own after the screen, three sprites (`4A9195`, bucket 2): frame slot `B` at canvas 213.333-426.667 x 120-300, texels 0-255 x 0-191 (256 x 192 of space), halves slot `C` at x 213.333-319.167 / 320.833-426.667, y 232.444-300, texels 0-126 / 129-255 x 120-191 (127 x 72 of space; 72.06 by the game's 1046 px). Compass: slot `59`, texels 12-51 square, at rest canvas 36.833-70 x 420.5-464.722 (gameplay and inventory); sessions 21440 and 23608 have it larger (up to 411.5-473.8): a grow animation.
+- **Built** (each in its own file, removable like the other HUD fixes, default 1, off with Stock): `src/hud_compass.inc` (`hc_fix`/`hc_keep`/`hc_emit`): the compass at rest copied, collapsed and drawn again with its own material in the bucket of the first bottom tile of the flush (the bar; the background's bottom tiles on menu screens), after `ot_emit`/`mo_emit` so it stays over the left orb top; in gameplay only with `HudOrbTops` on (otherwise the orb top stays a bucket-2 sprite and would cover it); grown: left smoothed. `src/dialog_boxes.inc` (`db_fix`/`db_keep`/`db_emit`): in menu frames, the frame by place and texture rectangle, the halves as sprites inside it after the frame; each must be one texel short in both axes (tolerance 0.1), gets its far edges moved one texel on, and is drawn again in the menu background tiles' bucket, kept from the last flush with tiles (the box's own pass has none). Log=1: one `hud compass:` and one `dialog boxes:` line.
+- **Tests:** replay "compass and dialog box" (harness `HC`, `DB`, default 0 in the harness so the older tests keep the game's compass); stock lists both as OFF. Build and replay ALL PASSED. **Installed:** `D3d7Lib.dll` SHA-1 `7ca6942c6c4e` (all three places); test ini `HudCompass=1`, `DialogBoxes=1` (backup `SoulbringerModern.ini.bak-2026-12-07-compass-dialog`). Not yet seen in game.
+
+## 2026-12-07: compass and dialog box, first in-game run (session 6180)
+
+- **User:** tested, issues (screenshots `SBM_6180_001`-`003`, `Hud=extended`).
+- **Found:** (1) the box from the in-game options (`SBM_6180_002`, capture 14) lay under the options screen: there the box is drawn in the same pass as the screen's own rows, sliders and buttons (sprites, bucket 2, all before the box), and bucket 0 is drawn before bucket 2. The main menu's quit box (`SBM_6180_003`, capture 15: the tiles, then the box) is right and sharp: 0.01-0.03 short colour runs, was 0.91-0.94. (2) The compass was not taken in gameplay (`SBM_6180_001`: 0.75): in gameplay it is drawn in a pass of its own after the HUD's (capture 11: the HUD pass ends at `RenderAllBuffers` 72, the compass is call 73, followed by the world in bucket 0), so the bar's bucket, noted per pass, was missing; the one `hud compass:` line came from the inventory screen. Compass sizes in 30 logs: 286 of 302 draws at rest.
+- **Fixed:** `hud_compass.inc` keeps the bottom tiles' bucket and draw argument across passes and no longer needs `HudOrbTops` (the orb tops are in the earlier HUD pass, under it either way). `dialog_boxes.inc` leaves the box as drawn when another sprite came before its frame in the pass (log: `dialog boxes: left as drawn where other sprites come first in its pass`). Replay: the compass in its own pass (taken with HudOrbTops 0 or 1), an in-game options pass (a row before the box, the cursor after: untouched). Shipped ini, SETTINGS.txt, CHANGELOG updated; test ini text too.
+- **Installed:** `D3d7Lib.dll` SHA-1 `8272d56a74ce` (all three places); build and replay ALL PASSED. Not yet seen in game.
+
+## 2026-12-07: options screen smoothing written up and set aside (user)
+
+- **User:** write up the in-game options case and put it aside; one more smoothed piece in session 15904 (`SBM_15904_001`).
+- **Log (session 15904):** `hud compass: drawn`, `dialog boxes: drawn` (main menu) and `dialog boxes: left as drawn ... (in-game options)` all present; the in-game quit box is drawn correctly (as the game draws it).
+- **Found:** measured over the whole shot, everything on the options screen that is not background is smoothed: the option value plates, slider knobs and ends, and the Load / Save / Quit / Resume buttons (0.4-0.9 short colour runs; background and pipes 0.0-0.1). All are sprites (`4A9195`, bucket 2) in the same pass as the quit box (capture 8).
+- **Written:** `docs/OPTIONS_SCREEN_SHARPNESS.md` (the pass's pieces with materials, places and texels, the measurements, a proposed `[Fixes] OptionsScreen`, checks, risks); ROADMAP item. Nothing built.
+
+## 2026-12-07: HudCompass and DialogBoxes ship off; sharp sampling everywhere written up (user)
+
+- **User** (session 18320, `SBM_18320_001`: the quit box from the in-game options still smoothed, 0.91-0.94, as built): can the smoothing be bypassed completely? Write it up; turn `HudCompass` and `DialogBoxes` off: purely visual, and the original look is preferred while not every piece can be made sharp.
+- **Written:** `docs/OPTIONS_SCREEN_SHARPNESS.md` section 6 (title widened): the smoothing is the renderer's texture filter per layer (point for bucket 0, linear for bucket 2); patching the Direct3D 7 device's draw calls in place (like the DirectInput patch) could force point sampling for flat (`rhw` >= 0.99) draws and restore the renderer's value after each, keeping the draw order; downsides (all or nothing: text slots 0x4E-0x51 excluded, scaled pictures maybe blocky; one-texel-short pieces show; animations step; DXWrapper in between; exact restore), phases 0 logging / 1 `[Debug]` test switch / 2 a `[Fixes]` setting retiring the redraw parts of the four sprite fixes. Nothing built.
+- **Changed:** `[Fixes] HudCompass` and `[Fixes] DialogBoxes` default 0 in the DLL, the shipped ini, SETTINGS.txt (0 recommended), README.txt, README.md, CHANGELOG; the code stays (both files, tests). Test folder ini set to 0. Build and replay ALL PASSED. **Installed:** `D3d7Lib.dll` SHA-1 `8a895ad48de8` (all three places).

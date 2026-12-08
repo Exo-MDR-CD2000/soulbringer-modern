@@ -285,6 +285,8 @@ typedef struct {
     int src;                                    /* index of the original record */
     int over;                                   /* units the cell reaches past the letter's advance (a tail that
                                                    reaches under the next letter: `overlap` of fpg_new_cells); 0 = none */
+    int under;                                  /* units the cell starts left of the pen (a stroke under the previous
+                                                   letter: [FontFixes] MenuSpacing, font_overhang.inc); 0 = none */
 } FpgNewCell;
 
 /* letters, digits and the usual tall/deep marks decide the line box */
@@ -331,7 +333,7 @@ FPG_FN int fpg_choose_em(const FpgRec* r, int n, int k, FpgGlyphMetrics m, void*
 
 /* new cells (unpacked) for the glyphs of one font; returns their number.
    overlap: characters whose ink may reach past their advance into the next letter (e.g. "Q",
-   [Fonts] MenuQTail): their cell starts at the pen with the face's own left bearing and is as wide
+   [FontFixes] MenuQTail): their cell starts at the pen with the face's own left bearing and is as wide
    as the ink needs; c->over = the units past the advance, which the text hook gives back as a
    negative kerning adjust after that letter. 0 or "" = none (as before: ink more than one unit wider
    than the advance widens the cell, and the advance is centred in it). */
@@ -358,7 +360,7 @@ FPG_FN int fpg_new_cells(const FpgRec* r, int n, int k, int em, int Bn, int L, i
                     if (y1 <= y0) y1 = y0 + 1;
                     c->code = r[i].code; c->slot = 0; c->u = c->v = 0;
                     c->w = wo; c->h = y1 - y0; c->yoff = y0; c->base = Bn - y0; c->src = i;
-                    c->left = left; c->over = wo - w;
+                    c->left = left; c->over = wo - w; c->under = 0;
                     if (y1 > deep) { deep = y1; deepest = nc; }
                     nc++;
                     continue;
@@ -371,7 +373,7 @@ FPG_FN int fpg_new_cells(const FpgRec* r, int n, int k, int em, int Bn, int L, i
         y1 = (bot + k - 1) / k; if (y1 > L) y1 = L;
         if (y1 <= y0) y1 = y0 + 1;
         c->code = r[i].code; c->slot = 0; c->u = c->v = 0;
-        c->w = w; c->h = y1 - y0; c->yoff = y0; c->base = Bn - y0; c->src = i; c->over = 0;
+        c->w = w; c->h = y1 - y0; c->yoff = y0; c->base = Bn - y0; c->src = i; c->over = 0; c->under = 0;
         c->left = g.ox + (w * k - g.adv) / 2;              /* half of the rounding of the advance on each side */
         if (c->left < 0) c->left = 0;
         if (c->left + g.bbx > w * k) c->left = w * k - g.bbx;

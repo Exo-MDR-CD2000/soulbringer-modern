@@ -88,7 +88,7 @@ Our texture slots:
 - **Saves:** depends on the pack's coverage: for each texture the pack lacks, ~400–450 KB per copy (×2). With a partial pack, tens of MB.
 - **Effort:** medium. A hash is known only at upload, not at creation; it needs the slot-to-hash mapping from the previous session (or the game's file name -> hash list in `textures_interface.txt`-style form) or a re-create on first upload.
 - **Risks:** slots the game re-uses for another texture later; the mapping going stale.
-- **Also look at:** `CacheMB` (64, the file pool) and `[Debug] TextureReserveMB` (384, the budget): both could follow the measured free memory at start instead of fixed numbers.
+- **Also look at:** `CacheMB` (64, the file pool) and `[Textures] ReserveMB` (384, the budget): both could follow the measured free memory at start instead of fixed numbers.
 
 ### M6. DXWrapper's managed copies
 

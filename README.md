@@ -14,7 +14,8 @@ A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run we
 - **EAX audio** (reverb that changes with the place) through the bundled [DSOAL](https://github.com/kcat/dsoal)
 - **HD textures** *(in testing)* from a texture pack you add
 - Larger mouse cursor, square conversation portraits
-- **Sharper HUD** *(experimental)*: the HUD's orbs and tiles drawn without the game's blur and one-texel gaps, also on the inventory and character screens (`[Fixes] HudOrbTops`, `HudTexels`, `MenuHudOrbs`)
+- **Sharper HUD** *(experimental)*: the HUD's orbs and tiles drawn without the game's blur and one-texel gaps, also on the inventory and character screens (`[Fixes] HudOrbTops`, `HudTexels`, `MenuHudOrbs`; the compass and the quit/load box too with `HudCompass=1`, `DialogBoxes=1`, off by default)
+- **Font fixes** *(experimental, all in `[FontFixes]`, sorted by font)*: for all fonts, labels and other one-line text keep the game's letter spacing on wide screens instead of crowding together (`WideTextLines`) and every letter of enlarged text is the same height on one line, also at sizes like 250 (`EvenLetterHeights`); Menu font: letters with long strokes (f, j) no longer leave gaps in menu and conversation text (`MenuSpacing`); Interface font: even gaps in stats, numbers and HUD move labels (`InterfaceSpacing`); Names and Tooltips fonts: even gaps in tooltips, place names, names and messages (`NamesTooltipsSpacing`)
 - Bundled **[DXWrapper](https://github.com/elishacloud/dxwrapper)**, set up for Soulbringer, which most PCs need to run the game
 
 The pre-rendered videos stay 4:3; in-game cutscenes are widescreen.
@@ -41,7 +42,7 @@ Don't set a Windows compatibility mode on the game's exe: DXWrapper takes care o
 
 ## Settings
 
-Edit **`SoulbringerModern.ini`** in the game folder; every option is explained inside. The ones you're most likely to change:
+Edit **`SoulbringerModern.ini`** in the game folder; every option is explained inside. It is grouped by area: `[Display]`, `[Interface]`, `[Text]` (sizes), `[Fonts]` (which font), `[FontFixes]` (letter spacing and placement, sorted by font), `[Textures]` (HD textures), `[Sound]` (the EAX message), `[Fixes]` (bugs in the game) and `[Debug]` (troubleshooting; leave as shipped). `dist/SETTINGS.txt` (`SETTINGS.txt` in the zip) lists every setting with its default. The ones you're most likely to change:
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -60,7 +61,7 @@ Soulbringer Modern can replace the game's textures with versions four times larg
 
 **Using the Nexus Mods pack:**
 1. Download the [HD Textures pack](https://www.nexusmods.com/soulbringer/mods/2) by HelloKittyDeathMachine.
-2. Copy its **`hd`** and **`hd_b16`** folders into the **`HDTextures`** folder in your game folder. Don't copy the pack's DLLs.
+2. Copy its **`hd`** and **`hd_b16`** folders into the **`HDTextures`** folder in your game folder (or keep them elsewhere and set `[Textures] PackDir`). Don't copy the pack's DLLs.
 3. Start the game. `[Textures]` in the ini turns them on or off for menus/HUD and the world, and `Compress` (on by default) keeps them compressed: less memory and much shorter loading pauses. Each texture is compressed once and kept in `SoulbringerModern\texture_cache` (up to ~1.6 GB for the whole pack; delete it any time), so the first visit to an area loads slower than later ones. Packs with larger textures (2048 or 4096) work too: `MaxSize` (default 2048) sets the largest, and larger files are scaled down to it. At 2048 they use about 400 MB more memory and the cache grows to about 2 MB per texture (~6.4 GB for a whole pack); use `1024` on laptops and integrated graphics, or to keep memory and disk use as with today's pack.
 
 **Making your own pack (advanced):**
@@ -80,9 +81,16 @@ To report a problem, set `[Debug] Log=1`, play until it happens, and attach the 
 
 Keep the save folders in `data\save\`; the game can't save without them.
 
+The 10-second EAX message at the start only appears with DSOAL installed; `[Sound] EaxNotice=0` turns it off. If the game runs out of memory with HD textures, raise `[Textures] ReserveMB`.
+
+If you used an ini from an earlier version, settings that moved section are not read in their old place: replace your ini with the one in the zip, or set them again where the new one has them (see CHANGELOG.md).
+
 If the ferryman Allis walks around his hut at the start instead of down the road with you, try `[Fixes] PathfindingFix=1` (experimental, not yet tested through a whole playthrough): it undoes the pathfinding change of the GOG/Steam version's `patch.dll`.
 
 If a HUD piece looks wrong (out of place, wrong colour, missing), turn the experimental HUD fixes off one by one in `[Fixes]`: `HudOrbTops=0` (the orb tops above the bar), `HudTexels=0` (the HUD's tiles), `MenuHudOrbs=0` (the bar's orbs on the inventory and character screens).
+
+If a label or other line of text sits in the wrong place on a menu or the HUD, try `[FontFixes] WideTextLines=0` (experimental) and tell us where.
+If letters of the menu font overlap badly or are cut off, try `[FontFixes] MenuSpacing=0` (experimental); for the interface font (stats, numbers, HUD labels), `[FontFixes] InterfaceSpacing=0`. If letters of enlarged text look stretched or blurry, try `[FontFixes] EvenLetterHeights=0`. If letters of tooltips, place names or messages overlap or sit too far apart, try `[FontFixes] NamesTooltipsSpacing=0`.
 
 ## Known issues
 

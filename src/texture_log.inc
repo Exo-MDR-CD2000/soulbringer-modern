@@ -258,7 +258,7 @@ static void tl_pack_folder(const char* sub, int kind, int* bad) {
 }
 /* Where the HD pack is (user, 2026-12-01): by default the HDTextures folder in the game folder, holding
    the pack in its own layout (HDTextures\hd\, HDTextures\hd_b16\, the Nexus Mods pack's format);
-   [Debug] TexturePackDir overrides it (th_config). */
+   [Textures] PackDir overrides it (th_config). */
 #define TL_PACK_FOLDER "HDTextures"
 static void tl_find_pack(void) { wsprintfA(g_tlPackDir, "%s" TL_PACK_FOLDER "\\", g_dir); }
 static void tl_pack_load(void) {

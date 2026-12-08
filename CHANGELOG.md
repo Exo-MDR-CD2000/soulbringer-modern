@@ -2,6 +2,40 @@
 
 Each version lists its changes by category: **New features**, **Fixes**, **Changes** (behaviour or settings that work differently), **Bundled software**, **Developer tools**, **Build and tests**, and **Known issues**. Setting names are those of the current `SoulbringerModern.ini`; the names used by 0.2.0 development builds before 2026-11-28 are mapped in [docs/DEVLOG.md](docs/DEVLOG.md) (2026-11-28, "settings file simplified").
 
+## Next version (not released)
+
+### Fixes
+- **Sharp compass and quit/load box, optional** (`[Fixes] HudCompass`, `[Fixes] DialogBoxes`, experimental, **off by default**: the rest of the menus stay smooth, so the original look is kept; set to 1 to try them): the game draws the compass at the bottom left and the "Quit the game?" / "Load this game?" box smoothed, so at high resolutions they look blurry next to the sharp HUD and menus. With the settings on both are drawn sharp; the box also shows its last row and column of pixels, which the game left out. The compass stays smooth during its short grow animation; the box stays as the game draws it when opened from the in-game options (the options screen's own pieces are drawn together with it and would cover it).
+
+- **Load dialog text as large as the quit dialog's**: "Load this game?", Yes and No followed `[Text] Menus` instead of `[Text] MainMenu`, so they were smaller than the quit dialog's text; they now follow `MainMenu` too.
+
+- **Options text no longer small after cancelling a load**: after No in the load dialog, Music, Sound FX, Speech, their values and Load / Save / Quit were drawn at the `[Text] Menus` size instead of `Options` (two more places where the game resets its shared text pool).
+
+- **Letter spacing of one-line text** (`[FontFixes] WideTextLines=1`, experimental, on by default): on screens wider than 4:3 the layout moved each letter of menu and HUD text by its own centre, so letters and words crowded together (a third closer at 16:9) and could overlap ("Bash" in the HUD column). Labels, buttons and other one-line text are now moved as a whole, with the game's letter spacing, anchored at the centre of the game's text box (or, for lists such as the save names, at the edge they share). Wrapped text (item descriptions, the journal) is unchanged for now. `0` = letter by letter, as before ([docs/TEXT_SPACING_PLAN.md](docs/TEXT_SPACING_PLAN.md)).
+
+- **Copyright sign as tall as the capitals** in the menu font (Soulbringer Uncial): Eagle Lake draws © as a small raised sign, so the main menu's copyright line showed a tiny ©; the game's own menu font draws it as tall as "C". `tools/make_menu_font.py` now scales it evenly to capital height on the baseline; no other glyph changed.
+
+- **No gaps around f and j in the menu font** (`[FontFixes] MenuSpacing=1`, experimental, on by default): letters of Soulbringer Uncial that reach past their own space (f, j, R, h, r, x) were given extra room, so words like "Infogrames" had a gap on both sides of the f; menus, the save list, the quit dialog and conversations. They now overlap their neighbours as the font intends (the f's hook over the next letter, the j's tail under the one before) and each letter keeps its own spacing; where the overlap would make two letters touch (the f's hook and the dot of an i, "fl", "fh"), that pair keeps just enough room. `0` = with the extra room, as before.
+
+- **Even letter gaps in the text font** (`[FontFixes] NamesTooltipsSpacing=1`, experimental, on by default; needs a text size other than 100): tooltips, place names on the loading screen, names under the cursor and messages (Soulbringer Text) had uneven gaps: some letters touching ("Nort", "ck" in "North Forest Shack"), others a few pixels apart, because each letter's width was rounded to the game's pixel grid (up to 1.75 px off at 350 %) and the face sets its letters very close. Each pair of letters is now placed by what is drawn, 4 page pixels apart, so their outlines meet without merging (about 3.5 px at 350 % on a 4K screen) and never more than one texel from the face's own spacing, exact to the screen pixel at every text size. `0` = as before.
+
+- **Tooltips on the inventory and character screens as large as in the game**: they were drawn at the size of `[Text] Screens` (or `Labels`) instead of `[Text] Tooltips`, so with `Tooltips=300` and the screens at 250 "Back", "Compass", "Ring", "Hit Points" and the other tooltips there were smaller than in gameplay. The game draws them from three places of its own, which were taken for character and equipment labels; they now follow `Tooltips` like every other tooltip.
+
+- **One baseline for every letter** (`[FontFixes] EvenLetterHeights=1`, experimental, on by default; needs a text size other than 100): at sizes that are not a whole multiple (250 %), letters whose box in the game's font is a row taller (C, E, B in "CUT" and "ENCUMBRANCE") came out a pixel taller and off the line; each letter is now drawn at its exact scaled height on the line's baseline.
+
+- **Even letter gaps in the interface font** (`[FontFixes] InterfaceSpacing=1`, experimental, on by default; needs a text size other than 100): the redrawn interface font (Montserrat ExtraBold: stats, options, inventory numbers, HUD move labels) kept the old pixel font's spacing, so a 0 left a wide gap after it ("100/100", "84/100", "33/200") and the lilac HUD move labels sat looser than the yellow ones. Each letter is now spaced by what is drawn: its box narrowed where the old one was too wide, letter pairs kerned, and all three interface fonts use the yellow font's spacing. `0` = as before.
+
+### Developer tools
+- `text font spacing:` log lines (`Log=1`): per text font, the letter pairs spaced by their ink and, per text size, the pairs kerned; `tools/text_spacing_mockup.py` renders the three spacing options that were compared ([docs/TEXT_FONT_SPACING.md](docs/TEXT_FONT_SPACING.md)).
+- `text spacing:` log lines (`Log=1`): for each text block on menu screens and the HUD, its text box, alignment, where its letters would be drawn letter by letter and as one line, and whether `WideTextLines` moved it ([docs/TEXT_SPACING_PLAN.md](docs/TEXT_SPACING_PLAN.md)).
+
+### Changes
+- **Font fixes in their own section**: the five text fixes moved from `[Fixes]` to a new `[FontFixes]` section right after `[Fonts]`, sorted by the font they change (all fonts: `WideTextLines`, `EvenLetterHeights`; Menu font: `MenuSpacing`, and `MenuQTail`, moved there from `[Fonts]`: a `MenuQTail=0` left under `[Fonts]` in an older ini is no longer read, so set it again under `[FontFixes]`; Interface font: `InterfaceSpacing`; Names and Tooltips fonts: `NamesTooltipsSpacing`), with names that say what they do. None of these was in a release, so no ini needs converting.
+- **Player settings moved out of `[Debug]`**: `EaxNotice` to a new `[Sound]` section; the HD textures' `TexturePackDir` and `TextureReserveMB` to `[Textures]` as `PackDir` and `ReserveMB`. Old keys are not read: if you had changed one of these, set it again in its new place. `PathfindingFix` is no longer read from `[Debug]` either (its place since 0.2.1 is `[Fixes]`). `HideSpaceQuads` (the thin lines above wrapped text) moved from `[Fixes]` to `[FontFixes]` (all fonts): a `HideSpaceQuads=0` left under `[Fixes]` or `[Debug]` is no longer read, so set it again under `[FontFixes]`.
+- **Clearer descriptions of `[Debug] TextHook` and `HudMouse`** in the ini and SETTINGS.txt: they are troubleshooting switches to keep at 1, what they make work, and what goes wrong at 0.
+- **`[Text] Labels` removed**: everything it sized were the menu screens' tooltips, which now follow `[Text] Tooltips`. A `Labels=` line left in an older ini is ignored.
+- **Shorter setting descriptions** in `SoulbringerModern.ini`: the experimental `[Fixes]` share one note (1 = on, 0 = as the game draws it) and two lines each; the long explanations stay in `SETTINGS.txt`.
+
 ## 0.2.2 (2026-12-06)
 
 ### Fixes

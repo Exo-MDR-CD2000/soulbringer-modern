@@ -33,6 +33,8 @@
  *          w <0|1>                     Hud=extended's bar (g_cfgWideBar; with Hud=right = 2), its texture taken as ready (wide_hud.inc)
  *          OT <0|1>                    [Fixes] HudOrbTops: the orb tops 1:1 on the bar's texels, with Hud=extended from the wide bar's art (orb_tops.inc; default 1)
  *          MO <0|1>                    [Fixes] MenuHudOrbs: the bottom bar's orbs on menu screens unsmoothed (menu_orbs.inc; default 1)
+ *          HC <0|1>                    [Fixes] HudCompass: the compass unsmoothed (hud_compass.inc; default 0, as in the DLL)
+ *          DB <0|1>                    [Fixes] DialogBoxes: the quit/load dialog box unsmoothed (dialog_boxes.inc; default 0, as in the DLL)
  *          HT <0|1>                  [Fixes] HudTexels: HUD tiles sample all their texels (hud_texels.inc; default 1)
  *          UV <0|1>                  B blocks print "x y u v" (u, v in texels of 256) instead of "x y"
  *          k <dir>                     widescreen bar: build its texture from <dir>/tpage74.b16 and tpage77.b16
@@ -57,7 +59,10 @@ static int g_gameCur[4]; static unsigned char g_rdrag;
 #define EXE_RDRAG  (&g_rdrag)
 static int g_cfgHudMouse = 1, g_cfgText = 100, g_cfgHideSpaceQuads = 1;
 static int g_cfgHudOrbTops = 1; static int g_printUV = 0;
+static int g_cfgTextSpacing = 1;   /* "TS <0|1>": [FontFixes] WideTextLines (text_spacing.inc) */
 static int g_cfgHudTexels = 1;     /* "HT <0|1>": [Fixes] HudTexels (hud_texels.inc) */
+static int g_cfgHudCompass = 0;    /* "HC <0|1>": [Fixes] HudCompass (hud_compass.inc); 0 so the older tests see the game's compass */
+static int g_cfgDialogBoxes = 0;   /* "DB <0|1>": [Fixes] DialogBoxes (dialog_boxes.inc) */
 static int g_cfgMenuHudOrbs = 1;   /* "MO <0|1>": [Fixes] MenuHudOrbs (menu_orbs.inc) */    /* "OT <0|1>": [Fixes] HudOrbTops (orb_tops.inc) */
 static int g_harnessLive = 0;    /* "V 1": tooltips take the game cursor (C) as anchor, as the DLL does */
 #define UI_LIVE_CURSOR g_harnessLive
@@ -204,10 +209,21 @@ static float* bufs[MAXB]; static int ns[MAXB];
 int main(void) {
     char t[8]; int nv = 0, nb = 0;
     while (scanf("%7s", t) == 1) {
-        if (!strcmp(t, "SQ")) { if (scanf("%d", &g_cfgHideSpaceQuads) != 1) return 1; }   /* [Fixes] HideSpaceQuads */
+        if (!strcmp(t, "SQ")) { if (scanf("%d", &g_cfgHideSpaceQuads) != 1) return 1; }   /* [FontFixes] HideSpaceQuads */
         else if (!strcmp(t, "OT")) { if (scanf("%d", &g_cfgHudOrbTops) != 1) return 1; }   /* [Fixes] HudOrbTops */
         else if (!strcmp(t, "MO")) { if (scanf("%d", &g_cfgMenuHudOrbs) != 1) return 1; }   /* [Fixes] MenuHudOrbs */
+        else if (!strcmp(t, "HC")) { if (scanf("%d", &g_cfgHudCompass) != 1) return 1; }    /* [Fixes] HudCompass */
+        else if (!strcmp(t, "DB")) { if (scanf("%d", &g_cfgDialogBoxes) != 1) return 1; }   /* [Fixes] DialogBoxes */
         else if (!strcmp(t, "HT")) { if (scanf("%d", &g_cfgHudTexels) != 1) return 1; }   /* [Fixes] HudTexels */
+        else if (!strcmp(t, "TS")) { if (scanf("%d", &g_cfgTextSpacing) != 1) return 1; }   /* [FontFixes] WideTextLines */
+        else if (!strcmp(t, "TG")) {
+            /* TG <obj hex> <l> <t> <r> <b> <align> <x> <y> <h> <word>: one glyph as the add-glyph hook notes it
+               (text_spacing.inc ts_note); its text object's rectangle, alignment and string (one word), the
+               glyph's unclipped top-left corner and height */
+            unsigned obj; int l, tt, r, bb, al, x, y, h; char w[44];
+            if (scanf("%x %d %d %d %d %d %d %d %d %43s", &obj, &l, &tt, &r, &bb, &al, &x, &y, &h, w) != 10) return 1;
+            ts_note(obj, l, tt, r, bb, al, w, x, y, h);
+        }
         else if (!strcmp(t, "UV")) { if (scanf("%d", &g_printUV) != 1) return 1; }   /* B blocks with texture coordinates */
         else if (t[0] == 'S') { if (scanf("%d %d", &SW, &SH) != 2) return 1; }
         else if (t[0] == 'H') { if (scanf("%d", &g_cfgHud) != 1) return 1; }
@@ -217,7 +233,7 @@ int main(void) {
         else if (t[0] == 'L') { if (scanf("%d", &g_cfgLayout) != 1) return 1; }
         else if (t[0] == 'F') ui_frame_start();
         else if (t[0] == 'R') ui_flush();
-        else if (t[0] == 'e') { ui_flush(); ui_conv_end(); }   /* EndFrame */
+        else if (t[0] == 'e') { ui_flush(); ui_conv_end(); ts_frame_end(); }   /* EndFrame (and EndScene: the glyph notes cleared) */
         else if (t[0] == 'P') {
             float x, y; if (scanf("%f %f", &x, &y) != 2) return 1;
             printf("P %.4f\n", ui_hud_place(x, y, 1, 1));

@@ -16,6 +16,8 @@ call [eax + offset]
 - Frame: `StartScene`, `StartFrame` … `RenderAllBuffers` (several times) … `EndFrame`, `EndScene`.
 - **Deferred drawing:** `CommitTri` only adds to the vertex count of the bucket (`[slot+0xE8]+0x48`). Vertices stay in the renderer's buffer and are read at `RenderAllBuffers` / `EndFrame`. Until then, a proxy can adjust them in place.
 - First argument = bucket: in practice 0 = full-screen art, 2 = sprites, 3 = text. Second = material (texture handle; handles are reused between screens).
+- **Filtering by bucket (seen, 2026-12-06/07):** bucket 0 (tiles, caller `4B686A`) is drawn point-sampled, bucket 2 (sprites, caller `4A9195`) smoothed (bilinear); measured in 4K screenshots as the share of 1-2 px colour runs (about 0 vs about 0.9). Bucket 0 is drawn before bucket 2 in each `RenderAllBuffers` pass, so a sprite moved into bucket 0 goes under every sprite of the same pass. Where the filter state is set (per bucket or per material) is not yet logged (docs/OPTIONS_SCREEN_SHARPNESS.md section 6, phase 0).
+- **Passes seen (2026-12-07):** in gameplay the compass sprite (slot 59) is drawn in a pass of its own after the HUD's, together with the world (session 6180 capture 11); the yes/no box (slots B/C) is drawn in its own pass on the main menu and the save list, but in the same pass as the options screen's sprites (before it) when opened from the in-game options (capture 14).
 - Depth conventions seen in the game: flat 2D UI `rhw≈1`; **UI 3D models** (inventory items, right-column icons) `rhw≈0.333`; the world `rhw < 0.002`. Classify by `rhw` (the proxy uses `rhw < 0.1` = world); never test `z == 0`.
 
 ## Who draws what (return addresses in SoulbringeVCnoeax.exe)

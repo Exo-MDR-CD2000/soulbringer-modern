@@ -422,14 +422,14 @@ phil 2, mgrn/mred 2 each). No code compares font pointers.
 | `0x443D38` | 16xy | map screen title ("Map of", "Madrigal") (confirmed) |
 | 10 argument sites (`0x6899F0` callers `0x58A4F2`, `0x648250`, `0x660176`, `0x66B4DD`, `0x66B65E`, `0x670921`, `0x670A16`, `0x689921`; `0x657259`, `0x67B4E9`) | 16xy | character screen, inventory numbers, journal/map titles ? (they drew with the original in session 27032; redirected since build `5f238f7e`) |
 | 11 panel builders called by `0x4248C4` (`0x424CE8`, `0x4291A8`, `0x42CE18`, `0x430798`, `0x43580B`, `0x437F1A`/`0x439618`/`0x43AA87`, `0x43BC88`, `0x43F7E8`, `0x443D38`, `0x4471BB`, `0x449448`) | 16xy | menu panels: options, character, inventory… ? |
-| `0x424765`, `0x44CD98`, `0x617B48`, `0x6409D2`, `0x648CE8`, `0x64D0F8`, `0x64EF68`, `0x656F38`, `0x65DEF8`, `0x664658`, `0x66B328`, `0x670798`, `0x68A418` | 16xy | ? (runtime text: inventory numbers, character values…) |
+| `0x424765`, `0x44CD98`, `0x617B48`, `0x6409D2`, `0x648CE8`, `0x64D0F8`, `0x64EF68`, `0x656F38`, `0x65DEF8` (Options since 2026-12-07: a clear of the shared pool after the load dialog's No), `0x664658` (Options since 2026-12-06), `0x66B328`, `0x670798`, `0x68A418` | 16xy | ? (runtime text: inventory numbers, character values…) |
 | `0x6649F7` New Game, `0x6665FF` Load Game, `0x66639F` Options, `0x66501F` Credits, `0x66525B` Quit, `0x665F9A` copyright | magc | main menu, one place per line (confirmed 2026-11-26) |
 | `0x64575F` name, `0x6459B6` "Level", `0x645C73` level number, `0x645EEC` date | magc | save list (confirmed 2026-11-26) |
 | `0x66EADB`, `0x66EC3B`, `0x6704BB` | magc | single numbers ("5", "20", "6"), screen ? |
-| other magc sites (`0x6549BF` … `0x65F9D3`, `0x66569A`, `0x665A36`, `0x665DBA`, arguments, second object `0x1E78684`) | magc | quit dialog, conversations ? (not reached yet) |
+| other magc sites (`0x6549BF` … `0x65F9D3`, `0x66569A`, `0x665A36`, `0x665DBA`; quit dialog `6549BF`/`654D5D`/`6550E3` and `66569A`/`665A36`/`665DBA` and load dialog `65EA05`/`65ED6A`/`65F0C3` follow `MainMenu` since 2026-12-06/07, `65F4D7`/`65F830`/`65F9D3` probably a second load dialog, unseen; arguments, second object `0x1E78684`) | magc | quit dialog, conversations ? (not reached yet) |
 | `0x5567BE` | hbut | HUD and world cursor tooltips (confirmed 2026-11-26) |
 | `0x556950` | hbut | item names under the cursor (confirmed) |
-| `0x43BB1F`; `0x42C23E`, `0x42F01E` | hbut | "Character screen"/"Journal"; character and equipment labels (Armour Value, Gold, Ring…; Hit Points, Mana Points) (confirmed) |
+| `0x43BB1F`; `0x42C23E`, `0x42F01E` | hbut | "Character screen"/"Journal"; character and equipment labels (Armour Value, Gold, Ring…; Hit Points, Mana Points) (confirmed). **2026-12-07: these are the menu screens' hover tooltips** (all strings in 15 sessions: "Back", "Enemy", "Compass", "Place in Backpack", ...); the `[Text] Labels` item removed, they follow `Tooltips` |
 | other hbut sites | hbut (`0x213ACF4`, `0x213F3DC`) | ? |
 | `0x556C6D` | mgrn | names of characters under the cursor (confirmed) |
 | `0x556BAA` | mred | messages ? (not seen yet) |

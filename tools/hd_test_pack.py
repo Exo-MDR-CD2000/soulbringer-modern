@@ -13,7 +13,7 @@ The files are the pack's art: write them outside the repository (e.g. next to th
 commit them.
 
     python tools/hd_test_pack.py <pack dir with hd\\ and hd_b16\\> <new pack dir> <session log> [--only 2048|4096]
-then in SoulbringerModern.ini: [Debug] TexturePackDir=<new pack dir>.
+then in SoulbringerModern.ini: [Textures] PackDir=<new pack dir>.
 """
 import array
 import os

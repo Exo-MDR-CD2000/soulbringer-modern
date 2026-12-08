@@ -63,27 +63,42 @@ SETTINGS
                  screen in the same section (0 = follow the level above)
     [Fonts]      All = Sharp (every game font redrawn sharp) or Original,
                  and optionally one choice per font
+    [FontFixes]  how letters are spaced and placed (experimental, 1 = on),
+                 by font. All fonts: WideTextLines (one line of text keeps
+                 the game's letter spacing on wide screens instead of
+                 crowding together), EvenLetterHeights (every letter of
+                 enlarged text the same height on one line, also at 250).
+                 Menu font: MenuSpacing (f and j overlap their neighbours
+                 as the font intends, no gaps around them). Interface
+                 font: InterfaceSpacing (even gaps in stats, numbers and
+                 HUD move labels). Names and Tooltips fonts:
+                 NamesTooltipsSpacing (even gaps in tooltips, place
+                 names, names and messages)
     [Textures]   HD textures (needs an HD pack, see below): Interface
                  (menus, HUD, item pictures), World (everything else),
                  Compress (1 = compressed, the default: less memory, faster loading),
                  DiskCache (compressed textures kept on disk for fast loading),
-                 MaxSize (largest HD texture: 2048, or 1024 for laptops)
+                 MaxSize (largest HD texture: 2048, or 1024 for laptops),
+                 PackDir (an HD pack in another folder), ReserveMB
+                 (memory always left free for the game)
+    [Sound]      EaxNotice = 1: with DSOAL in the game folder, show for
+                 10 seconds whether EAX is on
     [Fixes]      PathfindingFix (experimental, not yet tested through a
                  whole playthrough): 1 = the ferryman Allis walks down the
                  road with you at the start instead of around his hut;
-                 HideSpaceQuads (1 = no thin lines above wrapped text);
                  HudOrbTops (experimental: 1 = the orb tops as sharp as
                  the rest of the bar and lined up with it); HudTexels
                  (experimental: 1 = the HUD pieces show all their pixels
                  and line up with each other); MenuHudOrbs (experimental:
                  1 = the bar's orbs on the inventory and character screens
-                 as sharp as the bar)
+                 as sharp as the bar); HudCompass (experimental, off: 1 = the
+                 compass as sharp as the bar); DialogBoxes (experimental, off:
+                 1 = the quit/load box as sharp as the screen behind it)
     [Debug]      Log (developer log in SoulbringerModern\logs, leave at 0;
                  with Log=1 F11 saves a screenshot to the Screenshots
                  folder; FrameCapture=1 adds frame captures, FontDump=1
                  font texture dumps), Stock, and
-                 troubleshooting switches; EaxNotice = 1: with DSOAL
-                 in the game folder, show for 10 seconds whether EAX is on
+                 troubleshooting switches
   Settings files from earlier 0.2.0 development builds are not read any
   more: replace yours with the one in this zip.
 
@@ -116,7 +131,7 @@ KNOWN ISSUES
   settings. To switch to other programs while playing, use Mode=borderless
   (the default) or Mode=windowed.
   See the project's GitHub page. If something looks wrong, try in this
-  order: [Fixes] HideSpaceQuads=0, [Debug] HudMouse=0, [Fonts] All=Original, [Debug] TextHook=0,
+  order: [FontFixes] HideSpaceQuads=0, [Debug] HudMouse=0, [Fonts] All=Original, [Debug] TextHook=0,
   [Interface] Hud=stretched, [Interface] Layout=0, [Textures] Compress=0,
   [Textures] Interface=0 and World=0. [Debug] Stock=1 turns everything off.
 
