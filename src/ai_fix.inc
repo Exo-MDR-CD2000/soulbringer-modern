@@ -1,4 +1,4 @@
-/* [Fixes] PathfindingFix (experimental, off by default; user, 2026-12-03; [Debug] until 2026-12-05, no longer read there since 2026-12-07): undo GOG's pathfinding
+/* [Fixes] PathfindingFix (experimental, on by default since 2026-12-08 (user); 2026-12-03; [Debug] until 2026-12-05, no longer read there since 2026-12-07): undo GOG's pathfinding
  * hooks in ai.dll.
  *
  * GOG's patch.dll (shipped with the GOG and Steam versions; the exe imports it, so it loads before

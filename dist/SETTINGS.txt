@@ -2,14 +2,15 @@ Soulbringer Modern - settings reference
 
 Every setting in one place: what it does, its default, and what we
 recommend. The defaults are the recommended settings: after install.bat
-you only need to choose your resolution in the game's launcher.
+you only need to choose the renderer and resolution in the game's
+launcher.
 Only 3840x2160 (4K, 16:9) has been play-tested; the suggestions for other
 screens below are starting points.
 
 Files:
   SoulbringerModern.ini   Soulbringer Modern's settings (this sheet, part 2)
   dxwrapper.ini           DXWrapper's settings (part 3)
-  The game's launcher     resolution, sound (part 1)
+  The game's launcher     renderer, resolution, sound (part 1)
 Changes take effect the next time the game starts.
 
 
@@ -17,6 +18,14 @@ Changes take effect the next time the game starts.
 1. BEFORE YOU PLAY
 ============================================================================
   Game's launcher
+    Renderer     a DirectX 7 entry: its name starts with "Dx7:" (not
+                 "Dx6:"). Soulbringer Modern only works with the DirectX
+                 7 renderer. With several monitors or graphics cards
+                 there can be several "Dx7:" entries with the same name,
+                 one per display: pick the one for the monitor you play
+                 on (normally the first, the main monitor); if the game
+                 has no widescreen or opens on the wrong monitor, try
+                 the next "Dx7:" entry.
     Resolution   your monitor's own (native) resolution, e.g. 3840x2160.
                  A lower one works too: in borderless mode it is scaled up
                  to fill the screen.
@@ -74,7 +83,7 @@ Every setting can be left out: the game then uses the default shown here.
   Layout = 1              1 = menus and full screens at their original 4:3
                           shape, HUD with correct proportions. 0 = original
                           stretched menus and HUD.
-  Hud = split             where the HUD sits: split (bar at the bottom
+  Hud = extended          where the HUD sits: split (bar at the bottom
                           centre, action column at the right edge), right
                           (all of it bottom right), extended (experimental:
                           a native 16:9 HUD, the bottom bar extended across
@@ -85,6 +94,12 @@ Every setting can be left out: the game then uses the default shown here.
   CursorSize = 100        mouse cursor size in percent (50-600); 100 = the
                           game's own cursor (the default).
                           Suggested: 4K 200, 1440p 150, 1080p 100-125.
+  DragScrollBar = 1       EXPERIMENTAL: drag the item description's scroll
+                          bar; the text follows a line at a time. 0 = the
+                          game's bar (a line a click).
+  DragGrabMargin = 8      how near the scroll thumb a press still grabs it,
+                          in pixels at 1080p (0-40); 2 = only on the thumb.
+                          Needs DragScrollBar=1.
 
 [Text]  sizes in percent of the game's own (50-600): 100 = the game's
         original text size, 200 = twice as large; 0 = follow the level
@@ -121,8 +136,10 @@ Every setting can be left out: the game then uses the default shown here.
                           move names, the character screen's names) keeps
                           the game's letter spacing on wide screens; before,
                           its letters crowded together and could overlap.
-                          Wrapped text (item descriptions, journal) is
-                          unchanged for now.
+                          Wrapped text (journal) is unchanged for now.
+  DescriptionSpacing = 1  on screens wider than 4:3, item descriptions
+                          wrap to their box on screen, so their letters no
+                          longer crowd (a few more lines to scroll).
   EvenLetterHeights = 1   at text sizes that are not a whole multiple (250),
                           every letter enlarged by the same amount on one
                           baseline (the C, E and B in "CUT" and
@@ -179,12 +196,11 @@ Every setting can be left out: the game then uses the default shown here.
                           but EAX is off"); nothing without DSOAL. 0 = never.
 
 [Fixes]  fixes for bugs in the game itself
-  PathfindingFix = 0      EXPERIMENTAL (not yet tested through a whole
-                          playthrough). 1 = the game's own pathfinding
-                          instead of the changed version in the GOG/Steam
-                          patch.dll: the ferryman Allis walks down the road
-                          with you at the start instead of around his hut.
-                          Try it if you see that; 0 = as released.
+  PathfindingFix = 1      EXPERIMENTAL: the game's own pathfinding instead
+                          of the changed version in the GOG/Steam patch.dll:
+                          the ferryman Allis walks down the road with you at
+                          the start instead of around his hut. 0 = as
+                          released.
   LongText = 1            EXPERIMENTAL: on wide screens long text (item
                           descriptions, e.g. the letter from Andrus at 4K
                           with small text) could be drawn partly where the
@@ -230,6 +246,10 @@ Every setting can be left out: the game then uses the default shown here.
                           are drawn with it and would cover it). 0 = as
                           the game draws it (recommended, for the same
                           look from both places).
+  ScrollThumbOnTop = 1    EXPERIMENTAL: the item description's scroll
+                          thumb no longer vanishes behind a black box one
+                          line down (a slip in the original game). 0 = as
+                          the game draws it.
 
 [Debug]  for troubleshooting and development: leave as shipped for play
   Stock = 0               1 = every enhancement off: the game as shipped

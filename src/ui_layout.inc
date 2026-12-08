@@ -525,11 +525,14 @@ static void wh_shift(const UiBuf* b, float* e, int n, int cursor) {
 }
 
 #include "text_spacing.inc"     /* [FontFixes] WideTextLines (experimental): one-line text keeps the game's letter pitch */
+#include "text_box.inc"         /* [FontFixes] DescriptionSpacing (experimental): item descriptions wrapped at their width on screen, lines moved by the box's left edge */
+#include "scroll_drag.inc"      /* [Interface] DragScrollBar (experimental): the item description's scroll bar dragged with the mouse */
 #include "orb_tops.inc"         /* [Fixes] HudOrbTops (experimental): the orb tops drawn from the wide bar's art */
 #include "hud_texels.inc"       /* [Fixes] HudTexels (experimental): HUD tiles sample all their texels */
 #include "menu_orbs.inc"        /* [Fixes] MenuHudOrbs (experimental): the bar's orbs on menu screens unsmoothed */
 #include "hud_compass.inc"      /* [Fixes] HudCompass (experimental): the compass unsmoothed */
 #include "dialog_boxes.inc"     /* [Fixes] DialogBoxes (experimental): the quit/load dialog box unsmoothed */
+#include "thumb_cover.inc"      /* [Fixes] ScrollThumbOnTop (experimental): the scroll thumb over the game's black cover */
 
 #define MAXTIP 16
 /* this frame's tooltips, followed by the previous frame's: the game may draw
@@ -584,6 +587,10 @@ static void ui_flush(void) {
     int i, q, menu, col, bar, conv, street, wide;
     if (!g_nui) return;
     ui_geom();
+    if (g_fMenu && g_cfgDragScroll) {              /* scroll_drag.inc: the description's scroll thumb, before anything moves it (also at 4:3) */
+        int t;
+        for (t = 0; t < g_nui; t++) if (g_ui[t].caller == C_SPRITE && g_ui[t].mat == SD_MAT && g_ui[t].n == 6) sd_thumb(g_ui[t].v);
+    }
     if (g_W * 3.0f <= g_H * 4.0f + 1.0f && g_uiOn) { g_nui = 0; return; }   /* 4:3 or narrower: nothing to do */
 
     /* Menu = the full-screen menu background was drawn in this frame. Menus
@@ -800,6 +807,7 @@ static void ui_flush(void) {
             mo_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* menu_orbs.inc: the bar's orbs on menu screens */
             hc_fix(&g_ui[i], e, ay, by, menu);         /* hud_compass.inc: the compass */
             db_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* dialog_boxes.inc: the quit/load dialog box */
+            tc_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* thumb_cover.inc: the black cover in the scroll track */
             if (wide && wh_take(&g_ui[i], e, ax, bx, ay, by)) { ui_note(&g_ui[i], 'W', 'S'); g_dMoved++; continue; }   /* drawn again by wh_emit */
             cursor = c == C_SPRITE && n == 6 && w > 31.5f && w < 32.5f && h > 31.5f && h < 32.5f;
             rigid  = c == C_TEXT || cursor || (c == C_SPRITE && n == 6 && w - h < 1.0f && h - w < 1.0f);
@@ -850,13 +858,14 @@ static void ui_flush(void) {
                 {   /* text_spacing.inc ([FontFixes] WideTextLines): one-line text moved as one line, the game's pitch kept */
                     int th = c == C_TEXT ? ui_how(ax, bx, ay, by, menu, free ? 0 : col, free ? 0 : bar) : 0;
                     if (c == C_TEXT) ts_quad(ax, bx, ay, by, th);
-                    how = c == C_TEXT && ts_place(e, ax, ay, th) ? th : ui_place(e, 6, rigid, cursor, menu, free ? 0 : col, free ? 0 : bar);
+                    how = c == C_TEXT && (bx_place(e, ax, bx, ay, by, th) || ts_place(e, ax, ay, th)) ? th : ui_place(e, 6, rigid, cursor, menu, free ? 0 : col, free ? 0 : bar);
                 }
                 if (wide && how == 2) wh_shift(&g_ui[i], e, 6, cursor);   /* on the widescreen bar */
                 if (wide && how == 2 && ot_take(&g_ui[i], e)) { ui_note(&g_ui[i], 'W', 'O'); g_dMoved++; continue; }   /* orb_tops.inc */
                 if (menu && mo_keep(e, &g_ui[i])) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }   /* menu_orbs.inc */
                 if (hc_keep(e, &g_ui[i])) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }           /* hud_compass.inc */
                 if (db_keep(e, &g_ui[i])) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }           /* dialog_boxes.inc */
+                if (tc_keep(e)) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }                     /* thumb_cover.inc */
                 if (!wide && ot_keep(e)) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }      /* orb_tops.inc: in the bar's bucket */
                 ui_note(&g_ui[i], how_char(how, menu), cursor ? 'C' : rigid ? 'G' : 'S');
             }
@@ -868,6 +877,7 @@ static void ui_flush(void) {
     mo_emit();                                     /* the bar's orbs on menu screens (menu_orbs.inc), in the background's bucket */
     hc_emit();                                     /* the compass (hud_compass.inc), after the orb tops: drawn over them */
     db_emit();                                     /* the quit/load dialog box (dialog_boxes.inc), in the background's bucket */
+    tc_emit();                                     /* the scroll track's black cover (thumb_cover.inc), in the background's bucket */
     ts_report(g_capturing);                        /* text_spacing.inc (log) */
     if (g_capped && !menu && !g_barsDone && g_barHave && g_uiOn) {
         ui_draw_bars(0, g_capL, g_capR, g_W, g_H, g_barBucket, g_barMat, g_barA3, g_barU, g_barV);
@@ -1000,7 +1010,7 @@ static void ui_conv_end(void) {
 }
 static void ui_frame_start(void) {
     if (g_cfgLog) ui_events();
-    if ((g_cfgLog || (g_cfgHudMouse && g_uiOn)) && !g_diDev && (g_sigFrame % 30) == 0) di_try_hook();
+    if ((g_cfgLog || (g_cfgHudMouse && g_uiOn) || g_cfgDragScroll) && !g_diDev && (g_sigFrame % 30) == 0) di_try_hook();
     {   /* this frame's tooltips become the fallback for the next frame */
         int t, k;
         for (t = 0; t < g_nftip; t++) for (k = 0; k < TIPF; k++) g_ptip[t][k] = g_ftip[t][k];
