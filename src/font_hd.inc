@@ -70,11 +70,11 @@ static const char* const g_fpgFontName[FPG_OWN_N] = { "phil", "hbut", "magc", "m
    lining figures), 2 = MedievalSharp,
    3 = [Debug] MenuFontFace / MenuFontFile / MenuFontWeight (a private face) */
 static int    g_fpgMenu;
-/* [Fonts] MenuQTail (g_cfgMenuQTail, 2026-12-05, on by default): 1 = the menu font's Q keeps its long tail but
+/* [FontFixes] MenuQTail (g_cfgMenuQTail, 2026-12-05, on by default): 1 = the menu font's Q keeps its long tail but
    the next letter starts at the Q's own advance, under the tail (no gap in "Quit"); 0 = the next letter
    starts after the tail (as before). Only with the menu font redrawn into its own cells. */
 static int    g_fpgMenuQTail;
-/* [Fixes] MenuFontOverhang (font_overhang.inc): magc's kerning adjust per ASCII pair, from the letters' ink */
+/* [FontFixes] MenuSpacing (font_overhang.inc): magc's kerning adjust per ASCII pair, from the letters' ink */
 static signed char g_foAdj[FO_N][FO_N];
 static int    g_foReady;
 __declspec(dllimport) BOOL WINAPI VirtualFree(void*, DWORD, DWORD);
@@ -253,7 +253,7 @@ static void fpg_load_cells(void) {
 /* colours of each font from its original glyphs: the first page uploaded so far (0x4E-0x51,
    the game's indices g_fpgIdx) that holds some of them (for phil/hbut 0x4E, which gives the
    same colours as all three: checked offline; magc: 24 glyphs on 0x4E, 116 on 0x4F, 51 on 0x50) */
-/* outline radius (page pixels) of own font f's redraw; also [Fixes] TextFontSpacing's room between letters */
+/* outline radius (page pixels) of own font f's redraw; also [FontFixes] NamesTooltipsSpacing's room between letters */
 static int fpg_edge_px(int f) { return f == 0 ? 0 : f == 1 ? (g_fpgK + 1) / 2 : g_fpgK > 1 ? g_fpgK / 2 : 1; }
 static void fpg_make_styles(const unsigned char* pal) {
     static unsigned char tmp[FPG_SIDE * FPG_SIDE];
@@ -310,7 +310,7 @@ static int    g_fpgUiEm, g_fpgUiFailed;
 static FpgLayers g_fpgUiL[FPG_UI_N];         /* colours per font, kept once found */
 static int    g_fpgUiHave[FPG_UI_N];
 static const char* const fr_sans[3] = { "Arial Black", "Segoe UI Black", "Tahoma" };
-static void us_cell(int f, int code, int mat, FpgCell* c);   /* ui_font_spacing.inc ([Fixes] InterfaceFontSpacing) */
+static void us_cell(int f, int code, int mat, FpgCell* c);   /* ui_font_spacing.inc ([FontFixes] InterfaceSpacing) */
 /* the three fonts' records from data\*.fnt, once */
 static void fpg_ui_read_recs(void) {
     char path[700];
@@ -367,7 +367,7 @@ static __attribute__((noinline)) void fpg_redraw_ui(int slot) {
                 if (!fr_glyph(&c, fpg_ui_code(r->code), cov, &g.cw, &g.ch, &g.top)) { kept++; continue; }
                 g.cov = cov; g.left1 = 0;
                 cell = r->c;
-                us_cell(f, r->code, r->slot, &cell);                  /* [Fixes] InterfaceFontSpacing: the narrower width */
+                us_cell(f, r->code, r->slot, &cell);                  /* [FontFixes] InterfaceSpacing: the narrower width */
                 rc = fpg_glyph_layers(g_fpgPage, g_fpgK, &cell, &g, &L);
                 if (rc == 1) drawn++; else if (rc == 2) kept++; else refused++;
             }
@@ -755,7 +755,7 @@ static int fr_met(void* ctx, int em, int code, FpgMet* m) {
     return 1;
 }
 static int fpg_veto(void* ctx, int slot, int u, int v) { (void)ctx; return tx_slot(slot, u, v, 0) != 0; }
-static void tfs_build(int f, FrCtx* c, int em, const FpgNewCell* cells, int nc);   /* text_font_spacing.inc ([Fixes] TextFontSpacing) */
+static void tfs_build(int f, FrCtx* c, int em, const FpgNewCell* cells, int nc);   /* text_font_spacing.inc ([FontFixes] NamesTooltipsSpacing) */
 
 /* FpgRec copies of a font's file records (drawn glyphs only); map[i] = index in g_txFile[f] */
 static int fpg_recs_of(int f, FpgRec* out, int* map) {
@@ -810,13 +810,13 @@ static __attribute__((noinline)) void fpg_own_layout(void) {
             g_fpgOwnEm[f] = fpg_choose_em(r, n, g_fpgK, fr_met, &c, &Bn[f], &L[f]);
             if (g_fpgOwnEm[f]) nc += fpg_new_cells(r, n, g_fpgK, g_fpgOwnEm[f], Bn[f], L[f], 0, fr_met, &c, all + nc, 1024 - nc,
                                                    f == 2 && g_fpgMenuQTail ? "Q" : 0);
-            if (f == 2 && g_cfgMenuOverhang && g_fpgOwnEm[f]) {   /* [Fixes] MenuFontOverhang (font_overhang.inc) */
+            if (f == 2 && g_cfgMenuOverhang && g_fpgOwnEm[f]) {   /* [FontFixes] MenuSpacing (font_overhang.inc) */
                 int ch = fo_overhang(g_fpgK, g_fpgOwnEm[f], fr_met, &c, all + start[f], nc - start[f]);
                 for (i = start[f]; i < nc; i++)
                     if (all[i].under || (all[i].over && all[i].code != 'Q'))
-                        LOG("own metrics: %s: '%c' cell %d units from %d before the pen, %d past its advance ([Fixes] MenuFontOverhang=1)\r\n",
+                        LOG("own metrics: %s: '%c' cell %d units from %d before the pen, %d past its advance ([FontFixes] MenuSpacing=1)\r\n",
                             g_fpgFontName[f], all[i].code, all[i].w, all[i].under, all[i].over);
-                LOG("own metrics: %s: %d letter(s) reach past their advance and keep the face's spacing ([Fixes] MenuFontOverhang=1)\r\n", g_fpgFontName[f], ch);
+                LOG("own metrics: %s: %d letter(s) reach past their advance and keep the face's spacing ([FontFixes] MenuSpacing=1)\r\n", g_fpgFontName[f], ch);
                 g_foReady = 0;
                 {   /* pairs spaced by their ink: the f's hook kept off the i's dot */
                     FoInk* ink = (FoInk*)VirtualAlloc(0, sizeof(FoInk) * FO_N, 0x3000 /*MEM_COMMIT|MEM_RESERVE*/, 4 /*PAGE_READWRITE*/);
@@ -841,9 +841,9 @@ static __attribute__((noinline)) void fpg_own_layout(void) {
                     if (ink) VirtualFree(ink, 0, 0x8000 /*MEM_RELEASE*/);
                 }
             }
-            if (g_fpgOwnEm[f]) tfs_build(f, &c, g_fpgOwnEm[f], all + start[f], nc - start[f]);   /* [Fixes] TextFontSpacing: hbut, mgrn, mred */
+            if (g_fpgOwnEm[f]) tfs_build(f, &c, g_fpgOwnEm[f], all + start[f], nc - start[f]);   /* [FontFixes] NamesTooltipsSpacing: hbut, mgrn, mred */
             for (i = start[f]; i < nc; i++)
-                if (all[i].over && all[i].code == 'Q') LOG("own metrics: %s: '%c' cell %d units, the next letter starts %d unit(s) earlier, under its tail ([Fonts] MenuQTail=1)\r\n",
+                if (all[i].over && all[i].code == 'Q') LOG("own metrics: %s: '%c' cell %d units, the next letter starts %d unit(s) earlier, under its tail ([FontFixes] MenuQTail=1)\r\n",
                                      g_fpgFontName[f], all[i].code, all[i].w, all[i].over);
             for (i = start[f]; i < nc; i++) { all[i].src = map[f][all[i].src]; fontOf[i] = (unsigned char)f; }   /* index into g_txFile */
             {   FpgMet sp; g_fpgSpaceW[f] = g_fpgOwnEm[f] && fr_met(&c, g_fpgOwnEm[f], ' ', &sp) ? (sp.adv + g_fpgK / 2) / g_fpgK : 0; }
@@ -948,11 +948,11 @@ static void fpg_convert(unsigned char* font, int ff) {
             for (i = 0; i < 256; i++) if (*(int*)(d + i * 32 + 4) != -1) fpg_convert_rec(f, d + i * 32);
     }
     {   /* kerning was made for the original shapes: 0, except after a letter whose tail reaches under the
-           next one (FpgNewCell.over, [Fonts] MenuQTail): minus that, so the next letter starts at its advance;
-           and minus the units a second letter starts before the pen (FpgNewCell.under, [Fixes] MenuFontOverhang) */
+           next one (FpgNewCell.over, [FontFixes] MenuQTail): minus that, so the next letter starts at its advance;
+           and minus the units a second letter starts before the pen (FpgNewCell.under, [FontFixes] MenuSpacing) */
         unsigned char* k = (unsigned char*)*(DWORD*)(font + 0x24);
         int nk = *(int*)(font + 0x28);
-        int und[128], c, ink = f == 2 && g_foReady;  /* magc with [Fixes] MenuFontOverhang: the pair table */
+        int und[128], c, ink = f == 2 && g_foReady;  /* magc with [FontFixes] MenuSpacing: the pair table */
         for (c = 0; c < 128; c++) und[c] = fo_under(g_fpgCell[f], g_fpgNCell[f], (unsigned)c);
         if (k && nk > 0 && nk <= 1024 && readable(k, (DWORD)nk * 12))
             for (i = 0; i < nk; i++) {

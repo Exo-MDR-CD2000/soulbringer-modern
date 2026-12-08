@@ -1,8 +1,8 @@
 # Text spacing plan: letters squeezed on menu screens and the HUD
 
-Written 2026-12-06 (user's request; branch `text-spacing`). Status (2026-12-07): **phase 0 built (log only) and checked in game (session 8392); phase 1 (`[Fixes] TextSpacing`, one-line text anchored at its box's centre) built, on by default and checked in game (sessions 12208, 13816: labels, the save list and the copyright line right).** Wrapped paragraphs (phase 1b) to decide; the broken long item descriptions are a separate bug (section 4b, `docs/TEXT_BUFFER_OVERFLOW_PLAN.md`).
+Written 2026-12-06 (user's request; branch `text-spacing`). Status (2026-12-07): **phase 0 built (log only) and checked in game (session 8392); phase 1 (`[FontFixes] WideTextLines`, one-line text anchored at its box's centre) built, on by default and checked in game (sessions 12208, 13816: labels, the save list and the copyright line right).** Wrapped paragraphs (phase 1b) to decide; the broken long item descriptions are a separate bug (section 4b, `docs/TEXT_BUFFER_OVERFLOW_PLAN.md`).
 
-Related: [TEXT_FONT_SPACING.md](TEXT_FONT_SPACING.md) (`[Fixes] TextFontSpacing`: the gaps between letters of the text font, a separate fix), [TEXT_SCALING_PLAN.md](TEXT_SCALING_PLAN.md) (section 3a, the layout code), [TEXT_SPACE_LINES.md](TEXT_SPACE_LINES.md) (section 7, the interface font's widths), [HD_FONTS_PLAN.md](HD_FONTS_PLAN.md), DEVLOG 2026-12-06 "text spacing".
+Related: [TEXT_FONT_SPACING.md](TEXT_FONT_SPACING.md) (`[FontFixes] NamesTooltipsSpacing`: the gaps between letters of the text font, a separate fix), [TEXT_SCALING_PLAN.md](TEXT_SCALING_PLAN.md) (section 3a, the layout code), [TEXT_SPACE_LINES.md](TEXT_SPACE_LINES.md) (section 7, the interface font's widths), [HD_FONTS_PLAN.md](HD_FONTS_PLAN.md), DEVLOG 2026-12-06 "text spacing".
 
 ## 1. Symptom
 
@@ -26,7 +26,7 @@ Secondary (known, TEXT_SPACE_LINES section 7): the interface font (16xY/16xB/16x
 
 Alignment (measured, small): labels sit 2-5 px above their box's middle; centred HUD labels 6-9 px left of centre ("BASH" ink centre 3601.5, box 3608).
 
-## 3. Design of the fix (`[Fixes] TextSpacing`, phase 1 built 2026-12-07 for one-line text)
+## 3. Design of the fix (`[FontFixes] WideTextLines`, phase 1 built 2026-12-07 for one-line text)
 
 Keep the game's pitch and move each one-line text block as one piece, anchored at its text rect's centre (first designed at the alignment edge; changed after session 8392, section 4a):
 
@@ -43,7 +43,7 @@ Text object (DEVLOG 2026-11-21): text rect on screen `+0x2C..+0x38`, alignment `
 
 Effect: words a third wider than today at the same `[Text]` size (the size the user set, at the game's pitch). Boxes map at 2880/1024 = 2.81x the original art, so text fits where it filled its box in the original up to about 281 %; Options at 300 % may run past slot frames (check).
 
-Setting: `[Fixes] TextSpacing=1` (default after it is checked in game), off with `Stock=1`; its own file (`src/text_spacing.inc`), removable (the file, its `#include`, the `ts_*` calls in `ui_layout.inc` and `tx_glyph`, the `g_cfg` and harness stand-in).
+Setting: `[FontFixes] WideTextLines=1` (default after it is checked in game), off with `Stock=1`; its own file (`src/text_spacing.inc`), removable (the file, its `#include`, the `ts_*` calls in `ui_layout.inc` and `tx_glyph`, the `g_cfg` and harness stand-in).
 
 ## 4. Phases
 
@@ -51,7 +51,7 @@ Setting: `[Fixes] TextSpacing=1` (default after it is checked in game), off with
 |---|---|---|
 | 0 | **Log only** (`Log=1`, needs the text hook): per text object, one `text spacing:` line the first time it is drawn with that string, rectangle and alignment, and again in every frame capture: rect, alignment, menu/HUD, glyph count, the game's x extent, today's, the letter pitch factor, the fix's extent and its anchor; per capture flush a count of text quads linked / not linked. Replay test "text spacing log" (Strength, Bash; mutation-checked) | **built 2026-12-06**, `D3d7Lib.dll` SHA-1 `ab8fca4cbc2a` in the test folder |
 | 0 check | One session: character screen, inventory, options, main menu, journal, a gameplay HUD with a column label, F11 on each. Check: rects and alignments plausible, nearly every menu/HUD text quad linked, the fix's extents inside their boxes | **done 2026-12-06, session 8392** (section 4a): design changed |
-| 1 | `[Fixes] TextSpacing` for **one-line text**: anchor = the text rect's **centre**; wrapped text and unlinked glyphs as today; records looked up by a hash instead of the log's linear scan; test with the capture numbers and a mutation | **built 2026-12-07** (default 1, Stock off; replay "text spacing" with a two-line object and TextSpacing=0, mutation-checked); played 2026-12-07 (session 12208, section 4c: labels right; three faults fixed: punctuation, one-line paragraphs, lists); second check 2026-12-07 (session 13816, section 4d: save list right; copyright-line fix); copyright line right (ROADMAP, 2026-12-07); later builds add the other text fixes (DEVLOG 2026-12-07), installed `D3d7Lib.dll` SHA-1 `07d983c9a11f` |
+| 1 | `[FontFixes] WideTextLines` for **one-line text**: anchor = the text rect's **centre**; wrapped text and unlinked glyphs as today; records looked up by a hash instead of the log's linear scan; test with the capture numbers and a mutation | **built 2026-12-07** (default 1, Stock off; replay "text spacing" with a two-line object and WideTextLines=0, mutation-checked); played 2026-12-07 (session 12208, section 4c: labels right; three faults fixed: punctuation, one-line paragraphs, lists); second check 2026-12-07 (session 13816, section 4d: save list right; copyright-line fix); copyright line right (ROADMAP, 2026-12-07); later builds add the other text fixes (DEVLOG 2026-12-07), installed `D3d7Lib.dll` SHA-1 `07d983c9a11f` |
 | 1b | Wrapped paragraphs (journal entries, item descriptions): the game wraps them at its full game-space width, a third wider than the mapped page, so they cannot simply be moved; option: narrow the wrap width game-side (draw paragraph `0x432094`, text rect `+0x34`) to 0.75 of it on mapped screens, then move as in phase 1; risk: more lines than a fixed box holds (cut) | to decide |
 | 2 | Own cells for the interface font (natural widths; ROADMAP 0.2 item), its own setting | after phase 1 is seen |
 | 3 | Optional: centre by ink, if the 6-9 px offset of centred HUD labels still shows | if needed |

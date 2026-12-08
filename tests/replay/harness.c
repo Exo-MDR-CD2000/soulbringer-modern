@@ -57,7 +57,7 @@ static int g_gameCur[4]; static unsigned char g_rdrag;
 #define EXE_RDRAG  (&g_rdrag)
 static int g_cfgHudMouse = 1, g_cfgText = 100, g_cfgHideSpaceQuads = 1;
 static int g_cfgHudOrbTops = 1; static int g_printUV = 0;
-static int g_cfgTextSpacing = 1;   /* "TS <0|1>": [Fixes] TextSpacing (text_spacing.inc) */
+static int g_cfgTextSpacing = 1;   /* "TS <0|1>": [FontFixes] WideTextLines (text_spacing.inc) */
 static int g_cfgHudTexels = 1;     /* "HT <0|1>": [Fixes] HudTexels (hud_texels.inc) */
 static int g_cfgMenuHudOrbs = 1;   /* "MO <0|1>": [Fixes] MenuHudOrbs (menu_orbs.inc) */    /* "OT <0|1>": [Fixes] HudOrbTops (orb_tops.inc) */
 static int g_harnessLive = 0;    /* "V 1": tooltips take the game cursor (C) as anchor, as the DLL does */
@@ -209,7 +209,7 @@ int main(void) {
         else if (!strcmp(t, "OT")) { if (scanf("%d", &g_cfgHudOrbTops) != 1) return 1; }   /* [Fixes] HudOrbTops */
         else if (!strcmp(t, "MO")) { if (scanf("%d", &g_cfgMenuHudOrbs) != 1) return 1; }   /* [Fixes] MenuHudOrbs */
         else if (!strcmp(t, "HT")) { if (scanf("%d", &g_cfgHudTexels) != 1) return 1; }   /* [Fixes] HudTexels */
-        else if (!strcmp(t, "TS")) { if (scanf("%d", &g_cfgTextSpacing) != 1) return 1; }   /* [Fixes] TextSpacing */
+        else if (!strcmp(t, "TS")) { if (scanf("%d", &g_cfgTextSpacing) != 1) return 1; }   /* [FontFixes] WideTextLines */
         else if (!strcmp(t, "TG")) {
             /* TG <obj hex> <l> <t> <r> <b> <align> <x> <y> <h> <word>: one glyph as the add-glyph hook notes it
                (text_spacing.inc ts_note); its text object's rectangle, alignment and string (one word), the

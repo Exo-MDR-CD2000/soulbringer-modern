@@ -114,7 +114,7 @@ static void tx_load(const char* dir) {
    widths are the face's advances). */
 static void (*tx_convert_hook)(unsigned char* font, int f);
 static int  (*tx_own_hook)(int f);
-/* [Fixes] TextFontSpacing (text_font_spacing.inc): a font object at its final scale (after the
+/* [FontFixes] NamesTooltipsSpacing (text_font_spacing.inc): a font object at its final scale (after the
    records and kerning were scaled, or at 100 % / found scaled): rewrites its letter pairs' kerning */
 static void (*tx_scaled_hook)(unsigned char* font, int f, int pct);
 

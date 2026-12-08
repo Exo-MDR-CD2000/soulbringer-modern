@@ -2371,3 +2371,18 @@ Written up in `third_party/dxwrapper/README.md` ("Other settings") and TEXTURE_L
 - **Installed:** `D3d7Lib.dll` SHA-1 `ce347cbc33c5` (all three places).
 - **Check in game:** hover the bar orbs, slots and gauges on the inventory and character screens. The tooltips should be as large as "Inventory screen" in gameplay, and the log should show no `copy for place 42C23E ... (place size)` line.
 - **Checked in game (session 12964, user):** the three places get copies at 300 % with no `(place size)`; "Back" is now drawn 71.1 x 33.1 px (was 61.1 x 27.6 in 15528, the ratio 300/250). In screenshots SBM_12964_002 (gameplay) and 005 (inventory screen) the "Compass" tooltip is the same size; Ring, Scroll and Character screen look the same as in gameplay. Fixed.
+
+## 2026-12-07: text fixes sorted by font (settings renamed, user)
+
+- **Request (user):** the five new text fixes in `[Fixes]` all sounded alike, and some change one font only; make clear which fix affects which font.
+- **What each fix touches (from the code):** `TextSpacing` = all fonts (where one-line text sits on wide screens, `text_spacing.inc`); `TextBaseline` = every scaled font (`text_baseline.inc`); `MenuFontOverhang` = magc only (`fo_overhang`, `f == 2` in `fpg_own_layout`); `InterfaceFontSpacing` = 16xY/16xB/16xX only (`us_install`, needs `g_cfgUiFont`); `TextFontSpacing` = hbut, mgrn, mred only (`tfs_slot`: Tooltips and Names, any face; phil, the journal, not).
+- **Chosen (user):** first the font-only fixes under their font in `[Fonts]`; then (user, same day) all five in their own section `[FontFixes]` right after `[Fonts]`, with sub-headers by font (All fonts / Menu / Interface / Names and Tooltips). Mapping (old -> new; the old keys are not read):
+  - `[Fixes] TextSpacing` -> `[FontFixes] WideTextLines`
+  - `[Fixes] TextBaseline` -> `[FontFixes] EvenLetterHeights`
+  - `[Fixes] MenuFontOverhang` -> `[FontFixes] MenuSpacing`
+  - `[Fixes] InterfaceFontSpacing` -> `[FontFixes] InterfaceSpacing`
+  - `[Fixes] TextFontSpacing` -> `[FontFixes] NamesTooltipsSpacing`
+  - `[Fonts] MenuQTail` -> `[FontFixes] MenuQTail` (user, same day; released in 0.2.1, default 1: only a player's `MenuQTail=0` is lost, noted in CHANGELOG)
+- **Also moved out of `[Debug]` (user, same day):** `[Debug] EaxNotice` -> `[Sound] EaxNotice` (new section, between `[Textures]` and `[Fixes]`); `[Debug] TexturePackDir` -> `[Textures] PackDir`; `[Debug] TextureReserveMB` -> `[Textures] ReserveMB` (`th_config`, texture_hd.inc). All three were in releases: noted in CHANGELOG. The replay's settings-sheet check now reads `(empty)` as an empty value. `TextHook` and `HudMouse` stay in `[Debug]` (user) with new descriptions. The `[Debug]` fallback reads of `PathfindingFix` and `HideSpaceQuads` (kept since they moved to `[Fixes]` on 2026-12-05) are dropped too (user), and their `[Debug]` entries removed from the replay key list.
+- **Changed:** `init()` reads the new sections/keys (`g_cfg` variable names and source file names unchanged); shipped ini (`[FontFixes]` between `[Fonts]` and `[Textures]`), SETTINGS.txt, README.md, dist/README.txt, CHANGELOG, tests/README.md, the plans and code comments; the replay key lists (`stock_test`) and the shipped-ini checks. DEVLOG entries before this one keep the old names. Never released, so only the test folder's ini needed converting (backup `SoulbringerModern.ini.bak-2026-12-07-fonts-sections`).
+- **Tests:** build and replay ALL PASSED. **Installed:** `D3d7Lib.dll` SHA-1 `5f8b7a1cc5cb` (all three places).

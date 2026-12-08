@@ -112,9 +112,43 @@ Every setting can be left out: the game then uses the default shown here.
                           the ini (e.g. Tooltips = Cardo, Menu =
                           MedievalSharp, or Original). Names and Menu also
                           take your own .ttf/.otf file.
-  MenuQTail = 1           1 = the letter after the menu font's Q starts
-                          under its long tail (no gap in "Quit"); 0 = after
-                          the tail (a gap, as in beta.5).
+
+[FontFixes]  how letters are spaced and placed; EXPERIMENTAL unless
+             noted, 1 = on, 0 = as before. The per-font ones only act on a
+             font that is redrawn ([Fonts], not Original).
+  All fonts:
+  WideTextLines = 1       one line of text on menus and the HUD (labels,
+                          move names, the character screen's names) keeps
+                          the game's letter spacing on wide screens; before,
+                          its letters crowded together and could overlap.
+                          Wrapped text (item descriptions, journal) is
+                          unchanged for now.
+  EvenLetterHeights = 1   at text sizes that are not a whole multiple (250),
+                          every letter enlarged by the same amount on one
+                          baseline (the C, E and B in "CUT" and
+                          "ENCUMBRANCE" sat a pixel taller). Needs a text
+                          size other than 100.
+  Menu font (menus, save list, quit dialog, conversations):
+  MenuQTail = 1           1 = the letter after the Q starts under its long
+                          tail (no gap in "Quit"; tested, not experimental);
+                          0 = after the tail (a gap, as in beta.5).
+  MenuSpacing = 1         letters that reach past their own space (f, j, R,
+                          h, r, x: the f's hook, the j's tail) overlap their
+                          neighbours as the font intends, instead of getting
+                          extra room (gaps around the f in "Infogrames").
+  Interface font (options, stats, inventory numbers, HUD labels):
+  InterfaceSpacing = 1    even gaps between the letters: no wide gap after a
+                          0 ("100/100"), lilac and yellow HUD labels spaced
+                          alike. Needs a text size other than 100. 0 = the
+                          old pixel font's spacing.
+  Names and Tooltips fonts (names, messages, tooltips, place names):
+  NamesTooltipsSpacing = 1
+                          even gaps between the letters (not the journal):
+                          each pair of letters is placed by what is drawn,
+                          so their outlines meet instead of running together
+                          ("North Forest Shack"). Needs a text size other
+                          than 100. 0 = the letters rounded to the game's
+                          pixel grid.
 
 [Textures]  HD textures; they need an HD texture pack in HDTextures\
             (see HDTextures\README.txt). Without a pack they do nothing.
@@ -128,6 +162,16 @@ Every setting can be left out: the game then uses the default shown here.
                           can be deleted at any time)
   MaxSize = 2048          largest HD texture: 2048 (sharpest at 4K), 1024
                           for laptops and integrated graphics, 4096
+  PackDir = (empty)       an HD pack in another folder (full path, or
+                          relative to the game folder); empty = HDTextures  ReserveMB = 384         memory always left free for the game; if HD
+                          textures would use more, some stay at the
+                          original size. Raise it only if the game runs out
+                          of memory with HD textures.
+
+[Sound]
+  EaxNotice = 1           after the start, show for 10 s whether EAX is on
+                          (with DSOAL: "EAX 2.0 on (DSOAL)" or "DSOAL found,
+                          but EAX is off"); nothing without DSOAL. 0 = never.
 
 [Fixes]  fixes for bugs in the game itself
   PathfindingFix = 0      EXPERIMENTAL (not yet tested through a whole
@@ -153,54 +197,28 @@ Every setting can be left out: the game then uses the default shown here.
                           the column and the bar do not quite line up. 1 =
                           all of each piece's pixels, lined up (every HUD
                           layout). 0 = as the game draws them.
-  InterfaceFontSpacing = 1 EXPERIMENTAL: even gaps between the letters of the
-                          interface font (stats, options, inventory
-                          numbers, HUD move labels): no wide gap after a 0
-                          ("100/100"), lilac and yellow HUD labels spaced
-                          alike. Needs a text size other than 100. 0 = the
-                          old pixel font's spacing.
-  TextBaseline = 1        EXPERIMENTAL: at text sizes that are not a whole
-                          multiple (250), every letter enlarged by the same
-                          amount on one baseline (the C, E and B in "CUT"
-                          and "ENCUMBRANCE" sat a pixel taller). Needs a text
-                          size other than 100. 0 = as before.
-  TextFontSpacing = 1     EXPERIMENTAL: even gaps between the letters of the
-                          text font (tooltips, place names on the loading
-                          screen, names under the cursor, messages): each
-                          pair of letters is placed by what is drawn, so
-                          their outlines meet instead of running together
-                          and far fewer letters touch ("North Forest
-                          Shack"). Needs a text size other than 100. 0 = the
-                          letters rounded to the game's pixel grid.
-  MenuFontOverhang = 1    EXPERIMENTAL: menu-font letters that reach past
-                          their own space (f, j, R, h, r, x: the f's hook,
-                          the j's tail) overlap their neighbours as the font
-                          intends, instead of getting extra room (gaps
-                          around the f in "Infogrames"). Menus, save list,
-                          quit dialog, conversations. 0 = as before.
   MenuHudOrbs = 1         EXPERIMENTAL: on the inventory and character
                           screens the bottom bar's inventory, centre and
                           portrait orbs are drawn as sharp as the bar (the
                           game smooths them: blurry next to it), showing all
                           of their pixels, also while the mouse button is
                           held on one. 0 = as the game draws them.
-  TextSpacing = 1         EXPERIMENTAL: one line of text on menus and the
-                          HUD (labels, move names, the character screen's
-                          names) keeps the game's letter spacing on wide
-                          screens; before, its letters crowded together and
-                          could overlap. Wrapped text (item descriptions,
-                          journal) is unchanged for now. 0 = as before.
 
 [Debug]  for troubleshooting and development: leave as shipped for play
   Stock = 0               1 = every enhancement off: the game as shipped
-  TextHook = 1            troubleshooting switches: 1 is normal
-  HudMouse = 1
-  EaxNotice = 1           show for 10 s whether EAX is on (with DSOAL)
+  TextHook = 1            troubleshooting switch, keep at 1: the game lays
+                          out its text at the [Text] sizes (boxes, line
+                          breaks, letter spacing); the Names and Menu font
+                          choices and the [FontFixes] spacing fixes need it.
+                          0 = [Text] sizes unused, only cursor tooltips
+                          stretched, menu and name fonts the game's own.
+  HudMouse = 1            troubleshooting switch, keep at 1: clicks and
+                          tooltips on the HUD follow where [Interface] Hud
+                          draws it. 0 = they no longer line up with it.
   Log, FrameCapture, AutoCapture, FontDump, DisplayLog, TextureLog,
   TextureDump = 0         developer logs and dumps: leave at 0
   ScreenshotKey = F11     with Log=1: saves a screenshot to Screenshots\
-  FontPlaces = 0, TexturePackDir = (empty), TextureReserveMB = 384
-                          developer settings
+  FontPlaces = 0          developer setting
 
 
 ============================================================================

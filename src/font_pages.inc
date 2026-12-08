@@ -286,7 +286,7 @@ typedef struct {
     int over;                                   /* units the cell reaches past the letter's advance (a tail that
                                                    reaches under the next letter: `overlap` of fpg_new_cells); 0 = none */
     int under;                                  /* units the cell starts left of the pen (a stroke under the previous
-                                                   letter: [Fixes] MenuFontOverhang, font_overhang.inc); 0 = none */
+                                                   letter: [FontFixes] MenuSpacing, font_overhang.inc); 0 = none */
 } FpgNewCell;
 
 /* letters, digits and the usual tall/deep marks decide the line box */
@@ -333,7 +333,7 @@ FPG_FN int fpg_choose_em(const FpgRec* r, int n, int k, FpgGlyphMetrics m, void*
 
 /* new cells (unpacked) for the glyphs of one font; returns their number.
    overlap: characters whose ink may reach past their advance into the next letter (e.g. "Q",
-   [Fonts] MenuQTail): their cell starts at the pen with the face's own left bearing and is as wide
+   [FontFixes] MenuQTail): their cell starts at the pen with the face's own left bearing and is as wide
    as the ink needs; c->over = the units past the advance, which the text hook gives back as a
    negative kerning adjust after that letter. 0 or "" = none (as before: ink more than one unit wider
    than the advance widens the cell, and the advance is centred in it). */

@@ -1,4 +1,4 @@
-/* [Fixes] InterfaceFontSpacing (experimental, 2026-12-07, user): even gaps between the letters of the
+/* [FontFixes] InterfaceSpacing (experimental, 2026-12-07, user): even gaps between the letters of the
  * redrawn interface fonts 16xY / 16xB / 16xX ([Fonts] Interface: Montserrat ExtraBold in layers).
  *
  * The interface letters are drawn centred into the old pixel font's rectangles (font_hd.inc
@@ -151,7 +151,7 @@ static void us_install(void) {
     tx_convert_hook = us_convert;
     {   int z = -1, e = -1;
         for (i = 0; i < g_txFileN[7]; i++) { if (g_txFile[7][i].code == '0') z = i; if (g_txFile[7][i].code == '8') e = i; }
-        LOG("interface font spacing: on (letters at %d px em, rings %d px): %d glyph widths narrowed in 16xY/16xB/16xX ('0' %d -> %d, '8' %d -> %d texels), letter spacing -1 in all three (as 16xY), letter pairs kerned by their slack ([Fixes] InterfaceFontSpacing=1)\r\n",
+        LOG("interface font spacing: on (letters at %d px em, rings %d px): %d glyph widths narrowed in 16xY/16xB/16xX ('0' %d -> %d, '8' %d -> %d texels), letter spacing -1 in all three (as 16xY), letter pairs kerned by their slack ([FontFixes] InterfaceSpacing=1)\r\n",
             g_fpgUiEm, r2, changed, z >= 0 ? g_usOrigW[0][z] : 0, z >= 0 ? g_txFile[7][z].w : 0, e >= 0 ? g_usOrigW[0][e] : 0, e >= 0 ? g_txFile[7][e].w : 0);
     }
 }

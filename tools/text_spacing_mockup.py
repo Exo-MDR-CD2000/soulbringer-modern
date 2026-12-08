@@ -7,7 +7,7 @@ Writes now.png, exact.png, ink.png, compare.png (stacked) and compare_zoom.png (
   A now    each letter's cell rounded to whole original texels (fpg_new_cells), pens on whole pixels
   B exact  the face's own advances, unrounded
   C ink    each pair placed so its nearest ink is 3 screen px apart (rows +-3 px), at most 4 px from
-           the face's advance: the option the user chose (2026-12-07), built as [Fixes] TextFontSpacing
+           the face's advance: the option the user chose (2026-12-07), built as [FontFixes] NamesTooltipsSpacing
 FreeType (Pillow), not GDI, and without the game's 2 px outline: the in-game result differs (section 5).
 Page scale k = 4 and the em of 51 px are the values the DLL logged ("own metrics: hbut: 51 px em").
 """

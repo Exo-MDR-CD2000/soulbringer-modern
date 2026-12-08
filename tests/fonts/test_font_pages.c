@@ -59,7 +59,7 @@ static int q_metrics(void* ctx, int em, int code, FpgMet* g) {
     (void)ctx; (void)em;
     if (code == 'Q') { g->bbx = 72; g->bby = 44; g->ox = 2; g->oy = 40; g->adv = 48; return 1; }
     if (code == 'u') { g->bbx = 28; g->bby = 24; g->ox = 2; g->oy = 24; g->adv = 32; return 1; }
-    /* [Fixes] MenuFontOverhang: Soulbringer Uncial at 52 px em, k = 4 (f: hook to the right, j: tail to the left) */
+    /* [FontFixes] MenuSpacing: Soulbringer Uncial at 52 px em, k = 4 (f: hook to the right, j: tail to the left) */
     if (code == 'f') { g->bbx = 33; g->bby = 40; g->ox = 1; g->oy = 38; g->adv = 26; return 1; }
     if (code == 'j') { g->bbx = 30; g->bby = 44; g->ox = -17; g->oy = 30; g->adv = 17; return 1; }
     if (code == 'o') { g->bbx = 31; g->bby = 24; g->ox = 2; g->oy = 24; g->adv = 36; return 1; }
@@ -202,7 +202,7 @@ static int selftest(void) {
         CHECK(fpg_glyph_layers(out, 4, &cell, &g, &L) == 2 && !memcmp(out, ref, sizeof(DWORD) * side * side), "layers: no ink inside -> untouched");
         CHECK(fpg_ui_code('e') == 'E' && fpg_ui_code(0xE9) == 0xC9 && fpg_ui_code(0xF7) == 0xF7 && fpg_ui_code('5') == '5', "layers: lowercase codes drawn as capitals");
     }
-    /* [Fonts] MenuQTail: a Q whose tail is 72 px of ink on a 48 px advance (k = 4) */
+    /* [FontFixes] MenuQTail: a Q whose tail is 72 px of ink on a 48 px advance (k = 4) */
     {
         FpgRec q[2]; FpgNewCell c[2]; int nq;
         memset(q, 0, sizeof q);
@@ -215,7 +215,7 @@ static int selftest(void) {
         CHECK(c[0].w - c[0].over == 12, "Q tail on: the next letter must start at the Q's advance (12 units)");
         CHECK(c[1].w == 8 && c[1].over == 0, "Q tail on: u untouched (cell %d over %d)", c[1].w, c[1].over);
     }
-    /* [Fixes] MenuFontOverhang (font_overhang.inc): f and j keep their advance, o untouched, a Q tail cell left alone */
+    /* [FontFixes] MenuSpacing (font_overhang.inc): f and j keep their advance, o untouched, a Q tail cell left alone */
     {
         FpgRec q[4]; FpgNewCell c[4]; int nq, ch;
         memset(q, 0, sizeof q);
@@ -259,7 +259,7 @@ static int selftest(void) {
                   "ink pairs: table (roomier %d, fi %d fo %d oi %d if %d)", n, adj['f' - 33]['i' - 33], adj['f' - 33]['o' - 33], adj['o' - 33]['i' - 33], adj['i' - 33]['f' - 33]);
         }
     }
-    /* [Fixes] InterfaceFontSpacing (ui_font_spacing.inc): Montserrat ExtraBold at the 16x fonts' em, k = 4, rings 4 px */
+    /* [FontFixes] InterfaceSpacing (ui_font_spacing.inc): Montserrat ExtraBold at the 16x fonts' em, k = 4, rings 4 px */
     {
         int s0, sH, sI, s8, w0, wH, wI, w8;
         w0 = us_width(10, 4, 27, 4, &s0);    /* '0': 10 texels, letter 27 px: 35 px drawn */
@@ -273,7 +273,7 @@ static int selftest(void) {
         CHECK(us_adjust(0, 0, 4) == 0 && us_adjust(1, 0, 4) == 0 && us_adjust(5, 6, 4) == -1 && us_adjust(8, 8, 4) == -2,
               "ui spacing: us_adjust %d %d %d %d (want 0 0 -1 -2: half of both slacks, rounded)", us_adjust(0, 0, 4), us_adjust(1, 0, 4), us_adjust(5, 6, 4), us_adjust(8, 8, 4));
     }
-    /* [Fixes] TextBaseline (text_baseline.inc): 16xY at 250 %, 'C' (yoff 3, h 11) and 'N' (yoff 4, h 10), line top 100 */
+    /* [FontFixes] EvenLetterHeights (text_baseline.inc): 16xY at 250 %, 'C' (yoff 3, h 11) and 'N' (yoff 4, h 10), line top 100 */
     {
         float tc, bc, tn, bn;
         tb_exact(108, 8, 3, 11, 250, &tc, &bc);  /* game: y0 = 100 + round(7.5) = 108, quad 28 px */
@@ -281,14 +281,14 @@ static int selftest(void) {
         CHECK(tc == 107.5f && bc == 135.0f && tn == 110.0f && bn == 135.0f,
               "text baseline: C %.2f..%.2f N %.2f..%.2f (want 107.5..135 and 110..135: one baseline, one scale)", tc, bc, tn, bn);
         /* at the flush the game's corners sit 1/32 px above the add-glyph values: C's top (107.5 at add glyph) is
-           then in the row above (TextSpacing's note must follow), N's (110) stays */
+           then in the row above (WideTextLines's note must follow), N's (110) stays */
         CHECK(tb_row(107.5f + TB_FLUSH_DY) - tb_row(108.0f + TB_FLUSH_DY) == -1 && tb_row(110.0f + TB_FLUSH_DY) == 110,
               "text baseline: C's row shift %d, N's row %d (want -1, 110)", tb_row(107.5f + TB_FLUSH_DY) - tb_row(108.0f + TB_FLUSH_DY), tb_row(110.0f + TB_FLUSH_DY));
-        /* the game's vertices sit 1/32 px above the corner: C's top moves to the row above (TextSpacing's note follows) */
+        /* the game's vertices sit 1/32 px above the corner: C's top moves to the row above (WideTextLines's note follows) */
         CHECK(tb_row(108.0f - 0.03125f) == 108 && tb_row(107.5f - 0.03125f) == 107 && tb_row(-0.5f) == 0 && tb_row(-0.6f) == -1,
               "text baseline: tb_row %d %d %d %d (want 108 107 0 -1)", tb_row(108.0f - 0.03125f), tb_row(107.5f - 0.03125f), tb_row(-0.5f), tb_row(-0.6f));
     }
-    /* [Fixes] TextFontSpacing (text_font_spacing.inc): letter pairs spaced by their ink, k = 4 (gap 3, limit 4) */
+    /* [FontFixes] NamesTooltipsSpacing (text_font_spacing.inc): letter pairs spaced by their ink, k = 4 (gap 3, limit 4) */
     {
         static FoInk ia, ib;
         FpgNewCell ca, cb;

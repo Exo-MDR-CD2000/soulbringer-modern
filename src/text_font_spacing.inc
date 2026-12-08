@@ -1,4 +1,4 @@
-/* [Fixes] TextFontSpacing (experimental, 2026-12-07, user): even gaps between the letters of the text
+/* [FontFixes] NamesTooltipsSpacing (experimental, 2026-12-07, user): even gaps between the letters of the text
  * fonts drawn from Soulbringer Text: hbut (tooltips, place names such as "North Forest Shack" on the
  * loading screen) and mgrn / mred (names under the cursor, messages). Option C of the mockup in
  * tools/text_spacing_mockup.py. Research, measurements, limits and tuning options: docs/TEXT_FONT_SPACING.md.
@@ -23,7 +23,7 @@
  * text_scale.inc) each pair's adjust is set to round(distance * scale / k) - the letter's scaled width:
  * exact to the screen pixel at every text size, written as absolute values (a reload or a second call
  * gives the same table). Spaces and characters outside 33-126 keep their adjust; magc keeps its own
- * pair table ([Fixes] MenuFontOverhang) and phil (the journal) is not changed.
+ * pair table ([FontFixes] MenuSpacing) and phil (the journal) is not changed.
  * Only with the text hook installed (some text size not 100 %), as the other own-metrics fonts.
  *
  * To remove: this file, its #include (soulbringer_modern.c, the font test), the tfs_build() call in
@@ -117,7 +117,7 @@ static void tfs_build(int f, FrCtx* c, int em, const FpgNewCell* cells, int nc) 
         }
     VirtualFree(ink, 0, 0x8000 /*MEM_RELEASE*/);
     if (pairs) { g_tfsReady |= 1 << t; tx_scaled_hook = tfs_scaled; }   /* checks fpg_own_font: harmless if own metrics end up off */
-    LOG("text font spacing: %s: %d letter pair(s) spaced by their ink (fills %d page px apart at %dx, so outlines of %d px meet; at most %d px from the face's advance): %d moved, %d at the limit ([Fixes] TextFontSpacing=1)\r\n",
+    LOG("text font spacing: %s: %d letter pair(s) spaced by their ink (fills %d page px apart at %dx, so outlines of %d px meet; at most %d px from the face's advance): %d moved, %d at the limit ([FontFixes] NamesTooltipsSpacing=1)\r\n",
         g_fpgFontName[f], pairs, gap, k, fpg_edge_px(f), TFS_MAXD(k), moved, clamped);
 }
 

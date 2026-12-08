@@ -15,11 +15,7 @@ A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run we
 - **HD textures** *(in testing)* from a texture pack you add
 - Larger mouse cursor, square conversation portraits
 - **Sharper HUD** *(experimental)*: the HUD's orbs and tiles drawn without the game's blur and one-texel gaps, also on the inventory and character screens (`[Fixes] HudOrbTops`, `HudTexels`, `MenuHudOrbs`)
-- **Text spacing fix** *(experimental)*: labels and other one-line text keep the game's letter spacing on wide screens instead of crowding together (`[Fixes] TextSpacing`)
-- **Interface font spacing fix** *(experimental)*: even gaps between the letters of stats, numbers and HUD move labels (`[Fixes] InterfaceFontSpacing`)
-- **Text font spacing fix** *(experimental)*: even gaps between the letters of tooltips, place names, names and messages (`[Fixes] TextFontSpacing`)
-- **Text baseline fix** *(experimental)*: every letter of enlarged text the same height on one line, also at sizes like 250 (`[Fixes] TextBaseline`)
-- **Menu font spacing fix** *(experimental)*: letters with long strokes (f, j) no longer leave gaps in menu and conversation text (`[Fixes] MenuFontOverhang`)
+- **Font fixes** *(experimental, all in `[FontFixes]`, sorted by font)*: for all fonts, labels and other one-line text keep the game's letter spacing on wide screens instead of crowding together (`WideTextLines`) and every letter of enlarged text is the same height on one line, also at sizes like 250 (`EvenLetterHeights`); Menu font: letters with long strokes (f, j) no longer leave gaps in menu and conversation text (`MenuSpacing`); Interface font: even gaps in stats, numbers and HUD move labels (`InterfaceSpacing`); Names and Tooltips fonts: even gaps in tooltips, place names, names and messages (`NamesTooltipsSpacing`)
 - Bundled **[DXWrapper](https://github.com/elishacloud/dxwrapper)**, set up for Soulbringer, which most PCs need to run the game
 
 The pre-rendered videos stay 4:3; in-game cutscenes are widescreen.
@@ -89,8 +85,8 @@ If the ferryman Allis walks around his hut at the start instead of down the road
 
 If a HUD piece looks wrong (out of place, wrong colour, missing), turn the experimental HUD fixes off one by one in `[Fixes]`: `HudOrbTops=0` (the orb tops above the bar), `HudTexels=0` (the HUD's tiles), `MenuHudOrbs=0` (the bar's orbs on the inventory and character screens).
 
-If a label or other line of text sits in the wrong place on a menu or the HUD, try `[Fixes] TextSpacing=0` (experimental) and tell us where.
-If letters of the menu font overlap badly or are cut off, try `[Fixes] MenuFontOverhang=0` (experimental); for the interface font (stats, numbers, HUD labels), `[Fixes] InterfaceFontSpacing=0`. If letters of enlarged text look stretched or blurry, try `[Fixes] TextBaseline=0`. If letters of tooltips, place names or messages overlap or sit too far apart, try `[Fixes] TextFontSpacing=0`.
+If a label or other line of text sits in the wrong place on a menu or the HUD, try `[FontFixes] WideTextLines=0` (experimental) and tell us where.
+If letters of the menu font overlap badly or are cut off, try `[FontFixes] MenuSpacing=0` (experimental); for the interface font (stats, numbers, HUD labels), `[FontFixes] InterfaceSpacing=0`. If letters of enlarged text look stretched or blurry, try `[FontFixes] EvenLetterHeights=0`. If letters of tooltips, place names or messages overlap or sit too far apart, try `[FontFixes] NamesTooltipsSpacing=0`.
 
 ## Known issues
 

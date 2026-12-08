@@ -1,4 +1,4 @@
-/* [Fixes] MenuFontOverhang (experimental, 2026-12-07, user): letters of the redrawn menu font whose
+/* [FontFixes] MenuSpacing (experimental, 2026-12-07, user): letters of the redrawn menu font whose
  * ink reaches past their advance (Soulbringer Uncial: f, j, R, h, r, x) keep the face's spacing.
  *
  * Own cells (fpg_new_cells, font_pages.inc) make a glyph's cell its advance; ink more than one unit
@@ -11,7 +11,7 @@
  * bearing) and reaches as far right as the ink (`over` units past the advance). The text hook gives
  * both back through the font's kerning table (font_hd.inc fpg_convert): the adjust of a pair (a, b) is
  * -over(a) - under(b), so each letter still moves the pen by its own advance. Same idea as the Q tail
- * ([Fonts] MenuQTail, the overlap path of fpg_new_cells); a Q that already has its tail cell is left
+ * ([FontFixes] MenuQTail, the overlap path of fpg_new_cells); a Q that already has its tail cell is left
  * alone. Only ASCII letters and marks (33-126): the .fnt kerning tables cover them, other characters
  * (accented letters) have no pairs and keep the widened cell.
  *
@@ -94,7 +94,7 @@ static int fo_pair(const FpgNewCell* a, const FoInk* ia, const FpgNewCell* b, co
 }
 
 /* the kerning adjust of every ASCII pair (codes 33-126, adj[a - 33][b - 33], units) of one font's
-   cells: 0 where neither letter overhangs; -over(Q) - under(b) after a Q tail cell ([Fonts] MenuQTail,
+   cells: 0 where neither letter overhangs; -over(Q) - under(b) after a Q tail cell ([FontFixes] MenuQTail,
    meant to reach under the next letter); fo_pair where the ink of both is known (ink[code - 33],
    rows 0 = unknown), else -over(a) - under(b). Returns the number of pairs fo_pair gave more room.
    FO_DOT_ROOM: units more between an f and a dotted i or j once their ink needed room (user, 2026-12-07:

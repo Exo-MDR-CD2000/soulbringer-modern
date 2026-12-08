@@ -1445,14 +1445,14 @@ def menu_orbs_test(exe):
 
 
 def text_spacing_log_test(exe):
-    """[Fixes] TextSpacing (text_spacing.inc, experimental, phase 1): the character screen's "Strength" as in
+    """[FontFixes] WideTextLines (text_spacing.inc, experimental, phase 1): the character screen's "Strength" as in
     session 14076 capture 18 (4K, 16xY at 250 %, menu, map_center) and the HUD column's "Bash" as in session
     17788 capture 15 (16xB, Hud=right, map_right, two font pages). The add-glyph hook's notes (TG: text
-    object, rectangle, alignment, the glyph's corner and height) are linked to the quads. TextSpacing=1:
+    object, rectangle, alignment, the glyph's corner and height) are linked to the quads. WideTextLines=1:
     one-line text is moved as one line by its anchor (the game's letter pitch kept): the rect's centre,
     or, for a list of texts sharing their left edge (two save names at x 964, session 12208), that edge.
     A line with a low full stop is still one line (session 12208's copyright line); kept as before (each
-    glyph by its own centre, pitch x0.75): TextSpacing=0, a two-line object ("Strength" with its second
+    glyph by its own centre, pitch x0.75): WideTextLines=0, a two-line object ("Strength" with its second
     half one line lower), and one line wider than a third of the screen (a one-line journal entry). The
     log line gives the game's extent and both placements; the log never changes the drawing."""
     W, H = 3840, 2160
@@ -1474,7 +1474,7 @@ def text_spacing_log_test(exe):
     stop = run_of(1500, 200, 4) + [(1581.969, 220.969, 6.063, 6.063), (1590.969, 200.969, 8.063, 8.063)]   # "Copy.(c)": a low full stop, a small high sign
     long_ = run_of(700, 548, 100)                                             # 2000 px: a one-line paragraph
     save1, save2 = run_of(964, 800, 25), run_of(964, 850, 19)                 # a list lined up on x 964
-    # (word, object, rect, glyphs, anchor or None = kept, verdict with TextSpacing=1)
+    # (word, object, rect, glyphs, anchor or None = kept, verdict with WideTextLines=1)
     mobjs = [('Strength', '1E4B100', (300, 97, 467, 126), strength, 383.5, 'moved as one line'),
              ('Strength2', '1E4B300', (800, 397, 967, 466), wrapped, None, 'kept: wrapped text'),
              ('Copy.', '1E4B400', (1500, 201, 1600, 227), stop, 1550.0, 'moved as one line'),
@@ -1521,7 +1521,7 @@ def text_spacing_log_test(exe):
         for ts in (1, 0):
             out1, lines = run(frame, hud, 1, ts)
             out0, none = run(frame, hud, 0, ts)
-            if out1 != out0: errs.append(f'{name}, TextSpacing={ts}: the log changed the drawing')
+            if out1 != out0: errs.append(f'{name}, WideTextLines={ts}: the log changed the drawing')
             if none: errs.append(f'{name}: logged without Log=1')
             for word, o, rect, g, A, verdict in objs:
                 g = sorted(g)
@@ -1534,8 +1534,8 @@ def text_spacing_log_test(exe):
                     if not got or abs(got[0] - want[0]) > 0.02 or abs(got[1] - want[1]) > 0.02:
                         errs.append(f'{word}: {key} x {got}, expected {tuple(round(v, 3) for v in want)}')
                 if f'{len(g)} glyph(s)' not in hit[0]: errs.append(f'{word}: not every glyph linked: {hit[0]}')
-                want_v = verdict if ts or A is None else 'kept: TextSpacing=0'
-                if want_v not in hit[0]: errs.append(f'{word}, TextSpacing={ts}: expected "{want_v}": {hit[0][-60:]}')
+                want_v = verdict if ts or A is None else 'kept: WideTextLines=0'
+                if want_v not in hit[0]: errs.append(f'{word}, WideTextLines={ts}: expected "{want_v}": {hit[0][-60:]}')
                 kind = 'left edge' if A is not None and rect and A == rect[0] else 'centre'
                 if A is not None and f'anchor {kind}' not in hit[0]: errs.append(f'{word}: expected anchor {kind}: {hit[0][-120:]}')
             # the drawing: each glyph quad's left edge
@@ -1544,10 +1544,10 @@ def text_spacing_log_test(exe):
             want = [round(x + f(A) - A if ts and A is not None else f(x + w / 2) - w / 2, 2) for (x, y, w, h), A in order]
             if len(got) != len(want) or any(abs(a - b) > 0.02 for a, b in zip(got, want)):
                 bad = [(k, a, b) for k, (a, b) in enumerate(zip(got, want)) if abs(a - b) > 0.02][:6]
-                errs.append(f'{name}, TextSpacing={ts}: {len(got)} glyphs drawn, {len(want)} expected; first differences (glyph, got, expected) {bad}')
-    print(f"{'ok  ' if not errs else 'FAIL'} text spacing (TextSpacing): one-line text moved as one line by its rect's centre (\"Strength\" menu, \"Bash\" HUD "
+                errs.append(f'{name}, WideTextLines={ts}: {len(got)} glyphs drawn, {len(want)} expected; first differences (glyph, got, expected) {bad}')
+    print(f"{'ok  ' if not errs else 'FAIL'} text spacing (WideTextLines): one-line text moved as one line by its rect's centre (\"Strength\" menu, \"Bash\" HUD "
           f"column on two font pages, a line with a low full stop) or by the left edge it shares with another text (a save list); kept as before: "
-          f"TextSpacing=0, two-line text, one line wider than a third of the screen; log lines; drawing unchanged by the log"
+          f"WideTextLines=0, two-line text, one line wider than a third of the screen; log lines; drawing unchanged by the log"
           + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
     return 1 if errs else 0
 
@@ -1961,7 +1961,7 @@ def menu_font_tests():
     return 1 if errs else 0
 
 def font_overhang_test(cc):
-    """[Fixes] MenuFontOverhang (src/font_overhang.inc, 2026-12-07): test_font_pages selftest (own cells, Q tail, and
+    """[FontFixes] MenuSpacing (src/font_overhang.inc, 2026-12-07): test_font_pages selftest (own cells, Q tail, and
     f/j cells that hang over / under their neighbours with their advance kept); the DLL wires it (call in
     fpg_own_layout, kerning adjust per second letter in fpg_convert); the shipped ini has the key at 1."""
     import tempfile
@@ -1975,48 +1975,48 @@ def font_overhang_test(cc):
     if 'fo_overhang(g_fpgK' not in hd or 'g_cfgMenuOverhang' not in hd: errs.append('font_hd.inc does not call fo_overhang for the menu font')
     if 'fo_table(all + start[f]' not in hd or 'g_foAdj[code - 33][second - 33]' not in hd: errs.append('font_hd.inc does not space the overhang pairs by their ink (fo_table, the pair table in fpg_convert)')
     if 'und[second]' not in hd: errs.append("font_hd.inc does not give the letters' under back through the kerning")
-    if '#include "font_overhang.inc"' not in main or '"Fixes", "MenuFontOverhang", 1' not in main: errs.append('soulbringer_modern.c: include or setting missing')
-    if not re.search(r'^MenuFontOverhang=1\s*$', open(os.path.join(ROOT, 'dist', 'SoulbringerModern.ini'), encoding='utf-8').read(), re.M): errs.append('shipped ini: MenuFontOverhang=1 missing')
+    if '#include "font_overhang.inc"' not in main or '"FontFixes", "MenuSpacing", 1' not in main: errs.append('soulbringer_modern.c: include or setting missing')
+    if not re.search(r'^MenuSpacing=1\s*$', open(os.path.join(ROOT, 'dist', 'SoulbringerModern.ini'), encoding='utf-8').read(), re.M): errs.append('shipped ini: MenuSpacing=1 missing')
     print(('ok   ' if not errs else 'FAIL ') + 'menu font overhang: f/j cells over/under their neighbours, advance kept, Q tail and plain letters untouched; pairs spaced by their ink (f-i, f-f room, f-o overlap); DLL wiring; shipped ini'
           + ('' if not errs else ':\n       ' + '\n       '.join(errs)))
     return 1 if errs else 0
 
 def ui_font_spacing_test():
-    """[Fixes] InterfaceFontSpacing (src/ui_font_spacing.inc, 2026-12-07): its plain-C part runs in the font
+    """[FontFixes] InterfaceSpacing (src/ui_font_spacing.inc, 2026-12-07): its plain-C part runs in the font
     selftest (menu font overhang test); here: the DLL wiring (us_install after fpg_own_install in tx_install,
     the narrower cell in fpg_redraw_ui, spacing and kerning in us_convert) and the shipped ini."""
     errs = []
     main = open(os.path.join(ROOT, 'src', 'soulbringer_modern.c'), encoding='utf-8').read()
     hd = open(os.path.join(ROOT, 'src', 'font_hd.inc'), encoding='utf-8').read()
     us = open(os.path.join(ROOT, 'src', 'ui_font_spacing.inc'), encoding='utf-8').read()
-    if '#include "ui_font_spacing.inc"' not in main or '"Fixes", "InterfaceFontSpacing", 1' not in main: errs.append('soulbringer_modern.c: include or setting missing')
+    if '#include "ui_font_spacing.inc"' not in main or '"FontFixes", "InterfaceSpacing", 1' not in main: errs.append('soulbringer_modern.c: include or setting missing')
     a, b = main.find('    fpg_own_install();'), main.find('    us_install();')
     if a < 0 or b < a: errs.append('tx_install: us_install() must follow fpg_own_install()')
     if 'us_cell(f, r->code, r->slot, &cell);' not in hd or 'fpg_glyph_layers(g_fpgPage, g_fpgK, &cell, &g, &L)' not in hd: errs.append('fpg_redraw_ui does not draw into the narrower cell')
     if '1 + us_adjust(' not in us or '*(int*)(font + 0x2C) = US_SPACING;' not in us: errs.append('us_convert: kerning or letter spacing missing')
-    if not re.search(r'^InterfaceFontSpacing=1\s*$', open(os.path.join(ROOT, 'dist', 'SoulbringerModern.ini'), encoding='utf-8').read(), re.M): errs.append('shipped ini: InterfaceFontSpacing=1 missing')
+    if not re.search(r'^InterfaceSpacing=1\s*$', open(os.path.join(ROOT, 'dist', 'SoulbringerModern.ini'), encoding='utf-8').read(), re.M): errs.append('shipped ini: InterfaceSpacing=1 missing')
     print(('ok   ' if not errs else 'FAIL ') + 'interface font spacing: DLL wiring (install order, narrower cells in the redraw, spacing -1 and kerned letter pairs); shipped ini (widths and adjusts: font selftest)'
           + ('' if not errs else ':' + chr(10) + '       ' + (chr(10) + '       ').join(errs)))
     return 1 if errs else 0
 
 def text_baseline_test():
-    """[Fixes] TextBaseline (src/text_baseline.inc, 2026-12-07): its plain-C part (tb_exact) runs in the font
+    """[FontFixes] EvenLetterHeights (src/text_baseline.inc, 2026-12-07): its plain-C part (tb_exact) runs in the font
     selftest (menu font overhang test); here: the DLL wiring (tb_glyph right after the texel rewrite in
     tx_glyph, the setting, Stock) and the shipped ini."""
     errs = []
     main = open(os.path.join(ROOT, 'src', 'soulbringer_modern.c'), encoding='utf-8').read()
-    if '#include "text_baseline.inc"' not in main or '"Fixes", "TextBaseline", 1' not in main: errs.append('soulbringer_modern.c: include or setting missing')
+    if '#include "text_baseline.inc"' not in main or '"FontFixes", "EvenLetterHeights", 1' not in main: errs.append('soulbringer_modern.c: include or setting missing')
     a, b = main.find('g_txFixed += tx_fix_block('), main.find('g_cfgTextBaseline ? tb_glyph(blk, mat, ebp) : 0;')
     if a < 0 or b < a: errs.append('tx_glyph: tb_glyph() must follow the texel rewrite')
     c = main.find('ts_glyph(ebp, dy);')
-    if c < b or '*(int*)(ebp - 0x3C) + dy,' not in main: errs.append('tx_glyph: TextSpacing must note the glyph where tb_glyph moved it (session 7388: ENCUMBRANCE jumbled)')
-    if not re.search(r'^TextBaseline=1\s*$', open(os.path.join(ROOT, 'dist', 'SoulbringerModern.ini'), encoding='utf-8').read(), re.M): errs.append('shipped ini: TextBaseline=1 missing')
+    if c < b or '*(int*)(ebp - 0x3C) + dy,' not in main: errs.append('tx_glyph: WideTextLines must note the glyph where tb_glyph moved it (session 7388: ENCUMBRANCE jumbled)')
+    if not re.search(r'^EvenLetterHeights=1\s*$', open(os.path.join(ROOT, 'dist', 'SoulbringerModern.ini'), encoding='utf-8').read(), re.M): errs.append('shipped ini: EvenLetterHeights=1 missing')
     print(('ok   ' if not errs else 'FAIL ') + 'text baseline: DLL wiring (exact glyph heights after the texel rewrite); shipped ini (positions: font selftest)'
           + ('' if not errs else ':' + chr(10) + '       ' + (chr(10) + '       ').join(errs)))
     return 1 if errs else 0
 
 def text_font_spacing_test():
-    """[Fixes] TextFontSpacing (src/text_font_spacing.inc, 2026-12-07): its plain-C part (tfs_pair, tfs_adjust) runs in
+    """[FontFixes] NamesTooltipsSpacing (src/text_font_spacing.inc, 2026-12-07): its plain-C part (tfs_pair, tfs_adjust) runs in
     the font selftest (menu font overhang test); here: the DLL wiring (tfs_build in fpg_own_layout after the cells,
     tx_scaled_hook called after scaling in all three paths of tx_scale_font, the absolute adjust in tfs_scaled) and
     the shipped ini."""
@@ -2025,7 +2025,7 @@ def text_font_spacing_test():
     hd = open(os.path.join(ROOT, 'src', 'font_hd.inc'), encoding='utf-8').read()
     ts = open(os.path.join(ROOT, 'src', 'text_scale.inc'), encoding='utf-8').read()
     tf = open(os.path.join(ROOT, 'src', 'text_font_spacing.inc'), encoding='utf-8').read()
-    if '#include "text_font_spacing.inc"' not in main or '"Fixes", "TextFontSpacing", 1' not in main: errs.append('soulbringer_modern.c: include or setting missing')
+    if '#include "text_font_spacing.inc"' not in main or '"FontFixes", "NamesTooltipsSpacing", 1' not in main: errs.append('soulbringer_modern.c: include or setting missing')
     if main.find('#include "text_font_spacing.inc"') < main.find('#include "font_hd.inc"'): errs.append('soulbringer_modern.c: text_font_spacing.inc must follow font_hd.inc')
     a, b = hd.find('nc += fpg_new_cells('), hd.find('tfs_build(f, &c, g_fpgOwnEm[f], all + start[f], nc - start[f]);')
     if a < 0 or b < a: errs.append('fpg_own_layout: tfs_build must follow the cells (fpg_new_cells)')
@@ -2034,7 +2034,7 @@ def text_font_spacing_test():
     if body.find('tx_scaled_hook(font, f, pct);' + chr(10) + '    return 1;') < 0 and body.find('tx_scaled_hook(font, f, pct);' + chr(13) + chr(10) + '    return 1;') < 0: errs.append('tx_scale_font: the hook must run after the kerning was scaled')
     if '= tfs_adjust(dist, w[a - 33], pct, g_fpgK);' not in tf: errs.append('tfs_scaled: absolute adjust missing')
     if 'tx_scaled_hook = tfs_scaled;' not in tf: errs.append('tfs_build: hook not installed')
-    if not re.search(r'^TextFontSpacing=1\s*$', open(os.path.join(ROOT, 'dist', 'SoulbringerModern.ini'), encoding='utf-8').read(), re.M): errs.append('shipped ini: TextFontSpacing=1 missing')
+    if not re.search(r'^NamesTooltipsSpacing=1\s*$', open(os.path.join(ROOT, 'dist', 'SoulbringerModern.ini'), encoding='utf-8').read(), re.M): errs.append('shipped ini: NamesTooltipsSpacing=1 missing')
     print(('ok   ' if not errs else 'FAIL ') + 'text font spacing: DLL wiring (pair distances from the own cells, kerning rewritten after scaling in every path); shipped ini (distances and adjusts: font selftest)'
           + ('' if not errs else ':' + chr(10) + '       ' + (chr(10) + '       ').join(errs)))
     return 1 if errs else 0
@@ -2119,8 +2119,11 @@ def texture_log_test(cc):
     for imp in ('FindFirstFileA@8', 'FindNextFileA@8', 'FindClose@4', 'CreateDirectoryA@8', 'VirtualQuery@12'):
         if imp not in defs: errs.append('kernel32.def lacks ' + imp)
     ini = open(os.path.join(ROOT, 'dist', 'SoulbringerModern.ini'), encoding='utf-8').read()
-    for key in ('TextureLog=0', 'TextureDump=0', 'TexturePackDir=', 'TextureReserveMB=384'):
+    for key in ('TextureLog=0', 'TextureDump=0'):
         if key not in ini: errs.append('dist/SoulbringerModern.ini lacks [Debug] ' + key)
+    tex = shipped_ini().get('Textures', {})
+    if tex.get('PackDir') != '' or tex.get('ReserveMB') != '384':
+        errs.append(f'dist/SoulbringerModern.ini [Textures] lacks PackDir= or ReserveMB=384 (in [Textures] since 2026-12-07): {tex}')
     sec = shipped_ini().get('Textures', {})
     if sec.get('Interface') != '1' or sec.get('World') != '1' or sec.get('CacheMB') != '64' or sec.get('Compress') != '1' or sec.get('DiskCache') != '1' or sec.get('MaxSize') != '2048':
         errs.append(f'dist/SoulbringerModern.ini [Textures] not Interface=1, World=1, CacheMB=64, Compress=1, DiskCache=1, MaxSize=2048 (defaults since 2026-12-03): {sec}')
@@ -2178,8 +2181,8 @@ def stock_test(src_override=None):
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Interface', 'CursorSize'): 'g_cfgCursor', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
-           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('Debug', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'TextSpacing'): 'g_cfgTextSpacing', ('Fixes', 'MenuFontOverhang'): 'g_cfgMenuOverhang', ('Fixes', 'InterfaceFontSpacing'): 'g_cfgUiSpacing', ('Fixes', 'TextBaseline'): 'g_cfgTextBaseline', ('Fixes', 'TextFontSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Debug', 'EaxNotice'): 'g_cfgEaxNotice',
-           ('Debug', 'PathfindingFix'): 'g_cfgPathFix', ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
+           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('Fixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice',
+           ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
     # switched off where they are read: setting -> (file, the text that does it)
@@ -2187,8 +2190,8 @@ def stock_test(src_override=None):
                    ('Debug', 'TextureDxtTest'): ('texture_dxt.inc', 'g_cfgStock ? 0'),
                    ('Display', 'Mode'): ('display/sbm_display.c', '"Stock", 0, ini) == 1) return;')}   # the display module does nothing under Stock
     # only matter while a feature Stock switches off is on
-    FOLLOW = {('Interface', 'Hud'), ('Fonts', 'All'), ('Fonts', 'MenuQTail'), ('Debug', 'FontPageScale'), ('Textures', 'CacheMB'), ('Textures', 'Compress'), ('Textures', 'DiskCache'), ('Textures', 'MaxSize'),
-              ('Debug', 'TextureReserveMB'), ('Debug', 'TexturePackDir'),
+    FOLLOW = {('Interface', 'Hud'), ('Fonts', 'All'), ('FontFixes', 'MenuQTail'), ('Debug', 'FontPageScale'), ('Textures', 'CacheMB'), ('Textures', 'Compress'), ('Textures', 'DiskCache'), ('Textures', 'MaxSize'),
+              ('Textures', 'ReserveMB'), ('Textures', 'PackDir'),
               ('Launcher', 'Device'), ('Launcher', 'GraphicsMode')}   # [Launcher]: GOG's LauncherConfig.ini, read only in windowed mode (2c)
     # record or measure only: nothing on screen changes
     RECORD = {('Debug', 'Log'), ('Debug', 'AutoCapture'), ('Debug', 'FrameCapture'), ('Debug', 'FontDump'), ('Debug', 'ScreenshotKey'), ('Debug', 'Stock'), ('Debug', 'TextureLog'), ('Debug', 'TextureDump'), ('Debug', 'DisplayLog')}
@@ -2288,7 +2291,7 @@ def dsoal_bundle_test():
         shipped = shipped_ini()
         for m in re.finditer(r'^  (\w+) = (\S+?),?(?:\s|$)', part2, re.M):
             secs = [s for s, kv in shipped.items() if m.group(1) in kv]
-            if len(secs) == 1 and shipped[secs[0]][m.group(1)] != m.group(2):
+            if len(secs) == 1 and shipped[secs[0]][m.group(1)] != ('' if m.group(2) == '(empty)' else m.group(2)):   # '(empty)' = an empty value (PackDir)
                 errs.append(f'dist/SETTINGS.txt: {m.group(1)} = {m.group(2)}, but the shipped ini has [{secs[0]}] {m.group(1)}={shipped[secs[0]][m.group(1)]}')
         for k, v in re.findall(r'^  (\w+) = (\S+)', sheet.split('3. dxwrapper.ini', 1)[-1].split('4. IF SOMETHING', 1)[0], re.M):
             if ini.get(k) != v: errs.append(f'dist/SETTINGS.txt: dxwrapper {k} = {v}, but the shipped dxwrapper.ini has {ini.get(k)}')

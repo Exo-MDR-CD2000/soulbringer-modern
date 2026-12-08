@@ -1,8 +1,8 @@
 # Text font spacing: uneven letter gaps in tooltips, place names, names and messages
 
-Written 2026-12-07 (user's request; branch `text-spacing`). Status: **built as `[Fixes] TextFontSpacing` (experimental, on by default, Stock off), checked in game twice (sessions 15544, 2960); kept as it is (user, 2026-12-07).** Further tuning is possible (section 7) but not planned.
+Written 2026-12-07 (user's request; branch `text-spacing`). Status: **built as `[FontFixes] NamesTooltipsSpacing` (experimental, on by default, Stock off), checked in game twice (sessions 15544, 2960); kept as it is (user, 2026-12-07).** Further tuning is possible (section 7) but not planned.
 
-Related: [HD_FONTS_PLAN.md](HD_FONTS_PLAN.md) (own metrics, step 5), [TEXT_SPACING_PLAN.md](TEXT_SPACING_PLAN.md) (`[Fixes] TextSpacing`, a different problem: whole lines squeezed on wide screens), [TEXT_SCALING_PLAN.md](TEXT_SCALING_PLAN.md) section 3a (the pen advance and kerning). Code: `src/text_font_spacing.inc`. DEVLOG 2026-12-07: "text font spacing", "TextFontSpacing in game", "TextFontSpacing second check".
+Related: [HD_FONTS_PLAN.md](HD_FONTS_PLAN.md) (own metrics, step 5), [TEXT_SPACING_PLAN.md](TEXT_SPACING_PLAN.md) (`[FontFixes] WideTextLines`, a different problem: whole lines squeezed on wide screens), [TEXT_SCALING_PLAN.md](TEXT_SCALING_PLAN.md) section 3a (the pen advance and kerning). Code: `src/text_font_spacing.inc`. DEVLOG 2026-12-07: "text font spacing", "TextFontSpacing in game", "TextFontSpacing second check".
 
 ## 1. Symptom
 
@@ -14,9 +14,9 @@ Test-folder settings: `[Text] PlaceNames=350`, `Tooltips=300`, `Names=200`, `Mes
 
 ### 2.1 Not the line layout
 
-`[Fixes] TextSpacing` had just been built for the same screens, so it was checked first. In sessions 16584, 16496 and 15528 the area name is linked whole and moved as one line (`text spacing: "North Forest Shack" ... 16 glyph(s) ... moved as one line`). Frame capture 3 of 15528 lists the glyph quads. Each letter's box starts exactly where the one before ends, and there are 12 px between words. These are the game's own pen positions, so the gaps come from the letter cells.
+`[FontFixes] WideTextLines` had just been built for the same screens, so it was checked first. In sessions 16584, 16496 and 15528 the area name is linked whole and moved as one line (`text spacing: "North Forest Shack" ... 16 glyph(s) ... moved as one line`). Frame capture 3 of 15528 lists the glyph quads. Each letter's box starts exactly where the one before ends, and there are 12 px between words. These are the game's own pen positions, so the gaps come from the letter cells.
 
-The jumbled "N o th ForestS ack" in SBM_12932_003 was a different, earlier bug. TextBaseline moved glyph tops so that TextSpacing lost them; it was fixed in session 16584 (DEVLOG "TextBaseline still jumbled").
+The jumbled "N o th ForestS ack" in SBM_12932_003 was a different, earlier bug. EvenLetterHeights moved glyph tops so that WideTextLines lost them; it was fixed in session 16584 (DEVLOG "TextBaseline still jumbled").
 
 ### 2.2 Measured
 
@@ -50,7 +50,7 @@ The game's pen rule (TEXT_SCALING_PLAN 3a): `x += width + letter spacing + kerni
 
 ## 4. The fix as built (`src/text_font_spacing.inc`)
 
-- **Fonts:** hbut, mgrn and mred, when drawn into own cells. magc keeps its own pair table (`[Fixes] MenuFontOverhang`). phil (the journal) is not changed.
+- **Fonts:** hbut, mgrn and mred, when drawn into own cells. magc keeps its own pair table (`[FontFixes] MenuSpacing`). phil (the journal) is not changed.
 - **At layout time:** `tfs_build` runs from `fpg_own_layout` right after a font's cells are made. It uses the same em, cells and GDI face as the redraw.
   - Each ASCII letter (33-126) gets its ink rows (`fo_ink` on `fr_glyph`, coverage >= 128 of 255).
   - Each pair (a, b) gets the pen distance at which the two letters' nearest fill is `tfs_gap` page px apart (`tfs_pair`). It compares a's right edge in each row with b's left edge in that row and up to k rows above and below, to catch diagonal neighbours.

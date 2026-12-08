@@ -522,7 +522,7 @@ static void wh_shift(const UiBuf* b, float* e, int n, int cursor) {
     }
 }
 
-#include "text_spacing.inc"     /* [Fixes] TextSpacing (experimental): one-line text keeps the game's letter pitch */
+#include "text_spacing.inc"     /* [FontFixes] WideTextLines (experimental): one-line text keeps the game's letter pitch */
 #include "orb_tops.inc"         /* [Fixes] HudOrbTops (experimental): the orb tops drawn from the wide bar's art */
 #include "hud_texels.inc"       /* [Fixes] HudTexels (experimental): HUD tiles sample all their texels */
 #include "menu_orbs.inc"        /* [Fixes] MenuHudOrbs (experimental): the bar's orbs on menu screens unsmoothed */
@@ -841,7 +841,7 @@ static void ui_flush(void) {
                 if (free && (g_hmDX != 0.0f || g_hmDY != 0.0f)) {        /* drawn at the real mouse */
                     int k3; for (k3 = 0; k3 < 6; k3++) { e[k3*8] += g_hmDX; e[k3*8+1] += g_hmDY; }
                 }
-                {   /* text_spacing.inc ([Fixes] TextSpacing): one-line text moved as one line, the game's pitch kept */
+                {   /* text_spacing.inc ([FontFixes] WideTextLines): one-line text moved as one line, the game's pitch kept */
                     int th = c == C_TEXT ? ui_how(ax, bx, ay, by, menu, free ? 0 : col, free ? 0 : bar) : 0;
                     if (c == C_TEXT) ts_quad(ax, bx, ay, by, th);
                     how = c == C_TEXT && ts_place(e, ax, ay, th) ? th : ui_place(e, 6, rigid, cursor, menu, free ? 0 : col, free ? 0 : bar);

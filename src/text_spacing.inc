@@ -1,4 +1,4 @@
-/* [Fixes] TextSpacing (experimental; 2026-12-06, user; branch text-spacing; docs/TEXT_SPACING_PLAN.md).
+/* [FontFixes] WideTextLines (experimental; 2026-12-06, user; branch text-spacing; docs/TEXT_SPACING_PLAN.md).
  *
  * The problem: ui_flush moves every text glyph rigidly by the mapping of its own centre. On the
  * pillarboxed menu screens (map_center), on the moved HUD (map_right) and in the aspect cap
@@ -203,8 +203,8 @@ static void ts_report(int capturing) {
             ftoa((ui_map(o->how, 1000.0f) - ui_map(o->how, 0.0f)) / 1000.0f, f[5]), ftoa(o->fx0, f[6]), ftoa(o->fx1, f[7]),
             ts_anchor_kind(o) == 'l' ? "left edge (a list)" : ts_anchor_kind(o) == 'r' ? "right edge (a list)" : "centre",
             ftoa(ts_anchor(o), f[8]), ftoa(ui_map(o->how, ts_anchor(o)), f[9]),
-            o->moved ? "moved as one line (TextSpacing=1)" : !ts_one_line(o) ? "kept: wrapped text" : ts_long(o) ? "kept: one long line (a paragraph)"
-            : !g_cfgTextSpacing ? "kept: TextSpacing=0" : "kept");
+            o->moved ? "moved as one line (WideTextLines=1)" : !ts_one_line(o) ? "kept: wrapped text" : ts_long(o) ? "kept: one long line (a paragraph)"
+            : !g_cfgTextSpacing ? "kept: WideTextLines=0" : "kept");
         o->n = 0; o->moved = 0;
     }
     for (i = 0; i < g_tsNO; i++) g_tsO[i].anch = 0;              /* the next flush chooses the anchors again */

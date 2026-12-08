@@ -99,7 +99,7 @@ static int     g_cfgMenuFont;   /* [Fonts] Menu: menu font magc redrawn: 1 Soulb
 static char    g_cfgMenuFile[260], g_cfgMenuFace[64]; static int g_cfgMenuWeight = 400;   /* [Fonts] Menu=<file>: the file, the face and weight read from it */
 static char    g_cfgNameFile[260], g_cfgNameFace[64]; static int g_cfgNameWeight = 400;   /* [Fonts] Names=<file> */
 static int     g_cfgMenuWanted; /* the setting before the TextHook check (for the log) */
-static int     g_cfgMenuQTail;  /* [Fonts] MenuQTail: 1 = the next letter starts under the menu font Q's tail (no gap in "Quit"), 0 = after it (font_hd.inc g_fpgMenuQTail) */
+static int     g_cfgMenuQTail;  /* [FontFixes] MenuQTail: 1 = the next letter starts under the menu font Q's tail (no gap in "Quit"), 0 = after it (font_hd.inc g_fpgMenuQTail) */
 static int     g_cfgNameFont;   /* [Fonts] Names: name/message fonts mgrn/mred redrawn: 1 = the bundled Soulbringer Text, 2 = a file of your own; 0 = the game's (needs TextHook) */
 static int     g_cfgNameWanted;
 static int     g_cfgJournalFont; /* [Fonts] Journal: journal font phil: 1 Soulbringer Text (the same typeface, one pixel larger), 2 Cardo, 3 the game's */
@@ -109,20 +109,20 @@ static int     g_cfgNumFont;    /* [Fonts] Numbers: 1 = combat numbers numr/numg
 static int     g_cfgUiFont;     /* [Fonts] Interface: 1 = interface fonts 16xY/16xB/16xX redrawn (Montserrat ExtraBold), 0 = the game's pixel font */
 static int     g_cfgMenuHudOrbs = 1;    /* [Fixes] MenuHudOrbs (experimental): the bottom bar's orbs on menu screens unsmoothed (menu_orbs.inc) */
 static int     g_cfgHudTexels = 1;     /* [Fixes] HudTexels (experimental): HUD tiles sample all their texels (hud_texels.inc) */
-static int     g_cfgUiSpacing = 1;     /* [Fixes] InterfaceFontSpacing (experimental): even gaps in the redrawn interface fonts 16xY/16xB/16xX (ui_font_spacing.inc) */
-static int     g_cfgTextFontSpacing = 1; /* [Fixes] TextFontSpacing (experimental): even gaps in the text fonts hbut/mgrn/mred, letter pairs spaced by their ink (text_font_spacing.inc) */
-static int     g_cfgTextBaseline = 1;  /* [Fixes] TextBaseline (experimental): every glyph of a scaled font drawn at its exact scaled height, one baseline (text_baseline.inc) */
-static int     g_cfgMenuOverhang = 1;  /* [Fixes] MenuFontOverhang (experimental): menu-font letters whose ink reaches past their advance (f, j, R, h, r, x) keep the face's spacing (font_overhang.inc) */
-static int     g_cfgTextSpacing = 1;   /* [Fixes] TextSpacing (experimental): one-line text moved as one line, the game's letter pitch kept (text_spacing.inc) */
+static int     g_cfgUiSpacing = 1;     /* [FontFixes] InterfaceSpacing (experimental): even gaps in the redrawn interface fonts 16xY/16xB/16xX (ui_font_spacing.inc) */
+static int     g_cfgTextFontSpacing = 1; /* [FontFixes] NamesTooltipsSpacing (experimental): even gaps in the text fonts hbut/mgrn/mred, letter pairs spaced by their ink (text_font_spacing.inc) */
+static int     g_cfgTextBaseline = 1;  /* [FontFixes] EvenLetterHeights (experimental): every glyph of a scaled font drawn at its exact scaled height, one baseline (text_baseline.inc) */
+static int     g_cfgMenuOverhang = 1;  /* [FontFixes] MenuSpacing (experimental): menu-font letters whose ink reaches past their advance (f, j, R, h, r, x) keep the face's spacing (font_overhang.inc) */
+static int     g_cfgTextSpacing = 1;   /* [FontFixes] WideTextLines (experimental): one-line text moved as one line, the game's letter pitch kept (text_spacing.inc) */
 static int     g_cfgHudOrbTops = 1;     /* [Fixes] HudOrbTops (experimental): the orb tops 1:1 on the bar's texels; with Hud=extended from the wide bar's art (orb_tops.inc) */
-static int     g_cfgHideSpaceQuads = 1; /* [Debug] HideSpaceQuads: collapse the game's space quads (material-0 text, 1 px lines; docs/TEXT_SPACE_LINES.md) */
-static int     g_cfgEaxNotice = 1; /* [Debug] EaxNotice: 10-second message whether EAX is on (eax_notice.inc) */
+static int     g_cfgHideSpaceQuads = 1; /* [Fixes] HideSpaceQuads: collapse the game's space quads (material-0 text, 1 px lines; docs/TEXT_SPACE_LINES.md) */
+static int     g_cfgEaxNotice = 1; /* [Sound] EaxNotice: 10-second message whether EAX is on (eax_notice.inc) */
 static int     g_cfgTexLog, g_cfgTexDump; /* [Debug] TextureLog, TextureDump: HD textures phase 0 (texture_log.inc) */
 static void    tl_config(const char* ini);   /* texture_log.inc */
 static int     g_cfgFontPageScale; /* [Debug] FontPageScale: 0 = the largest text size /100 rounded up (always 4 with redrawn fonts) */
 static int     g_fpgK;          /* font page scale while the larger font pages are on, 0 = off (font_hd.inc) */
 static void    fpg_config(void);   /* font_hd.inc: the redraw choices from the [Fonts] settings */
-static void    us_install(void);              /* ui_font_spacing.inc: [Fixes] InterfaceFontSpacing, from tx_install() */
+static void    us_install(void);              /* ui_font_spacing.inc: [FontFixes] InterfaceSpacing, from tx_install() */
 static void    fpg_own_install(void);         /* font_hd.inc: own metrics for phil/hbut (step 5), from tx_install() */
 static int     g_txPct = 100;   /* game-side text scale in percent while the text hook is in */
 /* the size of each kind of text (from the [Text] settings, ts_kinds in font_places.inc), by the game font each kind is drawn with
@@ -268,7 +268,7 @@ static void apply_widescreen(void) {
 static void tx_install(void);
 static void tx_uninstall(void);
 
-#include "ai_fix.inc"     /* [Debug] PathfindingFix: GOG's pathfinding hooks in ai.dll undone (experimental) */
+#include "ai_fix.inc"     /* [Fixes] PathfindingFix: GOG's pathfinding hooks in ai.dll undone (experimental) */
 
 /* ---------------------------------------------------------------- init */
 
@@ -373,8 +373,8 @@ static void init(void) {
            [Fonts]     All = Sharp | Original, and per font: Names, Tooltips, Journal, Menu,
                        Interface, Numbers, Credits (empty = follow All)
            [Debug]     Log, FrameCapture, AutoCapture, ScreenshotKey, Stock, and the troubleshooting switches
-                       TextHook, HudMouse, HideSpaceQuads, EaxNotice, FontPlaces, FontPageScale,
-                       and the experimental PathfindingFix (off by default) */
+                       TextHook, HudMouse, FontPlaces, FontPageScale
+           [FontFixes], [Sound] EaxNotice, [Fixes] (HideSpaceQuads, PathfindingFix, the HUD fixes) */
         char t[300];
         int sharp;
         g_cfgWide = (int)GetPrivateProfileIntA("Display", "Widescreen", 1, ini);
@@ -399,20 +399,18 @@ static void init(void) {
         g_cfgTextHook = (int)GetPrivateProfileIntA("Debug", "TextHook", 1, ini);
         g_cfgHudMouse = (int)GetPrivateProfileIntA("Debug", "HudMouse", 1, ini);
         g_cfgFontPlaces = (int)GetPrivateProfileIntA("Debug", "FontPlaces", 0, ini);
-        g_cfgHideSpaceQuads = (int)GetPrivateProfileIntA("Fixes", "HideSpaceQuads",   /* [Fixes] since 2026-12-05, */
-                                                          (int)GetPrivateProfileIntA("Debug", "HideSpaceQuads", 1, ini), ini);   /* [Debug] still read when [Fixes] has none */
+        g_cfgHideSpaceQuads = (int)GetPrivateProfileIntA("Fixes", "HideSpaceQuads", 1, ini);   /* [Fixes] since 2026-12-05 ([Debug] no longer read since 2026-12-07) */
         g_cfgHudOrbTops = (int)GetPrivateProfileIntA("Fixes", "HudOrbTops", 1, ini);   /* experimental, on */
         g_cfgHudTexels = (int)GetPrivateProfileIntA("Fixes", "HudTexels", 1, ini);     /* experimental, on */
         g_cfgMenuHudOrbs = (int)GetPrivateProfileIntA("Fixes", "MenuHudOrbs", 1, ini); /* experimental, on */
-        g_cfgTextSpacing = (int)GetPrivateProfileIntA("Fixes", "TextSpacing", 1, ini); /* experimental, on */
-        g_cfgMenuOverhang = (int)GetPrivateProfileIntA("Fixes", "MenuFontOverhang", 1, ini); /* experimental, on */
-        g_cfgUiSpacing = (int)GetPrivateProfileIntA("Fixes", "InterfaceFontSpacing", 1, ini); /* experimental, on */
-        g_cfgTextBaseline = (int)GetPrivateProfileIntA("Fixes", "TextBaseline", 1, ini); /* experimental, on */
-        g_cfgTextFontSpacing = (int)GetPrivateProfileIntA("Fixes", "TextFontSpacing", 1, ini); /* experimental, on */
+        g_cfgTextSpacing = (int)GetPrivateProfileIntA("FontFixes", "WideTextLines", 1, ini); /* experimental, on */
+        g_cfgMenuOverhang = (int)GetPrivateProfileIntA("FontFixes", "MenuSpacing", 1, ini); /* experimental, on */
+        g_cfgUiSpacing = (int)GetPrivateProfileIntA("FontFixes", "InterfaceSpacing", 1, ini); /* experimental, on */
+        g_cfgTextBaseline = (int)GetPrivateProfileIntA("FontFixes", "EvenLetterHeights", 1, ini); /* experimental, on */
+        g_cfgTextFontSpacing = (int)GetPrivateProfileIntA("FontFixes", "NamesTooltipsSpacing", 1, ini); /* experimental, on */
         g_cfgFontPageScale = (int)GetPrivateProfileIntA("Debug", "FontPageScale", 0, ini);
-        g_cfgEaxNotice = (int)GetPrivateProfileIntA("Debug", "EaxNotice", 1, ini);
-        g_cfgPathFix = (int)GetPrivateProfileIntA("Fixes", "PathfindingFix",   /* experimental: off unless set; [Fixes] since 2026-12-05, */
-                                                   (int)GetPrivateProfileIntA("Debug", "PathfindingFix", 0, ini), ini);   /* [Debug] still read when [Fixes] has none */
+        g_cfgEaxNotice = (int)GetPrivateProfileIntA("Sound", "EaxNotice", 1, ini);
+        g_cfgPathFix = (int)GetPrivateProfileIntA("Fixes", "PathfindingFix", 0, ini);   /* experimental: off unless set; [Fixes] since 2026-12-05 ([Debug] no longer read since 2026-12-07) */
         tl_config(ini);            /* TextureLog, TextureDump */
         {
             /* MaxAspect: "0"/"off"/"none", "16:9", "21:9", "64/27", "2.39" ... */
@@ -454,7 +452,7 @@ static void init(void) {
         GetPrivateProfileStringA("Fonts", "Names", "", t, sizeof t, ini);  /* 1 Soulbringer Text, 2 a file */
         if (ini_is_font_file(t)) g_cfgNameFont = cfg_font_file(t, g_cfgNameFile, g_cfgNameFace, &g_cfgNameWeight) ? 2 : 1;
         else g_cfgNameFont = ini_pick(t, sharp, "Fonts", "Names", "soulbringertext:1 text:1");
-        g_cfgMenuQTail = (int)GetPrivateProfileIntA("Fonts", "MenuQTail", 1, ini);   /* only matters with the menu font redrawn; on by default (user, 2026-12-05) */
+        g_cfgMenuQTail = (int)GetPrivateProfileIntA("FontFixes", "MenuQTail", 1, ini);   /* only matters with the menu font redrawn; on by default (user, 2026-12-05) */
         g_cfgMenuWanted = g_cfgMenuFont;
         g_cfgNameWanted = g_cfgNameFont;
         if (!g_cfgTextHook) { g_cfgMenuFont = 0; g_cfgNameFont = 0; }      /* their new cells are described to the game by the text hook */
@@ -618,7 +616,7 @@ static Stat* stat_for(int idx, DWORD caller) {
 typedef struct { const float* v; int n; Stat* s; DWORD caller; int idx; DWORD a0, a1, a2, a3; int td; } Pending;   /* td: decoded text batch or -1 */
 #include "text_decode.inc"
 #include "text_scale.inc"
-#include "text_baseline.inc"  /* [Fixes] TextBaseline (experimental): one baseline and one scale for every glyph of a scaled font */
+#include "text_baseline.inc"  /* [FontFixes] EvenLetterHeights (experimental): one baseline and one scale for every glyph of a scaled font */
 /* font copies live for the whole process (text objects may point at one after this DLL unloads) */
 #define FP_ALLOC(n) ((DWORD)VirtualAlloc(0, (n), 0x3000 /*MEM_COMMIT|MEM_RESERVE*/, 4 /*PAGE_READWRITE*/))
 #include "font_places.inc"
@@ -865,7 +863,7 @@ static void snd_watch(void) {
    Glyphs of one object on one pen line join into a string; a gap wider than
    the line height / 6 is a space (spaces are not drawn; /3 lost the spaces of hbut and magc).
    A glyph at or left of the previous one starts a new string; one that only overlaps the previous
-   glyph's right edge does not (the menu font's Q tail, [Fonts] MenuQTail, logged "Q" and "uit"). */
+   glyph's right edge does not (the menu font's Q tail, [FontFixes] MenuQTail, logged "Q" and "uit"). */
 static DWORD g_plFont, g_plText; static int g_plX1, g_plXp, g_plY, g_plX0, g_plGap, g_plN; static char g_plBuf[100];
 /* the text-object pool built by 0x66B400 (64 objects at 0x1E4AF64, shared by several screens:
    inventory labels and stack counts, character screen values...): index of obj in it, or -1 */
@@ -1027,9 +1025,9 @@ static void pl_glyph(DWORD font, DWORD obj, int code, int x, int y, int x1) {
 }
 
 static void ts_note(DWORD obj, int l, int t, int r, int b, int align, const char* str, int x, int y, int h);   /* text_spacing.inc */
-/* text_spacing.inc ([Fixes] TextSpacing and its log): the glyph's text object, its text rectangle (+0x2C..+0x38),
+/* text_spacing.inc ([FontFixes] WideTextLines and its log): the glyph's text object, its text rectangle (+0x2C..+0x38),
    alignment (+0x1C0) and string, with the glyph's unclipped top-left corner and height; dy = rows its top
-   was moved by [Fixes] TextBaseline (text_baseline.inc tb_glyph) */
+   was moved by [FontFixes] EvenLetterHeights (text_baseline.inc tb_glyph) */
 static void ts_glyph(DWORD ebp, int dy) {
     DWORD obj = 0, up = *(DWORD*)ebp; char str[44]; int i = 0;
     if (*(DWORD*)(ebp + 4) == 0x432D44 && readable((const void*)(up - 0x10), 4)) obj = *(DWORD*)(up - 0x10);   /* draw word 0x432820 */
@@ -1239,7 +1237,7 @@ static void tx_install(void) {
     tx_load(g_dir);
     if (!g_txKeys) { LOG("text hook: no font files read - text hook NOT installed\r\n"); return; }
     fpg_own_install();             /* HD fonts: new cells for phil/hbut before any font is scaled */
-    us_install();                  /* [Fixes] InterfaceFontSpacing: narrower 16x widths, kerned pairs (ui_font_spacing.inc) */
+    us_install();                  /* [FontFixes] InterfaceSpacing: narrower 16x widths, kerned pairs (ui_font_spacing.inc) */
     g_txPct = g_cfgText;
     if (!tx_write(TX_ADD_GLYPH, 0xE9, (void*)tx_glyph_thunk, 6)) { LOG("text hook: VirtualProtect failed\r\n"); return; }
     g_txIn = 1;
@@ -1292,7 +1290,7 @@ static void tx_install(void) {
     if (g_cfgFontPlaces) fp_config_log();
 }
 static void tx_uninstall(void) {
-    if (g_cfgTextBaseline && g_txIn) LOG("text baseline: %d glyph(s) drawn at their exact scaled height ([Fixes] TextBaseline=1)\r\n", g_tbMoved);
+    if (g_cfgTextBaseline && g_txIn) LOG("text baseline: %d glyph(s) drawn at their exact scaled height ([FontFixes] EvenLetterHeights=1)\r\n", g_tbMoved);
     fp_redirect_off();             /* before anything else: the slots live in this DLL */
     if (g_afIn) { tx_restore(TX_AUTOFIT, tx_origFit, 9); g_afIn = 0; }
     {   int i;
@@ -1594,10 +1592,10 @@ static int g_tdCur = -1;     /* decoded batch of the AddTri being called */
 /* ---------------------------------------------------------------- font page and surface probe (HD fonts, debug only) */
 #include "font_probe.inc"
 #include "font_pages.inc"
-#include "font_overhang.inc"   /* [Fixes] MenuFontOverhang (experimental): menu-font letters keep the face's spacing */
+#include "font_overhang.inc"   /* [FontFixes] MenuSpacing (experimental): menu-font letters keep the face's spacing */
 #include "font_hd.inc"
-#include "ui_font_spacing.inc"  /* [Fixes] InterfaceFontSpacing (experimental): even gaps in the interface fonts */
-#include "text_font_spacing.inc" /* [Fixes] TextFontSpacing (experimental): even gaps in the text fonts */
+#include "ui_font_spacing.inc"  /* [FontFixes] InterfaceSpacing (experimental): even gaps in the interface fonts */
+#include "text_font_spacing.inc" /* [FontFixes] NamesTooltipsSpacing (experimental): even gaps in the text fonts */
 #include "eax_notice.inc"
 #include "wide_hud_dll.inc"
 #include "texture_log.inc"

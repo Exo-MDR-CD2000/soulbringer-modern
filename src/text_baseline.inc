@@ -1,4 +1,4 @@
-/* [Fixes] TextBaseline (experimental, 2026-12-07, user: "CUT" and "ENCUMBRANCE" look uneven, the C
+/* [FontFixes] EvenLetterHeights (experimental, 2026-12-07, user: "CUT" and "ENCUMBRANCE" look uneven, the C
  * sitting above the other letters).
  *
  * The text hook scales each glyph record's y offset and height separately and rounds both
@@ -34,7 +34,7 @@ static int g_tbMoved;
 
 /* tx_glyph (0x433714's frame): [ebp+8] code, [ebp-0x20] font, [ebp-0x3C] top, [ebp-0x48] bottom of the unclipped quad.
    Returns how many rows the quad's top moved as text_spacing.inc rounds it (its glyph note must move as
-   much, or TextSpacing no longer finds the glyph and places it on its own: session 7388, ENCUMBRANCE jumbled). */
+   much, or WideTextLines no longer finds the glyph and places it on its own: session 7388, ENCUMBRANCE jumbled). */
 static int tb_glyph(unsigned char* blk, int mat, DWORD ebp) {
     DWORD font = *(DWORD*)(ebp - 0x20);
     int code = *(unsigned short*)(ebp + 8), y0 = *(int*)(ebp - 0x3C), y1 = *(int*)(ebp - 0x48), e, f, i, pct, k;
