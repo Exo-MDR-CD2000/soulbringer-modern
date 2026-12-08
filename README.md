@@ -4,7 +4,7 @@
 
 A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run well on modern Windows PCs and widescreen monitors. It's a small drop-in DLL for your own copy of the game; the game's files are not modified.
 
-**Latest release:** 0.2.4 on the [Releases](https://github.com/Exo-MDR-CD2000/soulbringer-modern/releases) page · [What's new](CHANGELOG.md) · Tested at 4K (3840 × 2160, 16:9)
+**Latest release:** 0.2.5 on the [Releases](https://github.com/Exo-MDR-CD2000/soulbringer-modern/releases) page · [What's new](CHANGELOG.md) · Tested at 4K (3840 × 2160, 16:9)
 
 > **Windows 11 users:** turn off **Smart App Control** before playing (**Windows Security** → **App & browser control** → **Smart App Control settings** → **Off**). It blocks the game's own files (GOG's `patch.dll` and the original renderer `D3d7Lib_orig.dll`, "we can't confirm who published ..."), so the game cannot start its renderer while it is on. On some Windows 11 versions it can't be turned back on without resetting Windows.
 

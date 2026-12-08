@@ -2,7 +2,7 @@
 
 Each version lists its changes by category: **New features**, **Fixes**, **Changes** (behaviour or settings that work differently), **Bundled software**, **Developer tools**, **Build and tests**, and **Known issues**. Setting names are those of the current `SoulbringerModern.ini`; the names used by 0.2.0 development builds before 2026-11-28 are mapped in [docs/DEVLOG.md](docs/DEVLOG.md) (2026-11-28, "settings file simplified").
 
-## Next version (not released)
+## 0.2.5 (2026-12-08)
 
 ### New features
 - `[FontFixes] DescriptionSpacing` (experimental, on; off with `Stock`): on screens wider than 4:3 the item description box no longer crowds its letters together. Its lines are wrapped at the width the box has on screen and moved as a whole by the box's left edge, so the game's letter and word spacing is kept; long descriptions get a few more lines to scroll; checked at 4K and 1080p (`src/text_box.inc`, `src/text_box_hook.inc`, `docs/DESCRIPTION_SPACING_PLAN.md`).

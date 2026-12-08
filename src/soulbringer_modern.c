@@ -18,7 +18,7 @@
  * patched, and only after the original bytes have been verified.
  */
 
-#define SBM_VERSION "0.2.4"
+#define SBM_VERSION "0.2.5"
 
 typedef unsigned int   DWORD;
 typedef int            BOOL;
