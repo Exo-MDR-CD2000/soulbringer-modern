@@ -26,7 +26,7 @@ INSTALL
        monitor, try the next "Dx7:" entry.
      - Resolution: your native resolution.
      - EAX: off.
-  4. Play. With EAX working, "EAX 2.0 on (DSOAL)" shows for 10 seconds.
+  4. Play. With EAX working, "EAX 2.0 on (DSOAL)" shows for 5 seconds.
 
   Updating: back up your SoulbringerModern.ini first (this zip contains the
   default one), extract over the old version, run install.bat again.
@@ -102,8 +102,8 @@ SETTINGS
                  MaxSize (largest HD texture: 2048, or 1024 for laptops),
                  PackDir (an HD pack in another folder), ReserveMB
                  (memory always left free for the game)
-    [Sound]      EaxNotice = 1: with DSOAL in the game folder, show for
-                 10 seconds whether EAX is on
+    [Sound]      EaxNotice = 5: with DSOAL in the game folder, show for
+                 5 seconds whether EAX is on (seconds, 0 = never)
     [Fixes]      PathfindingFix = 1 (experimental): the ferryman Allis
                  walks down the road with you at the start instead of
                  around his hut;

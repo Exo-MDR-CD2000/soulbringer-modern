@@ -2382,13 +2382,13 @@ def text_font_spacing_test():
     return 1 if errs else 0
 
 def eax_notice_test(cc):
-    """src/eax_notice.inc, plain-C part: message per EAX state, 10 s with a fade, box and text pixels, quad."""
+    """src/eax_notice.inc, plain-C part: message per EAX state, EaxNotice seconds with a fade, box and text pixels, quad."""
     import tempfile
     exe = os.path.join(tempfile.gettempdir(), 'sbm_test_eax_notice' + ('.exe' if os.name == 'nt' else ''))
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(ROOT, 'tests', 'eax', 'test_eax_notice.c'), '-I' + os.path.join(ROOT, 'src')])
     r = subprocess.run([exe], capture_output=True, text=True)
     ok = r.returncode == 0 and 'EAX NOTICE PASSED' in r.stdout
-    print(('ok   ' if ok else 'FAIL ') + 'eax notice: "EAX 2.0 on (DSOAL)" / "DSOAL found, but EAX is off" / nothing without DSOAL; 10 s, fading over the last 0.6 s; box and text pixels; quad centred at the top, scaled with the screen height')
+    print(('ok   ' if ok else 'FAIL ') + 'eax notice: "EAX 2.0 on (DSOAL)" / "DSOAL found, but EAX is off" / nothing without DSOAL; EaxNotice seconds (1-60), fading over the last 0.6 s; box and text pixels; quad centred at the top, scaled with the screen height')
     if not ok: print(r.stdout)
     return 0 if ok else 1
 

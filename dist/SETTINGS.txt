@@ -191,9 +191,10 @@ Every setting can be left out: the game then uses the default shown here.
                           of memory with HD textures.
 
 [Sound]
-  EaxNotice = 1           after the start, show for 10 s whether EAX is on
-                          (with DSOAL: "EAX 2.0 on (DSOAL)" or "DSOAL found,
-                          but EAX is off"); nothing without DSOAL. 0 = never.
+  EaxNotice = 5           after the start, show whether EAX is on for this
+                          many seconds (1-60; with DSOAL: "EAX 2.0 on
+                          (DSOAL)" or "DSOAL found, but EAX is off");
+                          nothing without DSOAL. 0 = never.
 
 [Fixes]  fixes for bugs in the game itself
   PathfindingFix = 1      EXPERIMENTAL: the game's own pathfinding instead

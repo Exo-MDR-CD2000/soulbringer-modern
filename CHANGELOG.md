@@ -2,6 +2,11 @@
 
 Each version lists its changes by category: **New features**, **Fixes**, **Changes** (behaviour or settings that work differently), **Bundled software**, **Developer tools**, **Build and tests**, and **Known issues**. Setting names are those of the current `SoulbringerModern.ini`; the names used by 0.2.0 development builds before 2026-11-28 are mapped in [docs/DEVLOG.md](docs/DEVLOG.md) (2026-11-28, "settings file simplified").
 
+## Next version (not released)
+
+### Changes
+- **`[Sound] EaxNotice` is now a number of seconds** (1-60, default 5; `0` = never): how long the "EAX 2.0 on (DSOAL)" message stays after the start. Before it was on/off and always 10 seconds. An ini from an earlier version with `EaxNotice=1` now shows it for 1 second: set the seconds you want.
+
 ## 0.2.5 (2026-12-08)
 
 ### New features

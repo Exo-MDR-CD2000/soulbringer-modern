@@ -123,7 +123,7 @@ static int     g_cfgDescSpacing = 1;   /* [FontFixes] DescriptionSpacing (experi
 static int     g_cfgTextSpacing = 1;   /* [FontFixes] WideTextLines (experimental): one-line text moved as one line, the game's letter pitch kept (text_spacing.inc) */
 static int     g_cfgHudOrbTops = 1;     /* [Fixes] HudOrbTops (experimental): the orb tops 1:1 on the bar's texels; with Hud=extended from the wide bar's art (orb_tops.inc) */
 static int     g_cfgHideSpaceQuads = 1; /* [FontFixes] HideSpaceQuads: collapse the game's space quads (material-0 text, 1 px lines; docs/TEXT_SPACE_LINES.md) */
-static int     g_cfgEaxNotice = 1; /* [Sound] EaxNotice: 10-second message whether EAX is on (eax_notice.inc) */
+static int     g_cfgEaxNotice = 5; /* [Sound] EaxNotice: seconds the message whether EAX is on stays (1-60, 0 = off; eax_notice.inc) */
 static int     g_cfgTexLog, g_cfgTexDump; /* [Debug] TextureLog, TextureDump: HD textures phase 0 (texture_log.inc) */
 static void    tl_config(const char* ini);   /* texture_log.inc */
 static int     g_cfgFontPageScale; /* [Debug] FontPageScale: 0 = the largest text size /100 rounded up (always 4 with redrawn fonts) */
@@ -425,7 +425,7 @@ static void init(void) {
         g_cfgTextBaseline = (int)GetPrivateProfileIntA("FontFixes", "EvenLetterHeights", 1, ini); /* experimental, on */
         g_cfgTextFontSpacing = (int)GetPrivateProfileIntA("FontFixes", "NamesTooltipsSpacing", 1, ini); /* experimental, on */
         g_cfgFontPageScale = (int)GetPrivateProfileIntA("Debug", "FontPageScale", 0, ini);
-        g_cfgEaxNotice = (int)GetPrivateProfileIntA("Sound", "EaxNotice", 1, ini);
+        g_cfgEaxNotice = (int)GetPrivateProfileIntA("Sound", "EaxNotice", 5, ini);   /* seconds, 0 = off; 2026-12-08 (user): was 1 = 10 s */
         g_cfgPathFix = (int)GetPrivateProfileIntA("Fixes", "PathfindingFix", 1, ini);   /* experimental: on by default since 2026-12-08 (user); [Fixes] since 2026-12-05 ([Debug] no longer read since 2026-12-07) */
         tl_config(ini);            /* TextureLog, TextureDump */
         {

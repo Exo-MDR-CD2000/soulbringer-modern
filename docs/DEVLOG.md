@@ -2594,3 +2594,9 @@ Both with the pre-release test build `530c90a20699` (logs say 0.2.2; its LongTex
 ## 2026-12-08: `[Interface] Hud=extended` by default (user)
 
 - The DLL's fallback (`GetPrivateProfileStringA` in `soulbringer_modern.c`) and the shipped ini are now `extended` (was `split`); below 16:9 it gives `right`, Stock still turns the wide bar off. SETTINGS, README (table, and a sentence that the mod is preconfigured for 16:9 screens) and CHANGELOG updated.
+
+## 2026-12-08: `[Sound] EaxNotice` in seconds (user)
+
+- User: the 10-second EAX message is too long; rather than hard-coding 5 s, the setting is now the number of seconds (1-60, `0` = off, default 5). `eax_notice.inc`: `EN_SHOW_MS` gone, `en_show_ms(secs)` clamps to 1-60 s, `en_alpha(t, show)` takes the duration (fade still the last 0.6 s); the `shown for %u s` log line gives the setting. Stock still turns it off.
+- `tests/eax/test_eax_notice.c`: 5 and 10 s, clamping (-3 -> 1 s, 500 -> 60 s), the fade at 10 s and 5 s, 1 s.
+- Ini, SETTINGS, README, `dist/README.txt`, CHANGELOG updated. An old ini's `EaxNotice=1` now means 1 second (CHANGELOG says so).

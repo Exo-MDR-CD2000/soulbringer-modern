@@ -22,11 +22,15 @@ int main(void) {
     CHECK(!strcmp(en_text(EN_ON, 0, 1), "EAX on (DSOAL)"), "unknown version");
     CHECK(!strcmp(en_text(EN_OFF_DSOAL, 0, 1), "DSOAL found, but EAX is off"), "off with DSOAL");
     CHECK(en_text(EN_NO_DSOAL, 0, 0) == 0, "no DSOAL: no message");
-    /* 10 s on screen, fading over the last 0.6 s */
-    CHECK(en_alpha(0) == 255 && en_alpha(9400) == 255, "full until 9.4 s");
-    CHECK(en_alpha(9700) > 100 && en_alpha(9700) < 155, "half way through the fade: %d", en_alpha(9700));
-    CHECK(en_alpha(10000) == 0 && en_alpha(60000) == 0, "gone at 10 s");
-    for (k = 9400; k < 10000; k += 50) CHECK(en_alpha(k + 50) <= en_alpha(k), "fade never brightens at %d", k);
+    /* EaxNotice seconds on screen (1-60), fading over the last 0.6 s */
+    CHECK(en_show_ms(5) == 5000 && en_show_ms(10) == 10000, "5 and 10 s");
+    CHECK(en_show_ms(-3) == 1000 && en_show_ms(1) == 1000 && en_show_ms(500) == 60000, "clamped to 1-60 s");
+    CHECK(en_alpha(0, 10000) == 255 && en_alpha(9400, 10000) == 255, "full until 9.4 s");
+    CHECK(en_alpha(9700, 10000) > 100 && en_alpha(9700, 10000) < 155, "half way through the fade: %d", en_alpha(9700, 10000));
+    CHECK(en_alpha(10000, 10000) == 0 && en_alpha(60000, 10000) == 0, "gone at 10 s");
+    for (k = 9400; k < 10000; k += 50) CHECK(en_alpha(k + 50, 10000) <= en_alpha(k, 10000), "fade never brightens at %d", k);
+    CHECK(en_alpha(4400, 5000) == 255 && en_alpha(4700, 5000) > 100 && en_alpha(5000, 5000) == 0, "5 s: fades from 4.4 s, gone at 5 s");
+    CHECK(en_alpha(0, 1000) == 255 && en_alpha(1000, 1000) == 0, "1 s");
     /* box and text pixels */
     memset(px, 0, sizeof px);
     en_box(px, 64, 40, 20);

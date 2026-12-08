@@ -1,4 +1,4 @@
-/* eax_notice.inc - is EAX on? A log line and a 10-second message on screen ([Sound] EaxNotice).
+/* eax_notice.inc - is EAX on? A log line and a message on screen for [Sound] EaxNotice seconds (default 5; 10 before 2026-12-08).
  *
  * The no-EAX exe keeps the game's whole EAX 2.0 path (DEVLOG 2026-11-28 "EAX mapped"): at the
  * sound start it asks DirectSound for EAX 2.0 listener properties (0x698AF0) and, if a
@@ -17,7 +17,7 @@
 #define EN_TEXT_H 96             /* rows of the texture used by the message */
 #define EN_EM     56             /* letter size in texture pixels */
 #define EN_PAD    18             /* box margin around the text */
-#define EN_SHOW_MS 10000         /* on screen for 10 s ... */
+#define EN_MAX_S  60             /* [Sound] EaxNotice: seconds on screen, 1-60 (0 = off) ... */
 #define EN_FADE_MS 600           /* ... the last 0.6 s fading out */
 
 enum { EN_UNKNOWN, EN_ON, EN_OFF_DSOAL, EN_NO_DSOAL };
@@ -34,10 +34,17 @@ static const char* en_text(int st, int ver, int dsoal) {
 }
 
 /* opacity 0..255 of the message t ms after it appeared */
-static int en_alpha(DWORD t) {
-    if (t >= EN_SHOW_MS) return 0;
-    if (t <= EN_SHOW_MS - EN_FADE_MS) return 255;
-    return (int)((EN_SHOW_MS - t) * 255 / EN_FADE_MS);
+/* how long the message stays: [Sound] EaxNotice seconds, 1-60 */
+static DWORD en_show_ms(int secs) {
+    if (secs < 1) secs = 1;
+    if (secs > EN_MAX_S) secs = EN_MAX_S;
+    return (DWORD)secs * 1000u;
+}
+/* opacity t ms after it appeared, on screen for show ms (the last EN_FADE_MS fading out) */
+static int en_alpha(DWORD t, DWORD show) {
+    if (t >= show) return 0;
+    if (t <= show - EN_FADE_MS) return 255;
+    return (int)((show - t) * 255 / EN_FADE_MS);
 }
 
 /* the box behind the text: black at 70 %, w x h texels from the top-left corner */
@@ -199,12 +206,12 @@ static __attribute__((noinline)) void en_frame(void) {
         if (!en_render(g_enMsg)) { LOG("eax notice: text could not be drawn - no message\r\n"); g_enMsg = 0; return; }
         fpg_write_pixels(EN_SLOT, g_enPix, EN_SIDE);
         g_enFilled = 1;
-        LOG("eax notice: \"%s\" shown for %u s\r\n", g_enMsg, EN_SHOW_MS / 1000); flush();
+        LOG("eax notice: \"%s\" shown for %u s\r\n", g_enMsg, en_show_ms(g_cfgEaxNotice) / 1000); flush();
     }
     if (!g_enHaveText) return;
     if (!g_enShown) g_enShown = now ? now : 1;
     {
-        int al = en_alpha(now - g_enShown);
+        int al = en_alpha(now - g_enShown, en_show_ms(g_cfgEaxNotice));
         float v6[48];
         if (!al) { g_enMsg = 0; return; }
         en_quad((float)*EXE_SCREEN_W, (float)*EXE_SCREEN_H, g_enBoxW, g_enBoxH, EN_SIDE, al, v6);
