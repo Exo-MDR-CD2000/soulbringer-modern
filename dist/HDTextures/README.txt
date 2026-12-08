@@ -27,6 +27,10 @@ Settings in SoulbringerModern.ini, [Textures]:
   DiskCache=1   with Compress=1: each texture compressed once and kept in
                 SoulbringerModern\texture_cache (0.5 MB each), so later
                 loads skip the compression
+  PackDir=      empty = this folder; or the folder of a pack kept
+                elsewhere (full path, or relative to the game folder)
+  ReserveMB=384 memory always left free for the game; raise it only if
+                the game runs out of memory with HD textures
 
 To remove the HD textures, delete hd and hd_b16 from this folder (or set
 Interface=0 and World=0). uninstall.bat leaves this folder alone.
