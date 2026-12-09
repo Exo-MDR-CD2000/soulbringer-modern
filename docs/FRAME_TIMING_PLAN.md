@@ -4,7 +4,7 @@ Plan (2026-12-08, user's request: how does the game pace frames and time, and ca
 
 ## 0. Status (paused 2026-12-09, user)
 
-Work paused on branch `frame-timing`, all uncommitted (the user commits when asked). Where it stands:
+Work paused on branch `frame-timing`, committed and pushed (`3ed7d83`, 2026-12-09), not merged into `main`. Where it stands:
 
 - **Built:** phase 0a/0b logging (`[Debug] TimingLog`, `TimingWatch`; glow-sprite and particle lines; sections 3a, 3b) and phase 1 as the test switch **`[Debug] TickCap`** (`src/tick_cap.inc`; default 0, not in the shipped ini, Stock off): N game ticks a second at any frame rate (whole 1/N s slots of real time per frame, 0..4, remainder kept).
 - **Works:** `TickCap=60` at 120 FPS gives the tick-stepped systems the 60 FPS pace (cursor animation, light pulsing, timers; session 26124); movement, the AI and frame pacing were already on real time. **`TickCap=33`** (the timer's 30 ms design rate) **rejected**: the game felt slow and sluggish (session 18100). 60 ticks a second is the reference.
