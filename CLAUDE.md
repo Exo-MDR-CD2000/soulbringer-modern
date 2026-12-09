@@ -258,6 +258,7 @@ The ini is organised by area: `[Display]`, `[Interface]`, `[Text]` (one section 
     - **Git:** `main` at `078be9d` plus this docs commit. The frame-timing work (2026-12-08/09: timing log, `[Debug] TickCap`, `docs/FRAME_TIMING_PLAN.md`) is on branch **`frame-timing`** (pushed, `99360f9`), **on hold indefinitely and not to be merged into `main`** (user, 2026-12-09); its own CLAUDE.md item 25 and plan section 0 have the details.
     - **Launcher crash with `Log=1`** documented: `docs/KNOWN_CRASHES.md` #5 (the log's unload summary follows game-exe pointers in the launcher too). Fixed only on `frame-timing` (`3ed7d83`, `g_gameExe`); **`main` keeps the latent bug by the user's decision** (documented, not fixed).
     - **Test folder:** still has the `frame-timing` build (`D3d7Lib.dll` SHA-1 `d02b278d51db`), `TickCap=60` in its ini (ignored by `main` builds), and `dxwrapper.ini` at `LimitPerFrameFPS = 120`, `EnableVSync = 0` (shipped: 60 and 1). Deploy a `main` build and set those back before testing `main`.
+    - **0.2.6 prepared (2026-12-09):** `SBM_VERSION` 0.2.6, CHANGELOG `## 0.2.6`, `docs/release-notes/0.2.6.md` (the `EaxNotice` seconds change since 0.2.5), README "Latest release"; zip `SoulbringerModern-0.2.6.zip` built locally. The user is replacing the test folder with a clean game copy.
     - **Still open from item 24** as listed there.
 
 ## Versioning and releases
