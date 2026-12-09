@@ -2612,3 +2612,10 @@ Both with the pre-release test build `530c90a20699` (logs say 0.2.2; its LongTex
 - Only active while patch.dll wraps DirectDraw: in the game when the launcher's `Device` index points at a type 2 entry of patch.dll's own device table (type 1 for `DirectDrawCreate`); `[Misc] PassThrough=1` never wraps.
 - On this PC (`Device=13`, session 25448's display log) the renderer's `DirectDrawCreateEx` goes straight through (`PATCH.DLL+486A`), so `FrameLength` does nothing; the cap is DXWrapper's. The ~63 FPS of 2026-11-20 (DDrawCompat, limiter off, `Device=6`) matches 62.5 FPS: probably `FrameLength` with that device (not confirmed).
 - Written into `docs/GOG_PATCH_DLL.md` section 6 (and `PassThrough` in its table). ROADMAP 0.3 frame-rate item updated.
+
+## 2026-12-08: the game's frame timing read (static)
+
+- User: how does the game pace frames and step time; could the game speed be decoupled from the frame rate to run above 60 FPS? Read the exe with `llvm-objdump` (nothing built).
+- Main loop `0x5EDC00`-`0x5F00C3`: every system once per frame, each under the game's own `rdtsc` profiler names (`Script` ... `AI` ... `EndScene`, `Polys`); no fixed-step loop.
+- Frame timer `0x589DE0` (called at `0x5EE4EB`), `GetTickCount`: integer ticks `0x355912C` = elapsed/30 clamped 1..4 (98 uses, many in menu code); smoothed factor `0x6B80D0` = 0.9375 old + 0.0625 elapsed/30 (378 uses, `pos += speed x factor`); FPS `0x6B83C8` (>= 10); AI step `1.5 x 1/FPS` into `ai->vtable[0x10]`, game clock `0x709BF0`; frame counter mod 3 `0x21F9BEC`; a fixed 70 ms mode when `[0x34FA720] & 4`. No frame cap of its own.
+- Reading: most motion and the AI are time-based; the integer ticks (at least 1 a frame), per-frame steps and the 15.6 ms clock are the suspects for the speed-up. Plan with routes T1-T4 and phases (0a timing log, 0b the user's test at 30/60/120 FPS caps): `docs/FRAME_TIMING_PLAN.md`; ROADMAP 0.3 linked.
