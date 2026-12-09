@@ -275,6 +275,7 @@ static void apply_widescreen(void) {
 }
 
 static void tx_install(void);
+static int tx_live(int (*ri)(const char* sec, const char* key, int def));   /* [Text] sizes changed while the game runs (live_settings.inc) */
 static void tx_uninstall(void);
 
 #include "ai_fix.inc"     /* [Fixes] PathfindingFix: GOG's pathfinding hooks in ai.dll undone (experimental) */
@@ -558,6 +559,7 @@ static void init(void) {
             if (g_uiOn) bh_install(); /* text_box_hook.inc: [FontFixes] DescriptionSpacing (needs the layout or the aspect cap) */
             wsprintfA(tmp, "%sSoulbringerModern.ini", dir);
             ls_watch(tmp);            /* live_settings.inc: the ini read again when it changes */
+            ls_text_hook = tx_live;   /* ... and the [Text] sizes with it (LAUNCHER_PLAN 12.4) */
             if (g_cfgMaxAspect > 0) { char fa[16]; LOG("aspect cap: %s (wider screens are pillarboxed)\r\n", ftoa(g_cfgMaxAspect, fa)); }
             else LOG("aspect cap: none\r\n");
             LOG("ui layout: %s (cursor scale %d%%, text scale %d%%, HUD mouse %s, HUD %s)\r\n", g_uiOn ? "on" : "off", g_cfgCursor, g_cfgText, g_cfgHudMouse ? "on" : "off",
@@ -1069,6 +1071,35 @@ static int tx_lay_game(void* text, int width, int* outW) {
     typedef int (__thiscall *Lay)(void*, int, int*);
     return ((Lay)TX_LAYOUT)(text, width, outW);
 }
+/* boxes the game sized to their text (live text sizes, LAUNCHER_PLAN 12.4): a box is sized once, when its
+   text is set, and lines taller than the box are not drawn, so after a live size change the boxes sized at
+   the old size are emptied (tx_refit) and the game sizes them again at the next draw. 256 x 24 bytes. */
+typedef struct { DWORD text, str, font; int pct, w, h; } TxFit;
+#define TX_NFIT 256
+static TxFit g_txFit[TX_NFIT]; static int g_txFitNext;
+static void tx_fit_note(unsigned char* text, unsigned char* font, int pct) {
+    int i; TxFit* r = 0;
+    for (i = 0; i < TX_NFIT; i++) if (g_txFit[i].text == (DWORD)text) { r = &g_txFit[i]; break; }
+    if (!r) { r = &g_txFit[g_txFitNext]; g_txFitNext = (g_txFitNext + 1) % TX_NFIT; }
+    r->text = (DWORD)text; r->str = *(const DWORD*)text; r->font = (DWORD)font; r->pct = pct;
+    r->w = *(int*)(text + 0x24) - *(int*)(text + 0x1C); r->h = *(int*)(text + 0x28) - *(int*)(text + 0x20);
+}
+/* after a live size change: every noted box still as the game sized it (same string, font and size), whose
+   font is now at another size, emptied so the game sizes it again. Returns the number emptied. */
+static int tx_refit(void) {
+    int i, n = 0;
+    for (i = 0; i < TX_NFIT; i++) {
+        TxFit* r = &g_txFit[i]; unsigned char* t = (unsigned char*)r->text; int e, pct;
+        if (!t || !readable(t, 0x20C)) { r->text = 0; continue; }
+        if (*(const DWORD*)t != r->str || *(const DWORD*)(t + 0x208) != r->font
+            || *(int*)(t + 0x24) - *(int*)(t + 0x1C) != r->w || *(int*)(t + 0x28) - *(int*)(t + 0x20) != r->h) { r->text = 0; continue; }
+        e = tx_entry((const unsigned char*)r->font); pct = e >= 0 && g_txFont[e].pct ? g_txFont[e].pct : 100;
+        if (pct == r->pct) continue;
+        *(int*)(t + 0x1C) = 0; *(int*)(t + 0x20) = 0; *(int*)(t + 0x24) = 0; *(int*)(t + 0x28) = 0;
+        r->text = 0; n++;
+    }
+    return n;
+}
 void __cdecl tx_after_fit(unsigned char* text) {
     unsigned char* font; int reg, pct, step, nw, nh, bw, bh;
     if (g_afBusy || !text || !readable(text, 0x1E0)) return;
@@ -1094,6 +1125,7 @@ void __cdecl tx_after_fit(unsigned char* text) {
         g_afFixed++;
     }
     g_afBusy = 0;
+    if (readable(text, 0x20C)) tx_fit_note(text, font, pct);
 }
 void __cdecl tx_set_spacing(unsigned char* font, int v) {
     *(int*)(font + 0x2C) = tx_spacing(font, v);
@@ -1299,6 +1331,97 @@ static void tx_install(void) {
     if (g_cfgFontPlaces) LOG("font places: on%s, %d places of shared fonts (16xy, 16xb, 16xx, magc, hbut, mgrn, mred) get their own copy when the font loads%s\r\n", g_cfgFontPlaces == 2 ? " (text sizes by place are set)" : "", FP_NSITE,
         g_cfgLog ? "; \"place:\" lines name the font object of every new string drawn" : "");
     if (g_cfgFontPlaces) fp_config_log();
+}
+
+/* ---- live text sizes (LAUNCHER_PLAN 12.4, phase M1; 2026-12-09) ----
+   The [Text] sizes read again (live_settings.inc, at EndFrame on the game's thread, so no text is being
+   drawn): the kinds' and the items' sizes are worked out as at start (fp_config), then every font object
+   the game holds now (the font globals and the places' copies) whose size changed is put back to 100 %
+   (tx_unscale_font) and scaled again at its new size by the same code as a font the game loads; fonts the
+   game loads later get the new size anyway (g_txPctFile, g_fpPct). Text the game laid out before (an
+   open journal page, a description) keeps its line breaks until the game lays it out again.
+   Waits for the next start when the text hook is not in (every size was 100 at start), and an item's
+   own size when the font copies are off (every item followed its kind at start). */
+static int tx_live(int (*ri)(const char* sec, const char* key, int def)) {
+    int old[TS_N], g, i, f, changed = 0, later = 0, fonts = 0, k;
+    DWORD seen[128]; int nseen = 0;
+    for (g = 0; g < TS_N; g++) old[g] = ts_pct(g);
+    for (g = 0; g < TS_N; g++) g_tsVal[g] = ri(ts_key[g].section, ts_key[g].key, 0);
+    for (g = 0; g < TS_N; g++) if (ts_pct(g) != old[g]) {
+        changed++;
+        LOG("settings: [Text] %s %d -> %d%s\r\n", ts_key[g].key, old[g], ts_pct(g), g_txIn >= 3 ? " (live)" : " applies at the next start (every text size was 100 at start: the text hook is not in)");
+    }
+    if (!changed) return 0;
+    if (g_txIn < 3) { g_lsLater += changed; return 0; }
+    ts_kinds(g_cfgTextKind);
+    if (g_cfgFontPlaces) {                          /* items: back to their kinds, then the ones that differ */
+        for (g = 0; g < TS_N; g++) fp_group_set(g, 0);
+        ts_groups(g_cfgTextKind);
+        for (i = 0; i < FP_NSITE + FP_NLOAD; i++) {   /* [PlaceTextScale] (developer) after the items, as fp_config */
+            char key[12]; DWORD a = i < FP_NSITE ? fp_site[i].site : fp_load[i - FP_NSITE]; int v;
+            wsprintfA(key, "%06X", a);
+            v = ri("PlaceTextScale", key, 0);
+            if (v > 0) fp_set_pct(a, v);
+        }
+    } else {
+        int any = 0;
+        for (g = 0; g < TS_N; g++) {
+            int q;
+            if (ts_key[g].pk < 0) continue;
+            for (q = 0; q < FP_GMAX && ts_key[g].place[q]; q++)
+                if (ts_pct(g) != g_cfgTextKind[fp_site_kind(ts_key[g].place[q], ts_key[g].pk)]) { any = 1; later++; break; }
+        }
+        if (any) LOG("settings: [Text] an item's own size (other than its category's) applies at the next start: every item followed its category at start, so the game holds no font copies for them\r\n");
+    }
+    for (f = 0; f < 16; f++) g_txPctFile[f] = g_cfgTextKind[g_fontKind[f]];
+    g_txPct = g_cfgTextKind[1];
+    /* the font globals, then every font object loaded in this process (pl_note_obj: e.g. the message
+       code's own mgrn/mred objects, loaded at 0x674891 / 0x674823, are in no global); an object that no
+       longer holds its font's records (freed) is left alone by tx_unscale_font / tx_scale_font */
+    for (i = 0; i < (int)(sizeof tx_globals / sizeof tx_globals[0]) + g_plNObj; i++) {
+        int ng = (int)(sizeof tx_globals / sizeof tx_globals[0]);
+        DWORD a = i >= ng ? g_plObj[i - ng] : readable((const void*)tx_globals[i], 4) ? *(const DWORD*)tx_globals[i] : 0;
+        unsigned char* font = (unsigned char*)a;
+        int e, cur, want, ff, j;
+        if (!a || !readable(font, 0x30) || !*(const int*)(font + 0x1C)) continue;
+        for (j = 0; j < nseen && seen[j] != a; j++) ;
+        if (j < nseen) continue;
+        if (nseen < (int)(sizeof seen / sizeof seen[0])) seen[nseen++] = a;
+        if (fp_place(a) >= 0) continue;                 /* a place's copy: done below */
+        e = tx_entry(font); cur = e >= 0 && g_txFont[e].pct ? g_txFont[e].pct : 100;
+        ff = tx_font_file(font);
+        if (ff < 0) continue;
+        want = g_txPctFile[ff];
+        if (g_cfgFontPlaces) want = fp_load_pct(pl_site_of(a), want);
+        if (want == cur) continue;
+        if (cur != 100 && !tx_unscale_font(font)) continue;
+        tx_do_font_at(font, "live size:", -1, pl_site_of(a));
+        fonts++;
+    }
+    for (i = 0; i < FP_NSITE; i++) {
+        unsigned char* font = (unsigned char*)g_fpCopy[i].obj;
+        int e, cur, ff, want;
+        if (g_fpOn[i] != 1 || !font || !readable(font, 0x30)) continue;
+        e = tx_entry(font); cur = e >= 0 && g_txFont[e].pct ? g_txFont[e].pct : 100;
+        ff = tx_font_file(font);
+        want = fp_pct(i, ff >= 0 ? g_txPctFile[ff] : g_txPct);
+        if (want == cur) continue;
+        tx_unscale_font(font);
+        {   char where[40]; wsprintfA(where, "live size: copy for place %06X", fp_site[i].site); tx_do_font_at(font, where, i, 0); }
+        fonts++;
+    }
+    g_gts = (g_cfgFontPlaces ? fp_tip_pct(g_cfgTextKind[1]) : g_cfgTextKind[1]) / 100.0f;
+    i = g_afIn ? tx_refit() : 0;
+    if (i) LOG("settings: %d text box(es) the game sized at the old size emptied: the game sizes them again\r\n", i);
+    k = g_fpgK ? g_fpgK * 100 : 0;
+    for (i = 0; i < TEXT_KINDS; i++) if (k && g_cfgTextKind[i] > k) {
+        LOG("settings: [Text] a size above %d%% draws the redrawn letters larger than their font pages hold (less sharp) until the next start\r\n", k);
+        break;
+    }
+    g_lsLater += later;
+    LOG("settings: text sizes now: journal %d%%, tooltips %d%%, menus %d%%, interface %d%%, names %d%%, numbers %d%%, credits %d%%; %d font object(s) scaled again\r\n",
+        g_cfgTextKind[0], g_cfgTextKind[1], g_cfgTextKind[2], g_cfgTextKind[3], g_cfgTextKind[4], g_cfgTextKind[5], g_cfgTextKind[6], fonts);
+    return changed - later;
 }
 static void tx_uninstall(void) {
     if (g_cfgTextBaseline && g_txIn) LOG("text baseline: %d glyph(s) drawn at their exact scaled height ([FontFixes] EvenLetterHeights=1)\r\n", g_tbMoved);

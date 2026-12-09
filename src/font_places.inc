@@ -312,7 +312,11 @@ static const TsKey ts_key[] = {
                                                       them */
     /* 6 */ { "Text", "Screens", 0, 3, -1, "every screen below, and interface text not identified yet", { 0 } },
     /* 7 */ { "Text", "Character", 6, -1, 3, "character stats and numbers, Encumbrance, inventory numbers, stack counts",
-              { 0x66B65E, 0x66B4DD, 0x660176, 0x670A16 } },
+              { 0x66B65E, 0x66B4DD, 0x660176, 0x670A16,
+                0x66EADB, 0x66EC3B, 0x6704BB } },   /* the character screen's gold, armour value and advancement
+                                                       points, in the menu font (session 24376, 2026-12-09): places
+                                                       of another kind than the item's; ts_groups sizes each place
+                                                       against its own font's kind (fp_site_kind) */
     /* 8 */ { "Text", "Journal", 6, 0, -1, "the journal's quest titles and entries", { 0 } },
     /* 9 */ { "Text", "Map", 6, -1, 3, "map title and descriptions",
               { 0x443D38, 0x67B4E9, 0x4291A8, 0x670798 } },
@@ -353,17 +357,33 @@ static int fp_group_set(int g, int pct) {
     for (k = 0; k < FP_GMAX && ts_key[g].place[k]; k++) if (fp_set_pct(ts_key[g].place[k], pct) >= 0) n++;
     return n;
 }
-/* the items' places: an item whose size differs from its places' kind gets that size on its
-   places (their own font copies), the others follow the kind (no copies needed). Returns the
-   number of places set. */
+/* the font kind of the font a place reads, by its global (0x681ED0 load targets); pk if not known
+   (load sites, unlisted globals). An item may hold places of another font than its pk (Character:
+   the menu-font numbers of the character screen). */
+static int fp_site_kind(DWORD site, int pk) {
+    int i;
+    for (i = 0; i < FP_NSITE; i++) if (fp_site[i].site == site)
+        switch (fp_site[i].global) {
+        case 0x213F3D8: case 0x1E78684: return 2;                     /* magc: Menu */
+        case 0x35565DC: case 0x213F3E0: case 0x213F3E4: return 3;     /* 16xy/16xb/16xx: Interface */
+        case 0x213ACF4: case 0x213F3DC: return 1;                     /* hbut: Tooltip */
+        case 0x213ACF0: case 0x213ACF8: return 4;                     /* mgrn/mred: Name */
+        default: return pk;
+        }
+    return pk;
+}
+/* the items' places: a place whose item's size differs from its font's kind gets that size (its own
+   font copy), the others follow the kind (no copies needed). Returns the number of places set. */
 static int ts_groups(const int* kindPct) {
-    int i, n = 0;
+    int i, k, n = 0;
     for (i = 0; i < TS_N; i++) {
         int r;
         g_tsSet[i] = 0;
         if (ts_key[i].pk < 0 || !ts_key[i].place[0]) continue;
         r = ts_pct(i);
-        if (r != kindPct[(int)ts_key[i].pk]) { g_tsSet[i] = fp_group_set(i, r); n += g_tsSet[i]; }
+        for (k = 0; k < FP_GMAX && ts_key[i].place[k]; k++)
+            if (r != kindPct[fp_site_kind(ts_key[i].place[k], ts_key[i].pk)] && fp_set_pct(ts_key[i].place[k], r) >= 0) g_tsSet[i]++;
+        n += g_tsSet[i];
     }
     return n;
 }

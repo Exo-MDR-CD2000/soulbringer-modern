@@ -8,7 +8,9 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 - **Live settings** (experimental): while the game runs, `SoulbringerModern.ini` is checked once a second, and the settings the mod applies every frame change at once when the file is saved: `[Display] MaxAspect`, `[Interface] Hud`, `CursorSize`, `DragScrollBar`, `DragGrabMargin`, `[FontFixes] HideSpaceQuads`, `WideTextLines`, `DescriptionSpacing`, the `[Fixes]` switches except `PathfindingFix`, `[Debug] HudMouse`. A setting whose feature was off at start, and all other settings (text sizes, fonts, textures, display), still apply at the next start; with `Log=1` each change is logged (`settings:` lines). Nothing is live under `[Debug] Stock=1`. The first step towards the in-game settings menu and the Soulbringer Modern launcher (`src/live_settings.inc`, `docs/LAUNCHER_PLAN.md` section 12).
 
 ### Build and tests
-- Replay test "live settings" (`tests/live/test_live_settings.c`).
+- **Live text sizes** (experimental): the `[Text]` sizes change while the game runs too: the fonts the game holds are scaled again at once (`tx_live`, `tx_unscale_font`). Text already laid out (an open journal page or description) keeps its line breaks until the game lays it out again. Needs a size other than 100 at start (otherwise the text hook is not in); an item's own size needs the font copies that are made at start when an item differs from its category. Sizes above 400 are drawn from the 4x font pages (less sharp) until the next start.
+- `[Text] Character` now also sizes the character screen's gold, armour value and advancement points (menu-font numbers that followed `[Text] Menus`).
+- Replay test "live settings" (`tests/live/test_live_settings.c`); the text hook test now changes every font's size live and compares it with the font loaded fresh at that size (harness `LV`).
 
 ## 0.2.6 (2026-12-09)
 

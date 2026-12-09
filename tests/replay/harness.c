@@ -168,6 +168,26 @@ static unsigned char* fake_font(const char* dir, const char* name, unsigned char
     return f;
 }
 
+/* differences between two font objects of the same file: fields, records, direct table, kerning adjusts */
+static int harness_font_diff(const unsigned char* a, const unsigned char* b) {
+    int d = 0, i, j, n = *(const int*)(a + 0x14), nk = *(const int*)(a + 0x28);
+    const unsigned char *ra = TX_PTR(*(const DWORD*)(a + 4)), *rb = TX_PTR(*(const DWORD*)(b + 4));
+    const unsigned char *da = TX_PTR(*(const DWORD*)(a + 0xC)), *db = TX_PTR(*(const DWORD*)(b + 0xC));
+    if (*(const int*)(a + 0x18) != *(const int*)(b + 0x18)) d++;
+    if (*(const int*)(a + 0x20) != *(const int*)(b + 0x20)) d++;
+    if (*(const int*)(a + 0x2C) != *(const int*)(b + 0x2C)) d++;
+    if (n != *(const int*)(b + 0x14) || nk != *(const int*)(b + 0x28)) return d + 1000;
+    for (i = 0; i < n * 32; i++) if (ra[i] != rb[i]) { d++; i |= 31; }
+    for (i = 0; i < 256 * 32; i++) if (da[i] != db[i]) { d++; i |= 31; }
+    for (i = 0; i < nk; i++) {
+        const unsigned char* ka = TX_PTR(*(const DWORD*)(TX_PTR(*(const DWORD*)(a + 0x24)) + i * 12 + 4));
+        const unsigned char* kb = TX_PTR(*(const DWORD*)(TX_PTR(*(const DWORD*)(b + 0x24)) + i * 12 + 4));
+        int np = *(const int*)(TX_PTR(*(const DWORD*)(a + 0x24)) + i * 12 + 8);
+        for (j = 0; j < np; j++) if (*(const int*)(ka + j * 8 + 4) != *(const int*)(kb + j * 8 + 4)) d++;
+    }
+    return d;
+}
+
 /* stand-in for the game's layout 0x413A64 (auto-fit fix test): ctx = {space, n, w1..wn, ..., [65] = step} */
 static int harness_lay(void* ctx, int width, int* outW) {
     const int* c = (const int*)ctx; int i, lines = 1, cur = 0, mx = 0;
@@ -236,6 +256,25 @@ int main(void) {
     char t[8]; int nv = 0, nb = 0;
     while (scanf("%7s", t) == 1) {
         if (!strcmp(t, "SQ")) { if (scanf("%d", &g_cfgHideSpaceQuads) != 1) return 1; }   /* [FontFixes] HideSpaceQuads */
+        else if (!strcmp(t, "LV")) {
+            /* LV <dir> <font> <pctA> <pctB>: live text sizes (tx_unscale_font, LAUNCHER_PLAN 12.4): the font
+               loaded and scaled at A with the spacing setter (-1), then changed live to B (unscale + scale),
+               compared byte for byte with the font loaded fresh and scaled at B; then back to A, compared
+               with a fresh A. Prints "LV <unscale result> <diffs at B> <diffs at A again>". */
+            char dir[600], name[32]; int pa, pb, u, d1, d2; const char* why; unsigned char *f, *g, *h;
+            if (scanf("%599s %31s %d %d", dir, name, &pa, &pb) != 4) return 1;
+            tx_load(dir);
+            f = fake_font(dir, name, 0); g = fake_font(dir, name, 0); h = fake_font(dir, name, 0);
+            if (!f || !g || !h) { printf("LV -1 0 0\n"); continue; }
+            tx_scale_font(f, pa, &why); *(int*)(f + 0x2C) = tx_spacing(f, -1);
+            tx_scale_font(g, pb, &why); *(int*)(g + 0x2C) = tx_spacing(g, -1);
+            tx_scale_font(h, pa, &why); *(int*)(h + 0x2C) = tx_spacing(h, -1);
+            u = tx_unscale_font(f); tx_scale_font(f, pb, &why);
+            d1 = harness_font_diff(f, g);
+            tx_unscale_font(f); tx_scale_font(f, pa, &why);
+            d2 = harness_font_diff(f, h);
+            printf("LV %d %d %d\n", u, d1, d2);
+        }
         else if (!strcmp(t, "OT")) { if (scanf("%d", &g_cfgHudOrbTops) != 1) return 1; }   /* [Fixes] HudOrbTops */
         else if (!strcmp(t, "MO")) { if (scanf("%d", &g_cfgMenuHudOrbs) != 1) return 1; }   /* [Fixes] MenuHudOrbs */
         else if (!strcmp(t, "HC")) { if (scanf("%d", &g_cfgHudCompass) != 1) return 1; }    /* [Fixes] HudCompass */

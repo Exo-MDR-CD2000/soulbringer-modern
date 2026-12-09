@@ -154,8 +154,8 @@ The number must match the list the **game** builds with the same renderers at st
 | 3 packaging and docs | not started | Q7 | |
 | 4 polish | not started | Q8, Q9 | |
 | 5 original launcher labels | not started | | optional |
-| M0 live settings in the DLL | **built 2026-12-09** (`src/live_settings.inc`; replay "live settings" passes; not yet checked in game) | | section 12.3: 14 switches + `Hud` + `MaxAspect` live; the rest at the next start |
-| M1 live text sizes | not started | | section 12.4 |
+| M0 live settings in the DLL | **done 2026-12-09** (`src/live_settings.inc`; replay "live settings" passes; checked in game by the user: `Hud`, `CursorSize`, `HudCompass` changed live) | | section 12.3: 14 switches + `Hud` + `MaxAspect` live; the rest at the next start |
+| M1 live text sizes | **done 2026-12-09** (`tx_live`, `tx_unscale_font`, boxes re-sized (`tx_refit`), every loaded font object (messages); replay: 60 size changes match fresh fonts; checked in game by the user: menus, messages, character screen) | | section 12.4 |
 | M2 the menu | not started | M-Q1 to M-Q5 | section 12.5 |
 | M3 more live settings | not started | | section 12.6 |
 
@@ -190,6 +190,7 @@ User, 2026-12-09: "an in game settings option accessed only by a function key", 
 ### 12.4 Phase M1: text sizes live
 
 - When a `[Text]` size changes: for each scaled font of that item (`g_txFont`, the per-place copies of `font_places.inc`), undo the old scaling and apply the new one (metrics, glyph texel sizes, spacing: `tx_scale_font`, `tx_scaled_hook`), then redraw the HD font pages of the affected fonts (`font_hd.inc`) at the next frame. Text boxes laid out by the game before the change (descriptions, journal pages) keep their old wrapping until the game lays them out again (the next screen or scroll); fonts the game reloads per screen pick up the new size by themselves.
+- **Built 2026-12-09:** `ls_text_hook` (live_settings.inc) -> `tx_live` (soulbringer_modern.c): `[Text]` read again, kinds and items worked out as at start (`ts_kinds`, `ts_groups`, `[PlaceTextScale]`), then every font object the game holds (the `tx_globals` fonts and the places' copies) whose size changed is put back to 100 % by `tx_unscale_font` (text_scale.inc: records matched to the font file at the old size, kerning divided back, fields from the kept raw spacing) and scaled again by `tx_do_font_at`; later loads follow `g_txPctFile`/`g_fpPct`; `g_gts` updated. The font pages need no redraw: they hold every cell at 4x whatever the size, so sizes up to 400 stay sharp (above: logged, less sharp until the next start). Waits for the next start: every size 100 at start (text hook not in), an item's own size when no font copies were made at start. Not done: the save-list date limit and the copyright line position keep their start values.
 - If re-scaling in place proves unsafe for some fonts (cached widths in the game's text objects, the shared text pool `0x3576878`), fall back to "applies on the next screen" for those and say so in the menu.
 - Exit: changing `[Text] Tooltips`, `Names`, `MainMenu`, `Journal` in the menu shows on screen without a restart, no `place: CUT`/`MIXED` lines, replay tests for re-scaling.
 

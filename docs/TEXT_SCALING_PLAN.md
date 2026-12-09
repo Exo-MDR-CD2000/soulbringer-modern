@@ -425,7 +425,7 @@ phil 2, mgrn/mred 2 each). No code compares font pointers.
 | `0x424765`, `0x44CD98`, `0x617B48`, `0x6409D2`, `0x648CE8`, `0x64D0F8`, `0x64EF68`, `0x656F38`, `0x65DEF8` (Options since 2026-12-07: a clear of the shared pool after the load dialog's No), `0x664658` (Options since 2026-12-06), `0x66B328`, `0x670798`, `0x68A418` | 16xy | ? (runtime text: inventory numbers, character values…) |
 | `0x6649F7` New Game, `0x6665FF` Load Game, `0x66639F` Options, `0x66501F` Credits, `0x66525B` Quit, `0x665F9A` copyright | magc | main menu, one place per line (confirmed 2026-11-26) |
 | `0x64575F` name, `0x6459B6` "Level", `0x645C73` level number, `0x645EEC` date | magc | save list (confirmed 2026-11-26) |
-| `0x66EADB`, `0x66EC3B`, `0x6704BB` | magc | single numbers ("5", "20", "6"), screen ? |
+| `0x66EADB`, `0x66EC3B`, `0x6704BB` | magc | character screen: gold, armour value, advancement points (session 24376, 2026-12-09; in `[Text] Character`) |
 | other magc sites (`0x6549BF` … `0x65F9D3`, `0x66569A`, `0x665A36`, `0x665DBA`; quit dialog `6549BF`/`654D5D`/`6550E3` and `66569A`/`665A36`/`665DBA` and load dialog `65EA05`/`65ED6A`/`65F0C3` follow `MainMenu` since 2026-12-06/07, `65F4D7`/`65F830`/`65F9D3` probably a second load dialog, unseen; arguments, second object `0x1E78684`) | magc | quit dialog, conversations ? (not reached yet) |
 | `0x5567BE` | hbut | HUD and world cursor tooltips (confirmed 2026-11-26) |
 | `0x556950` | hbut | item names under the cursor (confirmed) |

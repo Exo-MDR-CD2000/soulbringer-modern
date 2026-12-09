@@ -261,6 +261,65 @@ static int tx_spacing(const unsigned char* font, int value) {
     return tx_mul(value, g_txFont[i - 1].pct);
 }
 
+/* ---- live text sizes (docs/LAUNCHER_PLAN.md 12.4, phase M1; 2026-12-09) ----
+   A font object this file scaled, put back to its size at 100 % (as loaded and converted), so that
+   tx_scale_font can scale it again at a new size while the game runs. Records (and the direct
+   table's copies) are matched to the font file by code and texel corner at the old size; g_txFile
+   holds the converted cells (own metrics, InterfaceSpacing's widths), so the convert hooks, run again
+   by tx_scale_font, leave them alone. Kerning is divided back (exact for old sizes of 100 % and more;
+   below 100 % two adjusts can round to one, and the nearer is taken);
+   the convert hooks and tx_scaled_hook rewrite it anyway for the redrawn fonts. Line height, gap and
+   letter spacing are set as at 100 % from the raw spacing kept in g_txFont.
+   Returns 1 if the font was scaled by us and is at 100 % now, 0 if there was nothing to undo. */
+static int tx_div(int x, int pct) {     /* a k with tx_mul(k, pct) == x, the nearest to x * 100 / pct */
+    int k = x >= 0 ? (x * 100 + pct / 2) / pct : -((-x * 100 + pct / 2) / pct);
+    return tx_mul(k, pct) == x ? k : tx_mul(k - 1, pct) == x ? k - 1 : tx_mul(k + 1, pct) == x ? k + 1 : k;
+}
+/* write = 0: only says whether the record is the file's at pct (1) or not (0) */
+static int tx_unscale_rec(int f, unsigned char* r, int pct, int write) {
+    int code = r[0] | (r[1] << 8), u = *(const int*)(r + 8), v = *(const int*)(r + 0xC), j;
+    int w = *(const int*)(r + 0x10), h = *(const int*)(r + 0x14), yo = *(const short*)(r + 0x1C);
+    for (j = 0; j < g_txFileN[f]; j++) {
+        const TxRec* t = &g_txFile[f][j];
+        if (t->code != code || t->u != u || t->v != v) continue;
+        if (w != tx_mul(t->w, pct) || h != tx_mul(t->h, pct) || yo != tx_mul(t->yoff, pct)) continue;
+        if (write) { *(int*)(r + 0x10) = t->w; *(int*)(r + 0x14) = t->h; *(short*)(r + 0x1C) = t->yoff; }
+        return 1;
+    }
+    return 0;
+}
+static int tx_unscale_font(unsigned char* font) {
+    int e = tx_entry(font), f, n, i, j, pct;
+    unsigned char* recs;
+    if (e < 0 || !g_txFont[e].pct || !readable(font, 0x30) || *(const DWORD*)(font + 4) != g_txFont[e].recs) return 0;
+    pct = g_txFont[e].pct;
+    f = tx_font_file(font);
+    n = *(int*)(font + 0x14);
+    recs = TX_PTR(*(DWORD*)(font + 4));
+    if (f < 0 || n <= 0 || n > TX_MAXR || !recs || !readable(recs, (DWORD)n * 32)) return 0;
+    for (i = 0; i < n; i++) if (!tx_unscale_rec(f, recs + i * 32, pct, 0)) return 0;   /* not (any more) this font at pct: left alone */
+    for (i = 0; i < n; i++) tx_unscale_rec(f, recs + i * 32, pct, 1);
+    if (*(int*)(font + 8)) {
+        unsigned char* d = TX_PTR(*(DWORD*)(font + 0xC));
+        if (d && readable(d, 256 * 32))
+            for (i = 0; i < 256; i++) if (*(int*)(d + i * 32 + 4) != -1) tx_unscale_rec(f, d + i * 32, pct, 1);
+    }
+    {
+        unsigned char* k = TX_PTR(*(DWORD*)(font + 0x24));
+        int nk = *(int*)(font + 0x28);
+        if (k && nk > 0 && nk <= 1024 && readable(k, (DWORD)nk * 12))
+            for (i = 0; i < nk; i++) {
+                unsigned char* p = TX_PTR(*(DWORD*)(k + i * 12 + 4));
+                int np = *(int*)(k + i * 12 + 8);
+                if (p && np > 0 && np <= 1024 && readable(p, (DWORD)np * 8))
+                    for (j = 0; j < np; j++) *(int*)(p + j * 8 + 4) = tx_div(*(int*)(p + j * 8 + 4), pct);
+            }
+    }
+    tx_fields(font, n, recs, 100, g_txFont[e].rawSp);
+    g_txFont[e].pct = 0;                 /* rawSp kept: tx_scale_font reads +0x2C, which tx_fields just set from it */
+    return 1;
+}
+
 /* The 96-byte corner block handed to add glyph: 4 vertices of 24 bytes,
    float x +0, float y +4, z +8, int u +0xC, int v +0x10. x0..y1 = the
    glyph's unclipped rectangle on screen. Returns 1 if rewritten. */

@@ -16,7 +16,9 @@ game runs, SoulbringerModern.ini is checked once a second, and these
 change at once when you save it: [Display] MaxAspect, [Interface] Hud,
 CursorSize, DragScrollBar, DragGrabMargin, [FontFixes] HideSpaceQuads,
 WideTextLines, DescriptionSpacing, and the [Fixes] switches except
-PathfindingFix (only if the feature they belong to was on at start).
+PathfindingFix (only if the feature they belong to was on at start), and
+the [Text] sizes (only if a size other than 100 was set at start; text
+already on screen keeps its line breaks until the game lays it out again).
 
 
 ============================================================================

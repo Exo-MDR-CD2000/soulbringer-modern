@@ -4,8 +4,8 @@
  * planned launcher, the planned in-game menu, or a text editor).
  *
  * Which settings are live: only those whose g_cfg variable is read per frame (or per glyph / per
- * quad) and needs nothing set up at start beyond what was set up. Everything else (the widescreen
- * patch, Layout, text sizes and fonts, textures, PathfindingFix, EaxNotice, Stock, the debug
+ * quad) and needs nothing set up at start beyond what was set up, and (phase M1) the [Text] sizes,
+ * through ls_text_hook. Everything else (the widescreen patch, Layout, fonts, textures, PathfindingFix, EaxNotice, Stock, the debug
  * switches) still applies at the next start; a change to them is reported as such.
  * Some live settings need a part that is only set up when it was on at start (the UI layout, the
  * description box hooks): ls_need() says whether it is there; if not, the change waits for the next
@@ -66,6 +66,9 @@ static float cfg_aspect_parse(const char* t) {
 /* the ini as the reader sees it: the DLL passes GetPrivateProfile*A on the file, the test an array */
 typedef int  (*LsReadInt)(const char* sec, const char* key, int def);
 typedef void (*LsReadStr)(const char* sec, const char* key, const char* def, char* out, int cap);
+/* [Text] sizes (phase M1, LAUNCHER_PLAN 12.4): the DLL's tx_live (soulbringer_modern.c) re-reads them and
+   scales the loaded fonts again; returns the sizes applied now and adds the waiting ones to g_lsLater */
+static int (*ls_text_hook)(LsReadInt ri);
 
 static int ls_clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 static int g_lsLater;   /* changes seen in the last ls_apply that wait for the next start (live settings whose part is missing) */
@@ -78,6 +81,7 @@ static int ls_apply(LsReadInt ri, LsReadStr rs) {
     float asp;
     g_lsLater = 0;
     if (g_cfgStock) return 0;
+    if (ls_text_hook) n += ls_text_hook(ri);
     for (i = 0; i < LS_N; i++) {
         const LsInt* s = &ls_ints[i];
         int v = ls_clamp(ri(s->sec, s->key, s->def), s->lo, s->hi);
@@ -136,7 +140,7 @@ static void ls_poll(void) {
     n = ls_apply(ls_ri, ls_rs);
     g_lsReloads++;
     if (g_cfgStock) LOG("settings: SoulbringerModern.ini changed; [Debug] Stock=1 at start: nothing applied live (restart)\r\n");
-    else LOG("settings: SoulbringerModern.ini changed (reload %d): %d setting(s) applied now, %d at the next start; other settings (fonts, text sizes, textures, display) apply at the next start\r\n", g_lsReloads, n, g_lsLater);
+    else LOG("settings: SoulbringerModern.ini changed (reload %d): %d setting(s) applied now, %d at the next start; other settings (fonts, textures, display) apply at the next start\r\n", g_lsReloads, n, g_lsLater);
     flush();
 }
 #endif

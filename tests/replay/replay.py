@@ -550,6 +550,19 @@ def text_hook_tests(exe):
             fails += 1; print(f'FAIL text hook {name} at 100%: changed something')
     if not checked:
         print('skip text hook: no fonts found'); return 0
+    # live text sizes (LAUNCHER_PLAN 12.4, M1): a scaled font changed to another size while the game runs
+    # must end up byte for byte as the font loaded fresh at that size, and back again
+    live_n = 0
+    for f in sorted(os.listdir(d)):
+        if not f.lower().endswith('.fnt') or f[:-4].lower() not in ('16xb', '16xx', '16xy', '5pxy', 'phil', 'hbut', 'magc', 'mgrn', 'mred', 'cred', 'numg', 'numr'):
+            continue
+        for pa, pb in ((200, 300), (250, 150), (300, 100), (100, 200), (175, 400)):
+            out = subprocess.run([exe], input=f'LV {d} {f[:-4]} {pa} {pb}' + '\n', capture_output=True, text=True).stdout.split()
+            u, d1, d2 = map(int, out[1:4]) if len(out) >= 4 and out[0] == 'LV' else (-1, -1, -1)
+            if u != (1 if pa != 100 else 0) or d1 or d2:
+                fails += 1; print(f'FAIL text hook live size {f[:-4]} {pa}% -> {pb}%: unscale {u}, {d1} difference(s) from a fresh {pb}%, {d2} back at {pa}%')
+            live_n += 1
+    print(f"{'ok  ' if not fails else 'FAIL'} text hook live sizes: {live_n} size changes of loaded fonts match fonts loaded fresh at the new size, and back")
     # mutation: without the texel rewrite, a scaled glyph shows the wrong part of the texture
     name = next(f[:-4] for f in sorted(os.listdir(d)) if f.lower() == '16xb.fnt')
     data = open(os.path.join(d, name + '.fnt'), 'rb').read()
@@ -886,8 +899,8 @@ def place_groups_tests(exe):
         for a in pl:
             if a not in sites and a not in loads:
                 errs.append(f'{names[i]}: {a:06X} is not a place')
-            elif site_kind.get(a) != pk:
-                errs.append(f'{names[i]}: {a:06X} is font kind {site_kind.get(a)}, not {pk}')
+            elif site_kind.get(a) != pk and not (key == 'Character' and a in (0x66EADB, 0x66EC3B, 0x6704BB)):
+                errs.append(f'{names[i]}: {a:06X} is font kind {site_kind.get(a)}, not {pk}')   # mixed kinds: only the character screen's menu-font numbers (2026-12-09)
             if a in seen:
                 errs.append(f'{a:06X} in two settings: {seen[a]} and {names[i]}')
             seen[a] = names[i]
@@ -928,10 +941,12 @@ def place_groups_tests(exe):
         nset = {}
         for i, r in enumerate(T):
             nset[names[i]] = 0
-            if r[4] >= 0 and r[5] and pct(i) != kp[r[4]]:
-                for a in r[5]:
-                    size[a] = pct(i)
-                nset[names[i]] = len(r[5])
+            if r[4] >= 0 and r[5]:
+                for a in r[5]:                           # each place against its own font's kind (fp_site_kind)
+                    k = site_kind.get(a, -1)
+                    if pct(i) != kp[k if k >= 0 else r[4]]:
+                        size[a] = pct(i)
+                        nset[names[i]] += 1
         return kp, {n: pct(i) for i, n in enumerate(names)}, size, nset
 
     def run(vals, over=()):
@@ -976,7 +991,7 @@ def place_groups_tests(exe):
     if ig.get('Text.Foo/Bar') != -1:
         errs.append('an unknown setting was taken')
     hand_sets = {'Text/MainMenu': (250, 0), 'Text/Options': (120, 7),
-                 'Text/Character': (175, 0), 'Text/Conversations': (150, 2), 'Text/HudLabels': (300, 6),
+                 'Text/Character': (175, 3),   # its 3 menu-font numbers: 175 vs menus 250 'Text/Conversations': (150, 2), 'Text/HudLabels': (300, 6),
                  'Text/PlaceNames': (300, 1), 'Text/Names': (150, 0)}
     for n, w in hand_sets.items():
         if it.get(n) != w:
