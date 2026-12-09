@@ -2612,3 +2612,8 @@ Both with the pre-release test build `530c90a20699` (logs say 0.2.2; its LongTex
 - Only active while patch.dll wraps DirectDraw: in the game when the launcher's `Device` index points at a type 2 entry of patch.dll's own device table (type 1 for `DirectDrawCreate`); `[Misc] PassThrough=1` never wraps.
 - On this PC (`Device=13`, session 25448's display log) the renderer's `DirectDrawCreateEx` goes straight through (`PATCH.DLL+486A`), so `FrameLength` does nothing; the cap is DXWrapper's. The ~63 FPS of 2026-11-20 (DDrawCompat, limiter off, `Device=6`) matches 62.5 FPS: probably `FrameLength` with that device (not confirmed).
 - Written into `docs/GOG_PATCH_DLL.md` section 6 (and `PassThrough` in its table). ROADMAP 0.3 frame-rate item updated.
+
+## 2026-12-09: launcher crash with Log=1 explained (KNOWN_CRASHES #5)
+
+- Four launcher crashes at start (`D3d7Lib.dll+0x21B38`) with the first `TickCap` build on `frame-timing`. Our log's unload summary (`dump_window("unload")` -> `dump_modes`) follows game-exe pointers in the launcher too; there they end on the launcher's own stack (earlier sessions logged a count of 1699880 = `0x0019F028`, a stack address). Crash dumps: ESP `0x001A0010` above the stack's top `0x001A0000`, EBP at `dump_window`'s frame, the last `wsprintfA` arguments in the top slots: the stack pointer climbed past the end of the stack. The exact step that moved it is not proven.
+- Fixed on `frame-timing` only (`3ed7d83`, `g_gameExe`); `main` keeps the latent bug by the user's decision (documented, not fixed). Full write-up in KNOWN_CRASHES #5.
