@@ -2381,6 +2381,22 @@ def text_font_spacing_test():
           + ('' if not errs else ':' + chr(10) + '       ' + (chr(10) + '       ').join(errs)))
     return 1 if errs else 0
 
+def live_settings_test(cc):
+    """src/live_settings.inc, plain-C part: the ini read again while the game runs; per-frame settings change at once, clamped;
+    a setting whose part was not set up at start (layout, description box hooks) waits for the next start; nothing under Stock;
+    and the DLL watches the ini only in the game and checks it at EndFrame."""
+    import tempfile
+    exe = os.path.join(tempfile.gettempdir(), 'sbm_test_live_settings' + ('.exe' if os.name == 'nt' else ''))
+    subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(ROOT, 'tests', 'live', 'test_live_settings.c'), '-I' + os.path.join(ROOT, 'src')])
+    r = subprocess.run([exe], capture_output=True, text=True)
+    ok = r.returncode == 0 and 'LIVE SETTINGS PASSED' in r.stdout
+    main = open(os.path.join(ROOT, 'src', 'soulbringer_modern.c'), encoding='utf-8').read()
+    wiring = 'ls_watch(tmp);' in main and 'ls_poll(); }' in main and '#include "live_settings.inc"' in main
+    print(('ok   ' if ok and wiring else 'FAIL ') + 'live settings: SoulbringerModern.ini read again while the game runs (once a second); per-frame settings change at once, clamped; settings whose part was off at start wait; nothing under Stock')
+    if not ok: print(r.stdout)
+    if not wiring: print('       the DLL does not watch the ini (ls_watch / ls_poll / include missing)')
+    return 0 if ok and wiring else 1
+
 def eax_notice_test(cc):
     """src/eax_notice.inc, plain-C part: message per EAX state, EaxNotice seconds with a fade, box and text pixels, quad."""
     import tempfile
@@ -2685,7 +2701,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_orbs_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_orbs_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

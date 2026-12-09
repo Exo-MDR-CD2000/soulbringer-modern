@@ -278,6 +278,7 @@ static void tx_install(void);
 static void tx_uninstall(void);
 
 #include "ai_fix.inc"     /* [Fixes] PathfindingFix: GOG's pathfinding hooks in ai.dll undone (experimental) */
+#include "live_settings.inc"   /* the ini read again while the game runs: per-frame settings change live (LAUNCHER_PLAN 12.3) */
 
 /* ---------------------------------------------------------------- init */
 
@@ -394,10 +395,7 @@ static void init(void) {
         g_cfgDragScroll = (int)GetPrivateProfileIntA("Interface", "DragScrollBar", 1, ini);   /* experimental, on */
         g_cfgDragMargin = (int)GetPrivateProfileIntA("Interface", "DragGrabMargin", 8, ini);  /* only with DragScrollBar */
         GetPrivateProfileStringA("Interface", "Hud", "extended", t, sizeof t, ini);   /* default extended since 2026-12-08 (user) */
-        {   char c0 = t[0] | 0x20;                  /* lower case first letter */
-            g_cfgWideBar = c0 == 'e';             /* extended = right + the native 16:9 bar (falls back to right) */
-            g_cfgHud = c0 == 'r' || c0 == 'e' ? 2 : c0 == 'c' ? 3 : (c0 == 's' && (t[1] | 0x20) == 't') ? 0 : 1;
-        }
+        cfg_hud_parse(t, &g_cfgHud, &g_cfgWideBar);   /* extended = right + the native 16:9 bar (falls back to right) */
         g_cfgLog  = (int)GetPrivateProfileIntA("Debug", "Log", 0, ini);
         g_cfgAuto = (int)GetPrivateProfileIntA("Debug", "AutoCapture", 0, ini);
         g_cfgCapture = (int)GetPrivateProfileIntA("Debug", "FrameCapture", 0, ini);
@@ -428,22 +426,8 @@ static void init(void) {
         g_cfgEaxNotice = (int)GetPrivateProfileIntA("Sound", "EaxNotice", 5, ini);   /* seconds, 0 = off; 2026-12-08 (user): was 1 = 10 s */
         g_cfgPathFix = (int)GetPrivateProfileIntA("Fixes", "PathfindingFix", 1, ini);   /* experimental: on by default since 2026-12-08 (user); [Fixes] since 2026-12-05 ([Debug] no longer read since 2026-12-07) */
         tl_config(ini);            /* TextureLog, TextureDump */
-        {
-            /* MaxAspect: "0"/"off"/"none", "16:9", "21:9", "64/27", "2.39" ... */
-            float a = 0, b = 0, frac = 0; int i2, part = 0;
-            GetPrivateProfileStringA("Display", "MaxAspect", "0", t, 32, ini);
-            for (i2 = 0; t[i2]; i2++) {
-                char ch = t[i2];
-                if (ch >= '0' && ch <= '9') {
-                    float* q = part ? &b : &a;
-                    if (frac > 0) { *q += (ch - '0') * frac; frac *= 0.1f; } else *q = *q * 10 + (ch - '0');
-                } else if (ch == '.') frac = 0.1f;
-                else if (ch == ':' || ch == '/' || ch == 'x' || ch == 'X') { part = 1; frac = 0; }
-                else if (ch != ' ') break;
-            }
-            g_cfgMaxAspect = part ? (b > 0 ? a / b : 0) : a;
-            if (g_cfgMaxAspect < 1.3333f) g_cfgMaxAspect = g_cfgMaxAspect > 0 ? 1.3333334f : 0;   /* never below 4:3 */
-        }
+        GetPrivateProfileStringA("Display", "MaxAspect", "0", t, 32, ini);   /* "0"/"off"/"none", "16:9", "21:9", "64/27", "2.39" ... */
+        g_cfgMaxAspect = cfg_aspect_parse(t);   /* never below 4:3 */
 
         /* [Fonts]: All = Sharp (default) or Original; each font: empty = follow All, a name, or
            (Names, Menu) the path of a .ttf / .otf file of your own, relative to the game folder */
@@ -572,6 +556,8 @@ static void init(void) {
             tx_install();
             g_uiOn = g_cfgLayout || g_cfgMaxAspect > 0;
             if (g_uiOn) bh_install(); /* text_box_hook.inc: [FontFixes] DescriptionSpacing (needs the layout or the aspect cap) */
+            wsprintfA(tmp, "%sSoulbringerModern.ini", dir);
+            ls_watch(tmp);            /* live_settings.inc: the ini read again when it changes */
             if (g_cfgMaxAspect > 0) { char fa[16]; LOG("aspect cap: %s (wider screens are pillarboxed)\r\n", ftoa(g_cfgMaxAspect, fa)); }
             else LOG("aspect cap: none\r\n");
             LOG("ui layout: %s (cursor scale %d%%, text scale %d%%, HUD mouse %s, HUD %s)\r\n", g_uiOn ? "on" : "off", g_cfgCursor, g_cfgText, g_cfgHudMouse ? "on" : "off",
@@ -1429,6 +1415,8 @@ static void ui_draw_quad(DWORD bucket, DWORD mat, DWORD a3, const float* v6);
 #define UI_LIVE_CURSOR readable((const void*)EXE_CURSOR, 8)   /* tooltip anchor: the game's cursor this frame */
 #include "ui_layout.inc"
 #include "text_box_hook.inc"    /* [FontFixes] DescriptionSpacing: the two line breakers and the box's per-line calls */
+/* live_settings.inc: is the part a live setting needs set up in this process? */
+static int ls_need(int need) { return need == LS_UI ? g_uiOn : need == LS_WRAP ? bh_in[0] : need == LS_LINES ? bh_in[2] : 1; }
 #include "screenshot.inc"
 static void ui_draw_bars(float x0, float x1, float x2, float x3, float h, DWORD bucket, DWORD mat, DWORD a3, float u, float v) {
     float* p = ((AddTriFn)g_fn[IDX_AddTri])(bucket, mat, 4, a3);
@@ -1657,7 +1645,7 @@ void __cdecl hook_pre(DWORD* frame) {
     if (idx == IDX_DestroyAllTextures) g_barHave = 0;    /* remembered HUD material is gone */
     if (g_cfgLog) fp_probe(idx, a);
     if (g_cfgLog && idx == IDX_AddTri) tbx_trace(frame, caller, a);   /* text_box_log.inc: the scroll bar's sprites traced */
-    if (idx == IDX_EndFrame) g_endFrames++;
+    if (idx == IDX_EndFrame) { g_endFrames++; ls_poll(); }   /* live_settings.inc: the ini checked once a second */
     if (g_cfgLog && idx == IDX_EndFrame) { tbx_frame(); tbx_bar_frame(); }   /* text_box_log.inc: one line per changed description box */
     if (g_cfgLog && idx == IDX_EndFrame) snd_watch();
     if (g_cfgLog && !g_tdLoaded) td_load(g_dir);

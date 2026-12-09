@@ -1,0 +1,219 @@
+# Soulbringer Modern launcher: plan
+
+Plan (2026-12-09, user's request; branch `launcher`). **Nothing built.** Build only when the user says so, one phase at a time; this file is a living plan: update the phase table (section 11) after every step or finding.
+
+---
+
+## 0. Why
+
+- **The original launcher is easy to get wrong.** On 2026-12-09 the new clean test folder would not start: the user had picked a DX7 entry for the 1920x1080 side monitor (`Device=12`, then `11`) instead of the one for the 4K main monitor (`Device=13`). With that entry GOG's `patch.dll` wrapped DirectDraw, opened the window on the side monitor and DXWrapper made an 8320x2160 device; the game crashed in `dxwrapper.dll` within a second (KNOWN_CRASHES #6). On a PC with several monitors the original list shows one entry per monitor and renderer, all named after the same graphics card, with nothing saying which monitor each one is.
+- **It is small and clunky** (user): a fixed-size MFC dialog from 2000, not DPI-aware, so tiny on a 4K screen.
+- **Soulbringer Modern's own settings** live in `SoulbringerModern.ini` (about 60 keys) and `dxwrapper.ini`; players edit them by hand. ROADMAP 0.4 already names "a settings launcher outside the game" as the fallback for the in-game settings menu.
+
+## 1. Goal and scope (user, 2026-12-09)
+
+- **A separate executable that lives alongside the original launcher**, for use with Soulbringer Modern only. `Soulbringer.exe` (GOG's launcher) is never replaced, renamed or patched; GOG Galaxy, Steam and the old shortcuts keep starting it.
+- It **chooses the right device by itself** (the DX7 renderer on the monitor the game will use, the main monitor by default), offers only the resolutions that monitor has, and starts the game.
+- It **shows Soulbringer Modern's settings** in a readable, resizable, DPI-aware window, writing the same ini files players edit today (no new settings file, no new format).
+- **Also planned here (user, 2026-12-09): an in-game settings menu opened only by a function key** (section 12), so that text sizes and other settings can be tried while playing instead of restarting the game after each change. It shares the launcher's settings table (6.4) and the ini writer (6.3).
+- Not in scope: replacing GOG's `patch.dll` (`compat/`, on hold), changing game files, a launcher for the unmodded game.
+
+## 2. What the original launcher does (facts)
+
+From `Soulbringer.exe`'s strings and imports (2026-12-09), DEVLOG 2026-11-20 and 2026-12-02 ("Device numbers"), GOG_PATCH_DLL, DISPLAY_MODE_PLAN 6.x:
+
+| What | How (evidence) |
+|---|---|
+| Program | MFC 4.2 dialog (`MFC42.DLL`, `DialogBoxParamA`, `IsDlgButtonChecked`), 200 KB, 2000-04-25 |
+| Text | localised strings from `data\lang.dat` / `hwdialog.uni` by id (`winvid`, `winply`, `winqut`, `winadv`, `windrv`, `winmod`, `wintex`, `wineax`, `winscd`, `wintst`, `merr01`-`merr06`, `tilerr`, `tiltst` …); "Fatal error: lang.dat not found." |
+| Game folder | registry `Software\Infogrames\Soulbringer\1.0` `Install Dir` (hive not yet read), then `\data` as the working directory ("Unable to change to directory data") |
+| Device list | its own copy of the engine's `TdLibL` loader: `LoadLibrary` of every renderer present in `data\Stealth\Render\` in a fixed order (`Sft8Lib`, `Sft16Lib`, `D3d5Lib`, `D3d6Lib`, `D3d7Lib`, `D3d8Lib`, `Fx2Lib`, `Fx3Lib`, `Pvr1Lib`, `OglLib`, `Ext1-3Lib`; this game ships `sft8lib.dll`, `D3d6Lib.dll`, `D3d7Lib.dll`), binds the same exports as the game (`Detect`, `Initialise`, `SelectDevice`, `OpenMode` …) and calls `Detect` in each: **`Device=` is the 1-based position in that combined list** (DEVLOG 2026-12-02: DX6 added 4 entries, DX7 8 on the user's PC then). This is the "hardware check" load of our proxy (CLAUDE.md safety rules: the renderer DLL is loaded twice) |
+| Test | a renderer test (`wintst`, `tiltst`/`tilerr`: probably the `RenderTest` export) |
+| Settings | the engine writes `data\devopt.ini` (20 bytes, **binary**: five 32-bit numbers, e.g. `1, 27, 0, 1, 1`; DISPLAY_MODE_PLAN 6.x); **GOG's `patch.dll` (loaded by the renderers in the launcher too) adds `%APPDATA%\GOG\SoulBringer\LauncherConfig.ini`** `[Launcher] Device`, `GraphicsMode`, `TexelCenter`, `EAX`, `SpinCD` (its format strings `Device=%d` …); in the new test folder `devopt.ini` still has the copied file's values while the game uses `LauncherConfig.ini`'s, so `patch.dll` is what the game's settings come from (to confirm in phase 0) |
+| `GraphicsMode` | an index into the chosen renderer's mode list (on the user's PC 24 = 1024x768, 30 = 1680x1050, 39 = 3840x2160; `window_modes.txt`, DISPLAY_MODE_PLAN 6.8) |
+| Start | `ShellExecuteA("open", "<dir>\SoulbringeVCNoEax.exe")`, or `SoulbringeVC.exe` with `EAX=1` (needs Creative's `EAX.DLL`, not shipped: unusable; ROADMAP 0.5); DXWrapper logs the game's command line as `"..\SoulbringeVCnoeax.exe"` (started from `data\`) |
+
+What `patch.dll` does with `Device` in the game (GOG_PATCH_DLL section 6): it builds its own table per DirectDraw adapter (entry 0 type 0; per adapter the first hardware Direct3D device type 1, every hardware device type 2) and **wraps DirectDraw when `Device` points at a type 2 entry**. On the user's PC `Device=13` is not wrapped (the working setup), `11`/`12` are (the crash of 2026-12-09).
+
+## 3. What the game needs from a launcher (the interface)
+
+To be confirmed in phase 0; this is what we expect a working start to need:
+
+1. `%APPDATA%\GOG\SoulBringer\LauncherConfig.ini` `[Launcher]` with `Device`, `GraphicsMode`, `TexelCenter`, `EAX=0`, `SpinCD` (read by `patch.dll` in the game; `Device` also decides whether `patch.dll` wraps DirectDraw and caps at 62.5 FPS).
+2. Possibly `data\devopt.ini` (binary) in the format the engine reads, if the game reads anything from it that `patch.dll` does not replace (phase 0 Q2).
+3. `SoulbringeVCnoeax.exe` started with the working directory and command line the original uses.
+4. Nothing else: no registry writes, no other files (phase 0 checks with a file/registry trace of one original launch).
+
+## 4. Choosing the device (the core problem)
+
+The number must match the list the **game** builds with the same renderers at start (the game calls `Detect` and `SelectDevice(Device - 1)` itself). Ways to get the list, in order of preference:
+
+- **A. Build it the way the launcher does**: load the renderers in the same order and call `Detect`, reading each entry (renderer, adapter GUID, device name, hardware/T&L flags). Exact by construction. Questions: `Detect`'s argument and entry layout (phase 0 Q1, from the original launcher's calls through our proxy and the renderlog logger); the renderers import `patch.dll`, whose `DllMain` runs in our process (it decides by exe name: launcher, game, anything else; Q3), and loading them costs a few MB for a moment. Our process would load `D3d7Lib.dll` = Soulbringer Modern's proxy: its "hardware check" path must stay quiet there (KNOWN_CRASHES #5: `Log=1` must not follow game pointers outside the game; our launcher must be treated like the original launcher, a `g_gameExe`-style check).
+- **B. Record it from the renderers**: our proxy writes the list it saw (`SoulbringerModern\devices.txt`: index, renderer, adapter, monitor rectangle, name) whenever `Detect` runs, in the original launcher or the game. Our launcher reads it. Needs one earlier run, goes stale when monitors change (detect by comparing the adapter set), and only covers `D3d7Lib`'s own entries (the DX6/software entries before them still count: their number is known from the first index our `Detect` gets).
+- **C. Rebuild it ourselves** with `DirectDrawEnumerateExA` + `IDirect3D7::EnumDevices`, the renderer's logic re-implemented. No renderer loaded, but it must agree with `Detect` exactly; checked against A or B records before it is trusted.
+
+**Proposed:** A, in a short-lived child process of the launcher (`SoulbringerModern.exe --detect`, or the same exe with a flag) so that `patch.dll` and the renderers never live in the window's process; result written to a small text file and cached with the adapter set (B's format). C only if A proves unsafe.
+
+**Which entry to pick:** the DX7 renderer's (`D3d7Lib`'s entries; DX6 is not supported by the mod) hardware T&L device on the **chosen monitor** (default: the primary), and of those the one `patch.dll` does **not** wrap (Q4: map `patch.dll`'s type 1/2 table to the renderer's list; on the user's PC that is `Device=13`). If no safe entry exists, say so and do not start.
+
+**Monitor choice:** a "Monitor" field (default: main monitor) for players who want the game on another screen. Whether the game works on a non-primary monitor at all is unknown (#6 was a wrapped entry, not proof that every entry on that monitor fails); until tested it shows only the main monitor (Q5).
+
+## 5. Choosing the resolution
+
+- `GraphicsMode` is an index into the chosen device's mode list (`OpenMode`); the list comes with the `Detect` data (A) or from the renderer's mode table (the display module and `dump_modes` already read it in the game).
+- Default: the monitor's own size (what borderless at 4K uses today); the list shows only modes of the chosen monitor, largest first, with the aspect (16:9, 16:10, 4:3) next to each.
+- With `[Display] Mode=borderless`/`windowed` the display module already handles sizes below native (DISPLAY_MODE_PLAN 6.8); the launcher can also fill `SoulbringerModern\window_modes.txt` with the size of the chosen index, so the videos get the right size on the first start (it learns them today only after one run).
+
+## 6. Design
+
+### 6.1 Window and look
+
+- One resizable window, **per-monitor DPI aware (v2)** by manifest, default about 900 x 640 at 100 % scaling, scaled with the monitor's DPI; remembers its size and place (`SoulbringerModern\launcher.txt`, a few lines).
+- Left: pages (**Play**, **Display**, **Interface**, **Text and fonts**, **Textures**, **Sound**, **Fixes**, **Advanced**). Right: the page's settings, each with its one-line description from the shipped ini (the same words as `SETTINGS.txt`). Bottom: **Play**, **Close**, and a status line ("DX7 on DISPLAY3, 3840x2160, borderless").
+- Look: plain, readable Windows controls first (common controls v6 by manifest, system font at the DPI's size); a themed look later (phase 5) using the bundled OFL fonts (Soulbringer Uncial for headings, Soulbringer Text for body) and **original art only** (no game art in the repo; the HUD art is the user's one exception and is not used here). Dark and light follow Windows.
+- Language: English first. The original's text comes from `lang.dat` per language; translations of our own text are later (Q8).
+
+### 6.2 Play page
+
+- Monitor (if more than one, section 4), resolution (section 5), display mode (`[Display] Mode`: borderless / windowed / exclusive), HUD layout (`[Interface] Hud`).
+- Checks before starting, each with a plain message and a "fix" button where safe: the DX7 renderer and our proxy present in `data\Stealth\Render\` and the root (same file); `D3d7Lib_orig.dll` present; `dxwrapper.ini` has `Dd7to9 = 1`, `SingleProcAffinity = 1`, `LoadPlugins = 1` (only offered for a `dxwrapper.ini` our installer put there, as `install.bat` does); `scripts\sbm_display.asi` present; `EAX=0` (the EAX exe cannot start); the game already running.
+- **Play** writes `LauncherConfig.ini` (backup of the player's first one, once), starts the game as the original does, and closes (or minimises: Q9).
+
+### 6.3 Settings pages
+
+- Every `SoulbringerModern.ini` key a player may change, by section, with its control: on/off, a list (`ini_pick` value lists: fonts, `Hud`, `Mode`), a number with its range (text sizes 0 or 50-400, `EaxNotice` 1-60, `DragGrabMargin`), a file (`[Fonts]` custom face, `[Textures] PackDir`).
+- `[Debug]` keys only on **Advanced**, behind a "developer settings" switch; `Stock` there with its explanation.
+- **Writing the ini:** change only the value of the keys the player changed, in place, keeping comments, order, unknown keys and line endings (the shipped ini mixes CRLF/LF); a key missing from the player's ini is added at the end of its section; a backup before the first write of a session. Never rewrite the file from a template.
+- Both copies of `SoulbringerModern.ini` (the root and `data\Stealth\Render\`, when both exist and are the same file today) are written alike; if they differ, the launcher shows which one the DLL reads and writes that one (Q6).
+- A "Reset to defaults" per page from the shipped values.
+- `dxwrapper.ini`: only the keys we recommend (`SingleProcAffinity`, `EnableVSync`, `LimitPerFrameFPS`, `EnableCursorClip`, `LoadPlugins`), on Advanced, same in-place rules.
+
+### 6.4 One settings table
+
+- The DLL reads its settings in `init()` (`soulbringer_modern.c`), text sizes from `ts_key`; `stock_test` (replay) lists them all. The launcher needs the same list with section, key, type, range or values, default and description.
+- Proposed: one table in plain C, `src/settings_table.inc` (section, key, type, values/range, default, page, short description), used by the launcher and later the in-game menu (ROADMAP 0.4); the replay test checks it against the keys the DLL reads, the shipped ini and `SETTINGS.txt` (it already checks those two against each other). The DLL itself keeps reading its keys as today (no change to `init()` in this work).
+
+### 6.5 Code
+
+- `src/launcher/sbm_launcher.c` (+ small `.inc` files), built by `build.sh` into `build/SoulbringerModern.exe` (name: Q1) with the same toolchain: clang `-target i686-pc-windows-msvc`, lld-link, **no C runtime**, `-mno-stack-arg-probe`, imports from our own `.def` files (kernel32, user32, gdi32, comctl32, shell32 or `CreateProcessA`, advapi32 for the registry, dwmapi for dark title bars if wanted), a resource file (manifest, icon, version) compiled with `llvm-rc`.
+- Plain C parts (ini editing, the device choice from a recorded list, mode list sorting) in `.inc` files shared with an offline test harness, like `ui_layout.inc` and the replay.
+- Size: well under 300 KB; memory: a few MB while open, nothing kept while the game runs (the launcher closes). Memory rule (user): no large static buffers.
+- Unsigned, like the DLL; Smart App Control (Windows 11) may block it like `patch.dll` (README Troubleshooting already explains turning it off).
+
+### 6.6 Packaging
+
+- `make_release.sh`: `SoulbringerModern.exe` in the zip's root (next to `install.bat`).
+- `install.bat`: copies it to the game folder; offers a desktop / Start menu shortcut "Soulbringer Modern" (PowerShell `WScript.Shell`, asked, never forced); never touches `Soulbringer.exe` or its shortcuts. `uninstall.bat` removes the exe and our shortcuts only.
+- Docs: README (install step "start the game with Soulbringer Modern.exe", troubleshooting), `dist/README.txt`, `SETTINGS.txt` (mentions the launcher), CHANGELOG, ROADMAP, DEVLOG, CLAUDE.md file table.
+- GOG Galaxy / Steam start `Soulbringer.exe`; players who start from them can add our exe (GOG Galaxy: "Manage installation > Configure > Add another executable"; Steam: "Add a non-Steam game"); written up in README (Q7, the exact steps checked when written).
+
+## 7. Tests
+
+- **Offline (CI):** ini editing (round trips on the shipped ini and on edited copies: comments, mixed line endings, missing keys, unknown keys, duplicate sections), device choice from recorded lists (the user's three-monitor PC, one monitor, DX6 only, no hardware device), mode list sorting and defaults, `LauncherConfig.ini` writing; the settings table against the DLL's keys, the shipped ini and `SETTINGS.txt` (replay).
+- **Windows smoke test** (`tests/launcher/smoke.sh`, like the display module's): the exe starts, `--detect` in a scratch copy writes the list, `--write-config` without starting the game writes the expected `LauncherConfig.ini` (to a scratch `APPDATA`).
+- **On the user's PC:** the user's three-monitor 4K setup, the main monitor and (if allowed by Q5) the others; compare with the original launcher's `Device`/`GraphicsMode` for the same choices; the game starts in each `[Display] Mode`; changing settings in the launcher shows in game; the original launcher still works afterwards.
+
+## 8. Risks
+
+- **Device numbering differs** between our list and the game's: a wrong number is exactly the 2026-12-09 crash. Mitigation: A (same renderers, same order), a check in the game (our proxy logs which entry `SelectDevice` got and its monitor; a mismatch is shown by the launcher next time).
+- **`patch.dll` in our process** (A): unknown behaviour for an unknown exe name; mitigated by the child process; fallback C.
+- **Two programs writing `LauncherConfig.ini`**: the original launcher may later write another `Device`; the launcher shows when the saved choice is not the one it would pick.
+- **Ini editing bugs** lose a player's settings: backups, in-place edits only, tests.
+- **Antivirus / Smart App Control** flag a new unsigned exe: documented; code signing not planned (ROADMAP 0.3).
+- **Scope creep** (themes, translations): phases 4-5 only on the user's word.
+
+## 9. Open questions
+
+- **Q1 (answered, user 2026-12-09):** the exe is **`SoulbringerModern.exe`**; the shortcut "Soulbringer Modern".
+- **Q2 (phase 0):** does the game read anything from `data\devopt.ini` that `patch.dll` does not replace? Must the launcher write it too?
+- **Q3 (phase 0):** `Detect`'s arguments and entry layout; what `patch.dll`'s `DllMain` does in an exe that is neither the launcher nor the game.
+- **Q4 (phase 0):** the mapping from `patch.dll`'s type 1/2 table to the renderers' list (which entries are wrapped), on this PC and in general.
+- **Q5 (test):** does the game run on a non-primary monitor with an unwrapped DX7 entry? If not, the launcher offers the main monitor only.
+- **Q6 (phase 0):** which `SoulbringerModern.ini` copy the DLL reads when both exist (next to the loaded DLL: the root or `data\Stealth\Render\`).
+- **Q7 (user):** a shortcut by default? GOG Galaxy / Steam instructions in the README?
+- **Q8 (user):** other languages for the launcher's text?
+- **Q9 (user):** after Play: close or minimise? Show the launcher again when the game ends (e.g. to change settings between sessions)?
+- **Q10 (user):** which settings belong on the main pages and which only under Advanced.
+
+## 10. Phases
+
+- **Phase 0, research (read-only, logging):** one original launcher run and one game start with a file and registry trace (Process Monitor by the user, or our proxy's `Detect`/`SelectDevice` logging): `Detect`'s data (Q3), `devopt.ini` and `LauncherConfig.ini` reads and writes (Q2), the working directory and command line, `patch.dll`'s table vs the renderers' list (Q4), the ini copy read (Q6). Small additions behind `[Debug]` switches in the DLL only if needed (shipped 0). Exit: section 3 confirmed, Q2-Q4, Q6 answered, a recorded device list of the user's PC in `tests/data/`.
+- **Phase 1, minimal launcher:** the window, detection (A in a child process), monitor + resolution + display mode + Play, the checks of 6.2, `LauncherConfig.ini` writing. Not shipped. Exit: on the user's PC it picks `Device=13` and the right `GraphicsMode` for 4K, the game starts in every `[Display] Mode`, offline tests and smoke test pass.
+- **Phase 2, settings pages:** the settings table (6.4), the pages, in-place ini editing, Advanced/`dxwrapper.ini`. Exit: every shipped key editable, round trips byte-exact except the changed values, replay checks the table.
+- **Phase 3, packaging and docs:** zip, `install.bat`/`uninstall.bat`, README, SETTINGS, CHANGELOG; release when the user asks. Exit: a clean game copy installed from the zip starts from the new launcher on first try.
+- **Phase 4, polish (user's choice):** remembered window, themed look with the bundled fonts, dark mode, the mismatch check of section 8, translations (Q8).
+- **Phase 5, optional fallback for the original launcher:** our proxy labels the original's DX7 entries by monitor in `Detect` ("main monitor", "second monitor") without changing their order, for players who keep using `Soulbringer.exe`.
+
+## 11. Phase table (living)
+
+| Phase | Status | User input | Notes |
+|---|---|---|---|
+| 0 research | not started | | |
+| 1 minimal launcher | not started | Q1 answered: `SoulbringerModern.exe` | |
+| 2 settings pages | not started | Q10 | |
+| 3 packaging and docs | not started | Q7 | |
+| 4 polish | not started | Q8, Q9 | |
+| 5 original launcher labels | not started | | optional |
+| M0 live settings in the DLL | **built 2026-12-09** (`src/live_settings.inc`; replay "live settings" passes; not yet checked in game) | | section 12.3: 14 switches + `Hud` + `MaxAspect` live; the rest at the next start |
+| M1 live text sizes | not started | | section 12.4 |
+| M2 the menu | not started | M-Q1 to M-Q5 | section 12.5 |
+| M3 more live settings | not started | | section 12.6 |
+
+## 12. In-game settings menu (function key)
+
+User, 2026-12-09: "an in game settings option accessed only by a function key", mainly to adjust font sizes while playing instead of opening and closing the game after each change. This replaces the ROADMAP 0.4 item "In-game settings menu" (2026-11-28) with a concrete design. **Nothing built.**
+
+### 12.1 Feasible? Yes, with the pieces the DLL already has
+
+- **Drawing our own things in the game:** the EAX notice is a picture of our own in texture slot `0xF0`, written with `fpg_write_pixels` and drawn as one quad at EndFrame; the wide HUD uses slot `0xF3`; `ui_draw_quad` draws such quads. A menu is the same: one texture with the menu drawn into it, one or a few quads on top of everything.
+- **Text in it:** the HD font code already draws letters with GDI into locked surfaces from the bundled TrueType faces (`font_pages.inc`, `font_hd.inc`); the menu's texture can be drawn the same way (GDI text into a bitmap, copied into the slot), in Soulbringer Text, crisp at any resolution.
+- **Keys:** `GetAsyncKeyState` already serves `ScreenshotKey` (F11) and the frame capture (F9).
+- **Mouse:** the DirectInput mouse patch (`dinput_mouse.inc`) already sees every mouse state and can hide the left button from the game (`sd_button`, the scroll-bar drag); the same can hide clicks from the game while the menu is open.
+- **Text sizes live:** the text code tracks every font it scaled (`g_txFont`, `text_scale.inc`) and can already undo its own changes when a font is reloaded; per-place copies are refreshed on every reload (`fp_refresh`). Re-scaling the fonts in memory to a new size, or making the game reload them, is new work, but it builds on that bookkeeping (12.4).
+- **Saving:** the launcher's in-place ini writer (6.3) writes the changed keys back to `SoulbringerModern.ini`.
+
+### 12.2 What it looks like
+
+- **A function key opens and closes it** (default **F10**: F9 and F11 are the debug capture and screenshot keys; F1-F8 to be checked against the game's own keys, M-Q1); `[Interface] MenuKey` sets another key. Escape closes it too, and is then hidden from the game so it does not open the game's quit dialog.
+- A panel in the middle of the screen over the game (the game keeps drawing; it may be paused: M-Q2), drawn in the 4:3 area's style: a dark see-through background, headings in Soulbringer Uncial, items in Soulbringer Text, sized for the screen (readable at 4K).
+- Pages like the launcher's, but **only settings that apply while playing** (12.6); others are listed greyed out with "restart needed" or left to the launcher.
+- Mouse: click a value, arrows or a slider to change it; keyboard: up/down to choose, left/right to change, Enter/Escape.
+- **Changes apply at once** where possible (a text size is seen on the screen behind the menu: the menu can be moved or made see-through so the text is visible while changing it); **Save** writes them to `SoulbringerModern.ini`, **Undo** returns to the values the session started with; closing without saving keeps the changes for this session only (M-Q3).
+
+### 12.3 Phase M0: live settings in the DLL (the foundation)
+
+- Today `init()` reads the ini once at load. Live settings need each setting's value to be changeable at a frame boundary: one function per setting kind that applies a new value (most `g_cfg*` switches are read per frame already and just change; a few need work done again: fonts, textures, HUD art).
+- The settings table (6.4) gains a column "applies: now / next screen / next area / restart".
+- **Built 2026-12-09** (`src/live_settings.inc`): `ls_watch` (init, game exe only) remembers the ini's write time and size; `ls_poll` at every EndFrame looks once a second (`FindFirstFileA`) and on a change runs `ls_apply`, which reads the live table again (`ls_ints`: `CursorSize`, `DragScrollBar`, `DragGrabMargin`, `HideSpaceQuads`, `WideTextLines`, `DescriptionSpacing`, `HudOrbTops`, `HudTexels`, `MenuHudOrbs`, `HudCompass`, `LongText`, `DialogBoxes`, `ScrollThumbOnTop`, `HudMouse`, plus `Hud` and `MaxAspect` through `cfg_hud_parse`/`cfg_aspect_parse`, now shared with `init()`), clamps, and changes a value only when its part was set up at start (`ls_need`: the layout `g_uiOn`, the description box hooks `bh_in[0]`/`bh_in[2]`); otherwise "applies at the next start". Nothing live under Stock. Log lines `settings: [Fixes] HudCompass 0 -> 1 (live)` and one summary per reload. Not live on purpose: `EvenLetterHeights` and the other font fixes (font metrics: M1), `EaxNotice` (shown once at start), the widescreen patch, `Layout`, `PathfindingFix`, text sizes, fonts, textures, debug switches. Cost: one file check per second; 0 bytes allocated.
+- A **reload of `SoulbringerModern.ini` while the game runs** (on a debug key or when the file's time changes, checked once a second) is the first use: it lets the launcher (or a text editor on another monitor) change settings live even before the menu exists. Exit: changing a "now" setting in the ini shows in the game within a second, logged (`settings: reloaded, n changed`).
+
+### 12.4 Phase M1: text sizes live
+
+- When a `[Text]` size changes: for each scaled font of that item (`g_txFont`, the per-place copies of `font_places.inc`), undo the old scaling and apply the new one (metrics, glyph texel sizes, spacing: `tx_scale_font`, `tx_scaled_hook`), then redraw the HD font pages of the affected fonts (`font_hd.inc`) at the next frame. Text boxes laid out by the game before the change (descriptions, journal pages) keep their old wrapping until the game lays them out again (the next screen or scroll); fonts the game reloads per screen pick up the new size by themselves.
+- If re-scaling in place proves unsafe for some fonts (cached widths in the game's text objects, the shared text pool `0x3576878`), fall back to "applies on the next screen" for those and say so in the menu.
+- Exit: changing `[Text] Tooltips`, `Names`, `MainMenu`, `Journal` in the menu shows on screen without a restart, no `place: CUT`/`MIXED` lines, replay tests for re-scaling.
+
+### 12.5 Phase M2: the menu
+
+- The panel (12.2), its texture slot (one more of our own, made at `EndTextureCreation` like `0xF0`/`0xF3`, about 1-4 MB depending on size; memory rule: one texture, sized to the panel, freed when not needed if the renderer allows), input handling, the pages from the settings table, Save/Undo.
+- Exit: opened and closed in menus, gameplay, conversations and the inventory without the game reacting to the menu's keys and clicks; Stock (`[Debug] Stock=1`) leaves the key doing nothing.
+- `Stock` classification: the menu key is "changes nothing on screen until pressed"; listed in `stock_test`.
+
+### 12.6 Phase M3: more live settings
+
+By the table's "applies" column, likely: **now**: HUD layout and `MaxAspect` (vertex placement per frame), `HudMouse`, the `[FontFixes]` and `[Fixes]` switches read per frame, `EaxNotice`; **next screen / fonts redrawn**: `[Fonts]` faces; **next area**: HD textures (`[Textures]`); **restart**: `[Display] Mode`, the widescreen patch, `PathfindingFix`, DXWrapper's settings. Each one tested on its own before it is offered live.
+
+### 12.7 Open questions (menu)
+
+- **M-Q1:** which key (F10 proposed; check the game's own use of F-keys).
+- **M-Q2:** pause the game while the menu is open (stop its input only, or also its time)?
+- **M-Q3:** changes kept for the session until Save, or saved at once?
+- **M-Q4:** which settings to offer first (proposed: the `[Text]` sizes, then `[Fonts]`, then HUD).
+- **M-Q5:** the menu's look (plain dark panel first; a game-styled frame later, original art only).
+
+### 12.8 Risks
+
+- Re-scaling fonts the game is using mid-frame: done only between frames (at EndScene), with the same checks the text hook uses.
+- Hiding keys and clicks from the game: the game reads the keyboard through DirectInput too (to check); a key the game sees while the menu is open could act in the world.
+- The menu drawn in the wrong pass or bucket (smoothed, or under other sprites; RENDERER_API "Filtering by bucket"): drawn last at EndFrame like the EAX notice.
+- Memory: one panel texture; nothing allocated while the menu has never been opened.

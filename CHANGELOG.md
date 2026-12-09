@@ -2,6 +2,14 @@
 
 Each version lists its changes by category: **New features**, **Fixes**, **Changes** (behaviour or settings that work differently), **Bundled software**, **Developer tools**, **Build and tests**, and **Known issues**. Setting names are those of the current `SoulbringerModern.ini`; the names used by 0.2.0 development builds before 2026-11-28 are mapped in [docs/DEVLOG.md](docs/DEVLOG.md) (2026-11-28, "settings file simplified").
 
+## Next version (not released)
+
+### New features
+- **Live settings** (experimental): while the game runs, `SoulbringerModern.ini` is checked once a second, and the settings the mod applies every frame change at once when the file is saved: `[Display] MaxAspect`, `[Interface] Hud`, `CursorSize`, `DragScrollBar`, `DragGrabMargin`, `[FontFixes] HideSpaceQuads`, `WideTextLines`, `DescriptionSpacing`, the `[Fixes]` switches except `PathfindingFix`, `[Debug] HudMouse`. A setting whose feature was off at start, and all other settings (text sizes, fonts, textures, display), still apply at the next start; with `Log=1` each change is logged (`settings:` lines). Nothing is live under `[Debug] Stock=1`. The first step towards the in-game settings menu and the Soulbringer Modern launcher (`src/live_settings.inc`, `docs/LAUNCHER_PLAN.md` section 12).
+
+### Build and tests
+- Replay test "live settings" (`tests/live/test_live_settings.c`).
+
 ## 0.2.6 (2026-12-09)
 
 ### Changes

@@ -11,7 +11,12 @@ Files:
   SoulbringerModern.ini   Soulbringer Modern's settings (this sheet, part 2)
   dxwrapper.ini           DXWrapper's settings (part 3)
   The game's launcher     renderer, resolution, sound (part 1)
-Changes take effect the next time the game starts.
+Changes take effect the next time the game starts. Exception: while the
+game runs, SoulbringerModern.ini is checked once a second, and these
+change at once when you save it: [Display] MaxAspect, [Interface] Hud,
+CursorSize, DragScrollBar, DragGrabMargin, [FontFixes] HideSpaceQuads,
+WideTextLines, DescriptionSpacing, and the [Fixes] switches except
+PathfindingFix (only if the feature they belong to was on at start).
 
 
 ============================================================================

@@ -2617,3 +2617,14 @@ Both with the pre-release test build `530c90a20699` (logs say 0.2.2; its LongTex
 
 - Four launcher crashes at start (`D3d7Lib.dll+0x21B38`) with the first `TickCap` build on `frame-timing`. Our log's unload summary (`dump_window("unload")` -> `dump_modes`) follows game-exe pointers in the launcher too; there they end on the launcher's own stack (earlier sessions logged a count of 1699880 = `0x0019F028`, a stack address). Crash dumps: ESP `0x001A0010` above the stack's top `0x001A0000`, EBP at `dump_window`'s frame, the last `wsprintfA` arguments in the top slots: the stack pointer climbed past the end of the stack. The exact step that moved it is not proven.
 - Fixed on `frame-timing` only (`3ed7d83`, `g_gameExe`); `main` keeps the latent bug by the user's decision (documented, not fixed). Full write-up in KNOWN_CRASHES #5.
+
+## 2026-12-09: new test folder: the game closed at start (KNOWN_CRASHES #6)
+
+- New clean test folder `C:\Users\ExoJag\Documents\Soulbringer-new-test-files` (0.2.6 installed; the old `soulbringer-testfiles` is gone). The game closed right after Play: the launcher's `Device=12`/`11` (a DX7 device on the 1080p side monitor) made GOG's `patch.dll` wrap DirectDraw and open the window there, and DXWrapper created an 8320x2160 device on adapter 2; crash in `dxwrapper.dll` + `0x18F427`. `Device=13` (DX7 on the 4K primary) starts fine (user). Display logs: `SoulbringerModern\logs\2026-12-09_12-5*_display.log`.
+- Test folder change: `[Debug] DisplayLog=1` in both copies of `SoulbringerModern.ini` (backups `SoulbringerModern.ini.bak-2026-12-09-logging`).
+
+## 2026-12-09: live settings (LAUNCHER_PLAN phase M0; branch `launcher`)
+
+- User's request (2026-12-09): an in-game settings menu on a function key, mainly to try text sizes without restarting; first step M0: the DLL reads `SoulbringerModern.ini` again while the game runs.
+- Built `src/live_settings.inc`: the ini's write time and size checked once a second at EndFrame (game exe only, main thread); on a change the per-frame settings are read again and take their new values at once (14 switches/numbers plus `[Interface] Hud` and `[Display] MaxAspect`; the parsing of those two moved out of `init()` into `cfg_hud_parse`/`cfg_aspect_parse`). A setting whose part was not set up at start (the layout, the description box hooks) waits for the next start; nothing is live under Stock. Log: `settings:` lines.
+- Tests: `tests/live/test_live_settings.c` (replay "live settings"), build and replay ALL PASSED; `D3d7Lib.dll` SHA-1 `2e604c477dfe`. Not yet checked in game.
