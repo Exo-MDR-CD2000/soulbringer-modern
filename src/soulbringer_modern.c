@@ -126,6 +126,12 @@ static int     g_cfgHideSpaceQuads = 1; /* [FontFixes] HideSpaceQuads: collapse 
 static int     g_cfgEaxNotice = 5; /* [Sound] EaxNotice: seconds the message whether EAX is on stays (1-60, 0 = off; eax_notice.inc) */
 static int     g_cfgTexLog, g_cfgTexDump; /* [Debug] TextureLog, TextureDump: HD textures phase 0 (texture_log.inc) */
 static void    tl_config(const char* ini);   /* texture_log.inc */
+static int     g_cfgTimingLog;  /* [Debug] TimingLog: the game's frame timer once a second, with Log=1 (timing_log.inc; FRAME_TIMING_PLAN phase 0a) */
+static void    tm_config(const char* ini);   /* timing_log.inc: [Debug] TimingWatch */
+static void    tm_mouse(int dx, int dy);     /* timing_log.inc: the game's mouse movement */
+static int     g_cfgTickCap;    /* [Debug] TickCap: game ticks a second at most, 0 = off (tick_cap.inc; FRAME_TIMING_PLAN phase 1, test switch) */
+static void    tcap_install(void);
+static void    tcap_uninstall(void);
 static int     g_cfgFontPageScale; /* [Debug] FontPageScale: 0 = the largest text size /100 rounded up (always 4 with redrawn fonts) */
 static int     g_fpgK;          /* font page scale while the larger font pages are on, 0 = off (font_hd.inc) */
 static void    fpg_config(void);   /* font_hd.inc: the redraw choices from the [Fonts] settings */
@@ -202,6 +208,8 @@ static char* ftoa(float f, char* out) {
 }
 
 static BOOL readable(const void* p, DWORD n) { return p && !IsBadReadPtr(p, n); }
+static int g_gameExe;   /* 1 in SoulbringeVCnoeax.exe (set in init); game addresses are probed only there: IsBadReadPtr on launcher memory
+                           that happens to be a stack guard page breaks the stack's growth (launcher crash at unload, 2026-12-09) */
 
 
 /* ---------------------------------------------------------------- widescreen patch
@@ -428,6 +436,9 @@ static void init(void) {
         g_cfgEaxNotice = (int)GetPrivateProfileIntA("Sound", "EaxNotice", 5, ini);   /* seconds, 0 = off; 2026-12-08 (user): was 1 = 10 s */
         g_cfgPathFix = (int)GetPrivateProfileIntA("Fixes", "PathfindingFix", 1, ini);   /* experimental: on by default since 2026-12-08 (user); [Fixes] since 2026-12-05 ([Debug] no longer read since 2026-12-07) */
         tl_config(ini);            /* TextureLog, TextureDump */
+        g_cfgTimingLog = (int)GetPrivateProfileIntA("Debug", "TimingLog", 0, ini);   /* measuring only (2026-12-08) */
+        if (g_cfgTimingLog) tm_config(ini);                                          /* [Debug] TimingWatch (2026-12-09) */
+        g_cfgTickCap = (int)GetPrivateProfileIntA("Debug", "TickCap", 0, ini);       /* test switch (2026-12-09): 0 = off */
         {
             /* MaxAspect: "0"/"off"/"none", "16:9", "21:9", "64/27", "2.39" ... */
             float a = 0, b = 0, frac = 0; int i2, part = 0;
@@ -493,6 +504,7 @@ static void init(void) {
             g_cfgTextSpacing = 0;      /* text letters each moved by their own centre, as the layout did before */
             g_cfgDragScroll = 0;       /* the description's scroll bar moves by the game's clicks only */
             g_cfgDescSpacing = 0;      /* item descriptions wrapped at the game's width, letters moved by their own centre */
+            g_cfgTickCap = 0;          /* the game's ticks as its frame timer hands them out */
             g_cfgMenuOverhang = 0;     /* (the menu font is the game's under Stock anyway) */
             g_cfgUiSpacing = 0;        /* (so is the interface font) */
             g_cfgTextBaseline = 0;     /* glyph boxes rounded one by one, as the text hook did before */
@@ -566,10 +578,12 @@ static void init(void) {
         for (k = 0; k < ln; k++) if (exename[k] == '\\') m = k + 1;
         /* only the game exes, never the launcher */
         if (exename[m] == 'S' && exename[m+10] == 'V' && exename[m+11] == 'C') {
+            g_gameExe = 1;
             if (g_cfgStock) LOG("STOCK mode ([Debug] Stock=1): all enhancements off, the game runs as shipped (HD textures, the EAX message and the experimental switches too; logging and texture measuring stay on)\r\n");
             apply_widescreen();
             af_apply();
             tx_install();
+            tcap_install();           /* tick_cap.inc: [Debug] TickCap */
             g_uiOn = g_cfgLayout || g_cfgMaxAspect > 0;
             if (g_uiOn) bh_install(); /* text_box_hook.inc: [FontFixes] DescriptionSpacing (needs the layout or the aspect cap) */
             if (g_cfgMaxAspect > 0) { char fa[16]; LOG("aspect cap: %s (wider screens are pillarboxed)\r\n", ftoa(g_cfgMaxAspect, fa)); }
@@ -1428,6 +1442,7 @@ static void ui_draw_quad(DWORD bucket, DWORD mat, DWORD a3, const float* v6);
 #include "dinput_mouse.inc"
 #define UI_LIVE_CURSOR readable((const void*)EXE_CURSOR, 8)   /* tooltip anchor: the game's cursor this frame */
 #include "ui_layout.inc"
+#include "tick_cap.inc"        /* [Debug] TickCap: at most N game ticks a second (FRAME_TIMING_PLAN phase 1) */
 #include "text_box_hook.inc"    /* [FontFixes] DescriptionSpacing: the two line breakers and the box's per-line calls */
 #include "screenshot.inc"
 static void ui_draw_bars(float x0, float x1, float x2, float x3, float h, DWORD bucket, DWORD mat, DWORD a3, float u, float v) {
@@ -1459,6 +1474,8 @@ static void ui_draw_quad(DWORD bucket, DWORD mat, DWORD a3, const float* v6) {
 static void tl_draw(const Pending* p);   /* texture_log.inc */
 static int  g_tlOn;
 #include "text_buffer_log.inc"   /* text buffer overflow: vertices per pass and the renderer's buffers ([Debug] Log=1 only) */
+static void tm_sprite(const Pending* p);                      /* timing_log.inc: glow sprites measured */
+static void tm_callers(const DWORD* frame, DWORD mat);        /* timing_log.inc: their callers */
 static void process_pending(void) {
     int i, k;
     for (i = 0; i < g_npend; i++) {
@@ -1470,6 +1487,7 @@ static void process_pending(void) {
         if (g_tlOn) tl_draw(&g_pend[i]);
         tb_note(&g_pend[i]);
         if (g_cfgLog && g_pend[i].idx == IDX_AddTri) tbx_sprite(&g_pend[i]);   /* text_box_log.inc: the scroll bar's thumb (before the layout moves it) */
+        if (g_cfgLog && g_cfgTimingLog) tm_sprite(&g_pend[i]);        /* timing_log.inc (before the layout moves anything) */
         if ((g_uiOn || g_cfgLog) && g_pend[i].idx == IDX_AddTri) ui_record(&g_pend[i]);
         if (!s) continue;
         s->verts += n;
@@ -1519,9 +1537,9 @@ __attribute__((noinline)) static void dump_window(const char* why) {
     process_pending();
     LOG("\r\n===== window end (%s)  t=%u ms  frames=%u  total frames=%u  marker=%d =====\r\n",
         why, now - g_windowStart, g_windowFrames, g_frames, g_marker);
-    if (readable((void*)EXE_SCREEN_W, 4))
+    if (g_gameExe && readable((void*)EXE_SCREEN_W, 4))
         LOG("exe screen globals: width=%d height=%d\r\n", *EXE_SCREEN_W, *EXE_SCREEN_H);
-    if (!g_modesDumped) dump_modes();
+    if (!g_modesDumped && g_gameExe) dump_modes();
     if (g_uiOn) {
         LOG("ui: recorded %u (world %u), flushes %u, quads placed %u (cursor %u), menu frames %u, game frames %u, flags menu %d col %d bar %d\r\n",
             g_dRec, g_dWorld, g_dFlush, g_dMoved, g_dCursor, g_dMenuFrames, g_dGameFrames, g_pMenu, g_pCol, g_pBar);
@@ -1630,6 +1648,7 @@ static int g_tdCur = -1;     /* decoded batch of the AddTri being called */
 #include "eax_notice.inc"
 #include "wide_hud_dll.inc"
 #include "texture_log.inc"
+#include "timing_log.inc"      /* [Debug] TimingLog: the game's frame timer once a second (FRAME_TIMING_PLAN phase 0a) */
 
 void __cdecl hook_pre(DWORD* frame) {
     int idx = (int)frame[0];
@@ -1660,6 +1679,8 @@ void __cdecl hook_pre(DWORD* frame) {
     if (idx == IDX_EndFrame) g_endFrames++;
     if (g_cfgLog && idx == IDX_EndFrame) { tbx_frame(); tbx_bar_frame(); }   /* text_box_log.inc: one line per changed description box */
     if (g_cfgLog && idx == IDX_EndFrame) snd_watch();
+    if (g_cfgLog && g_cfgTimingLog && idx == IDX_EndFrame) tm_frame();   /* timing_log.inc */
+    if (g_cfgLog && g_cfgTimingLog && idx == IDX_AddTri && caller == 0x0042C76Bu) tm_callers(frame, a[1]);   /* timing_log.inc: glow sprites' callers */
     if (g_cfgLog && !g_tdLoaded) td_load(g_dir);
     g_tdCur = (g_cfgLog && idx == IDX_AddTri && caller == TEXT_CALLER) ? td_decode((const unsigned char*)frame[-9]) : -1;   /* frame[-9] = the game's edi = glyph batch */
     if (g_uiOn || g_cfgLog) {
@@ -1786,7 +1807,7 @@ BOOL WINAPI DllMain(HMODULE h, DWORD reason, void* r) {
        calling into this DLL after it's unloaded. At process exit (r != NULL)
        nothing runs any more and memory may already be gone: leave it. */
     if (reason == 0) di_unhook();   /* the vtable lives in dinput.dll: never leave it pointing at this DLL */
-    if (reason == 0 && r == 0) { restore_widescreen(); af_restore(); tx_uninstall(); bh_uninstall(); }
+    if (reason == 0 && r == 0) { restore_widescreen(); af_restore(); tx_uninstall(); bh_uninstall(); tcap_uninstall(); }
     if (reason == 0 && g_inited) tl_unload();       /* texture counts, classes and memory; closes the dump index */
     if (reason == 0) { if (g_inited && g_cfgLog) { fp_summary(); tb_summary(); dump_window("unload"); LOG("\r\nunloading\r\n"); flush(); if (g_log != (HANDLE)-1) { CloseHandle(g_log); g_log = (HANDLE)-1; } } }
     return 1;

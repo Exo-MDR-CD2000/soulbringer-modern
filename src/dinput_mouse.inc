@@ -38,6 +38,10 @@ static long __stdcall di_get_state(void* d, DWORD cb, void* data) {
     int hm = d == g_diDev && data == (void*)EXE_CURSOR && cb == 16 && GetCurrentThreadId() == g_mainThread;
     int ox = hm ? EXE_CURSOR[0] : 0, oy = hm ? EXE_CURSOR[1] : 0;
     long r = g_diGetState(d, cb, data);
+    if (hm && r >= 0 && g_cfgTimingLog && g_cfgLog) {          /* timing_log.inc: the movement DirectInput reported */
+        int rel = readable((const void*)0x213CB3C, 1) && *(const unsigned char*)0x213CB3C;   /* 0x6307F0: 1 = relative axes */
+        tm_mouse(((int*)data)[0] - (rel ? 0 : ox), ((int*)data)[1] - (rel ? 0 : oy));
+    }
     if (hm && r >= 0) ui_hud_mouse((int*)data, ox, oy);
     if (d == g_diDev && r >= 0 && data && (cb == 16 || cb == 20) && g_cfgLog) {     /* DIMOUSESTATE(2): click log */
         const unsigned char* b = (const unsigned char*)data + 12;

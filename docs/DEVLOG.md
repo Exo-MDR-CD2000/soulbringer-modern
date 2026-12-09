@@ -2619,3 +2619,93 @@ Both with the pre-release test build `530c90a20699` (logs say 0.2.2; its LongTex
 - Main loop `0x5EDC00`-`0x5F00C3`: every system once per frame, each under the game's own `rdtsc` profiler names (`Script` ... `AI` ... `EndScene`, `Polys`); no fixed-step loop.
 - Frame timer `0x589DE0` (called at `0x5EE4EB`), `GetTickCount`: integer ticks `0x355912C` = elapsed/30 clamped 1..4 (98 uses, many in menu code); smoothed factor `0x6B80D0` = 0.9375 old + 0.0625 elapsed/30 (378 uses, `pos += speed x factor`); FPS `0x6B83C8` (>= 10); AI step `1.5 x 1/FPS` into `ai->vtable[0x10]`, game clock `0x709BF0`; frame counter mod 3 `0x21F9BEC`; a fixed 70 ms mode when `[0x34FA720] & 4`. No frame cap of its own.
 - Reading: most motion and the AI are time-based; the integer ticks (at least 1 a frame), per-frame steps and the 15.6 ms clock are the suspects for the speed-up. Plan with routes T1-T4 and phases (0a timing log, 0b the user's test at 30/60/120 FPS caps): `docs/FRAME_TIMING_PLAN.md`; ROADMAP 0.3 linked.
+
+## 2026-12-08: `[Debug] TimingLog` (frame timing phase 0a)
+
+- User: build phase 0a. New `src/timing_log.inc`, `[Debug] TimingLog` (default and shipped 0; lines only with `Log=1`; read only): at EndFrame the frame timer's values (`0x203FEF0` last `GetTickCount`, `0x355912C` ticks, `0x6B80D0` factor, `0x709BF0` AI clock, `0x6B83C8` FPS, `0x21F9BEC` mod-3 counter, `[0x34FA720] & 4` fixed mode), summed over a second of real time (`QueryPerformanceCounter`) into one `timing:` line; the timer's code checked first (four places, 23 bytes). Format and meaning: FRAME_TIMING_PLAN section 3a.
+- Wired in `soulbringer_modern.c` (read in `init()`, called after `snd_watch`), shipped ini `[Debug]` and `dist/SETTINGS.txt`; the replay's lists (shipped at 0, RECORD for Stock). Build and replay ALL PASSED.
+- Test folder: `D3d7Lib.dll` SHA-1 `800ceb4c9108` (all three places), ini `TimingLog=1` after `DisplayLog=1` (backup `SoulbringerModern.ini.bak-2026-12-08-timinglog`). Not yet run in game.
+
+## 2026-12-08: TimingLog first run at 60 FPS (session 26848)
+
+- User: 60 FPS cap (DXWrapper), v-sync off, a few minutes of play and menus. 261 `timing:` lines; the code check passed.
+- Play seconds (timer every frame, 199): ticks 1.817 s of game time per real second (1 tick a frame), factor time 1.010 s, AI clock 1.009 s. Game clock steps 16-18 ms, no 0 ms frames. Menus: the timer runs in part of the frames (38 s) or not at all (24 s, main menu/loading).
+- So at 60 FPS the tick-stepped systems run 1.8x their 30 ms design; factor-scaled motion and the AI are on real time. Next: the same at 30 FPS (ticks should give about 1.0 s per second there). FRAME_TIMING_PLAN section 3a.
+
+## 2026-12-08: TimingLog at 30 FPS (session 3588)
+
+- 30 FPS cap, v-sync off, 591 lines (563 play seconds): ticks 0.916 s of game time per real second (30-31 ticks, 1-2 a frame), factor time 1.018 s, AI clock 1.033 s; game clock 3-64 ms, no 0 ms frames.
+- Compared with 60 FPS (session 26848): tick-stepped systems 2.0x faster at 60 (1.82 vs 0.92 s per second); factor-scaled motion and the AI unchanged. FRAME_TIMING_PLAN section 3a. Next: the user's notes on what looked different, then sort the 98 tick uses.
+
+## 2026-12-08: who uses the game's ticks
+
+- User: nothing looked different between 30 and 60 FPS apart from smoothness; dig deeper in the code.
+- A call graph of the exe (4637 functions) walked up from the 41 functions with tick uses: about half are menu screens (15 functions `0x424CA0`-`0x4493D0`, reached only through the loop's menu section; some screens set the ticks to a fixed value and restore them); gameplay uses are `value += rate x ticks` or loops over ticks: light pulsing (`0x213CB6E`, the same code at `0x4DABC0`/`0x4AE8B0`/`0x4AF463`/`0x4BDD60`), object timers and effects (`0x53FC58`, `0x53EF7C`, `0x423F50`, `0x5D8DEC`, `0x454C48`, table `0x3540578`), a counter `0x213CB30`. No division by the ticks. FPS `0x6B83C8` users: quality tests (>= 20, >= 10), a smoothed FPS, the FPS text, the AI step.
+- Proposed fix T2b: ticks capped at 60 a second (unchanged up to 60 FPS), with T1 (precise clock). Next: a 120 FPS run without a fix, then phase 1. FRAME_TIMING_PLAN 1.5 and table 2.
+
+## 2026-12-09: TimingLog at 120 FPS (session 2648)
+
+- 120 FPS cap (test folder `dxwrapper.ini`, backup `dxwrapper.ini.bak-2026-12-09-fps30`), v-sync off, no fix; 641 lines, 586 play seconds: 120.6 frames/s, ticks 3.617 s per real second, factor time 1.005 s, AI clock 1.008 s; game clock 1-31 ms, never 0 (GetTickCount at 1 ms resolution here).
+- Ticks run 2x their 60 FPS rate; factor-scaled motion and the AI stay on real time. Table in FRAME_TIMING_PLAN section 3a. Next: the user's notes on what looked too fast.
+
+## 2026-12-09: what changes at 120 FPS (user)
+
+- User at 120 FPS: camera movement faster and more responsive; the mouse cursor's animation far too fast; character movement about the same, smoother; loading much faster.
+- Read: the `Camera` section calls only `0x510110` (view rectangle, no time value); `View` (`0x48C4C0`, `0x482EC4`) and `Mouse` (`0x5438D0`) step by the factor (real time). The cursor (material `0x52`, sprite caller `0x4A9195`) animation code is reached through pointers and not found statically; to be traced at run time. Camera: depends on how it was moved (keys, screen edge, mouse camera). FRAME_TIMING_PLAN section 3a.
+
+## 2026-12-09: the cursor animation is tick-stepped
+
+- User moved the camera with the mouse in the 120 FPS run.
+- Cursor drawn by `0x631720` (through pointers from `0x6306FE`/`0x6352DE`): frame index `0x213CB30` += ticks each frame, 16 frames from `0x213CB38`, table `0x213AF08` (36 bytes an entry); stops at its rest frame with no button held. So the tick cap (T2b) fixes it. `0x53EF7C`: a tick-stepped sway. Mouse movement per frame `0x3575F34/38` (from `0x6307F0`) is read only by menus; the gameplay mouse camera not found statically: with T2b on, a run at 120 tells per-frame, tick-stepped or only lower delay. FRAME_TIMING_PLAN 3a.
+
+## 2026-12-09: timing log extended (watches, tick histogram, jitter, mouse)
+
+- User: be extra thorough; improve the logs first.
+- Static scan of functions without any time value for globals stepped by a constant: one float, `0x6B83D0` (+0.098 rad a call at `0x50AB97`, a sine over a tile grid `0x2BB3F74`: tied to the frame rate, the tick cap would not fix it); 47 integer counters, not sortable by reading; panel countdowns at `0x4A974B` per frame.
+- `src/timing_log.inc`: `timing:` adds frames by ticks (1-4), clamped frames, jitter; new `timing watch:` line: DirectInput mouse movement (hook in `dinput_mouse.inc`, `tm_mouse`), cursor movement, menu frames, and the watches `cursor` `0x213CB30`, `wave` `0x6B83D0`, `sway` `0x2182798` plus `[Debug] TimingWatch` (up to 8, `addr:type[:wrap]`; shipped empty, recording only in the replay's Stock list; ini and SETTINGS.txt). Build and replay ALL PASSED. Installed in the test folder: `D3d7Lib.dll` SHA-1 `e535326dafea` (three places), ini `TimingWatch=` (backup `SoulbringerModern.ini.bak-2026-12-09-timingwatch`). FRAME_TIMING_PLAN 3a/3b.
+
+## 2026-12-09: 120 FPS run with the watches; the glowing orbs
+
+- Session 24752 (120 FPS, v-sync off): 444 gameplay seconds, every frame 1 tick, none clamped, jitter 0.07 ms median; cursor animation 98.5 steps/s while animating (max 121, one a frame); wave and sway not in that area. The cursor sum can go negative when its animation's start changes: read changed frames.
+- User: the glowing orbs look much too fast (screenshot `SBM_24752_001.bmp`). Capture 23: material `0x47` sprites from AddTri `0x42C76B` in `0x42C730` (shared glow-sprite draw, 12 callers, no time value).
+- Timing log: `timing sprites:` (glow sprites' movement, size and texture-frame changes per second, matched frame to frame) and `timing sprite callers:` (call sites on the stack above the draw, once per chain). Build and replay ALL PASSED; installed `D3d7Lib.dll` SHA-1 `d6ed22b58f82` (three places). FRAME_TIMING_PLAN 3b.
+
+## 2026-12-09: the orbs' code (session 2332, 120 FPS)
+
+- Stack scan: the orbs (material `0x47`) are drawn by `0x5D84CC` (call at `0x5D8614`) from `0x47C4F8` (call at `0x47C6D4`), the draw of an effect object; `0x47C4F8` is called from `0x483034` (View) and `0x471E93`/`0x476A6B`/`0x476D4C`, the code of the effect table `0x3540578` (0x54-byte entries), whose updates step by the ticks (`0x478ED8`, `0x479BFA`, `0x47A0D4`). Likely tick-stepped: the tick cap should fix them; to confirm at 60 FPS.
+- Measured standing still: 48 sprites a frame (the log's limit) of several materials: 217 px/s per sprite. Build `ef98947526a5`: limit 128, numbers per material. Replay ALL PASSED; installed (three places). FRAME_TIMING_PLAN 3b.
+
+## 2026-12-09: 120 vs 60 FPS standing at the orbs (sessions 25204, 12520)
+
+- Ticks 3.62 vs 1.82 s/s; cursor animation changed in 81 vs 39.5 frames a second (2.05x: tick-stepped, confirmed); jitter 0.067 vs 0.048 ms.
+- Orbs (mat 47, 8 sprites a frame) on screen: movement 261 vs 346 px/s per sprite, size 13.4 vs 10.8, texture changes 13.8 vs 8.5: not 2x, and not reliable (glow and halo share a centre; nearest-match swaps; mat 44 fills the 128 limit).
+- Effect entries at `0x3540560` (0x54 bytes), angle `+0x18` stepped by ticks x rate and fed to sin/cos (circling). Test folder `[Debug] TimingWatch` = the angles of entries 0-7 (backup `SoulbringerModern.ini.bak-2026-12-09-orbwatch`); no rebuild. FRAME_TIMING_PLAN 3b.
+
+## 2026-12-09: the orbs are particles of the pool 0x2A988BC
+
+- Sessions 14068 (60) and 23684 (120): the effect table angles never changed: not the orbs.
+- The orbs' chain ends in the particle pass `0x4DEF90` (main loop): pool `0x2A988BC`, 0x64-byte entries, count `0x21F8188`, draw function `+0x4C` (orbs: `0x47C4F8`), updates `+0x50/+0x54/+0x5C` once a frame from `0x4DFC10`; movement `0x47D8C4` = position -= velocity x factor (real time). Emitters `0x475EB4`/`0x47167C`: starts scaled by the factor, glows at a fixed per-frame chance (`rand()` x 1000 / 32768 == 0), `0x47167C` re-randomises `+0x24..+0x2C` each call.
+- Build `8ee15e41e49d`: `timing particle:` (kind: material and functions) and `timing particles:` (per material, each field's changes and |change| per second, up to 16 particles followed). Replay ALL PASSED; installed (three places); test folder `TimingWatch` empty again. FRAME_TIMING_PLAN 3b.
+
+## 2026-12-09: the orbs re-steer every frame; tick cap built ([Debug] TickCap)
+
+- Sessions 14928 (120) and 26460 (60), particles followed: the orbs (mat 47, update `0x4755A0`) travel at the same speed (position change about the same a second) but their velocity changes 2.1x as much at 120: re-steered every frame without time. Not a tick system: phase 2. Mat 44 positions follow real time.
+- User: how many more runs before the fix? None to start it: phase 1 built. `src/tick_cap.inc`, `[Debug] TickCap=<ticks a second>` (0 off, Stock off): `0x589F08` `mov [0x355912C], eax` -> call `tcap_thunk`; QPC credit, a frame gets the game's ticks only when one tick's time is there, else 0. Thunk checked in the build's disassembly (store `ds:0x355912C`; no x87 code in `tcap_ticks`). Replay ALL PASSED (TickCap in the Stock OFF list). Installed `4f88721ceb5e` (three places); test ini `TickCap=60`, `dxwrapper.ini` `LimitPerFrameFPS = 120`.
+
+## 2026-12-09: launcher crash at start fixed (KNOWN_CRASHES #5)
+
+- User: the launcher refused to open. Four Application Error records, `D3d7Lib.dll+0x21B38`, all in the launcher. The unload summary (`Log=1`) probed game-exe addresses (`dump_modes`, the screen-size line) with `IsBadReadPtr` in the launcher too; a pointer landing in a stack guard page breaks stack growth, the next `call` faults. Not the tick cap itself (only installed in the game); the bigger DLL moved the launcher's memory.
+- Fix: `g_gameExe`, the probes only in `SoulbringeVCnoeax.exe`. Replay ALL PASSED; installed `b2750d2f1d28` (three places); the launcher started from here stayed open, its log complete.
+
+## 2026-12-09: tick cap works at 120 FPS (session 26124)
+
+- `TickCap=60` at 120 FPS: 1.80 game-tick seconds a second (uncapped 3.63, 60 FPS 1.83), half the frames given 0 ticks, factor and AI unchanged, pacing even. Cursor animation 60/61 steps a second, as at 60 FPS (uncapped 120: 120/121). Phase 2 next: the per-frame steps (orbs, wave, random chances).
+
+## 2026-12-09: cutscenes and the game's design tick rate (33 a second)
+
+- User: in-game cutscenes run faster than intended and break (Raal outside Andrus' house, `MeetNFRaal` in `nforest.s`, session 22972 at 120 FPS with `TickCap=60`). Clocks normal during it. `Wait` follows the AI clock (real time), `SetCamMoveConstant` moves by the factor (real time), the normal camera easing by ticks x `0x6B812C`. The timer's 30 ms divisor means 33 ticks a second by design; the at-least-one-a-frame clamp makes 60 FPS run tick systems at 1.8x. So the cap at 60 reproduced 60 FPS, which is itself too fast.
+- `TickCap` rewritten: ticks = whole 1/N s slots of real time per frame (0..4, remainder kept); `TickCap=33` = 30 ms exactly; fixed-step mode untouched. Hook still without x87 code; replay ALL PASSED; installed `d02b278d51db`; test ini `TickCap=33`.
+
+## 2026-12-09: TickCap=33 rejected (session 18100)
+
+- 33 ticks a second at 120 FPS: user: slow, sluggish; the Raal cutscene still broken. The 30 ms design rate is not the target; 60 ticks a second is. The cutscene fault is elsewhere (per-frame stepping). Test ini back to `TickCap=60`.

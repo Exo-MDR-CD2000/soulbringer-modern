@@ -264,9 +264,11 @@ Every setting can be left out: the game then uses the default shown here.
                           tooltips on the HUD follow where [Interface] Hud
                           draws it. 0 = they no longer line up with it.
   Log, FrameCapture, AutoCapture, FontDump, DisplayLog, TextureLog,
-  TextureDump = 0         developer logs and dumps: leave at 0
+  TextureDump, TimingLog = 0
+                          developer logs and dumps: leave at 0
   ScreenshotKey = F11     with Log=1: saves a screenshot to Screenshots\
   FontPlaces = 0          developer setting
+  TimingWatch = (empty)   developer setting: more values for TimingLog
 
 
 ============================================================================

@@ -7,6 +7,12 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 ### Changes
 - **`[Sound] EaxNotice` is now a number of seconds** (1-60, default 5; `0` = never): how long the "EAX 2.0 on (DSOAL)" message stays after the start. Before it was on/off and always 10 seconds. An ini from an earlier version with `EaxNotice=1` now shows it for 1 second: set the seconds you want.
 
+### Fixes
+- With `[Debug] Log=1` the launcher (`Soulbringer.exe`) could crash at start: the log's unload summary probed game-only addresses in the launcher too (docs/KNOWN_CRASHES.md #5).
+
+### Developer tools
+- `[Debug] TimingLog` (ships 0, needs `Log=1`): one `timing:` line per second of real time with what the game's frame timer handed out (frames, real frame times, the game's own clock, integer ticks, the smoothed frame factor, the AI clock, the game's FPS); read only, for the frame-rate work (`src/timing_log.inc`, `docs/FRAME_TIMING_PLAN.md` phase 0a). Since 2026-12-09 also frames by tick count, clamped frames and jitter, and a `timing watch:` line (mouse movement, cursor animation, two frame-rate-dependent game values, and `[Debug] TimingWatch`: up to 8 game addresses to measure, shipped empty). Later the same day: glow-sprite and particle lines, and the test switch `[Debug] TickCap` (N game ticks a second at any frame rate, 0 = off; not in the shipped ini, off with Stock; `src/tick_cap.inc`, FRAME_TIMING_PLAN phase 1). Not a player feature yet: above 60 FPS cutscenes and some effects still run too fast.
+
 ## 0.2.5 (2026-12-08)
 
 ### New features

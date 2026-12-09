@@ -2470,7 +2470,7 @@ def texture_log_test(cc):
     if sec.get('Interface') != '1' or sec.get('World') != '1' or sec.get('CacheMB') != '64' or sec.get('Compress') != '1' or sec.get('DiskCache') != '1' or sec.get('MaxSize') != '2048':
         errs.append(f'dist/SoulbringerModern.ini [Textures] not Interface=1, World=1, CacheMB=64, Compress=1, DiskCache=1, MaxSize=2048 (defaults since 2026-12-03): {sec}')
     dbg = shipped_ini().get('Debug', {})
-    for key in ('Log', 'FrameCapture', 'AutoCapture', 'FontDump', 'TextureLog', 'TextureDump', 'DisplayLog'):   # user, 2026-12-03: shipped builds write no debug logs
+    for key in ('Log', 'FrameCapture', 'AutoCapture', 'FontDump', 'TextureLog', 'TextureDump', 'DisplayLog', 'TimingLog'):   # user, 2026-12-03: shipped builds write no debug logs
         if dbg.get(key) != '0': errs.append(f'dist/SoulbringerModern.ini [Debug] {key} is not 0 (shipped builds write no debug logs): {dbg.get(key)}')
     for imp in ('QueryPerformanceCounter@4', 'QueryPerformanceFrequency@4'):
         if imp not in defs: errs.append('kernel32.def lacks ' + imp)
@@ -2523,7 +2523,7 @@ def stock_test(src_override=None):
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Interface', 'CursorSize'): 'g_cfgCursor', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
-           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice',
+           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Debug', 'TickCap'): 'g_cfgTickCap',
            ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
@@ -2536,7 +2536,7 @@ def stock_test(src_override=None):
               ('Textures', 'ReserveMB'), ('Textures', 'PackDir'),
               ('Launcher', 'Device'), ('Launcher', 'GraphicsMode')}   # [Launcher]: GOG's LauncherConfig.ini, read only in windowed mode (2c)
     # record or measure only: nothing on screen changes
-    RECORD = {('Debug', 'Log'), ('Debug', 'AutoCapture'), ('Debug', 'FrameCapture'), ('Debug', 'FontDump'), ('Debug', 'ScreenshotKey'), ('Debug', 'Stock'), ('Debug', 'TextureLog'), ('Debug', 'TextureDump'), ('Debug', 'DisplayLog')}
+    RECORD = {('Debug', 'Log'), ('Debug', 'AutoCapture'), ('Debug', 'FrameCapture'), ('Debug', 'FontDump'), ('Debug', 'ScreenshotKey'), ('Debug', 'Stock'), ('Debug', 'TextureLog'), ('Debug', 'TextureDump'), ('Debug', 'DisplayLog'), ('Debug', 'TimingLog'), ('Debug', 'TimingWatch')}
     errs = []
     read = set()
     for f, t in texts.items():
