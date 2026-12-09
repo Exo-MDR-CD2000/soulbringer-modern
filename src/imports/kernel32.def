@@ -33,3 +33,4 @@ QueryPerformanceFrequency@4
 GetProcessTimes@20
 FileTimeToLocalFileTime@8
 FileTimeToSystemTime@8
+WritePrivateProfileStringA@16

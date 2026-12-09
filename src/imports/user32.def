@@ -4,3 +4,5 @@ GetAsyncKeyState@4
 MessageBoxA@16
 wsprintfA
 GetCursorPos@4
+GetForegroundWindow@0
+GetWindowThreadProcessId@8

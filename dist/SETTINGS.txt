@@ -107,6 +107,12 @@ Every setting can be left out: the game then uses the default shown here.
   DragGrabMargin = 8      how near the scroll thumb a press still grabs it,
                           in pixels at 1080p (0-40); 2 = only on the thumb.
                           Needs DragScrollBar=1.
+  MenuKey = F10           EXPERIMENTAL: opens and closes the in-game
+                          settings menu (for now the [Text] sizes; Up/Down
+                          select, Left/Right -10/+10, Shift: 1, Delete =
+                          follow, Backspace = undo, Esc = close). Changes
+                          are saved to SoulbringerModern.ini at once.
+                          F1-F12; 0 = no menu.
 
 [Text]  sizes in percent of the game's own (50-600): 100 = the game's
         original text size, 200 = twice as large; 0 = follow the level

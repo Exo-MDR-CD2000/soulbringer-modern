@@ -156,7 +156,8 @@ The number must match the list the **game** builds with the same renderers at st
 | 5 original launcher labels | not started | | optional |
 | M0 live settings in the DLL | **done 2026-12-09** (`src/live_settings.inc`; replay "live settings" passes; checked in game by the user: `Hud`, `CursorSize`, `HudCompass` changed live) | | section 12.3: 14 switches + `Hud` + `MaxAspect` live; the rest at the next start |
 | M1 live text sizes | **done 2026-12-09** (`tx_live`, `tx_unscale_font`, boxes re-sized (`tx_refit`), every loaded font object (messages); replay: 60 size changes match fresh fonts; checked in game by the user: menus, messages, character screen) | | section 12.4 |
-| M2 the menu | not started | M-Q1 to M-Q5 | section 12.5 |
+| M2 the menu | **done 2026-12-09**, text sizes, game-styled (checked in game by the user: no input reaches the game, nothing draws over the panel, sessions 24404-5316) | M-Q1 F10, M-Q4 text sizes first, M-Q5 game-styled (user); M-Q2/M-Q3 defaults chosen (12.5) | section 12.5 |
+| M2b mouse control | **planned 2026-12-09, build only when the user says so** | MQ-1 to MQ-6 (12.9) | section 12.9 |
 | M3 more live settings | not started | | section 12.6 |
 
 ## 12. In-game settings menu (function key)
@@ -200,6 +201,15 @@ User, 2026-12-09: "an in game settings option accessed only by a function key", 
 - Exit: opened and closed in menus, gameplay, conversations and the inventory without the game reacting to the menu's keys and clicks; Stock (`[Debug] Stock=1`) leaves the key doing nothing.
 - `Stock` classification: the menu key is "changes nothing on screen until pressed"; listed in `stock_test`.
 
+**Built (2026-12-09; user: F10, plain dark panel, text sizes first).** `src/settings_menu.inc`, `[Interface] MenuKey` (default F10, F1-F12, 0 = off; switched off under Stock, so it is in the replay's "off" list).
+- Panel: the `[Text]` items from `ts_key`, indented by the tree, each with its own size or "follows: N %" (what it follows), the selected row highlighted, two lines of keys. GDI Segoe UI into `g_enPix` rows 128 and down, drawn as one quad in the text bucket at EndFrame, centred, 1:1 at 2160 lines. **No new texture:** it shares the EAX message's slot `0xF0` (the message uses rows 0-95), so it costs only the code; the slot is now made when either is on.
+- Keys (GetAsyncKeyState, only while the game window is in front): Up/Down select (wrap), Left/Right -10/+10 (Shift: 1; from "follows" it starts at the followed size), Delete = follow again (0), Backspace = undo to the values at opening, Escape or the menu key = close; held arrows repeat after 0.4 s every 60 ms.
+- **M-Q3 (default chosen): saved at once.** Each change is one `WritePrivateProfileStringA` (only that line changes; comments kept), then `ls_now()` applies it through the live settings (`tx_live`) at once and takes the file's new time so `ls_poll` does not apply it again. Undo writes the old values back.
+- **M-Q2 (default chosen): the game is not paused**; only its input is hidden: while the menu is open, and until the keys that closed it are let go, the DirectInput keyboard's state is zeroed and its buffered events turned into key-ups, and the mouse buttons are cleared (`dinput_mouse.inc`, the shared vtable entries already patched for the mouse; the keyboard is told apart by `cb == 256` / not the mouse device). The menu key itself never reaches the game.
+- If the size was 100 at start (text hook not in), the panel says so: sizes apply at the next start.
+- **Game-styled look (2026-12-09, user: "style it like the game", after a 4K mockup was approved as the first prototype):** frame from the quit box `data\qu.b16` (texels 0-127 x 0-105: corners, top band, centre ornament, side pipes, clamps; right half mirrored, bottom flipped), sliders from the options screen `data\optblu.b16` (texels 98-255 x 20-57: end caps, rails, ribbed knob), both read from the player's game folder a row at a time into the atlas (rows 128-233 of slot `0xF0`); title and labels in Soulbringer Uncial, numbers and keys in Soulbringer Text, rendered by GDI into text strips at screen size (rows 240-1023, shelf-packed; r < 1 only if they would not fit). The panel is ~200 quads a frame (about 1200 vertices, under the renderer's 2000 per buffer). The renderer doubles vertex colours (measured in the first menu's screenshot: `0x101010` showed as `0x202020`), so colours are halved (`sm_col`). Missing pages: a plain panel with a thin gold frame. Not yet seen in game.
+- To check in game: F10 in menus, gameplay, conversations, inventory; the game does not react to the arrows, Escape or clicks; whether the game uses F10 itself (M-Q1 check); alt-tab while open.
+
 ### 12.6 Phase M3: more live settings
 
 By the table's "applies" column, likely: **now**: HUD layout and `MaxAspect` (vertex placement per frame), `HudMouse`, the `[FontFixes]` and `[Fixes]` switches read per frame, `EaxNotice`; **next screen / fonts redrawn**: `[Fonts]` faces; **next area**: HD textures (`[Textures]`); **restart**: `[Display] Mode`, the widescreen patch, `PathfindingFix`, DXWrapper's settings. Each one tested on its own before it is offered live.
@@ -218,3 +228,53 @@ By the table's "applies" column, likely: **now**: HUD layout and `MaxAspect` (ve
 - Hiding keys and clicks from the game: the game reads the keyboard through DirectInput too (to check); a key the game sees while the menu is open could act in the world.
 - The menu drawn in the wrong pass or bucket (smoothed, or under other sprites; RENDERER_API "Filtering by bucket"): drawn last at EndFrame like the EAX notice.
 - Memory: one panel texture; nothing allocated while the menu has never been opened.
+
+### 12.9 Phase M2b: mouse control (plan, 2026-12-09; user: "write the plan first, do not build yet")
+
+**Why.** The menu is keyboard-only. Since the depth fix (12.5, DEVLOG "settings menu drawn on top") the game's cursor is drawn under the panel, so the mouse is no use while the menu is open. The user asked whether the mouse could control the menu too.
+
+**What is already there (no new hooks needed).**
+- The cursor position: the game reads the mouse through DirectInput into its cursor block `0x3559114` {x, y, z, buttons} in **screen pixels** (0..W-1, 0..H-1). The DLL's `di_get_state` (dinput_mouse.inc) sees every read. While the menu is open the game's buttons are already cleared there (`g_smBlock`), but the cursor still moves, so the position stays current.
+- Where the cursor is drawn: in menus where the game has it; in gameplay with the HUD mouse (`ui_hud_mouse`, `HudMouse=1`, wider than 4:3) at the real mouse, i.e. game position + (`g_hmDX`, `g_hmDY`). So the menu's pointer = `EXE_CURSOR` + (`g_hmDX`, `g_hmDY`), both zero in menus.
+- The buttons: `di_get_state` / `di_get_data` read them before clearing them for the game (`g_diDown`, `g_diPress` today only with `Log=1`; to be kept always while the menu is open). The wheel: `lZ` of the same state (`st[2]`), `DIMOFS_Z` (offset 8) in buffered data.
+- The cursor sprite: caller `0x4A9195` (`C_SPRITE`), one 6-vertex quad 32 x 32 canvas units (`ui_flush` already recognises it: `cursor = ...w > 31.5f && w < 32.5f...`), placed by our layout. Its material and final vertices are available at the flush.
+
+**Design.**
+1. **Cursor on top.** While the menu is open, `ui_flush` keeps a copy of the placed cursor quad (6 vertices as 32-bit words, its bucket, material and draw argument). `sm_end_frame` draws it again after the panel, at depth 0 (the same way as the panel, so it wins the depth test). The game's own copy stays under the panel. If no cursor was seen this frame (some screens hide it), none is drawn. Only one quad: no memory beyond 220 bytes.
+2. **Hit testing.** `sm_draw` already computes every piece's place in layout pixels (2160-line design, scale `g_smS`, corner `g_smX0/Y0`). A plain-C helper `sm_hit(px, py)` maps the pointer back to layout pixels and returns what is under it: a row (label area), a slider's left cap, its right cap, its rail (with the value at that x, the inverse of `sm_knob_x`), the knob, the Close or Undo button, inside the panel, or outside.
+3. **Actions.**
+   - Hover over a row: it becomes the selected row (as Up/Down).
+   - Left-click a cap: -10 / +10 (Shift held: 1), as Left/Right.
+   - Left-press on the knob or the rail, then drag: the value follows the pointer, rounded to 10 (Shift: 1). Text resizes live while dragging (`ls_now` path without the ini write); the ini is written once at release (one `WritePrivateProfileStringA`, so no file churn). A press on the rail jumps the knob there.
+   - Wheel over a row: ±10 per notch (Shift: 1).
+   - Right-click a row: back to "follows" (as Delete).
+   - Two buttons under the key help, drawn from game art like the rest (the options screen's button plate from `optblu.b16`/`optbmu.b16`, label in Soulbringer Uncial): **Undo** (as Backspace) and **Close** (as F10/Esc).
+   - Click outside the panel: nothing (avoids closing by accident; MQ-3).
+4. **The game.** Unchanged from M2: while the menu is open the game gets no buttons and no wheel (the wheel also cleared, so nothing zooms or scrolls behind the panel); it still gets the movement, so its cursor moves. After closing with a click, the button stays hidden from the game until it is let go (as the keys today), so the closing click never lands in the game.
+5. **Key help** gains a short mouse line ("Drag or click the sliders, wheel ±10, right-click follow"), or the help is reworded to fit two lines (MQ-5).
+
+**Phases.**
+| Step | What | Exit check |
+|---|---|---|
+| B0 | Logging: with `Log=1` while the menu is open, one `settings menu: pointer` line when the pointer enters a new piece (`sm_hit` result, screen and layout coordinates) | the user moves over rows, caps, knob, buttons in a menu screen and in gameplay with `Hud=extended`; the log names the right piece each time |
+| B1 | Cursor on top (design 1) | screenshots in the main menu, options, inventory, gameplay: the cursor drawn over the panel at the same place as the game's (no offset), the game's own hidden under it |
+| B2 | Hover, clicks, wheel, right-click (3, without drag) | each changes the same setting as its key; the game never reacts (no clicks or zoom behind the panel) |
+| B3 | Drag (knob and rail), one ini write at release | dragging resizes text live; the ini has one change per drag (log counts) |
+| B4 | Undo / Close buttons, key help | both work; the help fits |
+| B5 | Replay test: `sm_hit` in plain C (pieces by coordinates at 1080p and 4K, the rail's value inverse of `sm_knob_x`, rounding to 10 / 1), wiring checks (cursor copy, button/wheel hiding) | ALL PASSED |
+
+**Questions for the user.**
+- **MQ-1:** drag steps: rounded to 10 (Shift for 1), or free 1-percent steps?
+- **MQ-2:** hovering selects the row (keyboard and mouse share one selection), or only a click selects?
+- **MQ-3:** click outside the panel: nothing (proposed), or close the menu?
+- **MQ-4:** the Close/Undo buttons: wanted, or keys and right-click enough?
+- **MQ-5:** key help: one extra line for the mouse, or reworded into the two lines?
+- **MQ-6:** keep the game's cursor drawn twice (ours on top, the game's under the panel), or hide the game's own while the menu is open (cleaner if the panel is ever made see-through: the opacity setting below)?
+
+**Risks.**
+- The cursor's screen place differs by mode (menus, gameplay with the HUD mouse, conversations, the extended HUD): B0 checks each before anything acts on it.
+- A cursor quad copied after the layout moved it must be the final one (taken at the last flush before EndFrame); a cursor drawn in a later pass of the same frame would be missed (then: take it at whichever flush sees it last).
+- The wheel: whether the game reads `lZ` at all is unknown; clearing it is harmless either way.
+- Dragging resizes fonts every frame the value changes: `tx_live` per step was fine in M1 (one change per key press); a fast drag may change 10-20 steps a second. If that stutters, apply at most every 100 ms while dragging and at release.
+
+**Later (user, 2026-12-09):** the panel's opacity (now 93 %) as a setting, in the ini and in the menu, once the menu holds more than text sizes.

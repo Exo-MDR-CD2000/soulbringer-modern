@@ -123,6 +123,7 @@ static int     g_cfgDescSpacing = 1;   /* [FontFixes] DescriptionSpacing (experi
 static int     g_cfgTextSpacing = 1;   /* [FontFixes] WideTextLines (experimental): one-line text moved as one line, the game's letter pitch kept (text_spacing.inc) */
 static int     g_cfgHudOrbTops = 1;     /* [Fixes] HudOrbTops (experimental): the orb tops 1:1 on the bar's texels; with Hud=extended from the wide bar's art (orb_tops.inc) */
 static int     g_cfgHideSpaceQuads = 1; /* [FontFixes] HideSpaceQuads: collapse the game's space quads (material-0 text, 1 px lines; docs/TEXT_SPACE_LINES.md) */
+static int     g_cfgMenuKey = 0x79; /* [Interface] MenuKey: the in-game settings menu (settings_menu.inc), VK code, default F10, 0 = off */
 static int     g_cfgEaxNotice = 5; /* [Sound] EaxNotice: seconds the message whether EAX is on stays (1-60, 0 = off; eax_notice.inc) */
 static int     g_cfgTexLog, g_cfgTexDump; /* [Debug] TextureLog, TextureDump: HD textures phase 0 (texture_log.inc) */
 static void    tl_config(const char* ini);   /* texture_log.inc */
@@ -404,6 +405,8 @@ static void init(void) {
         if (!g_cfgCapture) g_cfgAuto = 0;     /* no captures at all: F9 and the screenshot key only mark the log */
         GetPrivateProfileStringA("Debug", "ScreenshotKey", "F11", t, 16, ini);
         g_shotKey = shot_parse_key(t);
+        GetPrivateProfileStringA("Interface", "MenuKey", "F10", t, 16, ini);   /* the in-game settings menu (LAUNCHER_PLAN 12.5) */
+        g_cfgMenuKey = shot_parse_key(t);
         g_cfgStock = (int)GetPrivateProfileIntA("Debug", "Stock", 0, ini);
         /* troubleshooting switches, on by default (not in the shipped ini's main sections) */
         g_cfgTextHook = (int)GetPrivateProfileIntA("Debug", "TextHook", 1, ini);
@@ -467,6 +470,7 @@ static void init(void) {
             g_cfgWideBar = 0;          /* the widescreen bar is drawn from a texture of our own */
             g_cfgHudMouse = 0; g_cfgTextHook = 0; g_cfgFontPlaces = 0; g_cfgHideSpaceQuads = 0; g_cfgUiFont = 0; g_cfgNumFont = 0; g_cfgCredFont = 0; g_cfgMenuFont = 0; g_cfgNameFont = 0; g_cfgTipFont = 3; g_cfgJournalFont = 3;
             g_cfgEaxNotice = 0;        /* the EAX message is drawn from a texture of our own */
+            g_cfgMenuKey = 0;          /* the settings menu: drawn over the game, it writes the ini */
             g_cfgPathFix = 0;          /* GOG's pathfinding hooks are part of the game as shipped */
             g_cfgHudOrbTops = 0;       /* the orb tops as the game draws them */
             g_cfgHudTexels = 0;        /* the HUD tiles' texture coordinates as the game sets them */
@@ -1739,6 +1743,7 @@ static int g_tdCur = -1;     /* decoded batch of the AddTri being called */
 #include "ui_font_spacing.inc"  /* [FontFixes] InterfaceSpacing (experimental): even gaps in the interface fonts */
 #include "text_font_spacing.inc" /* [FontFixes] NamesTooltipsSpacing (experimental): even gaps in the text fonts */
 #include "eax_notice.inc"
+#include "settings_menu.inc"   /* the in-game settings menu ([Interface] MenuKey, LAUNCHER_PLAN 12.5): EN_SLOT, g_enPix */
 #include "wide_hud_dll.inc"
 #include "texture_log.inc"
 
@@ -1759,7 +1764,7 @@ void __cdecl hook_pre(DWORD* frame) {
     tl_hook(idx, frame);                                /* HD textures phase 0: measuring and dump (font slots and 0xF0 left alone) */
 
     en_hook(idx, a, caller);                            /* EAX notice: texture of its own, state of the game's EAX */
-    if (idx == IDX_EndFrame) en_frame();
+    if (idx == IDX_EndFrame) { en_frame(); sm_frame(); }   /* the settings menu after the EAX message: drawn over it */
     wh_hook(idx, a);                                    /* widescreen bar: texture of its own */
     if (idx == IDX_EndFrame) wh_frame();
     process_pending();
@@ -1782,6 +1787,7 @@ void __cdecl hook_pre(DWORD* frame) {
             if (idx == IDX_EndFrame) ui_conv_end();
         }
     }
+    if (idx == IDX_EndFrame) sm_end_frame();             /* settings_menu.inc: the game's buffers drawn, then the panel on top (at depth 0) */
     if (idx == IDX_EndScene) { ts_frame_end(); bx_frame_end(); sd_frame_end(); }   /* text_spacing.inc: this frame's glyph notes are gone (also with the layout off) */
     if (!g_cfgLog) {                                    /* release mode: only track AddTri buffers */
         if (g_uiOn && idx == IDX_AddTri && g_depth < MAXDEPTH) {

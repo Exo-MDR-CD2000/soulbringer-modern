@@ -32,12 +32,34 @@ static void ui_hud_mouse(int* st, int oldx, int oldy);   /* ui_layout.inc */
 static int  sd_button(int down);                         /* scroll_drag.inc (via ui_layout.inc) */
 static int  g_sdHide;
 static int  ui_hud_mouse_active(void);
+/* the in-game settings menu (settings_menu.inc): while it is open (g_smBlock) the game gets no keys
+   and no mouse buttons; the menu key itself never reaches the game. The keyboard is the other device
+   on this shared vtable: a 256-byte state, or buffered data whose offsets are scan codes. */
+static int  g_smBlock;
+static int  sm_dik(int vk);
+static void sm_keyboard_state(void* d, DWORD cb, void* data) {
+    int k;
+    if (d == g_diDev || cb != 256 || !data || GetCurrentThreadId() != g_mainThread) return;
+    if (g_smBlock) { memset(data, 0, 256); return; }
+    k = g_cfgMenuKey ? sm_dik(g_cfgMenuKey) : -1;
+    if (k >= 0) ((unsigned char*)data)[k] = 0;
+}
+static void sm_keyboard_data(void* d, DWORD cbo, void* rg, DWORD* n) {
+    DWORD i, k;
+    if (d == g_diDev || !rg || !n || cbo < 8 || GetCurrentThreadId() != g_mainThread) return;
+    k = g_cfgMenuKey && sm_dik(g_cfgMenuKey) >= 0 ? (DWORD)sm_dik(g_cfgMenuKey) : 0xFFFFFFFFu;
+    for (i = 0; i < *n; i++) {
+        DWORD* o = (DWORD*)((char*)rg + i * cbo);
+        if (g_smBlock || o[0] == k) o[1] = 0;            /* key up: the game sees nothing pressed */
+    }
+}
 
 static long __stdcall di_get_state(void* d, DWORD cb, void* data) {
     /* the game reads the mouse straight into its cursor block: remember x, y before */
     int hm = d == g_diDev && data == (void*)EXE_CURSOR && cb == 16 && GetCurrentThreadId() == g_mainThread;
     int ox = hm ? EXE_CURSOR[0] : 0, oy = hm ? EXE_CURSOR[1] : 0;
     long r = g_diGetState(d, cb, data);
+    if (r >= 0) sm_keyboard_state(d, cb, data);
     if (hm && r >= 0) ui_hud_mouse((int*)data, ox, oy);
     if (d == g_diDev && r >= 0 && data && (cb == 16 || cb == 20) && g_cfgLog) {     /* DIMOUSESTATE(2): click log */
         const unsigned char* b = (const unsigned char*)data + 12;
@@ -49,11 +71,17 @@ static long __stdcall di_get_state(void* d, DWORD cb, void* data) {
     if (d == g_diDev && r >= 0 && data && (cb == 16 || cb == 20) && GetCurrentThreadId() == g_mainThread) {   /* scroll_drag.inc: hidden while the scroll bar is dragged */
         unsigned char* b = (unsigned char*)data + 12;
         if (sd_button((b[0] & 0x80) != 0)) b[0] &= 0x7F;
+        if (g_smBlock) b[0] = b[1] = b[2] = b[3] = 0;     /* settings menu open: no clicks for the game */
     }
     return r;
 }
 static long __stdcall di_get_data(void* d, DWORD cbo, void* rg, DWORD* n, DWORD flags) {
     long r = g_diGetData(d, cbo, rg, n, flags);
+    if (r >= 0) sm_keyboard_data(d, cbo, rg, n);
+    if (d == g_diDev && r >= 0 && rg && n && cbo >= 8 && g_smBlock) {   /* settings menu open: no clicks for the game */
+        DWORD i;
+        for (i = 0; i < *n; i++) { DWORD* o = (DWORD*)((char*)rg + i * cbo); if (o[0] >= 12 && o[0] <= 15) o[1] = 0; }
+    }
     if (d == g_diDev && r >= 0 && rg && n && (flags & 1) && cbo >= 8 && g_sdHide) {   /* a peek sees it hidden too */
         DWORD i;
         for (i = 0; i < *n; i++) { DWORD* o = (DWORD*)((char*)rg + i * cbo); if (o[0] == 12) o[1] = 0; }

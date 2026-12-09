@@ -130,14 +130,25 @@ static void ls_watch(const char* ini) {   /* from init(), in the game only */
     g_lsHave = ls_stat(&g_lsW0, &g_lsW1, &g_lsSize);
     g_lsTick = GetTickCount();
 }
+static void ls_reload(void);
 static void ls_poll(void) {
-    DWORD now = GetTickCount(), w0, w1, size; int n;
+    DWORD now = GetTickCount(), w0, w1, size;
     if (!g_lsIni[0] || now - g_lsTick < 1000) return;
     g_lsTick = now;
     if (!ls_stat(&w0, &w1, &size)) return;                    /* being replaced by an editor: next second */
     if (g_lsHave && w0 == g_lsW0 && w1 == g_lsW1 && size == g_lsSize) return;
     g_lsW0 = w0; g_lsW1 = w1; g_lsSize = size; g_lsHave = 1;
-    n = ls_apply(ls_ri, ls_rs);
+    ls_reload();
+}
+/* the settings menu wrote the file: apply now, and take its new time and size so ls_poll does not again */
+static void ls_now(void) {
+    if (!g_lsIni[0]) return;
+    g_lsHave = ls_stat(&g_lsW0, &g_lsW1, &g_lsSize);
+    g_lsTick = GetTickCount();
+    ls_reload();
+}
+static void ls_reload(void) {
+    int n = ls_apply(ls_ri, ls_rs);
     g_lsReloads++;
     if (g_cfgStock) LOG("settings: SoulbringerModern.ini changed; [Debug] Stock=1 at start: nothing applied live (restart)\r\n");
     else LOG("settings: SoulbringerModern.ini changed (reload %d): %d setting(s) applied now, %d at the next start; other settings (fonts, textures, display) apply at the next start\r\n", g_lsReloads, n, g_lsLater);

@@ -666,6 +666,7 @@ static __attribute__((noinline)) void fpg_hook(int idx, DWORD* frame) {
  * with IDirect3DDevice7::Load (device [orig+0x21FC8], vtable +0xAC), as
  * OverWriteTexture does itself (0x1000E8B5). */
 typedef long (WINAPI *d3d_load_t)(void* dev, void* dst, void* dstPoint, void* src, void* srcRect, DWORD flags);
+static int g_fpgQuiet;           /* 1: no line for a successful write (the settings menu writes on every key) */
 static __attribute__((noinline)) void fpg_write_pixels(int slot, const DWORD* px, int side) {
     const unsigned char* o = (const unsigned char*)g_orig;
     const unsigned char* rec = fp_slot(slot);
@@ -690,7 +691,7 @@ static __attribute__((noinline)) void fpg_write_pixels(int slot, const DWORD* px
     ((dds_unlock_t)FP_VT(surf, DDS7_Unlock))(surf, 0);
     /* refresh the video-memory copy, if the slot has one */
     ci = *(const int*)(rec + 0x60);
-    if (ci < 0) { LOG("font redraw: slot %02X written (no cached copy yet)\r\n", slot); return; }
+    if (ci < 0) { if (!g_fpgQuiet) LOG("font redraw: slot %02X written (no cached copy yet)\r\n", slot); return; }
     {
         void* dev = readable(o + 0x21FC8, 4) ? *(void* const*)(o + 0x21FC8) : 0;
         const unsigned char* entry = obj && ci < 0x400 && readable(obj + 0x1F54 + 4 * ci, 4) ? *(const unsigned char* const*)(obj + 0x1F54 + 4 * ci) : 0;
@@ -700,7 +701,7 @@ static __attribute__((noinline)) void fpg_write_pixels(int slot, const DWORD* px
             return;
         }
         hr = ((d3d_load_t)(((void* const*)*(void* const*)dev)[0xAC / 4]))(dev, tex, 0, surf, 0, 0);
-        LOG("font redraw: slot %02X written, cached copy %d refreshed (Load %08X)\r\n", slot, ci, (DWORD)hr);
+        if (!g_fpgQuiet || hr) LOG("font redraw: slot %02X written, cached copy %d refreshed (Load %08X)\r\n", slot, ci, (DWORD)hr);
     }
 }
 static void fpg_write_page(int slot) { fpg_write_pixels(slot, g_fpgPage, FPG_SIDE * g_fpgK); }

@@ -94,7 +94,7 @@ static int   g_enState = EN_UNKNOWN, g_enDsoal, g_enLastOn = -1, g_enLastRegion 
 static DWORD g_enFirst, g_enShown; /* tick of the first frame; tick the message appeared (0 = not yet) */
 static const char* g_enMsg;
 static DWORD g_enDesc[16];
-static int   g_enHaveDesc, g_enCreated, g_enFilled, g_enBoxW, g_enBoxH;
+static int   g_enHaveDesc, g_enCreated, g_enFilled, g_enBase, g_enBoxW, g_enBoxH;
 static DWORD g_enBucket, g_enA3; static int g_enHaveText;
 static DWORD g_enPix[EN_SIDE * EN_SIDE];
 static unsigned char g_enZero[EN_SIDE * EN_SIDE];
@@ -136,7 +136,7 @@ static __attribute__((noinline)) int en_render(const char* msg) {
     if (!fr_open_face(&c, "Soulbringer Credits", 400, en_faces, 2) && !c.dc) { if (added) fr_RemoveFontResourceExA(path, 0x10, 0); return 0; }
     for (i = 0, pen = 0; msg[i]; i++) { FpgMet m; if (fr_met(&c, EN_EM, (unsigned char)msg[i], &m)) pen += m.adv; }
     w = pen + 2 * EN_PAD; if (w > EN_SIDE) w = EN_SIDE;
-    memset(g_enPix, 0, sizeof g_enPix);
+    memset(g_enPix, 0, EN_SIDE * EN_TEXT_H * 4);   /* the message's rows only: the settings menu has rows 128 and down */
     en_box(g_enPix, EN_SIDE, w, EN_TEXT_H);
     for (i = 0, pen = EN_PAD; msg[i]; i++) {
         FpgMet m; int cw, ch, top;
@@ -153,15 +153,15 @@ static __attribute__((noinline)) int en_render(const char* msg) {
 
 /* every renderer call (main thread), before it is forwarded */
 static void en_hook(int idx, const DWORD* a, DWORD caller) {
-    if (!g_cfgEaxNotice) return;
+    if (!g_cfgEaxNotice && !g_cfgMenuKey) return;     /* the slot also serves the settings menu */
     if (idx == IDX_CreateTexture && a[0] == 0x4E && !g_enHaveDesc && readable((const void*)a[1], 0x40)) {   /* the game's font page descriptor, as a template */
         int i; for (i = 0; i < 16; i++) g_enDesc[i] = ((const DWORD*)a[1])[i];
         g_enDesc[1] = g_enDesc[2] = EN_SIDE; g_enDesc[3] = 1; g_enDesc[4] = FPG_FORMAT_A8R8G8B8;
         g_enDesc[12] &= ~0xA0u;  /* no size doubling or clamping */
         g_enHaveDesc = 1;
     }
-    if (idx == IDX_CreateTexture && a[0] == EN_SLOT) { g_enCreated = 0; g_enFilled = 0; LOG("eax notice: the game uses texture slot %02X itself - no message\r\n", EN_SLOT); g_cfgEaxNotice = 0; return; }
-    if (idx == IDX_DestroyAllTextures) { g_enCreated = 0; g_enFilled = 0; }
+    if (idx == IDX_CreateTexture && a[0] == EN_SLOT) { g_enCreated = 0; g_enFilled = 0; g_enBase = 0; g_cfgMenuKey = 0; LOG("eax notice: the game uses texture slot %02X itself - no message, no settings menu\r\n", EN_SLOT); g_cfgEaxNotice = 0; return; }
+    if (idx == IDX_DestroyAllTextures) { g_enCreated = 0; g_enFilled = 0; g_enBase = 0; }
     if (idx == IDX_AddTri && caller == TEXT_CALLER) { g_enBucket = a[0]; g_enA3 = a[3]; g_enHaveText = 1; }
     /* the game creates its textures once, at the start, before the first frame - before the message is
        known (DEVLOG: the first build waited for the message and never got its texture): create it now */
@@ -171,6 +171,19 @@ static void en_hook(int idx, const DWORD* a, DWORD caller) {
         g_enCreated = 1;
         LOG("eax notice: texture slot %02X created (%ld)\r\n", EN_SLOT, r);
     }
+}
+
+/* the slot made and given the renderer's own (transparent) upload once: 1 when it can be written */
+static int en_base(void) {
+    const unsigned char* rec;
+    typedef void (__cdecl *OverFn)(DWORD, DWORD, const void*);
+    if (!g_enCreated) return 0;
+    if (g_enBase) return 1;
+    rec = fp_slot(EN_SLOT);
+    if (!rec || *(const int*)(rec + 0x60) < 0) return 0;              /* no cached copy yet */
+    ((OverFn)g_fn[IDX_OverWriteTexture])(EN_SLOT, 0, g_enZero);
+    g_enBase = 1;
+    return 1;
 }
 
 /* once per frame (EndFrame, before it is forwarded): state, log, message */
@@ -199,10 +212,7 @@ static __attribute__((noinline)) void en_frame(void) {
     if (g_cfgLog && on && region != g_enLastRegion) { LOG("eax: region %d\r\n", region); g_enLastRegion = region; }
     if (!g_enMsg || !g_enCreated) return;
     if (!g_enFilled) {
-        const unsigned char* rec = fp_slot(EN_SLOT);
-        typedef void (__cdecl *OverFn)(DWORD, DWORD, const void*);
-        if (!rec || *(const int*)(rec + 0x60) < 0) return;               /* no cached copy yet */
-        ((OverFn)g_fn[IDX_OverWriteTexture])(EN_SLOT, 0, g_enZero);       /* the renderer's own upload first (transparent) */
+        if (!en_base()) return;                                          /* the renderer's own upload first (transparent) */
         if (!en_render(g_enMsg)) { LOG("eax notice: text could not be drawn - no message\r\n"); g_enMsg = 0; return; }
         fpg_write_pixels(EN_SLOT, g_enPix, EN_SIDE);
         g_enFilled = 1;
