@@ -2600,3 +2600,15 @@ Both with the pre-release test build `530c90a20699` (logs say 0.2.2; its LongTex
 - User: the 10-second EAX message is too long; rather than hard-coding 5 s, the setting is now the number of seconds (1-60, `0` = off, default 5). `eax_notice.inc`: `EN_SHOW_MS` gone, `en_show_ms(secs)` clamps to 1-60 s, `en_alpha(t, show)` takes the duration (fade still the last 0.6 s); the `shown for %u s` log line gives the setting. Stock still turns it off.
 - `tests/eax/test_eax_notice.c`: 5 and 10 s, clamping (-3 -> 1 s, 500 -> 60 s), the fade at 10 s and 5 s, 1 s.
 - Ini, SETTINGS, README, `dist/README.txt`, CHANGELOG updated. An old ini's `EaxNotice=1` now means 1 second (CHANGELOG says so).
+
+## 2026-12-08: GOG's `patch.dll` written up
+
+- User: write up what GOG's `patch.dll` does. New `docs/GOG_PATCH_DLL.md` collects the findings spread over this log (2026-11-20, 2026-12-01 to 2026-12-04): loading, `Config.ini` settings and defaults, the six `ai.dll` pathfinding hooks (`SkipAiFix`, Allis's path; `PathfindingFix`), the AI crash catcher (`SkipAiFix2`, off by default), the DirectDraw layer, the one-CPU pin, timing, `binkw32.dll`, and what is still unexplored. Nothing new measured; docs only. ROADMAP 0.3 item updated, CLAUDE.md file table row added.
+
+## 2026-12-08: GOG's `FrameLength` read: a 62.5 FPS cap, inactive on this PC
+
+- User: look into `FrameLength` in `patch.dll` (the test folder's, 113,664 bytes, built 2012-03-05, SHA-1 `9fcfd9fd1690`; `llvm-objdump`).
+- Read at `0x10005CD3`, default **16** ms, into `0x1001BFDC`; used only in patch.dll's two wrapped `Flip` methods (`0x10002FA0`, `0x10003D40`): real Flip, then wait for the next frame time (`Sleep(3)` while > 4 ms remain, then spin on `timeGetTime`), next += 16 ms (resynced when behind). A fixed **62.5 FPS cap**; `0` turns it off. Out of focus the wrapped Flip sleeps 100 ms and skips the flip.
+- Only active while patch.dll wraps DirectDraw: in the game when the launcher's `Device` index points at a type 2 entry of patch.dll's own device table (type 1 for `DirectDrawCreate`); `[Misc] PassThrough=1` never wraps.
+- On this PC (`Device=13`, session 25448's display log) the renderer's `DirectDrawCreateEx` goes straight through (`PATCH.DLL+486A`), so `FrameLength` does nothing; the cap is DXWrapper's. The ~63 FPS of 2026-11-20 (DDrawCompat, limiter off, `Device=6`) matches 62.5 FPS: probably `FrameLength` with that device (not confirmed).
+- Written into `docs/GOG_PATCH_DLL.md` section 6 (and `PassThrough` in its table). ROADMAP 0.3 frame-rate item updated.
