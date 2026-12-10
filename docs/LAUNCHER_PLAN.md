@@ -157,7 +157,8 @@ The number must match the list the **game** builds with the same renderers at st
 | M0 live settings in the DLL | **done 2026-12-09** (`src/live_settings.inc`; replay "live settings" passes; checked in game by the user: `Hud`, `CursorSize`, `HudCompass` changed live) | | section 12.3: 14 switches + `Hud` + `MaxAspect` live; the rest at the next start |
 | M1 live text sizes | **done 2026-12-09** (`tx_live`, `tx_unscale_font`, boxes re-sized (`tx_refit`), every loaded font object (messages); replay: 60 size changes match fresh fonts; checked in game by the user: menus, messages, character screen) | | section 12.4 |
 | M2 the menu | **done 2026-12-09**, text sizes, game-styled (checked in game by the user: no input reaches the game, nothing draws over the panel, sessions 24404-5316) | M-Q1 F10, M-Q4 text sizes first, M-Q5 game-styled (user); M-Q2/M-Q3 defaults chosen (12.5) | section 12.5 |
-| M2b mouse control | **planned 2026-12-09, build only when the user says so** | MQ-1 to MQ-6 (12.9) | section 12.9 |
+| M2b mouse control | **planned 2026-12-09, build only when the user says so** | MQ-1 to MQ-4, MQ-7 answered (user, 2026-12-09); MQ-5 replaced by the info area (12.10); MQ-6, MQ-8 defaults proposed (12.9) | section 12.9 |
+| M2c tabbed menu | **design approved by the user 2026-12-10** ("I like how it looks"; mockups in `soulbringer-github\settings-menu-mockups\`); build only when the user says so | MD-1 to MD-4 (12.10) | section 12.10 |
 | M3 more live settings | not started | | section 12.6 |
 
 ## 12. In-game settings menu (function key)
@@ -242,34 +243,35 @@ By the table's "applies" column, likely: **now**: HUD layout and `MaxAspect` (ve
 **Design.**
 1. **Cursor on top.** While the menu is open, `ui_flush` keeps a copy of the placed cursor quad (6 vertices as 32-bit words, its bucket, material and draw argument). `sm_end_frame` draws it again after the panel, at depth 0 (the same way as the panel, so it wins the depth test). The game's own copy stays under the panel. If no cursor was seen this frame (some screens hide it), none is drawn. Only one quad: no memory beyond 220 bytes.
 2. **Hit testing.** `sm_draw` already computes every piece's place in layout pixels (2160-line design, scale `g_smS`, corner `g_smX0/Y0`). A plain-C helper `sm_hit(px, py)` maps the pointer back to layout pixels and returns what is under it: a row (label area), a slider's left cap, its right cap, its rail (with the value at that x, the inverse of `sm_knob_x`), the knob, the Close or Undo button, inside the panel, or outside.
-3. **Actions.**
-   - Hover over a row: it becomes the selected row (as Up/Down).
-   - Left-click a cap: -10 / +10 (Shift held: 1), as Left/Right.
-   - Left-press on the knob or the rail, then drag: the value follows the pointer, rounded to 10 (Shift: 1). Text resizes live while dragging (`ls_now` path without the ini write); the ini is written once at release (one `WritePrivateProfileStringA`, so no file churn). A press on the rail jumps the knob there.
-   - Wheel over a row: ±10 per notch (Shift: 1).
-   - Right-click a row: back to "follows" (as Delete).
-   - Two buttons under the key help, drawn from game art like the rest (the options screen's button plate from `optblu.b16`/`optbmu.b16`, label in Soulbringer Uncial): **Undo** (as Backspace) and **Close** (as F10/Esc).
-   - Click outside the panel: nothing (avoids closing by accident; MQ-3).
+3. **Actions** (as decided by the user, 2026-12-09, MQ-1 to MQ-4).
+   - Hover over a row: only highlights it (the row highlight moves there, as Up/Down would; nothing changes).
+   - **Values change only by dragging the knob** (MQ-2): a left press on a row's knob, then drag; the value follows the pointer and **snaps to steps of 10** (MQ-1). Text resizes live while dragging (`ls_now` path without the ini write); the ini is written once at release (one `WritePrivateProfileStringA`, so no file churn). A press anywhere else on a row (label, rail, caps) does nothing to the value. No wheel, no cap clicks, no rail jump, no right-click "follow" with the mouse: those stay on the keyboard (Left/Right, Delete).
+   - Dragging the knob of a row that "follows" gives it its own size (as Left/Right does from "follows").
+   - Click outside the panel: nothing (MQ-3).
+   - ~~Undo and Close buttons~~: mocked up (2026-12-09: the options screen's button plates, `optbmd.b16` 74-184 x 176-216, hover `optbld.b16` 100-210 x 176-216), then **dropped by the user** the same day. Undo and close stay on the keyboard (Backspace, F10/Esc).
+   - **Scroll bar and wheel** (user, 2026-12-09, instead of the buttons): the list scrolls inside the panel, with a scroll bar on the panel's right made from the item description's own scroll bar (the inventory page `data\exatru.b16`: the track, a cream line with an orange edge at texels about 170-187 x 104-255, continued on the page below; the thumb, the small brass block at 176-185 x 124-135, the piece `ScrollThumbOnTop` already knows). The thumb's length and place show which part of the list is in view; dragging it scrolls (as `DragScrollBar` does for descriptions); the mouse wheel scrolls up and down (DirectInput `lZ` / `DIMOFS_Z`, hidden from the game while the menu is open); Up/Down keep the selected row in view. The bar is shown only on a page with more rows than fit (12.10: the panel is 88 % of the screen tall, about 18 rows); with today's 18 text sizes it is hidden.
 4. **The game.** Unchanged from M2: while the menu is open the game gets no buttons and no wheel (the wheel also cleared, so nothing zooms or scrolls behind the panel); it still gets the movement, so its cursor moves. After closing with a click, the button stays hidden from the game until it is let go (as the keys today), so the closing click never lands in the game.
-5. **Key help** gains a short mouse line ("Drag or click the sliders, wheel ±10, right-click follow"), or the help is reworded to fit two lines (MQ-5).
+5. **Key help:** replaced by the info area's key prompts (12.10); mouse hints only once the pointer moves.
 
 **Phases.**
 | Step | What | Exit check |
 |---|---|---|
 | B0 | Logging: with `Log=1` while the menu is open, one `settings menu: pointer` line when the pointer enters a new piece (`sm_hit` result, screen and layout coordinates) | the user moves over rows, caps, knob, buttons in a menu screen and in gameplay with `Hud=extended`; the log names the right piece each time |
 | B1 | Cursor on top (design 1) | screenshots in the main menu, options, inventory, gameplay: the cursor drawn over the panel at the same place as the game's (no offset), the game's own hidden under it |
-| B2 | Hover, clicks, wheel, right-click (3, without drag) | each changes the same setting as its key; the game never reacts (no clicks or zoom behind the panel) |
-| B3 | Drag (knob and rail), one ini write at release | dragging resizes text live; the ini has one change per drag (log counts) |
-| B4 | Undo / Close buttons, key help | both work; the help fits |
-| B5 | Replay test: `sm_hit` in plain C (pieces by coordinates at 1080p and 4K, the rail's value inverse of `sm_knob_x`, rounding to 10 / 1), wiring checks (cursor copy, button/wheel hiding) | ALL PASSED |
+| B2 | Hover highlight (3) | the highlight follows the pointer over rows; clicks elsewhere change nothing; the game never reacts (no clicks or zoom behind the panel) |
+| B3 | Drag the knob, steps of 10, one ini write at release | dragging resizes text live; the ini has one change per drag (log counts) |
+| B4 | **Mockup first** (scroll bar from `exatru.b16`, mouse help line), then the scrolling list, the bar (thumb drag), the wheel | user approves the mockup; the wheel and the thumb scroll the list, Up/Down keep the selection in view, the game never sees the wheel |
+| B5 | Replay test: `sm_hit` in plain C (pieces by coordinates at 1080p and 4K, the knob's value from the pointer as the inverse of `sm_knob_x`, snapped to 10), wiring checks (cursor copy, button/wheel hiding) | ALL PASSED |
 
 **Questions for the user.**
-- **MQ-1:** drag steps: rounded to 10 (Shift for 1), or free 1-percent steps?
-- **MQ-2:** hovering selects the row (keyboard and mouse share one selection), or only a click selects?
-- **MQ-3:** click outside the panel: nothing (proposed), or close the menu?
-- **MQ-4:** the Close/Undo buttons: wanted, or keys and right-click enough?
-- **MQ-5:** key help: one extra line for the mouse, or reworded into the two lines?
-- **MQ-6:** keep the game's cursor drawn twice (ours on top, the game's under the panel), or hide the game's own while the menu is open (cleaner if the panel is ever made see-through: the opacity setting below)?
+- **MQ-1 (answered, user 2026-12-09):** drag values snap to 10.
+- **MQ-2 (answered):** hovering only highlights a row; values change only by clicking the knob and dragging it.
+- **MQ-3 (answered):** a click outside the panel does nothing.
+- **MQ-4 (answered, then changed):** Undo/Close buttons were mocked up and then dropped (user): a scroll bar and the wheel instead.
+- **MQ-7 (answered, 2026-12-09):** the panel is taller (user: "not so truncated"): 88 % of the screen height, one height for every page (no jumping when the category changes); rows in view follow from it.
+- **MQ-8 (default proposed):** wheel step one row per notch.
+- **MQ-5 (superseded):** the key help became the info area's key prompts (12.10).
+- **MQ-6 (user unsure; default proposed):** hide the game's own cursor while the menu is open and draw only ours on top: one cursor on screen, and no second cursor showing through if the panel is later made see-through (the opacity setting below). Checked in B1 screenshots; easy to change back.
 
 **Risks.**
 - The cursor's screen place differs by mode (menus, gameplay with the HUD mouse, conversations, the extended HUD): B0 checks each before anything acts on it.
@@ -278,3 +280,44 @@ By the table's "applies" column, likely: **now**: HUD layout and `MaxAspect` (ve
 - Dragging resizes fonts every frame the value changes: `tx_live` per step was fine in M1 (one change per key press); a fast drag may change 10-20 steps a second. If that stutters, apply at most every 100 ms while dragging and at release.
 
 **Later (user, 2026-12-09):** the panel's opacity (now 93 %) as a setting, in the ini and in the menu, once the menu holds more than text sizes.
+
+### 12.10 Phase M2c: the tabbed menu (design approved 2026-12-10)
+
+**Why.** The user's aim (2026-12-09): one in-game Soulbringer Modern menu holding every setting that can be changed while playing, so the ini need not be edited with the game closed; **as modular as possible, no hard-coded tabs**. Mockups (made from the player's own game pages, never committed: they contain game art): `C:\Users\ExoJag\Documents\soulbringer-github\settings-menu-mockups\` (`settings_menu_interface/text/fixes_4k.png` and `_1080.png`, the drawing script in `script\mock5.py`). The path there: buttons (Undo/Close, mocked up and dropped), a scroll bar, a title bar with a close button, fixed tabs, then the sliding strip and the info area below.
+
+**Layout (top to bottom, 4K design units; everything scales with the screen like today's panel):**
+1. **Frame:** the quit box's frame (`qu.b16`) as in M2. The rails each side of the centre ornament are tiled **outwards from the centre** (mirrored), so both halves match (user, 2026-12-09: the bumps met the ornament unevenly when tiled from the left corner).
+2. **Title bar** (84 high), starting just below the frame's top rail (so nothing is cut off): "Soulbringer Modern" in Soulbringer Uncial, "settings" small after it; an even orange gradient **from border to border** (one column of the quit box's glow stretched, under the frame); a gold rule under it; a **close button** at the right: a dark square with a gold border and a gold X (click = close, as F10/Esc).
+3. **Tab strip** (92 high): a **sliding strip** of categories, as many as fit (about 5 at 4K); the open tab lit (the selected-row glow, pale label, gold outline joining the page). At the ends, **key prompts**: **◀ Q** on the left and **E ▶** on the right, each shown only when more categories lie that way. Under the tabs a row of **dots**, one per category: the open one pale, the ones in view gold, hidden ones dark. Keys Q / E (also PageUp/PageDown, Ctrl+Tab), mouse: click a tab or an end arrow.
+4. **Page:** section headings (gold, Uncial, with a thin rule after them) and rows (68 high) of three kinds:
+   - **slider** (numbers: sizes, seconds, pixels): the options screen's slider as in M2; value right-aligned; a "follows" note where a value comes from the level above;
+   - **choice** (lists: HUD layout, fonts, aspect, menu key): `◀ value ▶` in a dark box with a thin bronze border, Left/Right or a click on an arrow;
+   - **switch** (on/off): an `Off | On` pair, the active half lit with the glow and a gold border; Left/Right or a click.
+   The scroll bar (12.9) at the right only when the page has more rows than fit.
+5. **Info area** (250 high, anchored above the bottom rail; user, 2026-12-09: the title bar's gradient **mirrored at the bottom**, from a gold rule down to the frame): about the highlighted row:
+   - its **name** (Uncial) and **tags**: `default: <value>` (pale gold), `changed` (gold, when it differs from the default), `experimental` and `next start` (orange: applies only when the game is started again);
+   - its **description**, up to three lines, **read from the comments above its key in the player's `SoulbringerModern.ini`** (the shipped ini already describes every setting; one source of text, and a new setting brings its own help); a choice shows the line for its **current value** (e.g. HUD layout: the `extended = ...` line), so it changes while cycling; fallback when the comments are missing: a short built-in line, or nothing;
+   - a thin divider, then **key prompts** drawn as key caps (arrows as drawn arrows), **fitted to the row's kind**: slider `◀▶ -10/+10`, `Shift fine`, `Del follow`; choice `◀▶ change`; switch `◀▶ switch`; always `▲▼ choose`, `Q E category`, `F10 close`. Mouse hints only once the pointer moves (to be mocked up with M2b).
+6. **Height:** the panel is **88 % of the screen height** (1900 at 4K), the same on every page; the rows in view follow from it (18 at 4K, so all text sizes fit without scrolling).
+
+**Modular by design (the user's requirement).** The menu is driven by one **page table**: each page a name and a list of rows; each row the ini section and key, its kind (slider: min/max/step/unit; choice: the value list and display names; switch), an optional heading, an optional parent (for "follows"), and flags (`next start`, `experimental`). The tab strip, dots, prompts, scrolling, saving, the info area and Stock handling all work from the table; a new category or setting is a table entry, the drawing code unchanged. The text sizes (`ts_key`) become the first page's rows. `[Debug]` stays out of the menu. The categories in the mockup (Interface, Text, Fonts, Font fixes, Graphics, Textures, Sound, Fixes) are an example; which settings go on which page, and which apply live vs at the next start, is decided per setting when M3 adds them.
+
+**Live vs next start.** A setting the DLL can apply live (M0/M1: the 14 switches, `Hud`, `MaxAspect`, text sizes) changes at once; the rest are written to the ini at once and tagged `next start`. Nothing in the menu restarts the game.
+
+**Memory (memory-efficient fixes).** Still one texture: the frame and control art and the text strips in the shared slot `0xF0`; text strips are rendered only for the open page and the info area (re-rendered when the page or the highlighted row changes), not for every page; the page table is static data. Nothing is allocated while the menu has never been opened. To check at build time: whether one page plus the info area still fits the slot's free rows at 4K (today 895 of 1024 for the text sizes); if not, the info area's text gets its own strip area or the strips are made at a lower scale.
+
+**Phases.**
+| Step | What | Exit check |
+|---|---|---|
+| C0 | Page table + tab strip (keys only), text sizes as the first page, a second small page (e.g. Interface: `Hud`, `MaxAspect`, `CursorSize`) to prove the table | Q/E change pages; the strip slides and shows its prompts and dots; everything else as M2 |
+| C1 | Choice and switch rows; live vs `next start` | each kind changes and saves its key; `next start` keys written but not applied |
+| C2 | Info area: name, tags, description from the ini comments, key prompts by row kind | the right text for each row and for each value of a choice; fallback when a comment is missing |
+| C3 | Title bar, close button, bottom band, 88 % height, mirrored rails | screenshots match the mockups at 4K and 1080p |
+| C4 | Mouse (M2b B0-B3 on the new layout): tabs, end arrows, switches, choice arrows, knob drag, scroll bar, wheel, close button | as 12.9 |
+| C5 | Replay tests: the page table (every row's key exists in the shipped ini and is in a Stock list), info text read from the ini, layout numbers at 1080p/4K | ALL PASSED |
+
+**Questions (to settle before or while building).**
+- **MD-1:** which categories, in which order, and which settings on each (proposed: start with the mockup's eight, fill them in M3).
+- **MD-2:** a page with few rows leaves space below: keep one height for all pages (as mocked up, no jumping) or fit each page?
+- **MD-3:** the menu key's own row: change it live, or `next start` (shown as `next start` in the mockup only as an example)?
+- **MD-4:** descriptions from the ini comments (proposed) or a table in the DLL (always present, but a second copy of the text)?
