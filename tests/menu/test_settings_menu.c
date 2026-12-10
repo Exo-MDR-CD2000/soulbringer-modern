@@ -21,9 +21,9 @@ int main(void) {
     CHECK(sm_eff(val, par, 2) == 200 && sm_eff(val, par, 4) == 150, "MainMenu follows Menus, Tooltips Size");
     val[2] = 20;  CHECK(sm_eff(val, par, 2) == SM_MIN, "own size clamped low");
     val[2] = 900; CHECK(sm_eff(val, par, 2) == SM_MAX, "own size clamped high");
-    CHECK(sm_step(0, 150, 10) == 160, "from follows: starts at the size it follows");
-    CHECK(sm_step(120, 150, -10) == 110, "own size stepped");
-    CHECK(sm_step(55, 100, -10) == SM_MIN && sm_step(595, 100, 10) == SM_MAX, "steps clamped");
+    CHECK(sm_stepr(0, 150, 10, SM_MIN, SM_MAX) == 160, "from follows: starts at the size it follows");
+    CHECK(sm_stepr(120, 150, -10, SM_MIN, SM_MAX) == 110, "own size stepped");
+    CHECK(sm_stepr(55, 100, -10, SM_MIN, SM_MAX) == SM_MIN && sm_stepr(595, 100, 10, SM_MIN, SM_MAX) == SM_MAX, "steps clamped");
     CHECK(sm_depth(par, 0) == 0 && sm_depth(par, 1) == 1 && sm_depth(par, 2) == 2, "depth");
     CHECK(sm_key(k, 1, 1000) == 1, "fires when pressed");
     CHECK(sm_key(k, 1, 1100) == 0, "not again at once");
@@ -43,7 +43,32 @@ int main(void) {
         for (n = 0; sm_pack(p, 1000, 100, &x, &y); n++) ;
         CHECK(n > 0 && n < 9, "stops at the texture's bottom (%d shelves)", n);
         CHECK(sm_col(255, 0xFFFFFF) == 0xFF7F7F7Fu && sm_col(200, 0xECC46E) == 0xC8766237u, "vertex colours halved (renderer doubles them)");
-        CHECK(sm_knob_x(SM_MIN, 0, 500, 30, 30) == 30 && sm_knob_x(SM_MAX, 0, 500, 30, 30) == 440, "knob at the ends for 50 and 600");
+        CHECK(sm_knob_xr(SM_MIN, SM_MIN, SM_MAX, 0, 500, 30, 30) == 30 && sm_knob_xr(SM_MAX, SM_MIN, SM_MAX, 0, 500, 30, 30) == 440, "knob at the ends for 50 and 600");
+    }
+    /* other rows (M2c): their own range and step; 0 is a value there, not "follows" */
+    CHECK(sm_stepr(8, 8, -2, 0, 40) == 6 && sm_stepr(1, 1, -2, 0, 40) == 0 && sm_stepr(39, 39, 2, 0, 40) == 40, "px row stepped and clamped 0-40");
+    CHECK(sm_knob_xr(0, 0, 40, 0, 500, 30, 30) == 30 && sm_knob_xr(40, 0, 40, 0, 500, 30, 30) == 440 && sm_knob_xr(99, 0, 40, 0, 500, 30, 30) == 440, "knob for any range, clamped");
+    /* the sliding tab strip */
+    CHECK(sm_tab_win(0, 0, 2, 5) == 0 && sm_tab_win(1, 0, 2, 5) == 0, "fewer pages than room: never slides");
+    CHECK(sm_tab_win(4, 0, 8, 5) == 0 && sm_tab_win(5, 0, 8, 5) == 1 && sm_tab_win(7, 0, 8, 5) == 3, "slides right to show the open page");
+    CHECK(sm_tab_win(2, 3, 8, 5) == 2 && sm_tab_win(0, 3, 8, 5) == 0, "slides left to show the open page");
+    CHECK(sm_tab_win(5, 3, 8, 5) == 3, "stays put while the open page is in view");
+    CHECK(sm_tab_win(7, 9, 8, 5) == 3, "never past the last page");
+    /* the page table */
+    {
+        int i, j, text = 0;
+        CHECK(SM_NPAGES >= 2, "at least two pages");
+        for (i = 0; i < SM_NPAGES; i++) {
+            CHECK(sm_pages[i].name && sm_pages[i].name[0], "page %d named", i);
+            if (!sm_pages[i].rows) { text++; continue; }
+            CHECK(sm_pages[i].n > 0 && sm_pages[i].n <= SM_ROWS, "page %s rows", sm_pages[i].name);
+            for (j = 0; j < sm_pages[i].n; j++) {
+                const SmRowDef* r = &sm_pages[i].rows[j];
+                CHECK(r->lo < r->hi && r->def >= r->lo && r->def <= r->hi && r->step > 0, "row %s range", r->key);
+                CHECK(r->unit == '%' || r->unit == 'p' || r->unit == 's', "row %s unit", r->key);
+            }
+        }
+        CHECK(text == 1, "one Text page (the [Text] sizes)");
     }
     if (fails) { printf("%d failure(s)\n", fails); return 1; }
     printf("SETTINGS MENU PASSED\n");

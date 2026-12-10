@@ -3,11 +3,17 @@
  * "style it like the game") the game-styled panel of the mockup).
  *
  * [Interface] MenuKey (default F10, 0 = off; off under [Debug] Stock) opens and closes a panel
- * over the game listing the [Text] sizes (ts_key, font_places.inc). Keys while it is open:
- *   Up / Down          select a size
- *   Left / Right       -10 / +10 percent (Shift: 1); from "follows" it starts at the size it follows
- *   Delete             back to "follows" (0: the size of its category, then Size)
- *   Backspace          undo every change since the menu opened
+ * over the game. Its pages (categories) come from one table, sm_pages (LAUNCHER_PLAN 12.10, phase
+ * M2c step C0, 2026-12-10: modular, no hard-coded tabs): each page a name and its rows (ini section,
+ * key, label, range, default, step, unit); the "Text" page's rows are the [Text] sizes (ts_key,
+ * font_places.inc). The pages sit in a sliding tab strip (at most SM_TABS_SHOWN in view, Q / E
+ * prompts at its ends when more lie that way, a dot per page under it). Keys while it is open:
+ *   Q / E, PageUp / PageDown, Ctrl+(Shift+)Tab   previous / next page
+ *   Up / Down          select a row
+ *   Left / Right       one step down / up (the row's step, Shift: 1); a size that "follows" starts
+ *                      at the size it follows
+ *   Delete             a text size back to "follows" (0: the size of its category, then Size)
+ *   Backspace          undo every change since the menu opened (on every page)
  *   F10 / Escape       close
  * Every change is written to SoulbringerModern.ini at once (WritePrivateProfileStringA: only that
  * line changes, comments stay) and applied through the live settings (ls_now -> tx_live), so the
@@ -60,11 +66,6 @@ static int sm_eff(const int* val, const signed char* par, int i) {
     for (; i >= 0; i = par[i]) if (val[i] > 0) return val[i] < SM_MIN ? SM_MIN : val[i] > SM_MAX ? SM_MAX : val[i];
     return 100;
 }
-/* a step of d percent from v (0 = follows: start from eff) */
-static int sm_step(int v, int eff, int d) {
-    int n = (v > 0 ? v : eff) + d;
-    return n < SM_MIN ? SM_MIN : n > SM_MAX ? SM_MAX : n;
-}
 /* depth of row i in the tree (0 = Size) */
 static int sm_depth(const signed char* par, int i) {
     int d = 0;
@@ -103,10 +104,42 @@ static int sm_pack(int* p, int w, int h, int* x, int* y) {
 static DWORD sm_col(int a, DWORD rgb) {
     return ((DWORD)a << 24) | ((rgb >> 1) & 0x7F7F7Fu);
 }
-/* where row i's slider knob is: x from the size (50-600) in the span x0..x1 (caps cw, knob kw wide) */
-static float sm_knob_x(int eff, float x0, float x1, float cw, float kw) {
-    return x0 + cw + (eff - SM_MIN) * (x1 - x0 - 2 * cw - kw) / (float)(SM_MAX - SM_MIN);
+/* a step of d from v within lo..hi; v 0 = follows (text sizes): start from eff */
+static int sm_stepr(int v, int eff, int d, int lo, int hi) {
+    int n = (v > 0 ? v : eff) + d;
+    return n < lo ? lo : n > hi ? hi : n;
 }
+/* where a slider's knob is: x from the value (lo..hi) in the span x0..x1 (caps cw, knob kw wide) */
+static float sm_knob_xr(int v, int lo, int hi, float x0, float x1, float cw, float kw) {
+    if (v < lo) v = lo;
+    if (v > hi) v = hi;
+    return x0 + cw + (v - lo) * (x1 - x0 - 2 * cw - kw) / (float)(hi > lo ? hi - lo : 1);
+}
+/* the sliding tab strip: the first page in view, so that page act shows (n pages, shown in view) */
+static int sm_tab_win(int act, int win, int n, int shown) {
+    if (shown > n) shown = n;
+    if (act < win) win = act;
+    if (act >= win + shown) win = act - shown + 1;
+    if (win > n - shown) win = n - shown;
+    return win < 0 ? 0 : win;
+}
+
+/* ---- the pages (LAUNCHER_PLAN 12.10). A new page or setting is an entry here; the strip, keys,
+   saving and drawing work from the table. Only settings the DLL applies live (live_settings.inc
+   ls_ints, the text sizes) until "next start" rows come (C1). unit: '%', 'p' px, 's' seconds. */
+typedef struct { const char* section; const char* key; const char* label; short lo, hi, def, step; char unit; } SmRowDef;
+typedef struct { const char* name; const SmRowDef* rows; int n; } SmPage;      /* rows 0: the [Text] sizes */
+static const SmRowDef sm_rows_interface[] = {
+    { "Interface", "CursorSize",     "Cursor size", 50, 600, 100, 10, '%' },
+    { "Interface", "DragGrabMargin", "Grab margin",  0,  40,   8,  2, 'p' },
+};
+static const SmPage sm_pages[] = {
+    { "Interface", sm_rows_interface, (int)(sizeof sm_rows_interface / sizeof sm_rows_interface[0]) },
+    { "Text",      0, 0 },
+};
+#define SM_NPAGES     ((int)(sizeof sm_pages / sizeof sm_pages[0]))
+#define SM_TABS_SHOWN 5          /* tabs in view at most */
+#define SM_ROWS       32         /* rows on a page at most */
 
 #ifndef SM_TEST
 /* ---------------------------------------------------------------- in the game */
@@ -114,16 +147,27 @@ __declspec(dllimport) BOOL  WINAPI WritePrivateProfileStringA(const char*, const
 __declspec(dllimport) void* WINAPI GetForegroundWindow(void);
 __declspec(dllimport) DWORD WINAPI GetWindowThreadProcessId(void*, DWORD*);
 static int   g_smOpen, g_smSel, g_smRendered, g_smUploaded, g_smSaved;   /* g_smBlock: dinput_mouse.inc */
-static int   g_smVal[TS_N], g_smUndo[TS_N];
-static signed char g_smPar[TS_N];
-static DWORD g_smKeys[8][2];     /* up, down, left, right, delete, backspace, menu key, escape */
+static int   g_smPage = 1, g_smWin, g_smSelP[SM_NPAGES];   /* open page (first time: Text), first tab in view, each page's row */
+/* the open page's rows (sm_load_page) */
+static int   g_smN, g_smVal[SM_ROWS], g_smLo[SM_ROWS], g_smHi[SM_ROWS], g_smDef[SM_ROWS], g_smStep[SM_ROWS];
+static signed char g_smPar[SM_ROWS];
+static char  g_smUnit[SM_ROWS], g_smFollow[SM_ROWS];       /* g_smFollow: a text size (0 = follows its parent) */
+static const char* g_smSec[SM_ROWS];
+static const char* g_smKey[SM_ROWS];
+static const char* g_smLab[SM_ROWS];                       /* 0: the key made readable (sm_pretty) */
+/* undo: each key's value before its first change since the menu opened, on any page */
+typedef struct { const char* sec; const char* key; int old; } SmUndo;
+#define SM_UNDO 64
+static SmUndo g_smUndo[SM_UNDO];
+static int   g_smNUndo;
+static DWORD g_smKeys[10][2];    /* up, down, left, right, delete, backspace, menu key, escape, previous page, next page */
 static int   g_smWasDown;        /* the menu key / Escape held at the last frame */
 static int   g_smArt;            /* 0 not read, 1 the game's pages copied in, -1 missing (plain panel) */
 static int   g_smScrH;           /* screen height the strips were rendered for */
 static float g_smR = 1.0f;       /* strips rendered at r x their screen size (r < 1 only when they do not fit) */
 typedef struct { short x, y, w, h; } SmStrip;
-#define SM_HELP 6
-static SmStrip g_smTitle, g_smLabel[TS_N], g_smValue[TS_N], g_smFollows, g_smHelp[SM_HELP];
+#define SM_HELP 7
+static SmStrip g_smTab[SM_NPAGES], g_smQ, g_smE, g_smLabel[SM_ROWS], g_smValue[SM_ROWS], g_smFollows, g_smHelp[SM_HELP];
 
 /* DirectInput scan code of an F key (VK_F1 0x70 ...), for hiding it from the game's keyboard */
 static int sm_dik(int vk) {
@@ -210,6 +254,11 @@ static int sm_strip(FrCtx* c, int em, const char* s, int* pk, SmStrip* st) {
 
 static const char* const sm_uncial_fb[2] = { "Palatino Linotype", "Book Antiqua" };
 static const char* const sm_text_fb[2] = { "Constantia", "Georgia" };
+/* the value a row shows: a text size its own or what it follows, anything else its value in range */
+static int sm_row_eff(int i) {
+    if (g_smFollow[i]) return sm_eff(g_smVal, g_smPar, i);
+    return g_smVal[i] < g_smLo[i] ? g_smLo[i] : g_smVal[i] > g_smHi[i] ? g_smHi[i] : g_smVal[i];
+}
 /* every text strip into the atlas at the screen's size (r < 1 if they would not fit) */
 static __attribute__((noinline)) int sm_render(void) {
     char up[700], tp[700], t[64], k5[32], key[8];
@@ -230,17 +279,19 @@ static __attribute__((noinline)) int sm_render(void) {
         s = g_smScrH / 2160.0f * g_smR;
         for (y = SM_TXT_Y; y < SM_SIDE; y++) for (x = 0; x < SM_SIDE; x++) g_enPix[y * SM_SIDE + x] = 0;
         pk[0] = 0; pk[1] = SM_TXT_Y; pk[2] = 0;
-        ok = cu.dc && ct.dc && sm_strip(&cu, (int)(84 * s + 0.5f), "Text Sizes", pk, &g_smTitle) &&
-             sm_strip(&ct, (int)(30 * s + 0.5f), "follows", pk, &g_smFollows);
-        for (i = 0; ok && i < TS_N; i++) {
-            sm_pretty(ts_key[i].key, t, sizeof t);
-            ok = sm_strip(&cu, (int)((sm_depth(g_smPar, i) < 2 ? 44 : 38) * s + 0.5f), t, pk, &g_smLabel[i]);
-            wsprintfA(t, "%d %%", sm_eff(g_smVal, g_smPar, i));
+        ok = cu.dc && ct.dc && sm_strip(&ct, (int)(30 * s + 0.5f), "follows", pk, &g_smFollows) &&
+             sm_strip(&ct, (int)(34 * s + 0.5f), "Q", pk, &g_smQ) && sm_strip(&ct, (int)(34 * s + 0.5f), "E", pk, &g_smE);
+        for (i = 0; ok && i < SM_NPAGES; i++) ok = sm_strip(&cu, (int)((i == g_smPage ? 42 : 38) * s + 0.5f), sm_pages[i].name, pk, &g_smTab[i]);
+        for (i = 0; ok && i < g_smN; i++) {
+            if (g_smLab[i]) { int k; for (k = 0; g_smLab[i][k] && k < (int)sizeof t - 1; k++) t[k] = g_smLab[i][k]; t[k] = 0; }
+            else sm_pretty(g_smKey[i], t, sizeof t);
+            ok = sm_strip(&cu, (int)((!g_smFollow[i] || sm_depth(g_smPar, i) < 2 ? 44 : 38) * s + 0.5f), t, pk, &g_smLabel[i]);
+            wsprintfA(t, g_smUnit[i] == 'p' ? "%d px" : g_smUnit[i] == 's' ? "%d s" : "%d %%", sm_row_eff(i));
             if (ok) ok = sm_strip(&ct, (int)(42 * s + 0.5f), t, pk, &g_smValue[i]);
         }
         for (i = 0; ok && i < SM_HELP; i++) {
-            const char* h = i == 0 ? "Up/Down  choose" : i == 1 ? "Left/Right  -10 / +10  (Shift: 1)" : i == 2 ? "Delete  follow" :
-                            i == 3 ? (g_txIn >= 3 ? "Backspace  undo" : "Sizes apply at the next start") : i == 4 ? k5 : (g_txIn >= 3 ? "saved at once" : "");
+            const char* h = i == 0 ? "Up/Down  choose" : i == 1 ? "Left/Right  change  (Shift: fine)" : i == 2 ? (g_smN && g_smFollow[0] ? "Delete  follow" : "") : i == 3 ? "Q / E  category" :
+                            i == 4 ? (g_txIn >= 3 ? "Backspace  undo" : "Sizes apply at the next start") : i == 5 ? k5 : (g_txIn >= 3 ? "saved at once" : "");
             ok = sm_strip(&ct, (int)(32 * s + 0.5f), h, pk, &g_smHelp[i]);
         }
         if (ok) break;
@@ -297,8 +348,66 @@ static float sm_tw(const SmStrip* st) { return st->w / (g_smS * g_smR); }
 #define SM_PALE 0xFAE8B4u
 #define SM_DIM  0x968058u
 #define SM_ARTC 0x808080u        /* vertex colour for the art as it is (the renderer doubles it) */
+/* a filled triangle (layout pixels), drawn as a quad with one corner twice */
+static void sm_tri(float ax, float ay, float bx, float by, float qx, float qy, DWORD col) {
+    float v6[48], px[6], py[6]; int k;
+    px[0] = ax; py[0] = ay; px[1] = bx; py[1] = by; px[2] = qx; py[2] = qy;
+    px[3] = ax; py[3] = ay; px[4] = qx; py[4] = qy; px[5] = qx; py[5] = qy;
+    for (k = 0; k < 6; k++) {
+        float* e = v6 + k * 8;
+        e[0] = g_smX0 + px[k] * g_smS; e[1] = g_smY0 + py[k] * g_smS; e[2] = 0.0f; e[3] = 1.0f;
+        ((DWORD*)e)[4] = col; ((DWORD*)e)[5] = 0;
+        e[6] = (SM_WHITE_X + 4) / (float)SM_SIDE; e[7] = (SM_ART_Y + 4) / (float)SM_SIDE;
+    }
+    ui_draw_quad(g_enBucket, EN_SLOT, g_enA3, v6);
+}
+/* a key prompt at the end of the tab strip: a key cap (letter st) at x and an arrow beside it */
+static void sm_prompt(float x, float y, const SmStrip* st, int left) {
+    DWORD gold = sm_col(255, 0xC8963Cu), ar = sm_col(255, SM_GOLD);
+    float a = 15, ax = x + (left ? -52 : 52);
+    sm_fill(x - 26, y - 24, x + 26, y + 24, sm_col(255, 0x140E08u));
+    sm_fill(x - 26, y - 24, x + 26, y - 21, gold); sm_fill(x - 26, y + 21, x + 26, y + 24, gold);
+    sm_fill(x - 26, y - 24, x - 23, y + 24, gold); sm_fill(x + 23, y - 24, x + 26, y + 24, gold);
+    sm_text(st, x, y + 2, 1, sm_col(255, SM_PALE));
+    if (left) sm_tri(ax - a + 4, y, ax + a, y - a, ax + a, y + a, ar);
+    else      sm_tri(ax + a - 4, y, ax - a, y + a, ax - a, y - a, ar);
+}
+/* the sliding tab strip (LAUNCHER_PLAN 12.10): the pages in view, the open one lit, prompts at the
+   ends when more lie that way, a dot per page */
+static void sm_tabs(float W) {
+    int n = SM_NPAGES, shown = n < SM_TABS_SHOWN ? n : SM_TABS_SHOWN, j;
+    float aw = 130, y0 = 96, y1 = 196, my = 146, sum = 0, pad, x = 80 + aw, a0 = 0, a1 = 0;
+    DWORD gold = sm_col(230, 0xC8963Cu);
+    g_smWin = sm_tab_win(g_smPage, g_smWin, n, shown);
+    for (j = 0; j < shown; j++) sum += sm_tw(&g_smTab[g_smWin + j]);
+    pad = ((W - 160 - 2 * aw) - sum) / shown;
+    for (j = 0; j < shown; j++) {
+        int p = g_smWin + j; float w = sm_tw(&g_smTab[p]) + pad;
+        if (p == g_smPage) {
+            a0 = x + 6; a1 = x + w - 6;
+            sm_art(0, 24, 60, 84, 106, a0, y0, a1 - a0, y1 - y0, 0, 0, 0xE6000000u | SM_ARTC);
+            sm_fill(a0, y0, a1, y0 + 3, gold); sm_fill(a0, y0, a0 + 3, y1, gold); sm_fill(a1 - 3, y0, a1, y1, gold);
+        } else if (j && p != g_smPage + 1) sm_fill(x - 1, y0 + 26, x + 1, y1 - 20, sm_col(200, 0x6E5428u));
+        sm_text(&g_smTab[p], x + w * 0.5f, my - 6, 1, sm_col(255, p == g_smPage ? SM_PALE : SM_DIM));
+        x += w;
+    }
+    sm_fill(60, y1 - 3, a0, y1, gold); sm_fill(a1, y1 - 3, W - 60, y1, gold);
+    if (g_smWin > 0) sm_prompt(80 + 76, my, &g_smQ, 1);
+    if (g_smWin + shown < n) sm_prompt(W - 80 - 76, my, &g_smE, 0);
+    for (j = 0; j < n; j++) {
+        float dx = W * 0.5f + (j - (n - 1) * 0.5f) * 26, dy = y1 + 16;   /* under the strip's line: never over a tab */
+        DWORD c = j == g_smPage ? SM_PALE : (j >= g_smWin && j < g_smWin + shown) ? SM_GOLD : 0x5A4628u;
+        sm_fill(dx - 5, dy - 5, dx + 5, dy + 5, sm_col(255, c));
+    }
+}
+/* rows the panel has room for: the longest page (one height for every page: no jumping) */
+static int sm_max_rows(void) {
+    int i, m = TS_N;
+    for (i = 0; i < SM_NPAGES; i++) if (sm_pages[i].rows && sm_pages[i].n > m) m = sm_pages[i].n;
+    return m > SM_ROWS ? SM_ROWS : m;
+}
 static __attribute__((noinline)) void sm_draw(void) {
-    float W = SM_PW, H = SM_TOP + TS_N * SM_RH + SM_BOT, cx = W * 0.5f, F = SM_FS, SS = SM_SS;
+    float W = SM_PW, H = SM_TOP + sm_max_rows() * SM_RH + SM_BOT, cx = W * 0.5f, F = SM_FS, SS = SM_SS;
     float cw = 23 * SS, ch = 38 * SS, kw = 23 * SS;
     DWORD art = 0xFF000000u | SM_ARTC;
     int i;
@@ -336,11 +445,11 @@ static __attribute__((noinline)) void sm_draw(void) {
     sm_art(0, 0, 0, 34, 30, W - 34 * F, 0, 34 * F, 30 * F, 1, 0, art);
     sm_art(0, 0, 0, 34, 30, 0, H - 30 * F, 34 * F, 30 * F, 0, 1, art);
     sm_art(0, 0, 0, 34, 30, W - 34 * F, H - 30 * F, 34 * F, 30 * F, 1, 1, art);
-    sm_text(&g_smTitle, cx, 150, 1, sm_col(255, SM_PALE));
-    for (i = 0; i < TS_N; i++) {
+    sm_tabs(W);
+    for (i = 0; i < g_smN; i++) {
         float y = SM_TOP + i * SM_RH, my = y + SM_RH * 0.5f, ry = y + (SM_RH - ch) * 0.5f;
-        int own = g_smVal[i] > 0, eff = sm_eff(g_smVal, g_smPar, i);
-        float k = sm_knob_x(eff, SM_SX0, SM_SX1, cw, kw);
+        int own = !g_smFollow[i] || g_smVal[i] > 0, eff = sm_row_eff(i);
+        float k = sm_knob_xr(eff, g_smLo[i], g_smHi[i], SM_SX0, SM_SX1, cw, kw);
         DWORD tc = sm_col(255, own ? (i == g_smSel ? SM_PALE : SM_GOLD) : SM_DIM);
         DWORD lit = (own ? 0xFF000000u : 0x8C000000u) | SM_ARTC, dim = 0x5A000000u | SM_ARTC;
         if (i == g_smSel) {
@@ -348,7 +457,7 @@ static __attribute__((noinline)) void sm_draw(void) {
             sm_fill(80, y, W - 80, y + 2, sm_col(200, 0xC8963Cu));
             sm_fill(80, y + SM_RH - 2, W - 80, y + SM_RH, sm_col(200, 0xC8963Cu));
         }
-        sm_text(&g_smLabel[i], 110 + 46 * sm_depth(g_smPar, i), my + 2, 0, tc);
+        sm_text(&g_smLabel[i], 110 + (g_smFollow[i] ? 46 * sm_depth(g_smPar, i) : 46), my + 2, 0, tc);
         /* slider: rail lit up to the knob, dim after; caps; knob */
         sm_art(1, 212, 20, 256, 58, SM_SX0 + cw, ry, k - SM_SX0 - cw, ch, 0, 0, own ? lit : dim);
         sm_art(1, 212, 20, 256, 58, k, ry, SM_SX1 - cw - k, ch, 0, 0, dim);
@@ -359,40 +468,85 @@ static __attribute__((noinline)) void sm_draw(void) {
         if (!own) sm_text(&g_smFollows, W - 270, my + 4, 2, sm_col(255, SM_DIM));
     }
     {
-        float hy = SM_TOP + TS_N * SM_RH + 40, gap = 60, w0 = 0, w1 = 0, x;
-        for (i = 0; i < 3; i++) w0 += sm_tw(&g_smHelp[i]) + (i ? gap : 0);
-        for (i = 3; i < 6; i++) w1 += sm_tw(&g_smHelp[i]) + (i > 3 && g_smHelp[i].w ? gap : 0);
-        for (i = 0, x = cx - w0 * 0.5f; i < 3; i++) { sm_text(&g_smHelp[i], x, hy + 20, 0, sm_col(255, SM_DIM)); x += sm_tw(&g_smHelp[i]) + gap; }
-        for (i = 3, x = cx - w1 * 0.5f; i < 6; i++) { sm_text(&g_smHelp[i], x, hy + 66, 0, sm_col(255, SM_DIM)); x += sm_tw(&g_smHelp[i]) + gap; }
+        float hy = SM_TOP + sm_max_rows() * SM_RH + 40, gap = 60, w0 = 0, w1 = 0, x;
+        /* two lines (0-3, 4-6), centred; an empty item (no "follow" on this page) takes no room */
+        for (i = 0; i < 7; i++) if (g_smHelp[i].w) { float* w = i < 4 ? &w0 : &w1; *w += (*w > 0 ? gap : 0) + sm_tw(&g_smHelp[i]); }
+        for (i = 0, x = cx - w0 * 0.5f; i < 4; i++) if (g_smHelp[i].w) { sm_text(&g_smHelp[i], x, hy + 20, 0, sm_col(255, SM_DIM)); x += sm_tw(&g_smHelp[i]) + gap; }
+        for (i = 4, x = cx - w1 * 0.5f; i < 7; i++) if (g_smHelp[i].w) { sm_text(&g_smHelp[i], x, hy + 66, 0, sm_col(255, SM_DIM)); x += sm_tw(&g_smHelp[i]) + gap; }
     }
 }
 
-static void sm_open(void) {
+/* the rows of page p from the table (the Text page: the [Text] sizes), values from the ini */
+static void sm_load_page(int p) {
+    const SmPage* pg = &sm_pages[p];
     int i;
-    for (i = 0; i < TS_N; i++) {
-        g_smPar[i] = ts_key[i].parent;
-        g_smVal[i] = g_smUndo[i] = (int)GetPrivateProfileIntA(ts_key[i].section, ts_key[i].key, 0, g_lsIni);
+    g_smN = pg->rows ? pg->n : TS_N;
+    if (g_smN > SM_ROWS) g_smN = SM_ROWS;
+    for (i = 0; i < g_smN; i++) {
+        if (pg->rows) {
+            const SmRowDef* r = &pg->rows[i];
+            g_smSec[i] = r->section; g_smKey[i] = r->key; g_smLab[i] = r->label;
+            g_smLo[i] = r->lo; g_smHi[i] = r->hi; g_smDef[i] = r->def; g_smStep[i] = r->step; g_smUnit[i] = r->unit;
+            g_smPar[i] = -1; g_smFollow[i] = 0;
+        } else {
+            g_smSec[i] = ts_key[i].section; g_smKey[i] = ts_key[i].key; g_smLab[i] = 0;
+            g_smLo[i] = SM_MIN; g_smHi[i] = SM_MAX; g_smDef[i] = 0; g_smStep[i] = 10; g_smUnit[i] = '%';
+            g_smPar[i] = ts_key[i].parent; g_smFollow[i] = 1;
+        }
+        g_smVal[i] = (int)GetPrivateProfileIntA(g_smSec[i], g_smKey[i], g_smDef[i], g_lsIni);
     }
-    g_smOpen = 1; g_smSaved = 0;
-    if (g_smSel < 0 || g_smSel >= TS_N) g_smSel = 0;
-    LOG("settings menu: opened\r\n");
+    if (g_smSel < 0 || g_smSel >= g_smN) g_smSel = 0;
+}
+static void sm_open(void) {
+    g_smOpen = 1; g_smSaved = 0; g_smNUndo = 0;
+    if (g_smPage < 0 || g_smPage >= SM_NPAGES) g_smPage = 0;
+    g_smSel = g_smSelP[g_smPage];
+    sm_load_page(g_smPage);
+    LOG("settings menu: opened (%s)\r\n", sm_pages[g_smPage].name);
     sm_render();
 }
-static void sm_set(int i, int v) {
+static void sm_page(int p) {
+    if (p < 0 || p >= SM_NPAGES || p == g_smPage) return;
+    g_smSelP[g_smPage] = g_smSel;
+    g_smPage = p; g_smSel = g_smSelP[p];
+    sm_load_page(p);
+    LOG("settings menu: page %s\r\n", sm_pages[p].name);
+    sm_render();
+}
+static int sm_write(const char* sec, const char* key, int v) {
     char t[16];
-    if (v == g_smVal[i]) return;
-    g_smVal[i] = v;
     wsprintfA(t, "%d", v);
-    if (!WritePrivateProfileStringA(ts_key[i].section, ts_key[i].key, t, g_lsIni)) LOG("settings menu: could not write [%s] %s to %s\r\n", ts_key[i].section, ts_key[i].key, g_lsIni);
+    if (WritePrivateProfileStringA(sec, key, t, g_lsIni)) return 1;
+    LOG("settings menu: could not write [%s] %s to %s\r\n", sec, key, g_lsIni);
+    return 0;
+}
+static void sm_set(int i, int v) {
+    int u;
+    if (v == g_smVal[i]) return;
+    for (u = 0; u < g_smNUndo && !(g_smUndo[u].sec == g_smSec[i] && g_smUndo[u].key == g_smKey[i]); u++) ;
+    if (u == g_smNUndo && u < SM_UNDO) { g_smUndo[u].sec = g_smSec[i]; g_smUndo[u].key = g_smKey[i]; g_smUndo[u].old = g_smVal[i]; g_smNUndo++; }
+    g_smVal[i] = v;
+    sm_write(g_smSec[i], g_smKey[i], v);
     g_smSaved++;
     ls_now();                    /* live_settings.inc: applied at once, not at the next file check */
+    sm_render();
+}
+/* Backspace: every key changed since the menu opened back to its value then, on every page */
+static void sm_undo(void) {
+    int u;
+    if (!g_smNUndo) return;
+    for (u = 0; u < g_smNUndo; u++) sm_write(g_smUndo[u].sec, g_smUndo[u].key, g_smUndo[u].old);
+    LOG("settings menu: undone (%d setting(s))\r\n", g_smNUndo);
+    g_smNUndo = 0; g_smSaved++;
+    ls_now();
+    sm_load_page(g_smPage);
     sm_render();
 }
 
 /* once per frame (EndFrame, main thread) */
 static __attribute__((noinline)) void sm_frame(void) {
     DWORD now = GetTickCount();
-    int fg, menu, esc, i;
+    int fg, menu, esc;
     if (!g_cfgMenuKey || !g_lsIni[0]) return;
     fg = sm_foreground();
     menu = fg && sm_down(g_cfgMenuKey);
@@ -408,16 +562,20 @@ static __attribute__((noinline)) void sm_frame(void) {
     g_smBlock = g_smOpen || g_smWasDown;     /* the keys that closed it stay hidden until let go */
     if (!g_smOpen) return;
     if (fg) {
-        int shift = sm_down(0x10), d = shift ? 1 : 10, e = sm_eff(g_smVal, g_smPar, g_smSel);
-        if (sm_key(g_smKeys[0], sm_down(0x26), now)) g_smSel = (g_smSel + TS_N - 1) % TS_N;
-        if (sm_key(g_smKeys[1], sm_down(0x28), now)) g_smSel = (g_smSel + 1) % TS_N;
-        if (sm_key(g_smKeys[2], sm_down(0x25), now)) sm_set(g_smSel, sm_step(g_smVal[g_smSel], e, -d));
-        if (sm_key(g_smKeys[3], sm_down(0x27), now)) sm_set(g_smSel, sm_step(g_smVal[g_smSel], e, d));
-        if (sm_key(g_smKeys[4], sm_down(0x2E), now)) sm_set(g_smSel, 0);
-        if (sm_key(g_smKeys[5], sm_down(0x08), now) && g_smKeys[5][1] == now + SM_REPEAT_MS) {
-            for (i = 0; i < TS_N; i++) if (g_smVal[i] != g_smUndo[i]) sm_set(i, g_smUndo[i]);
-            LOG("settings menu: undone\r\n");
+        int shift = sm_down(0x10), ctrl = sm_down(0x11), tab = sm_down(0x09);
+        int prev = sm_down(0x51) || sm_down(0x21) || (ctrl && shift && tab);    /* Q, PageUp, Ctrl+Shift+Tab */
+        int next = sm_down(0x45) || sm_down(0x22) || (ctrl && !shift && tab);   /* E, PageDown, Ctrl+Tab */
+        if (sm_key(g_smKeys[8], prev, now) && g_smKeys[8][1] == now + SM_REPEAT_MS) sm_page(g_smPage - 1);
+        if (sm_key(g_smKeys[9], next, now) && g_smKeys[9][1] == now + SM_REPEAT_MS) sm_page(g_smPage + 1);
+        if (g_smN > 0) {
+            int d = shift ? 1 : g_smStep[g_smSel], e = sm_row_eff(g_smSel), lo = g_smLo[g_smSel], hi = g_smHi[g_smSel];
+            if (sm_key(g_smKeys[0], sm_down(0x26), now)) g_smSel = (g_smSel + g_smN - 1) % g_smN;
+            if (sm_key(g_smKeys[1], sm_down(0x28), now)) g_smSel = (g_smSel + 1) % g_smN;
+            if (sm_key(g_smKeys[2], sm_down(0x25), now)) sm_set(g_smSel, sm_stepr(g_smFollow[g_smSel] ? g_smVal[g_smSel] : e, e, -d, lo, hi));
+            if (sm_key(g_smKeys[3], sm_down(0x27), now)) sm_set(g_smSel, sm_stepr(g_smFollow[g_smSel] ? g_smVal[g_smSel] : e, e, d, lo, hi));
+            if (sm_key(g_smKeys[4], sm_down(0x2E), now) && g_smFollow[g_smSel]) sm_set(g_smSel, 0);
         }
+        if (sm_key(g_smKeys[5], sm_down(0x08), now) && g_smKeys[5][1] == now + SM_REPEAT_MS) sm_undo();
     }
     if (!g_smRendered || g_smScrH != *EXE_SCREEN_H) sm_render();
     if (!g_smRendered || !en_base()) return;           /* the slot has no cached copy yet */

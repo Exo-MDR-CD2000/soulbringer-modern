@@ -158,7 +158,7 @@ The number must match the list the **game** builds with the same renderers at st
 | M1 live text sizes | **done 2026-12-09** (`tx_live`, `tx_unscale_font`, boxes re-sized (`tx_refit`), every loaded font object (messages); replay: 60 size changes match fresh fonts; checked in game by the user: menus, messages, character screen) | | section 12.4 |
 | M2 the menu | **done 2026-12-09**, text sizes, game-styled (checked in game by the user: no input reaches the game, nothing draws over the panel, sessions 24404-5316) | M-Q1 F10, M-Q4 text sizes first, M-Q5 game-styled (user); M-Q2/M-Q3 defaults chosen (12.5) | section 12.5 |
 | M2b mouse control | **planned 2026-12-09, build only when the user says so** | MQ-1 to MQ-4, MQ-7 answered (user, 2026-12-09); MQ-5 replaced by the info area (12.10); MQ-6, MQ-8 defaults proposed (12.9) | section 12.9 |
-| M2c tabbed menu | **design approved by the user 2026-12-10** ("I like how it looks"; mockups in `soulbringer-github\settings-menu-mockups\`); build only when the user says so | MD-1 to MD-4 (12.10) | section 12.10 |
+| M2c tabbed menu | **design approved by the user 2026-12-10** ("I like how it looks"; mockups in `soulbringer-github\settings-menu-mockups\`); **C0 built 2026-12-10** (page table `sm_pages`, sliding tab strip with Q/E prompts and dots, Interface page with `CursorSize` and `DragGrabMargin`, undo across pages; replay ALL PASSED); in-game check pending | MD-1 to MD-4 (12.10) | section 12.10 |
 | M3 more live settings | not started | | section 12.6 |
 
 ## 12. In-game settings menu (function key)

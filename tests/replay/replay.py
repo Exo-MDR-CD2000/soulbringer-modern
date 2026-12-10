@@ -2424,10 +2424,33 @@ def settings_menu_test(cc):
     di = open(os.path.join(ROOT, 'src', 'dinput_mouse.inc'), encoding='utf-8').read()
     wiring = ('#include "settings_menu.inc"' in main and 'sm_frame();' in main and '"MenuKey"' in main and 'g_cfgMenuKey = 0;' in main
               and 'sm_keyboard_state(d, cb, data)' in di and 'sm_keyboard_data(d, cbo, rg, n)' in di)
-    print(('ok   ' if ok and wiring else 'FAIL ') + 'settings menu: [Interface] MenuKey (F10) panel of the [Text] sizes; follows/own size, steps clamped 50-600, key repeat; drawn at EndFrame, game input hidden while open, off under Stock')
+    # the page table (M2c): every row is a key of the shipped ini, with its default there, and (until C1 adds
+    # "next start" rows) one the DLL applies live, with live_settings.inc's range and default
+    sm = open(os.path.join(ROOT, 'src', 'settings_menu.inc'), encoding='utf-8').read()
+    ls = open(os.path.join(ROOT, 'src', 'live_settings.inc'), encoding='utf-8').read()
+    ini = open(os.path.join(ROOT, 'dist', 'SoulbringerModern.ini'), encoding='utf-8').read()
+    sect, keys = None, {}
+    for line in ini.splitlines():
+        m = re.match(r'\[(\w+)\]', line)
+        if m: sect = m.group(1); continue
+        m = re.match(r'(\w+)=(.*)', line)
+        if m and sect: keys[(sect, m.group(1))] = m.group(2).strip()
+    live = {(m.group(1), m.group(2)): (int(m.group(3)), int(m.group(4)), int(m.group(5)))
+            for m in re.finditer(r'\{\s*"(\w+)",\s*"(\w+)",\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),', ls)}
+    rows = re.findall(r'\{\s*"(\w+)",\s*"(\w+)",\s*"[^"]*",\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(\d+),', sm)
+    bad = []
+    for sec, key, lo, hi, de, st in rows:
+        lo, hi, de = int(lo), int(hi), int(de)
+        if (sec, key) not in keys: bad.append(f'[{sec}] {key} not in the shipped ini')
+        elif keys[(sec, key)] != str(de): bad.append(f'[{sec}] {key} default {de}, shipped {keys[(sec, key)]}')
+        if live.get((sec, key)) != (de, lo, hi): bad.append(f'[{sec}] {key} not live with range {lo}-{hi} default {de} (live_settings.inc: {live.get((sec, key))})')
+    table = bool(rows) and not bad
+    print(('ok   ' if ok and wiring and table else 'FAIL ') + f'settings menu: [Interface] MenuKey (F10) panel; pages from one table ({len(rows)} rows + the [Text] sizes), sliding tab strip, steps per row, key repeat; drawn at EndFrame, game input hidden while open, off under Stock')
     if not ok: print(r.stdout, r.stderr)
     if not wiring: print('       the DLL does not wire the settings menu (include, sm_frame, MenuKey, Stock, DirectInput keyboard)')
-    return 0 if ok and wiring else 1
+    for x in bad: print('       ' + x)
+    if not rows: print('       no page rows found in settings_menu.inc')
+    return 0 if ok and wiring and table else 1
 
 def eax_notice_test(cc):
     """src/eax_notice.inc, plain-C part: message per EAX state, EaxNotice seconds with a fade, box and text pixels, quad."""
