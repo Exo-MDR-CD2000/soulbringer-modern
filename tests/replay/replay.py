@@ -2419,7 +2419,7 @@ def settings_menu_test(cc):
     exe = os.path.join(tempfile.gettempdir(), 'sbm_test_settings_menu' + ('.exe' if os.name == 'nt' else ''))
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(ROOT, 'tests', 'menu', 'test_settings_menu.c'), '-I' + os.path.join(ROOT, 'src')])
     r = subprocess.run([exe, os.path.join(ROOT, 'dist', 'SoulbringerModern.ini')], capture_output=True, text=True)   # the shipped ini: every row has a description (C2)
-    ok = r.returncode == 0 and 'SETTINGS MENU PASSED' in r.stdout
+    ok = r.returncode == 0 and 'SETTINGS MENU PASSED' in r.stdout and len(ts_table()) <= 18   # the text sizes fit the 18 rows in view (C3: SM_VIS, checked in the unit test)
     main = open(os.path.join(ROOT, 'src', 'soulbringer_modern.c'), encoding='utf-8').read()
     di = open(os.path.join(ROOT, 'src', 'dinput_mouse.inc'), encoding='utf-8').read()
     wiring = ('#include "settings_menu.inc"' in main and 'sm_frame();' in main and '"MenuKey"' in main and 'g_cfgMenuKey = 0;' in main

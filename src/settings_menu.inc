@@ -63,10 +63,15 @@
 #define SM_TXT_Y   240           /* text strips from here down */
 /* the layout at 2160 lines (scaled with the screen height) */
 #define SM_PW      1560          /* panel width */
-#define SM_RH      74            /* row height */
-#define SM_TOP     250           /* first row */
-#define SM_INFO_H  260           /* the info area under the rows (C2) */
-#define SM_BOT     (24 + SM_INFO_H + 90)   /* below the last row: gap, info area, frame */
+#define SM_H       1900          /* panel height: 88 % of the screen, the same on every page (C3, LAUNCHER_PLAN 12.10) */
+#define SM_BY      86            /* the title bar's top, just below the frame's top rail */
+#define SM_BARH    84            /* title bar */
+#define SM_TABH    92            /* tab strip, under the title bar */
+#define SM_RH      68            /* row height */
+#define SM_TOP     (SM_BY + SM_BARH + SM_TABH + 40)   /* first row (under the strip's dots) */
+#define SM_INFO_H  250           /* the info area (C2), anchored above the bottom rail */
+#define SM_INFO_Y  (SM_H - SM_BY - SM_INFO_H)
+#define SM_VIS     ((SM_INFO_Y - 20 - SM_TOP) / SM_RH)   /* rows in view: 18 (more scroll, C4) */
 #define SM_FS      3.0f          /* frame art: screen pixels per texel */
 #define SM_SS      1.55f         /* slider art */
 #define SM_SX0     760           /* the controls' column (slider span, choice box, switch); C1 test 2026-12-10: */
@@ -435,7 +440,7 @@ static int   g_smScrH;           /* screen height the strips were rendered for *
 static float g_smR = 1.0f;       /* strips rendered at r x their screen size (r < 1 only when they do not fit) */
 typedef struct { short x, y, w, h; } SmStrip;
 static SmStrip g_smTab[SM_NPAGES], g_smQ, g_smE, g_smLabel[SM_ROWS], g_smValue[SM_ROWS], g_smFollows;
-static SmStrip g_smOff, g_smOn, g_smNextS;                 /* a switch's halves; the "next start" tag */
+static SmStrip g_smOff, g_smOn, g_smNextS, g_smTitle, g_smTitle2;   /* C3: "Soulbringer Modern" "settings" */                 /* a switch's halves; the "next start" tag */
 /* numbers (C2: one strip of digits instead of a strip per row, so the info area fits): the glyphs
    of SM_DIGITS at gaps, each one's x in the strip and advance (screen pixels) */
 #define SM_DIGITS "0123456789% pxs"
@@ -693,7 +698,9 @@ static __attribute__((noinline)) int sm_render(void) {
         for (y = SM_TXT_Y; y < SM_SIDE; y++) for (x = 0; x < SM_SIDE; x++) g_enPix[y * SM_SIDE + x] = 0;
         for (y = 96; y < SM_TXT_Y; y++) for (x = SM_PRE_X; x < SM_SIDE; x++) g_enPix[y * SM_SIDE + x] = 0;   /* the shelves beside the art */
         sm_pack_init(pk);
-        ok = cu.dc && ct.dc && sm_strip(&ct, (int)(30 * s + 0.5f), "follows", pk, &g_smFollows) &&
+        ok = cu.dc && ct.dc && sm_strip(&cu, (int)(42 * s + 0.5f), "Soulbringer Modern", pk, &g_smTitle) &&
+             sm_strip(&ct, (int)(32 * s + 0.5f), "settings", pk, &g_smTitle2) &&
+             sm_strip(&ct, (int)(30 * s + 0.5f), "follows", pk, &g_smFollows) &&
              sm_strip(&ct, (int)(34 * s + 0.5f), "Q", pk, &g_smQ) && sm_strip(&ct, (int)(34 * s + 0.5f), "E", pk, &g_smE) &&
              sm_strip(&ct, (int)(34 * s + 0.5f), "Off", pk, &g_smOff) && sm_strip(&ct, (int)(34 * s + 0.5f), "On", pk, &g_smOn) &&
              sm_strip(&ct, (int)(30 * s + 0.5f), "next start", pk, &g_smNextS) && sm_digits(&ct, (int)(42 * s + 0.5f), pk);
@@ -826,8 +833,9 @@ static void sm_prompt(float x, float y, const SmStrip* st, int left) {
    ends when more lie that way, a dot per page */
 static void sm_tabs(float W) {
     int n = SM_NPAGES, shown = n < SM_TABS_SHOWN ? n : SM_TABS_SHOWN, j;
-    float aw = 130, y0 = 96, y1 = 196, my = 146, sum = 0, pad, x = 80 + aw, a0 = 0, a1 = 0;
+    float aw = 130, y0 = SM_BY + SM_BARH + 6, y1 = SM_BY + SM_BARH + SM_TABH, my = SM_BY + SM_BARH + SM_TABH * 0.5f + 2, sum = 0, pad, x = 80 + aw, a0 = 0, a1 = 0;
     DWORD gold = sm_col(230, 0xC8963Cu);
+    sm_fill(60, y0 - 3, W - 60, y1, sm_col(245, 0x0A0704u));
     g_smWin = sm_tab_win(g_smPage, g_smWin, n, shown);
     for (j = 0; j < shown; j++) sum += sm_tw(&g_smTab[g_smWin + j]);
     pad = ((W - 160 - 2 * aw) - sum) / shown;
@@ -866,10 +874,14 @@ static float sm_cap(float x, float y, char arr, const SmStrip* st) {
 /* the info area (LAUNCHER_PLAN 12.10, step C2) from y0 down: a gold rule; the selected row's name and
    tags; its description; a divider; the key prompts, centred */
 static void sm_info(float W, float y0) {
-    float x = 110, ny = y0 + 40, ky = y0 + SM_INFO_H - 30, tot = 0;
+    float x = 110, ny = y0 + 38, ky = y0 + SM_INFO_H - 34, tot = 0;
     int k, j;
     DWORD help = sm_col(255, 0xC8AE78u);
-    sm_fill(60, y0, W - 60, y0 + 3, sm_col(230, 0xC8963Cu));
+    /* the band: the title bar's gradient mirrored, from the gold rule down to the bottom rail (C3) */
+    /* inside the side pipes (24 texels x SM_FS): the band is drawn after the frame (session 10152: at 40 it covered their inner half) */
+    sm_fill(72, y0, W - 72, y0 + SM_INFO_H, sm_col(250, 0x0E0A06u));
+    sm_art(0, 54.25f, 72, 54.75f, 104, 72, y0, W - 144, SM_INFO_H, 0, 1, 0x78000000u | SM_ARTC);
+    sm_fill(72, y0, W - 72, y0 + 3, sm_col(230, 0xC8963Cu));
     if (g_smIName.w) {
         sm_text(&g_smIName, x, ny, 0, sm_col(255, SM_PALE));
         x += sm_tw(&g_smIName) + 30;
@@ -881,12 +893,12 @@ static void sm_info(float W, float y0) {
             x += w + 14;
         }
         for (k = 0; k < g_smNDesc; k++) {
-            float dy = ny + 48 + k * 40;
+            float dy = ny + 44 + k * 38;
             sm_text(&g_smIDesc[k][0], 110, dy, 0, help);
             if (g_smIDesc[k][1].w) sm_text(&g_smIDesc[k][1], 110 + sm_tw(&g_smIDesc[k][0]) - g_smIDescD / (g_smS * g_smR), dy, 0, help);   /* joined where the first part's pen stopped */
         }
     }
-    sm_fill(110, ky - 42, W - 110, ky - 41, sm_col(140, 0x6E5428u));
+    sm_fill(110, ky - 31, W - 110, ky - 30, sm_col(140, 0x6E5428u));   /* clear of a third description line's descenders */
     float gap = 40, room = W - 220;
     for (k = 0; k < g_smNKP; k++) {   /* centred: measure first (without the gaps between prompts) */
         for (j = 0; j < g_smKP[k].ncap; j++) tot += (g_smKP[k].arr[j] ? 48 : (sm_tw(&g_smKP[k].cap[j]) + 24 < 48 ? 48 : sm_tw(&g_smKP[k].cap[j]) + 24)) + 6;
@@ -904,14 +916,33 @@ static void sm_info(float W, float y0) {
         x += 8 + sm_tw(&g_smKP[k].lab) + gap;
     }
 }
-/* rows the panel has room for: the longest page (one height for every page: no jumping) */
-static int sm_max_rows(void) {
-    int i, m = TS_N;
-    for (i = 0; i < SM_NPAGES; i++) if (sm_pages[i].rows && sm_pages[i].n > m) m = sm_pages[i].n;
-    return m > SM_ROWS ? SM_ROWS : m;
+/* a gold line at 45 degrees, t thick, with a shadow (the close button's X) */
+static void sm_diag(float ax, float ay, float bx, float by, float t, DWORD col) {
+    float o = t * 0.3536f, nx = by > ay ? -o : o, ny = bx > ax ? o : -o;   /* the left normal of a -> b */
+    /* the same turning as the arrows (sm_tri's corners clockwise on screen) */
+    sm_tri(ax + nx, ay + ny, bx - nx, by - ny, bx + nx, by + ny, col);
+    sm_tri(ax + nx, ay + ny, ax - nx, ay - ny, bx - nx, by - ny, col);
+}
+/* the title bar (C3): a dark bar with one column of the quit box's glow stretched from border to
+   border, a gold rule under it, the name left, a close button right */
+static void sm_title(float W) {
+    float y0 = SM_BY, y1 = SM_BY + SM_BARH, bs = SM_BARH - 28, bx = W - 100 - bs, by = y0 + 14, m = bs * 0.28f;
+    DWORD rule = sm_col(255, 0xC8963Cu), sh = sm_col(220, 0), gold = sm_col(255, SM_GOLD);
+    sm_fill(40, y0, W - 40, y1, sm_col(250, 0x0E0A06u));
+    sm_art(0, 54.25f, 72, 54.75f, 104, 40, y0, W - 80, SM_BARH, 0, 0, 0x78000000u | SM_ARTC);
+    sm_fill(40, y1 - 1, W - 40, y1 + 2, sm_col(230, 0xC8963Cu));
+    sm_text(&g_smTitle, 100, y0 + SM_BARH * 0.5f + 2, 0, sm_col(255, SM_PALE));
+    sm_text(&g_smTitle2, 100 + sm_tw(&g_smTitle) + 24, y0 + SM_BARH * 0.5f + 6, 0, sm_col(255, SM_DIM));
+    sm_fill(bx, by, bx + bs, by + bs, sm_col(255, 0x140E08u));
+    sm_box(bx, by, bx + bs, by + bs, 3, rule);
+    sm_box(bx + 5, by + 5, bx + bs - 5, by + bs - 5, 2, sm_col(255, 0x5A401Eu));
+    sm_diag(bx + m + 2, by + m + 3, bx + bs - m + 2, by + bs - m + 3, 7, sh);
+    sm_diag(bx + bs - m + 2, by + m + 3, bx + m + 2, by + bs - m + 3, 7, sh);
+    sm_diag(bx + m, by + m, bx + bs - m, by + bs - m, 6, gold);
+    sm_diag(bx + bs - m, by + m, bx + m, by + bs - m, 6, gold);
 }
 static __attribute__((noinline)) void sm_draw(void) {
-    float W = SM_PW, H = SM_TOP + sm_max_rows() * SM_RH + SM_BOT, cx = W * 0.5f, F = SM_FS, SS = SM_SS;
+    float W = SM_PW, H = SM_H, cx = W * 0.5f, F = SM_FS, SS = SM_SS;
     float cw = 23 * SS, ch = 38 * SS, kw = 23 * SS;
     DWORD art = 0xFF000000u | SM_ARTC;
     int i;
@@ -924,10 +955,14 @@ static __attribute__((noinline)) void sm_draw(void) {
         sm_fill(56, 56, W - 56, 60, sm_col(255, SM_GOLD)); sm_fill(56, H - 60, W - 56, H - 56, sm_col(255, SM_GOLD));
         sm_fill(56, 56, 60, H - 56, sm_col(255, SM_GOLD)); sm_fill(W - 60, 56, W - 56, H - 56, sm_col(255, SM_GOLD));
     }
-    sm_art(0, 24, 60, 84, 106, 60, 70, W - 120, 150, 0, 0, 0xC8000000u | SM_ARTC);
-    /* frame: top and bottom bands (stretched pipe), centre ornament, side pipes (tiled), clamps, corners */
-    sm_art(0, 34, 0, 60, 30, 34 * F, 0, W - 68 * F, 30 * F, 0, 0, art);
-    sm_art(0, 34, 0, 60, 30, 34 * F, H - 30 * F, W - 68 * F, 30 * F, 0, 1, art);
+    sm_title(W);
+    /* frame: top and bottom rails, one stretched piece per half with the left half mirrored (both
+       halves meet the ornament alike; the user chose this smooth pipe over tiled bumps, C3 mockup
+       2026-12-10), centre ornament, side pipes (tiled), clamps, corners */
+    sm_art(0, 34, 0, 60, 30, cx, 0, cx - 34 * F, 30 * F, 0, 0, art);
+    sm_art(0, 34, 0, 60, 30, 34 * F, 0, cx - 34 * F, 30 * F, 1, 0, art);
+    sm_art(0, 34, 0, 60, 30, cx, H - 30 * F, cx - 34 * F, 30 * F, 0, 1, art);
+    sm_art(0, 34, 0, 60, 30, 34 * F, H - 30 * F, cx - 34 * F, 30 * F, 1, 1, art);
     sm_art(0, 60, 0, 128, 30, cx - 68 * F, 0, 68 * F, 30 * F, 0, 0, art);
     sm_art(0, 60, 0, 128, 30, cx, 0, 68 * F, 30 * F, 1, 0, art);
     sm_art(0, 60, 0, 128, 30, cx - 68 * F, H - 30 * F, 68 * F, 30 * F, 0, 1, art);
@@ -950,7 +985,7 @@ static __attribute__((noinline)) void sm_draw(void) {
     sm_art(0, 0, 0, 34, 30, 0, H - 30 * F, 34 * F, 30 * F, 0, 1, art);
     sm_art(0, 0, 0, 34, 30, W - 34 * F, H - 30 * F, 34 * F, 30 * F, 1, 1, art);
     sm_tabs(W);
-    for (i = 0; i < g_smN; i++) {
+    for (i = 0; i < g_smN && i < SM_VIS; i++) {   /* a page longer than SM_VIS: scrolling comes with C4 */
         float y = SM_TOP + i * SM_RH, my = y + SM_RH * 0.5f, ry = y + (SM_RH - ch) * 0.5f;
         char kd = g_smKind[i];
         int own = !g_smFollow[i] || g_smVal[i] > 0;
@@ -1003,7 +1038,7 @@ static __attribute__((noinline)) void sm_draw(void) {
         /* applies at the next start: an orange tag in the value column (left of a slider's number) */
         if (g_smNext[i]) sm_text(&g_smNextS, kd == 's' ? W - 270 : W - 110, my + 4, 2, sm_col(255, 0xD2783Cu));
     }
-    sm_info(W, SM_TOP + sm_max_rows() * SM_RH + 24);
+    sm_info(W, SM_INFO_Y);
 }
 
 /* the rows of page p from the table (the Text page: the [Text] sizes), values from the ini */

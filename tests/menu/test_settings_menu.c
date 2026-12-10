@@ -109,6 +109,15 @@ int main(int argc, char** argv) {
         CHECK(sm_fit_em(44, 29, 10, tw_linear, 0) == 29, "never below the floor");
         CHECK(SM_SX0 - SM_LGAP - 156 >= 500, "room for labels at full size (%d)", SM_SX0 - SM_LGAP - 156);
     }
+    /* C3 layout: 88 % of 2160, 18 rows in view, every page fits them (no scrolling before C4), the info
+       area under the rows, prompts above the bottom rail */
+    {
+        int i;
+        CHECK(SM_H == 1900 && SM_VIS == 18, "panel %d high, %d rows in view", SM_H, SM_VIS);
+        for (i = 0; i < SM_NPAGES; i++) CHECK(!sm_pages[i].rows || sm_pages[i].n <= SM_VIS, "page %s fits (%d rows)", sm_pages[i].name, sm_pages[i].n);
+        CHECK(SM_TOP + SM_VIS * SM_RH + 20 <= SM_INFO_Y && SM_INFO_Y + SM_INFO_H <= SM_H - 30 * SM_FS + 6, "rows, info area and bottom rail in order");
+        CHECK(SM_TOP >= SM_BY + SM_BARH + SM_TABH + 30, "rows under the tab strip's dots");
+    }
     /* the info area's description from the ini comments (C2) */
     {
         static const char* ini[] = {
