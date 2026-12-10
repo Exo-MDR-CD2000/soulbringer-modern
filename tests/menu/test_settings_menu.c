@@ -8,9 +8,10 @@ typedef unsigned long DWORD;
 
 static int fails;
 static float tw_linear(int em, void* c) { (void)c; return em * 10.0f; }   /* a label 10 em wide */
+static float tw_sub(const char* s, int n, void* c) { (void)s; (void)c; return n * 10.0f; }   /* 10 px a letter */
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
-int main(void) {
+int main(int argc, char** argv) {
     /* Size <- Menus <- MainMenu, Size <- Game <- Tooltips */
     static const signed char par[5] = { -1, 0, 1, 0, 3 };
     int val[5] = { 0, 0, 0, 0, 0 };
@@ -32,17 +33,24 @@ int main(void) {
     CHECK(sm_key(k, 1, 1000 + SM_REPEAT_MS + 10) == 0 && sm_key(k, 1, 1000 + SM_REPEAT_MS + SM_RATE_MS) == 1, "then at the rate");
     CHECK(sm_key(k, 0, 5000) == 0 && k[0] == 0 && sm_key(k, 1, 5001) == 1, "let go, pressed again");
     {
-        char b[32]; int p[3] = { 0, SM_TXT_Y, 0 }, x, y, n;
+        char b[32]; int x, y, n; SmPack p[1];
         sm_pretty("MainMenu", b, sizeof b); CHECK(!strcmp(b, "Main menu"), "label %s", b);
         sm_pretty("HudLabels", b, sizeof b); CHECK(!strcmp(b, "HUD labels"), "label %s", b);
         sm_pretty("CombatNumbers", b, sizeof b); CHECK(!strcmp(b, "Combat numbers"), "label %s", b);
         sm_pretty("Size", b, sizeof b); CHECK(!strcmp(b, "Size"), "label %s", b);
-        CHECK(sm_pack(p, 600, 60, &x, &y) && x == 0 && y == SM_TXT_Y, "first strip at the atlas's text rows");
-        CHECK(sm_pack(p, 400, 40, &x, &y) && x == 602 && y == SM_TXT_Y, "next one beside it");
-        CHECK(sm_pack(p, 100, 40, &x, &y) && x == 0 && y == SM_TXT_Y + 62, "a new shelf under the tallest");
+        sm_pack_init(p);
+        CHECK(sm_pack(p, 600, 60, &x, &y) && x == SM_PRE_X && y == 96, "first strip beside the frame art (%d, %d)", x, y);
+        CHECK(sm_pack(p, 200, 60, &x, &y) && x == SM_PRE_X && y == 168, "the second shelf there when the first is full (%d, %d)", x, y);
+        CHECK(sm_pack(p, 400, 80, &x, &y) && x == 0 && y == SM_TXT_Y, "too tall for them: a shelf at the text rows (%d, %d)", x, y);
+        CHECK(sm_pack(p, 300, 40, &x, &y) && x == SM_PRE_X + 202 && y == 168, "a small strip fills an earlier shelf first (%d, %d)", x, y);
+        CHECK(sm_pack(p, 600, 80, &x, &y) && x == 402 && y == SM_TXT_Y, "then beside the tall one (%d, %d)", x, y);
+        CHECK(sm_pack(p, 100, 81, &x, &y) && x == 0 && y == SM_TXT_Y + 82, "taller than every shelf: a new one under them (%d, %d)", x, y);
         CHECK(!sm_pack(p, SM_SIDE + 1, 10, &x, &y), "wider than the texture: no");
         for (n = 0; sm_pack(p, 1000, 100, &x, &y); n++) ;
-        CHECK(n > 0 && n < 9, "stops at the texture's bottom (%d shelves)", n);
+        CHECK(n > 0 && n < 8, "stops at the texture's bottom (%d shelves)", n);
+        CHECK(p->bottom <= SM_SIDE, "never past the bottom");
+        /* the art and the EAX message keep their texels: no shelf reaches x < SM_PRE_X above SM_TXT_Y, nor rows 0-95 */
+        CHECK(p->y[0] >= 96 && p->y[1] + p->h[1] <= SM_ART_Y + SM_QU_H + 1 && SM_PRE_X > SM_WHITE_X + 8 && SM_PRE_X > SM_SL_X + SM_SL_W, "beside the art, below the message");
         CHECK(sm_col(255, 0xFFFFFF) == 0xFF7F7F7Fu && sm_col(200, 0xECC46E) == 0xC8766237u, "vertex colours halved (renderer doubles them)");
         CHECK(sm_knob_xr(SM_MIN, SM_MIN, SM_MAX, 0, 500, 30, 30) == 30 && sm_knob_xr(SM_MAX, SM_MIN, SM_MAX, 0, 500, 30, 30) == 440, "knob at the ends for 50 and 600");
     }
@@ -101,6 +109,53 @@ int main(void) {
         CHECK(sm_fit_em(44, 29, 10, tw_linear, 0) == 29, "never below the floor");
         CHECK(SM_SX0 - SM_LGAP - 156 >= 500, "room for labels at full size (%d)", SM_SX0 - SM_LGAP - 156);
     }
+    /* the info area's description from the ini comments (C2) */
+    {
+        static const char* ini[] = {
+            "; Soulbringer Modern settings", "", "; ====", "[Interface]", "; ====",
+            "; 1 = menus at their original 4:3 shape", "; 0 = the original stretched menus.", "Layout=1", "",
+            "; Where the HUD sits (with Layout=1):", ";   split     = bottom bar at the bottom center", ";   extended  = a native 16:9 HUD (experimental): the bottom bar",
+            ";               is extended across the whole screen.", ";               Screens narrower than 16:9 get right instead.", ";   center    = the whole HUD together, centered", "Hud=extended", "",
+            "; DragScrollBar (EXPERIMENTAL): drag the item description's", "; scroll bar.", "DragScrollBar=1", "",
+            "[Text]", "; Text size, from 50 to 600:", ";   100 = the game's own", "", "Size=100",
+            "; --- Menus ---", "; every menu below", "Menus=0", "Options=0", "[Fixes]", "; The fixes below are EXPERIMENTAL.", "", "; LongText: long text drawn whole.", "LongText=1\r", 0 };
+        static SmDesc d; char out[300]; int k;
+        #define DESC(sec, key) do { sm_desc_begin(&d, sec, key); for (k = 0; ini[k]; k++) sm_desc_line(&d, ini[k], (int)strlen(ini[k])); } while (0)
+        DESC("Interface", "Layout"); sm_desc_text(d.cur, "Layout", 0, 0, out, sizeof out);
+        CHECK(d.found && !strcmp(out, "1 = menus at their original 4:3 shape 0 = the original stretched menus."), "block above the key, joined: [%s]", out);
+        DESC("Interface", "Hud"); sm_desc_text(d.cur, "Hud", "extended", "Extended", out, sizeof out);
+        CHECK(!strcmp(out, "Extended: a native 16:9 HUD (experimental): the bottom bar is extended across the whole screen. Screens narrower than 16:9 get right instead."), "a choice: its value's line and continuation: [%s]", out);
+        sm_desc_text(d.cur, "Hud", "center", "Center", out, sizeof out);
+        CHECK(!strcmp(out, "Center: the whole HUD together, centered"), "the last value: [%s]", out);
+        sm_desc_text(d.cur, "Hud", "right", "Right", out, sizeof out);
+        CHECK(!strncmp(out, "Where the HUD sits", 18), "a value without a line: the whole block: [%s]", out);
+        DESC("Interface", "DragScrollBar"); sm_desc_text(d.cur, "DragScrollBar", 0, 0, out, sizeof out);
+        CHECK(!strcmp(out, "Drag the item description's scroll bar."), "\"Key (...):\" left out, capital: [%s]", out);
+        DESC("Text", "Size"); sm_desc_text(d.cur, "Size", 0, 0, out, sizeof out);
+        CHECK(!strcmp(out, "Text size, from 50 to 600: 100 = the game's own"), "a blank line before the key keeps the block: [%s]", out);
+        DESC("Text", "Menus"); sm_desc_text(d.cur, "Menus", 0, 0, out, sizeof out);
+        CHECK(!strcmp(out, "Every menu below"), "a \"---\" header is not part of it: [%s]", out);
+        DESC("Text", "Options");
+        CHECK(d.found && !d.cur[0], "a key right after another: no description");
+        DESC("Fixes", "LongText"); sm_desc_text(d.cur, "LongText", 0, 0, out, sizeof out);
+        CHECK(!strcmp(out, "Long text drawn whole."), "a comment after a blank line starts a new block: [%s]", out);
+        DESC("Interface", "Size");
+        CHECK(!d.found, "a key of another section is not taken");
+        DESC("Fixes", "Missing");
+        CHECK(!d.found, "missing key: not found (nothing shown)");
+    }
+    /* word wrap with "..." */
+    {
+        int st[3], le[3], dots, n;
+        n = sm_wrap("aaa bbb ccc", 110, tw_sub, 0, 3, st, le, &dots);
+        CHECK(n == 1 && le[0] == 11 && !dots, "fits on one line");
+        n = sm_wrap("aaa bbb ccc ddd", 70, tw_sub, 0, 3, st, le, &dots);
+        CHECK(n == 2 && le[0] == 7 && st[1] == 8 && le[1] == 7 && !dots, "two lines at a space (%d: %d, %d %d)", n, le[0], st[1], le[1]);
+        n = sm_wrap("aaa bbb ccc ddd eee fff ggg", 70, tw_sub, 0, 2, st, le, &dots);
+        CHECK(n == 2 && dots && le[1] == 3, "too long: the last line shortened for \"...\" (%d, %d)", n, le[1]);
+        n = sm_wrap("aaaaaaaaaaaaaaaa bb", 70, tw_sub, 0, 3, st, le, &dots);
+        CHECK(n == 2 && le[0] == 16, "a word longer than the line stays whole");
+    }
     /* Up / Down skip headings and wrap */
     {
         static const char k[6] = { 'h', 'w', 'c', 'h', 's', 'w' };
@@ -109,6 +164,20 @@ int main(void) {
         CHECK(sm_next_sel(k, 6, 4, -1) == 2 && sm_next_sel(k, 6, 1, -1) == 5, "up skips headings and wraps");
         CHECK(sm_next_sel(k, 6, 5, 1) == 1 && sm_next_sel(k, 6, 0, 1) == 1, "down wraps past the first heading");
         CHECK(sm_next_sel(hh, 2, 0, 1) == 0, "headings only: stays");
+    }
+    /* every row of every page has a description in the shipped ini (argv[1]; the replay passes it) */
+    if (argc > 1) {
+        static char file[65536]; FILE* f = fopen(argv[1], "rb"); int len = f ? (int)fread(file, 1, sizeof file - 1, f) : 0, i, j, a, b;
+        if (f) fclose(f);
+        CHECK(len > 1000, "shipped ini read (%s)", argv[1]);
+        for (i = 0; i < SM_NPAGES; i++) for (j = 0; sm_pages[i].rows && j < sm_pages[i].n; j++) {
+            const SmRowDef* r = &sm_pages[i].rows[j]; static SmDesc d; char out[600];
+            if (r->kind == 'h') continue;
+            sm_desc_begin(&d, r->section, r->key);
+            for (a = 0; a < len; a = b + 1) { for (b = a; b < len && file[b] != '\n'; b++) ; sm_desc_line(&d, file + a, b - a); }
+            sm_desc_text(d.cur, r->key, 0, 0, out, sizeof out);
+            CHECK(d.found && strlen(out) > 15, "[%s] %s: a description in the shipped ini (%s)", r->section, r->key, out);
+        }
     }
     if (fails) { printf("%d failure(s)\n", fails); return 1; }
     printf("SETTINGS MENU PASSED\n");

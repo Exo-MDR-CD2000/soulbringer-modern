@@ -33,7 +33,12 @@
  * slot EN_SLOT and its buffer g_enPix (1024 x 1024 A8R8G8B8; the message uses rows 0-95):
  *   rows 128-233   the art: qu.b16 texels 0-127 x 0-105 at x 0; optblu.b16 texels 98-255 x 20-57 at
  *                  x 128; a white block at x 300 (solid fills)
- *   rows 240-1023  text strips, rendered at screen size (sharp) and packed in shelves
+ *   rows 240-1023  text strips, rendered at screen size (sharp) and packed in shelves (first fit,
+ *                  C2; two more shelves beside the art: x 310 on, rows 96-233); slider numbers
+ *                  glyph by glyph from one digits strip (SM_DIGITS)
+ * Under the rows, the info area (C2): the selected row's name, tags (default, changed, experimental,
+ * next start), its description from the comments above its key in the player's ini (sm_desc_*),
+ * and key caps fitted to the row's kind.
  * The panel is put together every frame from quads (frame pieces scaled like the game's own art,
  * strips 1:1) in the text bucket at EndFrame, laid out on a 4K design (SM_* below) scaled with the
  * screen height. The renderer doubles vertex colours: 0x80 = the texture's own colour (sm_col).
@@ -60,7 +65,8 @@
 #define SM_PW      1560          /* panel width */
 #define SM_RH      74            /* row height */
 #define SM_TOP     250           /* first row */
-#define SM_BOT     200           /* below the last row */
+#define SM_INFO_H  260           /* the info area under the rows (C2) */
+#define SM_BOT     (24 + SM_INFO_H + 90)   /* below the last row: gap, info area, frame */
 #define SM_FS      3.0f          /* frame art: screen pixels per texel */
 #define SM_SS      1.55f         /* slider art */
 #define SM_SX0     760           /* the controls' column (slider span, choice box, switch); C1 test 2026-12-10: */
@@ -97,14 +103,173 @@ static void sm_pretty(const char* k, char* out, int n) {
     out[o] = 0;
     if (out[0] == 'H' && out[1] == 'u' && out[2] == 'd' && (out[3] == ' ' || !out[3])) { out[1] = 'U'; out[2] = 'D'; }
 }
-/* shelf packing of w x h strips into the atlas below SM_TXT_Y; p[0] x, p[1] y, p[2] shelf height */
-static int sm_pack(int* p, int w, int h, int* x, int* y) {
-    if (w > SM_SIDE || h > SM_SIDE - SM_TXT_Y) return 0;
-    if (p[0] + w > SM_SIDE) { p[0] = 0; p[1] += p[2] + 2; p[2] = 0; }
-    if (p[1] + h > SM_SIDE) return 0;
-    *x = p[0]; *y = p[1];
-    p[0] += w + 2; if (h > p[2]) p[2] = h;
+/* first-fit shelf packing of w x h strips (C2, 2026-12-10: the info area did not fit the plain shelf
+   packer at 4K). A strip goes on the first shelf tall enough with room left, else on a new shelf
+   below SM_TXT_Y. Two shelves start beside the frame art (x SM_PRE_X on, rows 96-165 and 168-233:
+   the EAX message keeps rows 0-95, the art x 0-307 of rows 128-233). */
+#define SM_SHELVES 32
+#define SM_PRE_X   310
+typedef struct { int n, bottom; short y[SM_SHELVES], h[SM_SHELVES], x[SM_SHELVES]; } SmPack;
+static void sm_pack_init(SmPack* p) {
+    p->n = 2; p->bottom = SM_TXT_Y;
+    p->y[0] = 96;  p->h[0] = 70; p->x[0] = SM_PRE_X;
+    p->y[1] = 168; p->h[1] = 66; p->x[1] = SM_PRE_X;
+}
+static int sm_pack(SmPack* p, int w, int h, int* x, int* y) {
+    int i;
+    if (w > SM_SIDE || h <= 0) return 0;
+    for (i = 0; i < p->n; i++)
+        if (h <= p->h[i] && p->x[i] + w <= SM_SIDE) { *x = p->x[i]; *y = p->y[i]; p->x[i] = (short)(p->x[i] + w + 2); return 1; }
+    if (p->n >= SM_SHELVES || p->bottom + h > SM_SIDE) return 0;
+    p->y[i] = (short)p->bottom; p->h[i] = (short)h; p->x[i] = (short)(w + 2); p->n++;
+    *x = 0; *y = p->bottom; p->bottom += h + 2;
     return 1;
+}
+
+/* ---- the info area (LAUNCHER_PLAN 12.10, step C2): a setting's description is the comment block
+   above its key in the player's SoulbringerModern.ini, fed one line at a time (nothing allocated, no
+   file buffer kept). A block starts at a comment after a blank line (or after a section, a key, a
+   "; ===" or "; ---" rule) and runs to the key; its lines are kept with their indentation. */
+#define SM_DESCN 1024
+typedef struct { const char* sec; const char* key; char sect[32]; char cur[SM_DESCN]; int curn, blank, found; } SmDesc;
+static void sm_desc_begin(SmDesc* d, const char* sec, const char* key) {
+    d->sec = sec; d->key = key; d->sect[0] = 0; d->cur[0] = 0; d->curn = 0; d->blank = 1; d->found = 0;
+}
+static int sm_ieq(const char* a, int n, const char* b) {   /* a[0..n) == b, case ignored */
+    int k;
+    for (k = 0; k < n && b[k] && ((a[k] | 0x20) == (b[k] | 0x20)); k++) ;
+    return k == n && !b[k];
+}
+/* one line of the file (s, n chars, no line end); once the key is found d->cur holds its block */
+static void sm_desc_line(SmDesc* d, const char* s, int n) {
+    int i = 0, j;
+    if (d->found) return;
+    while (n > 0 && (s[n - 1] == '\r' || s[n - 1] == ' ' || s[n - 1] == '\t')) n--;
+    while (i < n && (s[i] == ' ' || s[i] == '\t')) i++;
+    if (i == n) { d->blank = 1; return; }
+    if (s[i] == '[') {
+        int k = 0;
+        for (i++; i < n && s[i] != ']' && k < (int)sizeof d->sect - 1; i++) d->sect[k++] = s[i];
+        d->sect[k] = 0; d->curn = 0; d->cur[0] = 0; d->blank = 1;
+        return;
+    }
+    if (s[i] == ';' || s[i] == '#') {
+        i++;
+        if (i < n && s[i] == ' ') i++;
+        if (n - i >= 3 && ((s[i] == '=' && s[i + 1] == '=' && s[i + 2] == '=') || (s[i] == '-' && s[i + 1] == '-' && s[i + 2] == '-'))) {
+            d->curn = 0; d->cur[0] = 0; d->blank = 0; return;   /* a rule or a "--- Menus ---" header */
+        }
+        if (d->blank) d->curn = 0;
+        d->blank = 0;
+        if (d->curn && d->curn < SM_DESCN - 1) d->cur[d->curn++] = '\n';
+        for (; i < n && d->curn < SM_DESCN - 1; i++) d->cur[d->curn++] = s[i];
+        d->cur[d->curn] = 0;
+        return;
+    }
+    for (j = i; j < n && s[j] != '=' && s[j] != ' ' && s[j] != '\t'; j++) ;   /* a key line */
+    {
+        int k = 0; while (d->sect[k]) k++;
+        if (d->sec && d->key && sm_ieq(d->sect, k, d->sec) && sm_ieq(s + i, j - i, d->key)) { d->found = 1; return; }
+    }
+    d->curn = 0; d->cur[0] = 0; d->blank = 0;
+}
+static int sm_isword(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == ':' || c == '/'; }
+/* the text the info area shows from a block: joined into one line (spaces collapsed), a leading
+   "Key:" or "Key (...):" left out, the first letter a capital. For a choice (val its value, shown its
+   name) a line "  <val> = ..." in the block and the lines continuing it give "Shown: ..." instead. */
+static int sm_desc_text(const char* b, const char* key, const char* val, const char* shown, char* out, int n) {
+    int o = 0, sp = 0, i, kl = 0, start = 0, end = -1;
+    if (!b || !b[0]) { out[0] = 0; return 0; }
+    if (val && val[0]) {         /* find "<val> =" at the start of a line */
+        int vl = 0, ln = 0;
+        while (val[vl]) vl++;
+        for (ln = 0; b[ln]; ) {
+            int a = ln, ind, e;
+            while (b[a] == ' ') a++;
+            ind = a - ln;
+            for (e = a; sm_isword(b[e]) || b[e] == '-'; e++) ;
+            if (e - a == vl && sm_ieq(b + a, vl, val)) {
+                int q = e; while (b[q] == ' ') q++;
+                if (b[q] == '=') {
+                    int nx;
+                    start = q + 1;
+                    /* continuation: following lines indented deeper than the value, not "<word> =" */
+                    for (nx = q; b[nx] && b[nx] != '\n'; nx++) ;
+                    end = nx;
+                    while (b[nx] == '\n') {
+                        int a2 = nx + 1, e2, q2;
+                        while (b[a2] == ' ') a2++;
+                        for (e2 = a2; sm_isword(b[e2]) || b[e2] == '-'; e2++) ;
+                        q2 = e2; while (b[q2] == ' ') q2++;
+                        if (a2 - (nx + 1) <= ind || (e2 > a2 && b[q2] == '=')) break;
+                        for (nx = a2; b[nx] && b[nx] != '\n'; nx++) ;
+                        end = nx;
+                    }
+                    break;
+                }
+            }
+            while (b[ln] && b[ln] != '\n') ln++;
+            if (b[ln]) ln++;
+        }
+        if (end >= 0 && shown) {
+            for (i = 0; shown[i] && o < n - 3; i++) out[o++] = shown[i];
+            out[o++] = ':'; sp = 1;
+        }
+    }
+    if (end < 0) {               /* the whole block; a leading "Key:" / "Key (...):" left out */
+        end = 0; while (b[end]) end++;
+        while (key && key[kl]) kl++;
+        if (kl && sm_ieq(b, kl, key)) {
+            int q = kl;
+            if (b[q] == ' ' && b[q + 1] == '(') { while (b[q] && b[q] != ')' && b[q] != '\n') q++; if (b[q] == ')') q++; }
+            if (b[q] == ':') start = q + 1;
+        }
+    }
+    for (i = start; i < end && o < n - 1; i++) {
+        char c = b[i] == '\n' || b[i] == '\t' ? ' ' : b[i];
+        if (c == ' ') { sp = o > 0; continue; }
+        if (sp && o < n - 2) out[o++] = ' ';
+        sp = 0;
+        out[o++] = c;
+    }
+    out[o] = 0;
+    if (out[0] >= 'a' && out[0] <= 'z') out[0] = (char)(out[0] - 32);
+    return o;
+}
+/* word wrap of s into at most nl lines no wider than maxw (wf(s, len) = width of s[0..len)); the last
+   line ends in "..." when the text does not fit. starts/lens: each line's part of s; *dots: 1 = add
+   "..." to the last line. Returns the lines. */
+static int sm_wrap(const char* s, float maxw, float (*wf)(const char* s, int n, void* ctx), void* ctx, int nl, int* starts, int* lens, int* dots) {
+    int at = 0, l = 0;
+    *dots = 0;
+    while (s[at] == ' ') at++;
+    while (s[at] && l < nl) {
+        int e = at, best = -1;
+        while (1) {              /* the longest run of whole words from at that fits */
+            int w = e;
+            while (s[w] && s[w] != ' ') w++;
+            if (wf(s + at, w - at, ctx) > maxw && best >= 0) break;
+            best = w;
+            if (!s[w]) break;
+            e = w + 1;
+        }
+        starts[l] = at; lens[l] = best - at; l++;
+        at = best;
+        while (s[at] == ' ') at++;
+    }
+    if (s[at] && l) {            /* more text: the last line shortened until it fits with "..." */
+        int k = l - 1, len = lens[k];
+        *dots = 1;
+        while (len > 0) {
+            char tmp[4] = { '.', '.', '.', 0 };
+            float w = wf(s + starts[k], len, ctx) + wf(tmp, 3, ctx);
+            if (w <= maxw) break;
+            while (len > 0 && s[starts[k] + len - 1] != ' ') len--;
+            while (len > 0 && s[starts[k] + len - 1] == ' ') len--;
+        }
+        lens[k] = len;
+    }
+    return l;
 }
 /* the renderer doubles vertex colours: a colour as it should look -> the vertex colour */
 static DWORD sm_col(int a, DWORD rgb) {
@@ -185,49 +350,50 @@ static int sm_next_sel(const char* kind, int n, int sel, int dir) {
    (lo..hi, step, unit '%' / 'p' px / 's' seconds), 'w' a switch (0 / 1), 'c' a choice (opts; def =
    the default's index). Whether a row applies live or at the next start is not in the table: it
    comes from live_settings.inc (ls_is_live), so the two can never disagree. */
-typedef struct { const char* section; const char* key; const char* label; char kind; short lo, hi, def, step; char unit; const char* opts; } SmRowDef;
+typedef struct { const char* section; const char* key; const char* label; char kind; short lo, hi, def, step; char unit; char flags; const char* opts; } SmRowDef;
+#define SM_EXP 1                 /* flags: tagged "experimental" in the info area (C2) */
 typedef struct { const char* name; const SmRowDef* rows; int n; } SmPage;      /* rows 0: the [Text] sizes */
-#define SM_HEAD(l)                         { 0, 0, l, 'h', 0, 0, 0, 0, 0, 0 }
-#define SM_SL(sec, key, l, lo, hi, def, step, unit) { sec, key, l, 's', lo, hi, def, step, unit, 0 }
-#define SM_SW(sec, key, l, def)            { sec, key, l, 'w', 0, 1, def, 1, 0, 0 }
-#define SM_CH(sec, key, l, def, opts)      { sec, key, l, 'c', 0, 0, def, 1, 0, opts }
+#define SM_HEAD(l)                         { 0, 0, l, 'h', 0, 0, 0, 0, 0, 0, 0 }
+#define SM_SL(sec, key, l, lo, hi, def, step, unit, fl) { sec, key, l, 's', lo, hi, def, step, unit, fl, 0 }
+#define SM_SW(sec, key, l, def, fl)        { sec, key, l, 'w', 0, 1, def, 1, 0, fl, 0 }
+#define SM_CH(sec, key, l, def, fl, opts)  { sec, key, l, 'c', 0, 0, def, 1, 0, fl, opts }
 static const SmRowDef sm_rows_interface[] = {
     SM_HEAD("Screens"),
-    SM_SW("Interface", "Layout",         "Menus at 4:3", 1),
-    SM_CH("Interface", "Hud",            "HUD layout", 2, "split=Split|right=Right|extended=Extended|center=Center|stretched=Stretched"),
-    SM_CH("Display",   "MaxAspect",      "Widest shape", 0, "0=No limit|16:9|16:10|21:9|32:9"),
+    SM_SW("Interface", "Layout",         "Menus at 4:3", 1, 0),
+    SM_CH("Interface", "Hud",            "HUD layout", 2, SM_EXP, "split=Split|right=Right|extended=Extended|center=Center|stretched=Stretched"),
+    SM_CH("Display", "MaxAspect",      "Widest shape", 0, 0, "0=No limit|16:9|16:10|21:9|32:9"),
     SM_HEAD("Mouse"),
-    SM_SL("Interface", "CursorSize",     "Cursor size", 50, 600, 100, 10, '%'),
-    SM_SW("Interface", "DragScrollBar",  "Drag scroll bars", 1),
-    SM_SL("Interface", "DragGrabMargin", "Grab margin",  0,  40,   8,  2, 'p'),
+    SM_SL("Interface", "CursorSize",     "Cursor size", 50, 600, 100, 10, '%', 0),
+    SM_SW("Interface", "DragScrollBar",  "Drag scroll bars", 1, SM_EXP),
+    SM_SL("Interface", "DragGrabMargin", "Grab margin",  0,  40,   8,  2, 'p', 0),
     SM_HEAD("Settings menu"),
-    SM_CH("Interface", "MenuKey",        "Menu key", 10, "0=Off|F1|F2|F3|F4|F5|F6|F7|F8|F9|F10|F11|F12"),
+    SM_CH("Interface", "MenuKey",        "Menu key", 10, SM_EXP, "0=Off|F1|F2|F3|F4|F5|F6|F7|F8|F9|F10|F11|F12"),
 };
 static const SmRowDef sm_rows_fontfixes[] = {
     SM_HEAD("All fonts"),
-    SM_SW("FontFixes", "WideTextLines",        "Wide text lines", 1),
-    SM_SW("FontFixes", "DescriptionSpacing",   "Description spacing", 1),
-    SM_SW("FontFixes", "EvenLetterHeights",    "Even letter heights", 1),
-    SM_SW("FontFixes", "HideSpaceQuads",       "Hide space lines", 1),
+    SM_SW("FontFixes", "WideTextLines",        "Wide text lines", 1, SM_EXP),
+    SM_SW("FontFixes", "DescriptionSpacing",   "Description spacing", 1, SM_EXP),
+    SM_SW("FontFixes", "EvenLetterHeights",    "Even letter heights", 1, SM_EXP),
+    SM_SW("FontFixes", "HideSpaceQuads",       "Hide space lines", 1, 0),
     SM_HEAD("Menu font"),
-    SM_SW("FontFixes", "MenuQTail",            "Q tail", 1),
-    SM_SW("FontFixes", "MenuSpacing",          "Menu spacing", 1),
+    SM_SW("FontFixes", "MenuQTail",            "Q tail", 1, 0),
+    SM_SW("FontFixes", "MenuSpacing",          "Menu spacing", 1, SM_EXP),
     SM_HEAD("Interface font"),
-    SM_SW("FontFixes", "InterfaceSpacing",     "Interface spacing", 1),
+    SM_SW("FontFixes", "InterfaceSpacing",     "Interface spacing", 1, SM_EXP),
     SM_HEAD("Names and tooltips"),
-    SM_SW("FontFixes", "NamesTooltipsSpacing", "Names spacing", 1),
+    SM_SW("FontFixes", "NamesTooltipsSpacing", "Names spacing", 1, SM_EXP),
 };
 static const SmRowDef sm_rows_fixes[] = {
     SM_HEAD("Game"),
-    SM_SW("Fixes", "PathfindingFix",   "Pathfinding fix", 1),
-    SM_SW("Fixes", "LongText",         "Long text", 1),
-    SM_SW("Fixes", "ScrollThumbOnTop", "Scroll thumb on top", 1),
+    SM_SW("Fixes", "PathfindingFix",   "Pathfinding fix", 1, SM_EXP),
+    SM_SW("Fixes", "LongText",         "Long text", 1, SM_EXP),
+    SM_SW("Fixes", "ScrollThumbOnTop", "Scroll thumb on top", 1, SM_EXP),
     SM_HEAD("HUD"),
-    SM_SW("Fixes", "HudOrbTops",       "Sharp orb tops", 1),
-    SM_SW("Fixes", "HudTexels",        "HUD pixels lined up", 1),
-    SM_SW("Fixes", "MenuHudOrbs",      "Sharp menu orbs", 1),
-    SM_SW("Fixes", "HudCompass",       "Sharp compass", 0),
-    SM_SW("Fixes", "DialogBoxes",      "Sharp dialog boxes", 0),
+    SM_SW("Fixes", "HudOrbTops",       "Sharp orb tops", 1, SM_EXP),
+    SM_SW("Fixes", "HudTexels",        "HUD pixels lined up", 1, SM_EXP),
+    SM_SW("Fixes", "MenuHudOrbs",      "Sharp menu orbs", 1, SM_EXP),
+    SM_SW("Fixes", "HudCompass",       "Sharp compass", 0, SM_EXP),
+    SM_SW("Fixes", "DialogBoxes",      "Sharp dialog boxes", 0, SM_EXP),
 };
 #define SM_PAGE(name, rows) { name, rows, (int)(sizeof rows / sizeof rows[0]) }
 static const SmPage sm_pages[] = {
@@ -251,7 +417,7 @@ static int   g_smPage = 1, g_smWin, g_smSelP[SM_NPAGES];   /* open page (first t
 static int   g_smN, g_smVal[SM_ROWS], g_smLo[SM_ROWS], g_smHi[SM_ROWS], g_smDef[SM_ROWS], g_smStep[SM_ROWS];
 static signed char g_smPar[SM_ROWS];
 static char  g_smUnit[SM_ROWS], g_smFollow[SM_ROWS];       /* g_smFollow: a text size (0 = follows its parent) */
-static char  g_smKind[SM_ROWS], g_smNext[SM_ROWS];         /* kind ('h' 's' 'w' 'c'); applies at the next start only */
+static char  g_smKind[SM_ROWS], g_smNext[SM_ROWS], g_smFlags[SM_ROWS];   /* kind ('h' 's' 'w' 'c'); applies at the next start only; SM_EXP */
 static char  g_smRaw[SM_ROWS][16];                         /* a choice's ini text when it is none of its options (g_smVal -1) */
 static const char* g_smSec[SM_ROWS];
 static const char* g_smKey[SM_ROWS];
@@ -268,9 +434,24 @@ static int   g_smArt;            /* 0 not read, 1 the game's pages copied in, -1
 static int   g_smScrH;           /* screen height the strips were rendered for */
 static float g_smR = 1.0f;       /* strips rendered at r x their screen size (r < 1 only when they do not fit) */
 typedef struct { short x, y, w, h; } SmStrip;
-#define SM_HELP 7
-static SmStrip g_smTab[SM_NPAGES], g_smQ, g_smE, g_smLabel[SM_ROWS], g_smValue[SM_ROWS], g_smFollows, g_smHelp[SM_HELP];
+static SmStrip g_smTab[SM_NPAGES], g_smQ, g_smE, g_smLabel[SM_ROWS], g_smValue[SM_ROWS], g_smFollows;
 static SmStrip g_smOff, g_smOn, g_smNextS;                 /* a switch's halves; the "next start" tag */
+/* numbers (C2: one strip of digits instead of a strip per row, so the info area fits): the glyphs
+   of SM_DIGITS at gaps, each one's x in the strip and advance (screen pixels) */
+#define SM_DIGITS "0123456789% pxs"
+static SmStrip g_smDig;
+static short   g_smDigX[16], g_smDigA[16];
+static int     g_smDigD;       /* the strip's shadow offset (texels) */
+/* the info area (C2): the selected row's name, tags, up to three description lines (each one or two
+   strips: a strip is at most the atlas wide), key prompts */
+#define SM_TAGS 4
+#define SM_KP   8
+typedef struct { char arr[2]; SmStrip cap[2]; int ncap; SmStrip lab; } SmKeyP;   /* arr: 'L' 'R' 'U' 'D' a drawn arrow, 0 = cap[k] text */
+static SmStrip g_smIName, g_smITag[SM_TAGS], g_smIDesc[3][2];
+static DWORD   g_smITagC[SM_TAGS];
+static int     g_smNTag, g_smNDesc, g_smIDescD;   /* g_smIDescD: a description strip's padding after its last pen (texels) */
+static SmKeyP  g_smKP[SM_KP];
+static int     g_smNKP;
 
 /* DirectInput scan code of an F key (VK_F1 0x70 ...), for hiding it from the game's keyboard */
 static int sm_dik(int vk) {
@@ -334,7 +515,7 @@ static void sm_put(int x0, int y0, const unsigned char* cov, int cw, int ch, DWO
         }
 }
 /* one strip of text (white with a dark shadow; tinted by the vertex colour) packed into the atlas */
-static int sm_strip(FrCtx* c, int em, const char* s, int* pk, SmStrip* st) {
+static int sm_strip(FrCtx* c, int em, const char* s, SmPack* pk, SmStrip* st) {
     static unsigned char cov[FPG_MAXW * FPG_MAXW];
     int i, w = 0, h = em * 3 / 2, base = em * 11 / 10, d = em / 16 + 1, x, y, pen;
     st->w = 0; st->h = 0;
@@ -373,10 +554,130 @@ static int sm_row_eff(int i) {
     if (g_smFollow[i]) return sm_eff(g_smVal, g_smPar, i);
     return g_smVal[i] < g_smLo[i] ? g_smLo[i] : g_smVal[i] > g_smHi[i] ? g_smHi[i] : g_smVal[i];
 }
+/* the digits strip: SM_DIGITS with a gap after each glyph, so a glyph and its shadow can be cut out alone */
+static int sm_digits(FrCtx* c, int em, SmPack* pk) {
+    static unsigned char cov[FPG_MAXW * FPG_MAXW];
+    int i, w = 1, h = em * 3 / 2, base = em * 11 / 10, d = em / 16 + 1, gap = em / 4 + d, x, y, pen;
+    const char* s = SM_DIGITS;
+    for (i = 0; s[i]; i++) { FpgMet m; if (fr_met(c, em, (unsigned char)s[i], &m)) w += m.adv + gap; }
+    if (!sm_pack(pk, w, h + d, &x, &y)) return 0;
+    g_smDig.x = (short)x; g_smDig.y = (short)y; g_smDig.w = (short)w; g_smDig.h = (short)(h + d); g_smDigD = d;
+    for (pen = 1, i = 0; s[i]; i++) {
+        FpgMet m; int cw, ch, top;
+        g_smDigX[i] = (short)pen; g_smDigA[i] = 0;
+        if (!fr_met(c, em, (unsigned char)s[i], &m)) continue;
+        g_smDigA[i] = (short)m.adv;
+        if (s[i] != ' ' && fr_glyph(c, (unsigned char)s[i], cov, &cw, &ch, &top)) {
+            sm_put(x + pen + m.ox + d, y + base - top + d, cov, cw, ch, 0x000000u, 220, x + pen - gap / 2, y, x + pen + m.adv + gap / 2, y + h + d);
+            sm_put(x + pen + m.ox, y + base - top, cov, cw, ch, 0xFFFFFFu, 255, x + pen - gap / 2, y, x + pen + m.adv + gap / 2, y + h + d);
+        }
+        pen += m.adv + gap;
+    }
+    return 1;
+}
+/* the description of [sec] key from the comments in the player's ini (sm_desc_line), shown as text
+   (sm_desc_text; a choice: the line of its value); empty when the ini has none */
+static __attribute__((noinline)) void sm_info_desc(int i, char* out, int n) {
+    static SmDesc d;
+    char buf[512], line[400], v[24], sh[40];
+    HANDLE f; DWORD got; int ln = 0, k;
+    out[0] = 0;
+    sm_desc_begin(&d, g_smSec[i], g_smKey[i]);
+    f = CreateFileA(g_lsIni, 0x80000000 /*GENERIC_READ*/, 3, 0, 3 /*OPEN_EXISTING*/, 0x80, 0);
+    if (f == (HANDLE)-1) return;
+    while (!d.found && ReadFile(f, buf, sizeof buf, &got, 0) && got) {
+        for (k = 0; k < (int)got && !d.found; k++) {
+            if (buf[k] == '\n') { sm_desc_line(&d, line, ln); ln = 0; }
+            else if (ln < (int)sizeof line) line[ln++] = buf[k];
+        }
+    }
+    if (!d.found && ln) sm_desc_line(&d, line, ln);
+    CloseHandle(f);
+    if (!d.found) return;
+    if (g_smKind[i] == 'c' && g_smVal[i] >= 0 && sm_opt(g_smOpts[i], g_smVal[i], v, sizeof v, sh, sizeof sh)) sm_desc_text(d.cur, g_smKey[i], v, sh, out, n);
+    else sm_desc_text(d.cur, g_smKey[i], 0, 0, out, n);
+}
+/* a substring's width in layout pixels (sm_wrap) */
+typedef struct { FrCtx* c; int em; float sc; } SmSubW;
+static float sm_sub_w(const char* s, int n, void* p) {
+    SmSubW* x = (SmSubW*)p; int i, w = 0;
+    for (i = 0; i < n; i++) { FpgMet m; if (fr_met(x->c, x->em, (unsigned char)s[i], &m)) w += m.adv; }
+    return w / x->sc;
+}
+static void sm_copy(char* o, const char* s, int n, int cap) { int k; for (k = 0; k < n && k < cap - 1 && s[k]; k++) o[k] = s[k]; o[k] = 0; }
+/* the info area's strips for the selected row (s: screen pixels per layout pixel) */
+static __attribute__((noinline)) int sm_render_info(FrCtx* cu, FrCtx* ct, float s, SmPack* pk) {
+    static char desc[600];
+    char t[96], v[24];
+    int i = g_smSel, ok, k, em;
+    g_smNTag = g_smNDesc = g_smNKP = 0; g_smIName.w = 0;
+    if (i < 0 || i >= g_smN || g_smKind[i] == 'h') return 1;
+    /* name */
+    if (g_smLab[i]) sm_copy(t, g_smLab[i], 64, sizeof t); else sm_pretty(g_smKey[i], t, sizeof t);
+    ok = sm_strip(cu, (int)(46 * s + 0.5f), t, pk, &g_smIName);
+    /* tags: default, changed, experimental, next start */
+    if (g_smFollow[i]) {
+        if (g_smPar[i] >= 0) { char pn[40]; sm_pretty(g_smKey[g_smPar[i]], pn, sizeof pn); wsprintfA(t, "default: follows %s", pn); }
+        else wsprintfA(t, "default: 100 %%");
+    } else if (g_smKind[i] == 'w') wsprintfA(t, "default: %s", g_smDef[i] ? "On" : "Off");
+    else if (g_smKind[i] == 'c') { char sh[40]; sh[0] = 0; sm_opt(g_smOpts[i], g_smDef[i], v, sizeof v, sh, sizeof sh); wsprintfA(t, "default: %s", sh); }
+    else wsprintfA(t, g_smUnit[i] == 'p' ? "default: %d px" : g_smUnit[i] == 's' ? "default: %d s" : "default: %d %%", g_smDef[i]);
+    if (ok) { ok = sm_strip(ct, (int)(28 * s + 0.5f), t, pk, &g_smITag[0]); g_smITagC[0] = 0xC8AE78u; g_smNTag = 1; }
+    if (ok && (g_smFollow[i] ? g_smVal[i] != 0 : g_smVal[i] != g_smDef[i])) { ok = sm_strip(ct, (int)(28 * s + 0.5f), "changed", pk, &g_smITag[g_smNTag]); g_smITagC[g_smNTag++] = 0xECC46Eu; }
+    if (ok && (g_smFlags[i] & SM_EXP)) { ok = sm_strip(ct, (int)(28 * s + 0.5f), "experimental", pk, &g_smITag[g_smNTag]); g_smITagC[g_smNTag++] = 0xD2783Cu; }
+    if (ok && g_smNext[i]) { ok = sm_strip(ct, (int)(28 * s + 0.5f), "next start", pk, &g_smITag[g_smNTag]); g_smITagC[g_smNTag++] = 0xD2783Cu; }
+    /* description: up to three lines; a line wider than the atlas in two strips */
+    if (ok) {
+        int st[3], le[3], dots, nl;
+        SmSubW sw;
+        sm_info_desc(i, desc, sizeof desc);
+        em = (int)(33 * s + 0.5f); sw.c = ct; sw.em = em; sw.sc = s; g_smIDescD = em / 16 + 3;   /* sm_strip: d + 2, d = em / 16 + 1 */
+        nl = desc[0] ? sm_wrap(desc, SM_PW - 220, sm_sub_w, &sw, 3, st, le, &dots) : 0;
+        for (k = 0; ok && k < nl; k++) {
+            char lb[300]; int n = le[k], cut = -1, j;
+            sm_copy(lb, desc + st[k], n, sizeof lb - 4);
+            n = 0; while (lb[n]) n++;
+            if (k == nl - 1 && dots) { lb[n++] = '.'; lb[n++] = '.'; lb[n++] = '.'; lb[n] = 0; }
+            g_smIDesc[k][1].w = 0;
+            if (sm_sub_w(lb, n, &sw) * s > SM_SIDE - 8)   /* too wide for one strip: split at the space nearest the middle */
+                for (j = 0; j < n; j++) if (lb[j] == ' ' && (cut < 0 || (j - n / 2) * (j - n / 2) < (cut - n / 2) * (cut - n / 2))) cut = j;
+            if (cut > 0) {
+                char a[300];
+                sm_copy(a, lb, cut + 1, sizeof a);   /* the first part keeps its space */
+                ok = sm_strip(ct, em, a, pk, &g_smIDesc[k][0]) && sm_strip(ct, em, lb + cut + 1, pk, &g_smIDesc[k][1]);
+            } else ok = sm_strip(ct, em, lb, pk, &g_smIDesc[k][0]);
+        }
+        g_smNDesc = nl;
+    }
+    /* key prompts, fitted to the row's kind */
+    if (ok) {
+        static const char* const lab[8] = { 0, "fine", "follow", "change", "switch", "choose", "category", "undo" };
+        int item[8], ni = 0;
+        char kn[8];
+        if (g_smKind[i] == 's') { item[ni++] = 0; item[ni++] = 1; if (g_smFollow[i]) item[ni++] = 2; }
+        else item[ni++] = g_smKind[i] == 'c' ? 3 : 4;
+        item[ni++] = 5; item[ni++] = 6; item[ni++] = 7; item[ni++] = 8;
+        wsprintfA(kn, "F%d", g_cfgMenuKey - 0x6F);
+        for (k = 0; ok && k < ni && k < SM_KP; k++) {
+            SmKeyP* q = &g_smKP[k]; int c = item[k];
+            const char* l = c == 8 ? "close" : lab[c];
+            q->ncap = 1; q->arr[0] = q->arr[1] = 0; q->cap[0].w = q->cap[1].w = 0;
+            if (c == 0 || c == 3 || c == 4) { q->ncap = 2; q->arr[0] = 'L'; q->arr[1] = 'R'; }
+            else if (c == 5) { q->ncap = 2; q->arr[0] = 'U'; q->arr[1] = 'D'; }
+            else if (c == 6) { q->ncap = 2; q->cap[0] = g_smQ; q->cap[1] = g_smE; }
+            else ok = sm_strip(ct, (int)(28 * s + 0.5f), c == 1 ? "Shift" : c == 2 ? "Del" : c == 7 ? "Backspace" : kn, pk, &q->cap[0]);
+            if (c == 0) { wsprintfA(t, "-%d / +%d", g_smStep[i], g_smStep[i]); l = t; }
+            if (ok) ok = sm_strip(ct, (int)(28 * s + 0.5f), l, pk, &q->lab);
+        }
+        g_smNKP = k;
+    }
+    return ok;
+}
 /* every text strip into the atlas at the screen's size (r < 1 if they would not fit) */
 static __attribute__((noinline)) int sm_render(void) {
-    char up[700], tp[700], t[64], k5[32], key[8];
-    FrCtx cu, ct; int au, at, i, y, x, ok = 0, pk[3];
+    char up[700], tp[700], t[64];
+    FrCtx cu, ct; int au, at, i, y, x, ok = 0;
+    SmPack pk[1];
     float s;
     if (!fr_load()) return 0;
     if (!g_smArt) sm_load_art();
@@ -387,16 +688,15 @@ static __attribute__((noinline)) int sm_render(void) {
     fr_open_face(&cu, "Soulbringer Uncial", 400, sm_uncial_fb, 2);
     fr_open_face(&ct, FR_MGRN_FACE, 400, sm_text_fb, 2);
     g_smScrH = *EXE_SCREEN_H > 0 ? *EXE_SCREEN_H : 2160;
-    wsprintfA(key, "F%d", g_cfgMenuKey - 0x6F);
-    wsprintfA(k5, "%s / Esc  close", key);
     for (g_smR = 1.0f; g_smR > 0.3f; g_smR -= 0.1f) {
         s = g_smScrH / 2160.0f * g_smR;
         for (y = SM_TXT_Y; y < SM_SIDE; y++) for (x = 0; x < SM_SIDE; x++) g_enPix[y * SM_SIDE + x] = 0;
-        pk[0] = 0; pk[1] = SM_TXT_Y; pk[2] = 0;
+        for (y = 96; y < SM_TXT_Y; y++) for (x = SM_PRE_X; x < SM_SIDE; x++) g_enPix[y * SM_SIDE + x] = 0;   /* the shelves beside the art */
+        sm_pack_init(pk);
         ok = cu.dc && ct.dc && sm_strip(&ct, (int)(30 * s + 0.5f), "follows", pk, &g_smFollows) &&
              sm_strip(&ct, (int)(34 * s + 0.5f), "Q", pk, &g_smQ) && sm_strip(&ct, (int)(34 * s + 0.5f), "E", pk, &g_smE) &&
              sm_strip(&ct, (int)(34 * s + 0.5f), "Off", pk, &g_smOff) && sm_strip(&ct, (int)(34 * s + 0.5f), "On", pk, &g_smOn) &&
-             sm_strip(&ct, (int)(30 * s + 0.5f), "next start", pk, &g_smNextS);
+             sm_strip(&ct, (int)(30 * s + 0.5f), "next start", pk, &g_smNextS) && sm_digits(&ct, (int)(42 * s + 0.5f), pk);
         for (i = 0; ok && i < SM_NPAGES; i++) ok = sm_strip(&cu, (int)((i == g_smPage ? 42 : 38) * s + 0.5f), sm_pages[i].name, pk, &g_smTab[i]);
         for (i = 0; ok && i < g_smN; i++) {
             char kd = g_smKind[i];
@@ -409,21 +709,14 @@ static __attribute__((noinline)) int sm_render(void) {
                 ok = sm_strip(&cu, sm_fit_em(want, want * 2 / 3, room, sm_strip_w, &wc), t, pk, &g_smLabel[i]);
             }
             g_smValue[i].w = 0;
-            if (!ok || kd == 'h' || kd == 'w') continue;
+            if (!ok || kd == 'h' || kd == 'w' || kd == 's') continue;   /* slider numbers: from the digits strip */
             if (kd == 'c') {
                 char v[24];
                 if (g_smVal[i] < 0 || !sm_opt(g_smOpts[i], g_smVal[i], v, sizeof v, t, sizeof t)) { int k; for (k = 0; g_smRaw[i][k]; k++) t[k] = g_smRaw[i][k]; t[k] = 0; }
                 ok = sm_strip(&cu, (int)(40 * s + 0.5f), t, pk, &g_smValue[i]);
-            } else {
-                wsprintfA(t, g_smUnit[i] == 'p' ? "%d px" : g_smUnit[i] == 's' ? "%d s" : "%d %%", sm_row_eff(i));
-                ok = sm_strip(&ct, (int)(42 * s + 0.5f), t, pk, &g_smValue[i]);
             }
         }
-        for (i = 0; ok && i < SM_HELP; i++) {
-            const char* h = i == 0 ? "Up/Down  choose" : i == 1 ? "Left/Right  change  (Shift: fine)" : i == 2 ? (g_smN && g_smFollow[0] ? "Delete  follow" : "") : i == 3 ? "Q / E  category" :
-                            i == 4 ? (g_txIn >= 3 ? "Backspace  undo" : "Sizes apply at the next start") : i == 5 ? k5 : (g_txIn >= 3 ? "saved at once" : "");
-            ok = sm_strip(&ct, (int)(32 * s + 0.5f), h, pk, &g_smHelp[i]);
-        }
+        if (ok) ok = sm_render_info(&cu, &ct, s, pk);
         if (ok) break;
     }
     fr_close(&cu); fr_close(&ct);
@@ -431,6 +724,10 @@ static __attribute__((noinline)) int sm_render(void) {
     if (at) fr_RemoveFontResourceExA(tp, 0x10, 0);
     if (!ok) { LOG("settings menu: text could not be drawn\r\n"); return 0; }
     if (g_smR < 0.99f) LOG("settings menu: text drawn at %d %% of its size (does not fit the texture)\r\n", (int)(g_smR * 100 + 0.5f));
+    {   /* how much room is left: logged at each new high (the Text page with a long description is the largest) */
+        static int most;
+        if (ok && pk->bottom > most) { most = pk->bottom; LOG("settings menu: texture rows used %d of %d (%s)\r\n", most - SM_TXT_Y, SM_SIDE - SM_TXT_Y, sm_pages[g_smPage].name); }
+    }
     g_smRendered = 1; g_smUploaded = 0;
     return 1;
 }
@@ -478,6 +775,24 @@ static void sm_text(const SmStrip* st, float x, float y, int al, DWORD col) {
     sm_quad(x0, y0, x0 + w, y0 + h, st->x, st->y, st->x + st->w, st->y + st->h, col);
 }
 static float sm_tw(const SmStrip* st) { return st->w / (g_smS * g_smR); }
+/* a number ("300 %", "8 px") from the digits strip, right-aligned at xr, centred on y; glyph by glyph,
+   each on whole screen pixels */
+static void sm_num(const char* t, float xr, float y, DWORD col) {
+    float sc = g_smS * g_smR, h = g_smDig.h / sc, sx, sy;
+    int i, w = 0, d = g_smDigD;
+    for (i = 0; t[i]; i++) { const char* p = SM_DIGITS; int k = 0; while (p[k] && p[k] != t[i]) k++; if (p[k]) w += g_smDigA[k]; }
+    if (!g_smDig.w) return;
+    sx = (float)(int)(g_smX0 + xr * g_smS - (w + d + 2) * g_smS / sc + 0.5f); sy = (float)(int)(g_smY0 + (y - h * 0.5f) * g_smS + 0.5f);
+    for (i = 0; t[i]; i++) {
+        const char* p = SM_DIGITS; int k = 0; float cw, x0, y0;
+        while (p[k] && p[k] != t[i]) k++;
+        if (!p[k]) continue;
+        cw = (float)(g_smDigA[k] + d + 1);
+        x0 = (sx - g_smX0) / g_smS; y0 = (sy - g_smY0) / g_smS;
+        if (t[i] != ' ') sm_quad(x0, y0, x0 + cw / sc, y0 + h, g_smDig.x + g_smDigX[k], g_smDig.y, g_smDig.x + g_smDigX[k] + cw, g_smDig.y + g_smDig.h, col);
+        sx += g_smDigA[k] * g_smS / sc;
+    }
+}
 
 #define SM_GOLD 0xECC46Eu
 #define SM_PALE 0xFAE8B4u
@@ -533,6 +848,60 @@ static void sm_tabs(float W) {
         float dx = W * 0.5f + (j - (n - 1) * 0.5f) * 26, dy = y1 + 16;   /* under the strip's line: never over a tab */
         DWORD c = j == g_smPage ? SM_PALE : (j >= g_smWin && j < g_smWin + shown) ? SM_GOLD : 0x5A4628u;
         sm_fill(dx - 5, dy - 5, dx + 5, dy + 5, sm_col(255, c));
+    }
+}
+/* a key cap: a dark box with a gold border, a drawn arrow ('L' 'R' 'U' 'D') or a text strip; returns its width */
+static float sm_cap(float x, float y, char arr, const SmStrip* st) {
+    float w = arr ? 48 : (sm_tw(st) + 24 < 48 ? 48 : sm_tw(st) + 24), cx = x + w * 0.5f, a = 11;
+    DWORD pale = sm_col(255, SM_PALE);
+    sm_fill(x, y - 22, x + w, y + 22, sm_col(255, 0x140E08u));
+    sm_box(x, y - 22, x + w, y + 22, 2, sm_col(255, 0xC8963Cu));
+    if (arr == 'L') sm_tri(cx - a, y, cx + a - 2, y - a, cx + a - 2, y + a, pale);
+    else if (arr == 'R') sm_tri(cx + a, y, cx - a + 2, y + a, cx - a + 2, y - a, pale);
+    else if (arr == 'U') sm_tri(cx, y - a, cx + a, y + a - 2, cx - a, y + a - 2, pale);
+    else if (arr == 'D') sm_tri(cx, y + a, cx - a, y - a + 2, cx + a, y - a + 2, pale);
+    else sm_text(st, cx, y + 2, 1, pale);
+    return w;
+}
+/* the info area (LAUNCHER_PLAN 12.10, step C2) from y0 down: a gold rule; the selected row's name and
+   tags; its description; a divider; the key prompts, centred */
+static void sm_info(float W, float y0) {
+    float x = 110, ny = y0 + 40, ky = y0 + SM_INFO_H - 30, tot = 0;
+    int k, j;
+    DWORD help = sm_col(255, 0xC8AE78u);
+    sm_fill(60, y0, W - 60, y0 + 3, sm_col(230, 0xC8963Cu));
+    if (g_smIName.w) {
+        sm_text(&g_smIName, x, ny, 0, sm_col(255, SM_PALE));
+        x += sm_tw(&g_smIName) + 30;
+        for (k = 0; k < g_smNTag; k++) {
+            float w = sm_tw(&g_smITag[k]) + 28;
+            sm_fill(x, ny - 20, x + w, ny + 20, sm_col(200, 0x140E08u));
+            sm_box(x, ny - 20, x + w, ny + 20, 2, sm_col(200, g_smITagC[k]));
+            sm_text(&g_smITag[k], x + w * 0.5f, ny + 2, 1, sm_col(255, g_smITagC[k]));
+            x += w + 14;
+        }
+        for (k = 0; k < g_smNDesc; k++) {
+            float dy = ny + 48 + k * 40;
+            sm_text(&g_smIDesc[k][0], 110, dy, 0, help);
+            if (g_smIDesc[k][1].w) sm_text(&g_smIDesc[k][1], 110 + sm_tw(&g_smIDesc[k][0]) - g_smIDescD / (g_smS * g_smR), dy, 0, help);   /* joined where the first part's pen stopped */
+        }
+    }
+    sm_fill(110, ky - 42, W - 110, ky - 41, sm_col(140, 0x6E5428u));
+    float gap = 40, room = W - 220;
+    for (k = 0; k < g_smNKP; k++) {   /* centred: measure first (without the gaps between prompts) */
+        for (j = 0; j < g_smKP[k].ncap; j++) tot += (g_smKP[k].arr[j] ? 48 : (sm_tw(&g_smKP[k].cap[j]) + 24 < 48 ? 48 : sm_tw(&g_smKP[k].cap[j]) + 24)) + 6;
+        tot += 8 + sm_tw(&g_smKP[k].lab);
+    }
+    if (g_smNKP > 1 && tot + gap * (g_smNKP - 1) > room) {   /* too wide for the frame (a slider's seven prompts): narrower gaps */
+        gap = (room - tot) / (g_smNKP - 1);
+        if (gap < 14) gap = 14;
+    }
+    tot += gap * (g_smNKP > 1 ? g_smNKP - 1 : 0);
+    x = W * 0.5f - tot * 0.5f;
+    for (k = 0; k < g_smNKP; k++) {
+        for (j = 0; j < g_smKP[k].ncap; j++) x += sm_cap(x, ky, g_smKP[k].arr[j], &g_smKP[k].cap[j]) + 6;
+        sm_text(&g_smKP[k].lab, x + 8, ky + 2, 0, help);
+        x += 8 + sm_tw(&g_smKP[k].lab) + gap;
     }
 }
 /* rows the panel has room for: the longest page (one height for every page: no jumping) */
@@ -624,19 +993,17 @@ static __attribute__((noinline)) void sm_draw(void) {
             sm_art(1, 186, 20, 209, 58, SM_SX0, ry, cw, ch, 1, 0, art);
             sm_art(1, 186, 20, 209, 58, SM_SX1 - cw, ry, cw, ch, 0, 0, art);
             sm_art(1, 98, 20, 121, 58, k, ry, kw, ch, 0, 0, lit);
-            sm_text(&g_smValue[i], W - 110, my + 2, 2, tc);
+            {
+                char nb[16];
+                wsprintfA(nb, g_smUnit[i] == 'p' ? "%d px" : g_smUnit[i] == 's' ? "%d s" : "%d %%", sm_row_eff(i));
+                sm_num(nb, W - 110, my + 2, tc);
+            }
             if (!own) sm_text(&g_smFollows, W - 270, my + 4, 2, sm_col(255, SM_DIM));
         }
         /* applies at the next start: an orange tag in the value column (left of a slider's number) */
         if (g_smNext[i]) sm_text(&g_smNextS, kd == 's' ? W - 270 : W - 110, my + 4, 2, sm_col(255, 0xD2783Cu));
     }
-    {
-        float hy = SM_TOP + sm_max_rows() * SM_RH + 40, gap = 60, w0 = 0, w1 = 0, x;
-        /* two lines (0-3, 4-6), centred; an empty item (no "follow" on this page) takes no room */
-        for (i = 0; i < 7; i++) if (g_smHelp[i].w) { float* w = i < 4 ? &w0 : &w1; *w += (*w > 0 ? gap : 0) + sm_tw(&g_smHelp[i]); }
-        for (i = 0, x = cx - w0 * 0.5f; i < 4; i++) if (g_smHelp[i].w) { sm_text(&g_smHelp[i], x, hy + 20, 0, sm_col(255, SM_DIM)); x += sm_tw(&g_smHelp[i]) + gap; }
-        for (i = 4, x = cx - w1 * 0.5f; i < 7; i++) if (g_smHelp[i].w) { sm_text(&g_smHelp[i], x, hy + 66, 0, sm_col(255, SM_DIM)); x += sm_tw(&g_smHelp[i]) + gap; }
-    }
+    sm_info(W, SM_TOP + sm_max_rows() * SM_RH + 24);
 }
 
 /* the rows of page p from the table (the Text page: the [Text] sizes), values from the ini */
@@ -650,14 +1017,15 @@ static void sm_load_page(int p) {
         if (pg->rows) {
             const SmRowDef* r = &pg->rows[i];
             int live;
-            g_smSec[i] = r->section; g_smKey[i] = r->key; g_smLab[i] = r->label; g_smKind[i] = r->kind;
+            g_smSec[i] = r->section; g_smKey[i] = r->key; g_smLab[i] = r->label; g_smKind[i] = r->kind; g_smFlags[i] = r->flags;
             g_smLo[i] = r->lo; g_smHi[i] = r->hi; g_smDef[i] = r->def; g_smStep[i] = r->step; g_smUnit[i] = r->unit;
             g_smPar[i] = -1; g_smFollow[i] = 0;
             if (r->kind == 'c') { g_smOpts[i] = r->opts; g_smHi[i] = sm_opt_count(r->opts) - 1; }
             live = ls_is_live(r->section, r->key);   /* live_settings.inc */
             g_smNext[i] = r->kind != 'h' && (!live || !ls_need(live - 1));
         } else {
-            g_smSec[i] = ts_key[i].section; g_smKey[i] = ts_key[i].key; g_smLab[i] = 0; g_smKind[i] = 's';
+            g_smSec[i] = ts_key[i].section; g_smKey[i] = ts_key[i].key; g_smLab[i] = 0; g_smKind[i] = 's'; g_smFlags[i] = 0;
+            g_smNext[i] = g_txIn < 3;   /* the text hook is off: sizes apply at the next start */
             g_smLo[i] = SM_MIN; g_smHi[i] = SM_MAX; g_smDef[i] = 0; g_smStep[i] = 10; g_smUnit[i] = '%';
             g_smPar[i] = ts_key[i].parent; g_smFollow[i] = 1;
         }
@@ -780,6 +1148,10 @@ static __attribute__((noinline)) void sm_frame(void) {
             if (sm_key(g_smKeys[4], sm_down(0x2E), now) && g_smFollow[s]) sm_set(s, 0);
         }
         if (sm_key(g_smKeys[5], sm_down(0x08), now) && g_smKeys[5][1] == now + SM_REPEAT_MS) sm_undo();
+    }
+    {   /* the info area follows the selected row (C2) */
+        static int shown = -1, shownPage = -1;
+        if (g_smSel != shown || g_smPage != shownPage) { if (shown >= 0 && shownPage == g_smPage) sm_render(); shown = g_smSel; shownPage = g_smPage; }
     }
     if (!g_smRendered || g_smScrH != *EXE_SCREEN_H) sm_render();
     if (!g_smRendered || !en_base()) return;           /* the slot has no cached copy yet */

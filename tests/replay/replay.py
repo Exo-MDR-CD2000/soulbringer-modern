@@ -2418,7 +2418,7 @@ def settings_menu_test(cc):
     import tempfile
     exe = os.path.join(tempfile.gettempdir(), 'sbm_test_settings_menu' + ('.exe' if os.name == 'nt' else ''))
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(ROOT, 'tests', 'menu', 'test_settings_menu.c'), '-I' + os.path.join(ROOT, 'src')])
-    r = subprocess.run([exe], capture_output=True, text=True)
+    r = subprocess.run([exe, os.path.join(ROOT, 'dist', 'SoulbringerModern.ini')], capture_output=True, text=True)   # the shipped ini: every row has a description (C2)
     ok = r.returncode == 0 and 'SETTINGS MENU PASSED' in r.stdout
     main = open(os.path.join(ROOT, 'src', 'soulbringer_modern.c'), encoding='utf-8').read()
     di = open(os.path.join(ROOT, 'src', 'dinput_mouse.inc'), encoding='utf-8').read()
@@ -2441,9 +2441,9 @@ def settings_menu_test(cc):
     rows = []   # (kind, sec, key, lo, hi, default as the ini writes it)
     for m in re.finditer(r'SM_SL\("(\w+)",\s*"(\w+)",\s*"[^"]*",\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),', sm):
         rows.append(('slider', m.group(1), m.group(2), int(m.group(3)), int(m.group(4)), m.group(5)))
-    for m in re.finditer(r'SM_SW\("(\w+)",\s*"(\w+)",\s*"[^"]*",\s*(\d)\)', sm):
+    for m in re.finditer(r'SM_SW\("(\w+)",\s*"(\w+)",\s*"[^"]*",\s*(\d),\s*(?:0|SM_EXP)\)', sm):
         rows.append(('switch', m.group(1), m.group(2), 0, 1, m.group(3)))
-    for m in re.finditer(r'SM_CH\("(\w+)",\s*"(\w+)",\s*"[^"]*",\s*(\d+),\s*"([^"]*)"\)', sm):
+    for m in re.finditer(r'SM_CH\("(\w+)",\s*"(\w+)",\s*"[^"]*",\s*(\d+),\s*(?:0|SM_EXP),\s*"([^"]*)"\)', sm):
         opts = [o.split('=')[0] for o in m.group(4).split('|')]
         de = int(m.group(3))
         rows.append(('choice', m.group(1), m.group(2), 0, len(opts) - 1, opts[de] if de < len(opts) else '?'))

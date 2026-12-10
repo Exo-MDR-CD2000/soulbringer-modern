@@ -114,7 +114,9 @@ Every setting can be left out: the game then uses the default shown here.
                           Enter = switch / next choice, Delete = follow,
                           Backspace = undo, Esc = close). Changes are saved
                           to SoulbringerModern.ini at once; "next start"
-                          ones apply when the game starts again.
+                          ones apply when the game starts again. Each
+                          setting's description comes from the comments
+                          in SoulbringerModern.ini.
                           F1-F12; 0 = no menu.
 
 [Text]  sizes in percent of the game's own (50-600): 100 = the game's
