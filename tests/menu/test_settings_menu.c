@@ -7,6 +7,7 @@ typedef unsigned long DWORD;
 #include "settings_menu.inc"
 
 static int fails;
+static float tw_linear(int em, void* c) { (void)c; return em * 10.0f; }   /* a label 10 em wide */
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
 
 int main(void) {
@@ -64,11 +65,50 @@ int main(void) {
             CHECK(sm_pages[i].n > 0 && sm_pages[i].n <= SM_ROWS, "page %s rows", sm_pages[i].name);
             for (j = 0; j < sm_pages[i].n; j++) {
                 const SmRowDef* r = &sm_pages[i].rows[j];
-                CHECK(r->lo < r->hi && r->def >= r->lo && r->def <= r->hi && r->step > 0, "row %s range", r->key);
-                CHECK(r->unit == '%' || r->unit == 'p' || r->unit == 's', "row %s unit", r->key);
+                char v[24], d[40];
+                CHECK(r->kind == 'h' || r->kind == 's' || r->kind == 'w' || r->kind == 'c', "row %d of %s: kind", j, sm_pages[i].name);
+                CHECK(r->label && r->label[0], "row %d of %s: label", j, sm_pages[i].name);
+                if (r->kind == 'h') { CHECK(!r->key && j + 1 < sm_pages[i].n && sm_pages[i].rows[j + 1].kind != 'h', "heading %s: no key, a row under it", r->label); continue; }
+                CHECK(r->section && r->key, "row %s: section and key", r->label);
+                if (r->kind == 's') {
+                    CHECK(r->lo < r->hi && r->def >= r->lo && r->def <= r->hi && r->step > 0, "row %s range", r->key);
+                    CHECK(r->unit == '%' || r->unit == 'p' || r->unit == 's', "row %s unit", r->key);
+                } else if (r->kind == 'w') CHECK(r->lo == 0 && r->hi == 1 && (r->def == 0 || r->def == 1), "switch %s", r->key);
+                else CHECK(sm_opt_count(r->opts) >= 2 && sm_opt(r->opts, r->def, v, sizeof v, d, sizeof d) && v[0] && d[0], "choice %s: options and default", r->key);
             }
         }
         CHECK(text == 1, "one Text page (the [Text] sizes)");
+    }
+    /* choice options (C1) */
+    {
+        static const char* o = "split=Split|right=Right|extended=Extended";
+        static const char* a = "0=No limit|16:9|16:10";
+        char v[24], d[40];
+        CHECK(sm_opt_count(o) == 3 && sm_opt_count(a) == 3 && sm_opt_count("") == 0 && sm_opt_count(0) == 0, "option count");
+        CHECK(sm_opt(o, 0, v, sizeof v, d, sizeof d) && !strcmp(v, "split") && !strcmp(d, "Split"), "option 0: %s / %s", v, d);
+        CHECK(sm_opt(o, 2, v, sizeof v, d, sizeof d) && !strcmp(v, "extended") && !strcmp(d, "Extended"), "last option: %s / %s", v, d);
+        CHECK(!sm_opt(o, 3, v, sizeof v, d, sizeof d), "no option 3");
+        CHECK(sm_opt(a, 0, v, sizeof v, d, sizeof d) && !strcmp(v, "0") && !strcmp(d, "No limit"), "value 0 shown as a name: %s / %s", v, d);
+        CHECK(sm_opt(a, 1, v, sizeof v, d, sizeof d) && !strcmp(v, "16:9") && !strcmp(d, "16:9"), "no '=': the value shown: %s / %s", v, d);
+        CHECK(sm_opt(a, 2, v, 4, d, 4) && !strcmp(v, "16:") && !strcmp(d, "16:"), "cut to the buffer");
+        CHECK(sm_opt_find(o, "Extended") == 2 && sm_opt_find(o, " right ") == 1 && sm_opt_find(o, "ext") == -1 && sm_opt_find(o, "") == -1, "find, case and spaces ignored");
+        CHECK(sm_opt_find(a, "16:10") == 2 && sm_opt_find(a, "16:1") == -1 && sm_opt_find(a, "2.39") == -1, "find a ratio");
+    }
+    /* long labels made smaller to fit their room (C1 in-game test: they ran under the switches) */
+    {
+        CHECK(sm_fit_em(44, 29, 600, tw_linear, 0) == 44, "short enough: full size");
+        CHECK(sm_fit_em(44, 29, 400, tw_linear, 0) == 40, "too long: the largest even step that fits (%d)", sm_fit_em(44, 29, 400, tw_linear, 0));
+        CHECK(sm_fit_em(44, 29, 10, tw_linear, 0) == 29, "never below the floor");
+        CHECK(SM_SX0 - SM_LGAP - 156 >= 500, "room for labels at full size (%d)", SM_SX0 - SM_LGAP - 156);
+    }
+    /* Up / Down skip headings and wrap */
+    {
+        static const char k[6] = { 'h', 'w', 'c', 'h', 's', 'w' };
+        static const char hh[2] = { 'h', 'h' };
+        CHECK(sm_next_sel(k, 6, 1, 1) == 2 && sm_next_sel(k, 6, 2, 1) == 4, "down skips a heading");
+        CHECK(sm_next_sel(k, 6, 4, -1) == 2 && sm_next_sel(k, 6, 1, -1) == 5, "up skips headings and wraps");
+        CHECK(sm_next_sel(k, 6, 5, 1) == 1 && sm_next_sel(k, 6, 0, 1) == 1, "down wraps past the first heading");
+        CHECK(sm_next_sel(hh, 2, 0, 1) == 0, "headings only: stays");
     }
     if (fails) { printf("%d failure(s)\n", fails); return 1; }
     printf("SETTINGS MENU PASSED\n");

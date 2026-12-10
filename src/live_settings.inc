@@ -40,6 +40,18 @@ static const LsInt ls_ints[] = {
 };
 #define LS_N ((int)(sizeof ls_ints / sizeof ls_ints[0]))
 
+static int ls_eq(const char* a, const char* b) { while (*a && *a == *b) { a++; b++; } return *a == *b; }
+/* is [sec] key applied while the game runs (the settings menu's "next start" tag, LAUNCHER_PLAN
+   12.10 C1)? Returns its need + 1 (ls_need() says whether that part is there), 0 = next start only.
+   The [Text] sizes are live through ls_text_hook and are not asked here. */
+static int ls_is_live(const char* sec, const char* key) {
+    int i;
+    if (!sec || !key) return 0;
+    for (i = 0; i < LS_N; i++) if (ls_eq(ls_ints[i].sec, sec) && ls_eq(ls_ints[i].key, key)) return ls_ints[i].need + 1;
+    if ((ls_eq(sec, "Interface") && ls_eq(key, "Hud")) || (ls_eq(sec, "Display") && ls_eq(key, "MaxAspect"))) return LS_UI + 1;
+    return 0;
+}
+
 /* [Interface] Hud: stretched / split / right / center / extended (= right + the native 16:9 bar) */
 static void cfg_hud_parse(const char* t, int* hud, int* wide) {
     char c0 = (char)(t[0] | 0x20);                  /* lower case first letter */
@@ -78,7 +90,7 @@ static int g_lsLater;   /* changes seen in the last ls_apply that wait for the n
 static int ls_apply(LsReadInt ri, LsReadStr rs) {
     char t[64], fa[16], fb[16];
     int i, n = 0, hud, wide;
-    float asp;
+    volatile float asp;   /* stored, not kept in an x87 register: else 16:10 never compared equal (session 13004: "1.600 -> 1.600" every reload) */
     g_lsLater = 0;
     if (g_cfgStock) return 0;
     if (ls_text_hook) n += ls_text_hook(ri);

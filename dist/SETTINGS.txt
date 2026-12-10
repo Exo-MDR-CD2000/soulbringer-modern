@@ -108,11 +108,13 @@ Every setting can be left out: the game then uses the default shown here.
                           in pixels at 1080p (0-40); 2 = only on the thumb.
                           Needs DragScrollBar=1.
   MenuKey = F10           EXPERIMENTAL: opens and closes the in-game
-                          settings menu (for now two pages: Interface and
-                          the [Text] sizes; Q/E or PageUp/PageDown change
-                          page, Up/Down select, Left/Right change, Shift: 1,
-                          Delete = follow, Backspace = undo, Esc = close). Changes
-                          are saved to SoulbringerModern.ini at once.
+                          settings menu (pages Interface, Text, Font fixes,
+                          Fixes; Q/E or PageUp/PageDown change page,
+                          Up/Down select, Left/Right change, Shift: 1,
+                          Enter = switch / next choice, Delete = follow,
+                          Backspace = undo, Esc = close). Changes are saved
+                          to SoulbringerModern.ini at once; "next start"
+                          ones apply when the game starts again.
                           F1-F12; 0 = no menu.
 
 [Text]  sizes in percent of the game's own (50-600): 100 = the game's

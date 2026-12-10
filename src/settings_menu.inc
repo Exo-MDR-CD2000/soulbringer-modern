@@ -7,11 +7,16 @@
  * M2c step C0, 2026-12-10: modular, no hard-coded tabs): each page a name and its rows (ini section,
  * key, label, range, default, step, unit); the "Text" page's rows are the [Text] sizes (ts_key,
  * font_places.inc). The pages sit in a sliding tab strip (at most SM_TABS_SHOWN in view, Q / E
- * prompts at its ends when more lie that way, a dot per page under it). Keys while it is open:
+ * prompts at its ends when more lie that way, a dot per page under it). Rows (step C1, 2026-12-10):
+ * headings, sliders, switches (Off | On) and choices (◀ value ▶); a row whose key the DLL does not
+ * apply while the game runs (live_settings.inc ls_is_live) is saved at once and tagged "next start".
+ * Pages: Interface, Text, Font fixes, Fixes. Keys while it is open:
  *   Q / E, PageUp / PageDown, Ctrl+(Shift+)Tab   previous / next page
- *   Up / Down          select a row
- *   Left / Right       one step down / up (the row's step, Shift: 1); a size that "follows" starts
- *                      at the size it follows
+ *   Up / Down          select a row (headings skipped)
+ *   Left / Right       slider: one step down / up (the row's step, Shift: 1; a size that "follows"
+ *                      starts at the size it follows); switch: Off / On; choice: previous / next
+ *                      option (wraps); switches and choices take presses only, no repeat
+ *   Enter              switch: toggle; choice: next option
  *   Delete             a text size back to "follows" (0: the size of its category, then Size)
  *   Backspace          undo every change since the menu opened (on every page)
  *   F10 / Escape       close
@@ -58,8 +63,9 @@
 #define SM_BOT     200           /* below the last row */
 #define SM_FS      3.0f          /* frame art: screen pixels per texel */
 #define SM_SS      1.55f         /* slider art */
-#define SM_SX0     640           /* slider span */
-#define SM_SX1     1140
+#define SM_SX0     760           /* the controls' column (slider span, choice box, switch); C1 test 2026-12-10: */
+#define SM_SX1     1160          /* at 640 long labels ran under the switches (session 13004) */
+#define SM_LGAP    24            /* at least this between a label's end and the controls */
 
 /* the size a row stands for: its own value if set, else its parent's, ...; 100 if none (ts_pct) */
 static int sm_eff(const int* val, const signed char* par, int i) {
@@ -115,6 +121,13 @@ static float sm_knob_xr(int v, int lo, int hi, float x0, float x1, float cw, flo
     if (v > hi) v = hi;
     return x0 + cw + (v - lo) * (x1 - x0 - 2 * cw - kw) / (float)(hi > lo ? hi - lo : 1);
 }
+/* a label's size: the largest em from want down to lo (steps of 2) whose width (wf(em), in layout
+   pixels) fits room; lo if none does (C1, 2026-12-10: a long label never runs under the controls) */
+static int sm_fit_em(int want, int lo, float room, float (*wf)(int em, void* ctx), void* ctx) {
+    int em;
+    for (em = want; em > lo; em -= 2) if (wf(em, ctx) <= room) return em;
+    return lo;
+}
 /* the sliding tab strip: the first page in view, so that page act shows (n pages, shown in view) */
 static int sm_tab_win(int act, int win, int n, int shown) {
     if (shown > n) shown = n;
@@ -124,18 +137,104 @@ static int sm_tab_win(int act, int win, int n, int shown) {
     return win < 0 ? 0 : win;
 }
 
+/* choice rows' option lists: "value=Shown|value=Shown|value" ('=' and the name may be left out: the
+   value is shown). Option i: its value and shown name; 0 when there is no option i. */
+static int sm_opt(const char* o, int i, char* val, int vn, char* disp, int dn) {
+    const char* s;
+    int v = 0, d = 0;
+    if (!o) return 0;
+    for (; i > 0 && *o; o++) if (*o == '|') i--;
+    if (i > 0 || !*o) return 0;
+    for (s = o; *o && *o != '|' && *o != '='; o++) if (v < vn - 1) val[v++] = *o;
+    val[v] = 0;
+    if (*o == '=') s = o + 1;                        /* the shown name follows '=' */
+    for (; *s && *s != '|' && (*s != '=' || s > o); s++) if (d < dn - 1) disp[d++] = *s;
+    disp[d] = 0;
+    return 1;
+}
+static int sm_opt_count(const char* o) {
+    int n = 1;
+    if (!o || !*o) return 0;
+    for (; *o; o++) if (*o == '|') n++;
+    return n;
+}
+/* the option whose value is s (case and spaces around it ignored); -1 none */
+static int sm_opt_find(const char* o, const char* s) {
+    char v[24], d[40]; int i, a, b, k;
+    for (a = 0; s[a] == ' '; a++) ;
+    for (b = a; s[b]; b++) ;
+    while (b > a && s[b - 1] == ' ') b--;
+    for (i = 0; sm_opt(o, i, v, sizeof v, d, sizeof d); i++) {
+        for (k = 0; a + k < b && v[k] && ((s[a + k] | 0x20) == (v[k] | 0x20)); k++) ;
+        if (a + k == b && !v[k]) return i;
+    }
+    return -1;
+}
+/* the next row Up / Down lands on: headings are skipped (kind 'h'); wraps around */
+static int sm_next_sel(const char* kind, int n, int sel, int dir) {
+    int k;
+    for (k = 0; k < n; k++) {
+        sel = (sel + dir + n) % n;
+        if (kind[sel] != 'h') return sel;
+    }
+    return sel;
+}
+
 /* ---- the pages (LAUNCHER_PLAN 12.10). A new page or setting is an entry here; the strip, keys,
-   saving and drawing work from the table. Only settings the DLL applies live (live_settings.inc
-   ls_ints, the text sizes) until "next start" rows come (C1). unit: '%', 'p' px, 's' seconds. */
-typedef struct { const char* section; const char* key; const char* label; short lo, hi, def, step; char unit; } SmRowDef;
+   saving and drawing work from the table. Kinds (12.10, step C1): 'h' a heading, 's' a slider
+   (lo..hi, step, unit '%' / 'p' px / 's' seconds), 'w' a switch (0 / 1), 'c' a choice (opts; def =
+   the default's index). Whether a row applies live or at the next start is not in the table: it
+   comes from live_settings.inc (ls_is_live), so the two can never disagree. */
+typedef struct { const char* section; const char* key; const char* label; char kind; short lo, hi, def, step; char unit; const char* opts; } SmRowDef;
 typedef struct { const char* name; const SmRowDef* rows; int n; } SmPage;      /* rows 0: the [Text] sizes */
+#define SM_HEAD(l)                         { 0, 0, l, 'h', 0, 0, 0, 0, 0, 0 }
+#define SM_SL(sec, key, l, lo, hi, def, step, unit) { sec, key, l, 's', lo, hi, def, step, unit, 0 }
+#define SM_SW(sec, key, l, def)            { sec, key, l, 'w', 0, 1, def, 1, 0, 0 }
+#define SM_CH(sec, key, l, def, opts)      { sec, key, l, 'c', 0, 0, def, 1, 0, opts }
 static const SmRowDef sm_rows_interface[] = {
-    { "Interface", "CursorSize",     "Cursor size", 50, 600, 100, 10, '%' },
-    { "Interface", "DragGrabMargin", "Grab margin",  0,  40,   8,  2, 'p' },
+    SM_HEAD("Screens"),
+    SM_SW("Interface", "Layout",         "Menus at 4:3", 1),
+    SM_CH("Interface", "Hud",            "HUD layout", 2, "split=Split|right=Right|extended=Extended|center=Center|stretched=Stretched"),
+    SM_CH("Display",   "MaxAspect",      "Widest shape", 0, "0=No limit|16:9|16:10|21:9|32:9"),
+    SM_HEAD("Mouse"),
+    SM_SL("Interface", "CursorSize",     "Cursor size", 50, 600, 100, 10, '%'),
+    SM_SW("Interface", "DragScrollBar",  "Drag scroll bars", 1),
+    SM_SL("Interface", "DragGrabMargin", "Grab margin",  0,  40,   8,  2, 'p'),
+    SM_HEAD("Settings menu"),
+    SM_CH("Interface", "MenuKey",        "Menu key", 10, "0=Off|F1|F2|F3|F4|F5|F6|F7|F8|F9|F10|F11|F12"),
 };
+static const SmRowDef sm_rows_fontfixes[] = {
+    SM_HEAD("All fonts"),
+    SM_SW("FontFixes", "WideTextLines",        "Wide text lines", 1),
+    SM_SW("FontFixes", "DescriptionSpacing",   "Description spacing", 1),
+    SM_SW("FontFixes", "EvenLetterHeights",    "Even letter heights", 1),
+    SM_SW("FontFixes", "HideSpaceQuads",       "Hide space lines", 1),
+    SM_HEAD("Menu font"),
+    SM_SW("FontFixes", "MenuQTail",            "Q tail", 1),
+    SM_SW("FontFixes", "MenuSpacing",          "Menu spacing", 1),
+    SM_HEAD("Interface font"),
+    SM_SW("FontFixes", "InterfaceSpacing",     "Interface spacing", 1),
+    SM_HEAD("Names and tooltips"),
+    SM_SW("FontFixes", "NamesTooltipsSpacing", "Names spacing", 1),
+};
+static const SmRowDef sm_rows_fixes[] = {
+    SM_HEAD("Game"),
+    SM_SW("Fixes", "PathfindingFix",   "Pathfinding fix", 1),
+    SM_SW("Fixes", "LongText",         "Long text", 1),
+    SM_SW("Fixes", "ScrollThumbOnTop", "Scroll thumb on top", 1),
+    SM_HEAD("HUD"),
+    SM_SW("Fixes", "HudOrbTops",       "Sharp orb tops", 1),
+    SM_SW("Fixes", "HudTexels",        "HUD pixels lined up", 1),
+    SM_SW("Fixes", "MenuHudOrbs",      "Sharp menu orbs", 1),
+    SM_SW("Fixes", "HudCompass",       "Sharp compass", 0),
+    SM_SW("Fixes", "DialogBoxes",      "Sharp dialog boxes", 0),
+};
+#define SM_PAGE(name, rows) { name, rows, (int)(sizeof rows / sizeof rows[0]) }
 static const SmPage sm_pages[] = {
-    { "Interface", sm_rows_interface, (int)(sizeof sm_rows_interface / sizeof sm_rows_interface[0]) },
-    { "Text",      0, 0 },
+    SM_PAGE("Interface", sm_rows_interface),
+    { "Text", 0, 0 },
+    SM_PAGE("Font fixes", sm_rows_fontfixes),
+    SM_PAGE("Fixes", sm_rows_fixes),
 };
 #define SM_NPAGES     ((int)(sizeof sm_pages / sizeof sm_pages[0]))
 #define SM_TABS_SHOWN 5          /* tabs in view at most */
@@ -152,15 +251,18 @@ static int   g_smPage = 1, g_smWin, g_smSelP[SM_NPAGES];   /* open page (first t
 static int   g_smN, g_smVal[SM_ROWS], g_smLo[SM_ROWS], g_smHi[SM_ROWS], g_smDef[SM_ROWS], g_smStep[SM_ROWS];
 static signed char g_smPar[SM_ROWS];
 static char  g_smUnit[SM_ROWS], g_smFollow[SM_ROWS];       /* g_smFollow: a text size (0 = follows its parent) */
+static char  g_smKind[SM_ROWS], g_smNext[SM_ROWS];         /* kind ('h' 's' 'w' 'c'); applies at the next start only */
+static char  g_smRaw[SM_ROWS][16];                         /* a choice's ini text when it is none of its options (g_smVal -1) */
 static const char* g_smSec[SM_ROWS];
 static const char* g_smKey[SM_ROWS];
 static const char* g_smLab[SM_ROWS];                       /* 0: the key made readable (sm_pretty) */
-/* undo: each key's value before its first change since the menu opened, on any page */
-typedef struct { const char* sec; const char* key; int old; } SmUndo;
+static const char* g_smOpts[SM_ROWS];
+/* undo: each key's text in the ini before its first change since the menu opened, on any page */
+typedef struct { const char* sec; const char* key; char old[16]; } SmUndo;
 #define SM_UNDO 64
 static SmUndo g_smUndo[SM_UNDO];
 static int   g_smNUndo;
-static DWORD g_smKeys[10][2];    /* up, down, left, right, delete, backspace, menu key, escape, previous page, next page */
+static DWORD g_smKeys[11][2];    /* up, down, left, right, delete, backspace, menu key, escape, previous page, next page, enter */
 static int   g_smWasDown;        /* the menu key / Escape held at the last frame */
 static int   g_smArt;            /* 0 not read, 1 the game's pages copied in, -1 missing (plain panel) */
 static int   g_smScrH;           /* screen height the strips were rendered for */
@@ -168,6 +270,7 @@ static float g_smR = 1.0f;       /* strips rendered at r x their screen size (r 
 typedef struct { short x, y, w, h; } SmStrip;
 #define SM_HELP 7
 static SmStrip g_smTab[SM_NPAGES], g_smQ, g_smE, g_smLabel[SM_ROWS], g_smValue[SM_ROWS], g_smFollows, g_smHelp[SM_HELP];
+static SmStrip g_smOff, g_smOn, g_smNextS;                 /* a switch's halves; the "next start" tag */
 
 /* DirectInput scan code of an F key (VK_F1 0x70 ...), for hiding it from the game's keyboard */
 static int sm_dik(int vk) {
@@ -252,8 +355,19 @@ static int sm_strip(FrCtx* c, int em, const char* s, int* pk, SmStrip* st) {
     return 1;
 }
 
+/* a strip's width in layout pixels at em (screen pixels; s = screen pixels per layout pixel), as sm_strip makes it */
+typedef struct { FrCtx* c; const char* s; float sc; } SmWCtx;
+static float sm_strip_w(int em, void* p) {
+    SmWCtx* x = (SmWCtx*)p; int i, w = 0;
+    for (i = 0; x->s[i]; i++) { FpgMet m; if (fr_met(x->c, em, (unsigned char)x->s[i], &m)) w += m.adv; }
+    return (w + em / 16 + 3) / x->sc;
+}
 static const char* const sm_uncial_fb[2] = { "Palatino Linotype", "Book Antiqua" };
 static const char* const sm_text_fb[2] = { "Constantia", "Georgia" };
+/* where a row's label starts (layout pixels): headings at 110, rows indented by their depth */
+static float sm_label_x(int i) {
+    return g_smKind[i] == 'h' ? 110.0f : 110.0f + (g_smFollow[i] ? 46 * sm_depth(g_smPar, i) : 46);
+}
 /* the value a row shows: a text size its own or what it follows, anything else its value in range */
 static int sm_row_eff(int i) {
     if (g_smFollow[i]) return sm_eff(g_smVal, g_smPar, i);
@@ -280,14 +394,30 @@ static __attribute__((noinline)) int sm_render(void) {
         for (y = SM_TXT_Y; y < SM_SIDE; y++) for (x = 0; x < SM_SIDE; x++) g_enPix[y * SM_SIDE + x] = 0;
         pk[0] = 0; pk[1] = SM_TXT_Y; pk[2] = 0;
         ok = cu.dc && ct.dc && sm_strip(&ct, (int)(30 * s + 0.5f), "follows", pk, &g_smFollows) &&
-             sm_strip(&ct, (int)(34 * s + 0.5f), "Q", pk, &g_smQ) && sm_strip(&ct, (int)(34 * s + 0.5f), "E", pk, &g_smE);
+             sm_strip(&ct, (int)(34 * s + 0.5f), "Q", pk, &g_smQ) && sm_strip(&ct, (int)(34 * s + 0.5f), "E", pk, &g_smE) &&
+             sm_strip(&ct, (int)(34 * s + 0.5f), "Off", pk, &g_smOff) && sm_strip(&ct, (int)(34 * s + 0.5f), "On", pk, &g_smOn) &&
+             sm_strip(&ct, (int)(30 * s + 0.5f), "next start", pk, &g_smNextS);
         for (i = 0; ok && i < SM_NPAGES; i++) ok = sm_strip(&cu, (int)((i == g_smPage ? 42 : 38) * s + 0.5f), sm_pages[i].name, pk, &g_smTab[i]);
         for (i = 0; ok && i < g_smN; i++) {
+            char kd = g_smKind[i];
             if (g_smLab[i]) { int k; for (k = 0; g_smLab[i][k] && k < (int)sizeof t - 1; k++) t[k] = g_smLab[i][k]; t[k] = 0; }
             else sm_pretty(g_smKey[i], t, sizeof t);
-            ok = sm_strip(&cu, (int)((!g_smFollow[i] || sm_depth(g_smPar, i) < 2 ? 44 : 38) * s + 0.5f), t, pk, &g_smLabel[i]);
-            wsprintfA(t, g_smUnit[i] == 'p' ? "%d px" : g_smUnit[i] == 's' ? "%d s" : "%d %%", sm_row_eff(i));
-            if (ok) ok = sm_strip(&ct, (int)(42 * s + 0.5f), t, pk, &g_smValue[i]);
+            {
+                int want = (int)((kd == 'h' ? 46 : !g_smFollow[i] || sm_depth(g_smPar, i) < 2 ? 44 : 38) * s + 0.5f);
+                float room = kd == 'h' ? SM_PW - 110 - 110 : SM_SX0 - SM_LGAP - sm_label_x(i);
+                SmWCtx wc; wc.c = &cu; wc.s = t; wc.sc = s;
+                ok = sm_strip(&cu, sm_fit_em(want, want * 2 / 3, room, sm_strip_w, &wc), t, pk, &g_smLabel[i]);
+            }
+            g_smValue[i].w = 0;
+            if (!ok || kd == 'h' || kd == 'w') continue;
+            if (kd == 'c') {
+                char v[24];
+                if (g_smVal[i] < 0 || !sm_opt(g_smOpts[i], g_smVal[i], v, sizeof v, t, sizeof t)) { int k; for (k = 0; g_smRaw[i][k]; k++) t[k] = g_smRaw[i][k]; t[k] = 0; }
+                ok = sm_strip(&cu, (int)(40 * s + 0.5f), t, pk, &g_smValue[i]);
+            } else {
+                wsprintfA(t, g_smUnit[i] == 'p' ? "%d px" : g_smUnit[i] == 's' ? "%d s" : "%d %%", sm_row_eff(i));
+                ok = sm_strip(&ct, (int)(42 * s + 0.5f), t, pk, &g_smValue[i]);
+            }
         }
         for (i = 0; ok && i < SM_HELP; i++) {
             const char* h = i == 0 ? "Up/Down  choose" : i == 1 ? "Left/Right  change  (Shift: fine)" : i == 2 ? (g_smN && g_smFollow[0] ? "Delete  follow" : "") : i == 3 ? "Q / E  category" :
@@ -331,6 +461,11 @@ static void sm_art(int sl, float tx0, float ty0, float tx1, float ty1, float x, 
 }
 static void sm_fill(float x0, float y0, float x1, float y1, DWORD col) {
     sm_quad(x0, y0, x1, y1, SM_WHITE_X + 2, SM_ART_Y + 2, SM_WHITE_X + 6, SM_ART_Y + 6, col);
+}
+/* an outline t layout pixels thick */
+static void sm_box(float x0, float y0, float x1, float y1, float t, DWORD col) {
+    sm_fill(x0, y0, x1, y0 + t, col); sm_fill(x0, y1 - t, x1, y1, col);
+    sm_fill(x0, y0 + t, x0 + t, y1 - t, col); sm_fill(x1 - t, y0 + t, x1, y1 - t, col);
 }
 /* a text strip: left (al 0), centred (1) or right (2) at x, centred on y; its top-left on a whole
    screen pixel so the texels land 1:1 */
@@ -448,24 +583,52 @@ static __attribute__((noinline)) void sm_draw(void) {
     sm_tabs(W);
     for (i = 0; i < g_smN; i++) {
         float y = SM_TOP + i * SM_RH, my = y + SM_RH * 0.5f, ry = y + (SM_RH - ch) * 0.5f;
-        int own = !g_smFollow[i] || g_smVal[i] > 0, eff = sm_row_eff(i);
-        float k = sm_knob_xr(eff, g_smLo[i], g_smHi[i], SM_SX0, SM_SX1, cw, kw);
+        char kd = g_smKind[i];
+        int own = !g_smFollow[i] || g_smVal[i] > 0;
         DWORD tc = sm_col(255, own ? (i == g_smSel ? SM_PALE : SM_GOLD) : SM_DIM);
         DWORD lit = (own ? 0xFF000000u : 0x8C000000u) | SM_ARTC, dim = 0x5A000000u | SM_ARTC;
+        if (kd == 'h') {         /* a heading: gold, a thin rule after it */
+            float x1 = 110 + sm_tw(&g_smLabel[i]) + 30;
+            sm_text(&g_smLabel[i], 110, my + 8, 0, sm_col(255, SM_GOLD));
+            if (x1 < W - 110) sm_fill(x1, my + 7, W - 110, my + 9, sm_col(160, 0x6E5428u));
+            continue;
+        }
         if (i == g_smSel) {
             sm_art(0, 24, 72, 84, 104, 70, y, W - 140, SM_RH, 0, 0, 0x96000000u | SM_ARTC);
             sm_fill(80, y, W - 80, y + 2, sm_col(200, 0xC8963Cu));
             sm_fill(80, y + SM_RH - 2, W - 80, y + SM_RH, sm_col(200, 0xC8963Cu));
         }
-        sm_text(&g_smLabel[i], 110 + (g_smFollow[i] ? 46 * sm_depth(g_smPar, i) : 46), my + 2, 0, tc);
-        /* slider: rail lit up to the knob, dim after; caps; knob */
-        sm_art(1, 212, 20, 256, 58, SM_SX0 + cw, ry, k - SM_SX0 - cw, ch, 0, 0, own ? lit : dim);
-        sm_art(1, 212, 20, 256, 58, k, ry, SM_SX1 - cw - k, ch, 0, 0, dim);
-        sm_art(1, 186, 20, 209, 58, SM_SX0, ry, cw, ch, 1, 0, art);
-        sm_art(1, 186, 20, 209, 58, SM_SX1 - cw, ry, cw, ch, 0, 0, art);
-        sm_art(1, 98, 20, 121, 58, k, ry, kw, ch, 0, 0, lit);
-        sm_text(&g_smValue[i], W - 110, my + 2, 2, tc);
-        if (!own) sm_text(&g_smFollows, W - 270, my + 4, 2, sm_col(255, SM_DIM));
+        sm_text(&g_smLabel[i], sm_label_x(i), my + 2, 0, tc);
+        if (kd == 'c') {         /* choice: ◀ value ▶ in a dark box with a thin bronze border */
+            DWORD ar = sm_col(255, SM_GOLD), sh = sm_col(200, 0x000000u);
+            float a = 16, lx = SM_SX0 + 34, rx = SM_SX1 - 34;
+            sm_fill(SM_SX0, y + 10, SM_SX1, y + SM_RH - 10, sm_col(255, 0x100B06u));
+            sm_box(SM_SX0, y + 10, SM_SX1, y + SM_RH - 10, 2, sm_col(255, 0x785A28u));
+            sm_tri(lx - a + 4 + 3, my + 3, lx + a + 3, my - a + 3, lx + a + 3, my + a + 3, sh);
+            sm_tri(lx - a + 4, my, lx + a, my - a, lx + a, my + a, ar);
+            sm_tri(rx + a - 4 + 3, my + 3, rx - a + 3, my + a + 3, rx - a + 3, my - a + 3, sh);
+            sm_tri(rx + a - 4, my, rx - a, my + a, rx - a, my - a, ar);
+            sm_text(&g_smValue[i], (SM_SX0 + SM_SX1) * 0.5f, my + 2, 1, sm_col(255, i == g_smSel ? SM_PALE : SM_GOLD));
+        } else if (kd == 'w') {  /* switch: Off | On, the active half lit with the glow and a gold border */
+            float x0 = SM_SX0, hw = 110, lx = g_smVal[i] ? x0 + hw : x0;
+            sm_fill(x0, y + 12, x0 + 2 * hw, y + SM_RH - 12, sm_col(255, 0x100B06u));
+            sm_box(x0, y + 12, x0 + 2 * hw, y + SM_RH - 12, 2, sm_col(255, 0x785A28u));
+            sm_art(0, 24, 72, 84, 104, lx + 3, y + 15, hw - 6, SM_RH - 30, 0, 0, 0xFF000000u | SM_ARTC);
+            sm_box(lx + 3, y + 15, lx + hw - 3, y + SM_RH - 15, 2, sm_col(255, 0xC8963Cu));
+            sm_text(&g_smOff, x0 + hw * 0.5f, my + 2, 1, sm_col(255, g_smVal[i] ? SM_DIM : SM_PALE));
+            sm_text(&g_smOn, x0 + hw * 1.5f, my + 2, 1, sm_col(255, g_smVal[i] ? SM_PALE : SM_DIM));
+        } else {                 /* slider: rail lit up to the knob, dim after; caps; knob */
+            float k = sm_knob_xr(sm_row_eff(i), g_smLo[i], g_smHi[i], SM_SX0, SM_SX1, cw, kw);
+            sm_art(1, 212, 20, 256, 58, SM_SX0 + cw, ry, k - SM_SX0 - cw, ch, 0, 0, own ? lit : dim);
+            sm_art(1, 212, 20, 256, 58, k, ry, SM_SX1 - cw - k, ch, 0, 0, dim);
+            sm_art(1, 186, 20, 209, 58, SM_SX0, ry, cw, ch, 1, 0, art);
+            sm_art(1, 186, 20, 209, 58, SM_SX1 - cw, ry, cw, ch, 0, 0, art);
+            sm_art(1, 98, 20, 121, 58, k, ry, kw, ch, 0, 0, lit);
+            sm_text(&g_smValue[i], W - 110, my + 2, 2, tc);
+            if (!own) sm_text(&g_smFollows, W - 270, my + 4, 2, sm_col(255, SM_DIM));
+        }
+        /* applies at the next start: an orange tag in the value column (left of a slider's number) */
+        if (g_smNext[i]) sm_text(&g_smNextS, kd == 's' ? W - 270 : W - 110, my + 4, 2, sm_col(255, 0xD2783Cu));
     }
     {
         float hy = SM_TOP + sm_max_rows() * SM_RH + 40, gap = 60, w0 = 0, w1 = 0, x;
@@ -483,19 +646,34 @@ static void sm_load_page(int p) {
     g_smN = pg->rows ? pg->n : TS_N;
     if (g_smN > SM_ROWS) g_smN = SM_ROWS;
     for (i = 0; i < g_smN; i++) {
+        g_smOpts[i] = 0; g_smRaw[i][0] = 0; g_smNext[i] = 0;
         if (pg->rows) {
             const SmRowDef* r = &pg->rows[i];
-            g_smSec[i] = r->section; g_smKey[i] = r->key; g_smLab[i] = r->label;
+            int live;
+            g_smSec[i] = r->section; g_smKey[i] = r->key; g_smLab[i] = r->label; g_smKind[i] = r->kind;
             g_smLo[i] = r->lo; g_smHi[i] = r->hi; g_smDef[i] = r->def; g_smStep[i] = r->step; g_smUnit[i] = r->unit;
             g_smPar[i] = -1; g_smFollow[i] = 0;
+            if (r->kind == 'c') { g_smOpts[i] = r->opts; g_smHi[i] = sm_opt_count(r->opts) - 1; }
+            live = ls_is_live(r->section, r->key);   /* live_settings.inc */
+            g_smNext[i] = r->kind != 'h' && (!live || !ls_need(live - 1));
         } else {
-            g_smSec[i] = ts_key[i].section; g_smKey[i] = ts_key[i].key; g_smLab[i] = 0;
+            g_smSec[i] = ts_key[i].section; g_smKey[i] = ts_key[i].key; g_smLab[i] = 0; g_smKind[i] = 's';
             g_smLo[i] = SM_MIN; g_smHi[i] = SM_MAX; g_smDef[i] = 0; g_smStep[i] = 10; g_smUnit[i] = '%';
             g_smPar[i] = ts_key[i].parent; g_smFollow[i] = 1;
         }
-        g_smVal[i] = (int)GetPrivateProfileIntA(g_smSec[i], g_smKey[i], g_smDef[i], g_lsIni);
+        if (g_smKind[i] == 'h') g_smVal[i] = 0;
+        else if (g_smKind[i] == 'c') {
+            char dv[24], dd[8];
+            sm_opt(g_smOpts[i], g_smDef[i], dv, sizeof dv, dd, sizeof dd);
+            GetPrivateProfileStringA(g_smSec[i], g_smKey[i], dv, g_smRaw[i], sizeof g_smRaw[i], g_lsIni);
+            g_smVal[i] = sm_opt_find(g_smOpts[i], g_smRaw[i]);
+        } else {
+            g_smVal[i] = (int)GetPrivateProfileIntA(g_smSec[i], g_smKey[i], g_smDef[i], g_lsIni);
+            if (g_smKind[i] == 'w') g_smVal[i] = g_smVal[i] != 0;
+        }
     }
     if (g_smSel < 0 || g_smSel >= g_smN) g_smSel = 0;
+    if (g_smN && g_smKind[g_smSel] == 'h') g_smSel = sm_next_sel(g_smKind, g_smN, g_smSel, 1);
 }
 static void sm_open(void) {
     g_smOpen = 1; g_smSaved = 0; g_smNUndo = 0;
@@ -513,20 +691,32 @@ static void sm_page(int p) {
     LOG("settings menu: page %s\r\n", sm_pages[p].name);
     sm_render();
 }
-static int sm_write(const char* sec, const char* key, int v) {
-    char t[16];
-    wsprintfA(t, "%d", v);
+static int sm_write(const char* sec, const char* key, const char* t) {
     if (WritePrivateProfileStringA(sec, key, t, g_lsIni)) return 1;
     LOG("settings menu: could not write [%s] %s to %s\r\n", sec, key, g_lsIni);
     return 0;
 }
+/* row i's value v as the ini writes it: a number, or a choice's option (its ini text if none) */
+static void sm_text_of(int i, int v, char* t, int n) {
+    char d[40];
+    if (g_smKind[i] != 'c') { wsprintfA(t, "%d", v); return; }
+    if (v >= 0 && sm_opt(g_smOpts[i], v, t, n, d, sizeof d)) return;
+    { int k; for (k = 0; g_smRaw[i][k] && k < n - 1; k++) t[k] = g_smRaw[i][k]; t[k] = 0; }
+}
 static void sm_set(int i, int v) {
+    char t[24];
     int u;
     if (v == g_smVal[i]) return;
     for (u = 0; u < g_smNUndo && !(g_smUndo[u].sec == g_smSec[i] && g_smUndo[u].key == g_smKey[i]); u++) ;
-    if (u == g_smNUndo && u < SM_UNDO) { g_smUndo[u].sec = g_smSec[i]; g_smUndo[u].key = g_smKey[i]; g_smUndo[u].old = g_smVal[i]; g_smNUndo++; }
+    if (u == g_smNUndo && u < SM_UNDO) {
+        g_smUndo[u].sec = g_smSec[i]; g_smUndo[u].key = g_smKey[i];
+        sm_text_of(i, g_smVal[i], g_smUndo[u].old, sizeof g_smUndo[u].old);
+        g_smNUndo++;
+    }
     g_smVal[i] = v;
-    sm_write(g_smSec[i], g_smKey[i], v);
+    sm_text_of(i, v, t, sizeof t);
+    sm_write(g_smSec[i], g_smKey[i], t);
+    if (g_smNext[i]) LOG("settings menu: [%s] %s=%s saved, applies at the next start\r\n", g_smSec[i], g_smKey[i], t);
     g_smSaved++;
     ls_now();                    /* live_settings.inc: applied at once, not at the next file check */
     sm_render();
@@ -535,7 +725,7 @@ static void sm_set(int i, int v) {
 static void sm_undo(void) {
     int u;
     if (!g_smNUndo) return;
-    for (u = 0; u < g_smNUndo; u++) sm_write(g_smUndo[u].sec, g_smUndo[u].key, g_smUndo[u].old);
+    for (u = 0; u < g_smNUndo; u++) sm_write(g_smUndo[u].sec, g_smUndo[u].key, g_smUndo[u].old);   /* the text it had */
     LOG("settings menu: undone (%d setting(s))\r\n", g_smNUndo);
     g_smNUndo = 0; g_smSaved++;
     ls_now();
@@ -568,12 +758,26 @@ static __attribute__((noinline)) void sm_frame(void) {
         if (sm_key(g_smKeys[8], prev, now) && g_smKeys[8][1] == now + SM_REPEAT_MS) sm_page(g_smPage - 1);
         if (sm_key(g_smKeys[9], next, now) && g_smKeys[9][1] == now + SM_REPEAT_MS) sm_page(g_smPage + 1);
         if (g_smN > 0) {
-            int d = shift ? 1 : g_smStep[g_smSel], e = sm_row_eff(g_smSel), lo = g_smLo[g_smSel], hi = g_smHi[g_smSel];
-            if (sm_key(g_smKeys[0], sm_down(0x26), now)) g_smSel = (g_smSel + g_smN - 1) % g_smN;
-            if (sm_key(g_smKeys[1], sm_down(0x28), now)) g_smSel = (g_smSel + 1) % g_smN;
-            if (sm_key(g_smKeys[2], sm_down(0x25), now)) sm_set(g_smSel, sm_stepr(g_smFollow[g_smSel] ? g_smVal[g_smSel] : e, e, -d, lo, hi));
-            if (sm_key(g_smKeys[3], sm_down(0x27), now)) sm_set(g_smSel, sm_stepr(g_smFollow[g_smSel] ? g_smVal[g_smSel] : e, e, d, lo, hi));
-            if (sm_key(g_smKeys[4], sm_down(0x2E), now) && g_smFollow[g_smSel]) sm_set(g_smSel, 0);
+            int s = g_smSel, d = shift ? 1 : g_smStep[s], e = sm_row_eff(s), lo = g_smLo[s], hi = g_smHi[s];
+            int left = sm_key(g_smKeys[2], sm_down(0x25), now), right = sm_key(g_smKeys[3], sm_down(0x27), now);
+            int enter = sm_key(g_smKeys[10], sm_down(0x0D), now) && g_smKeys[10][1] == now + SM_REPEAT_MS;
+            if (sm_key(g_smKeys[0], sm_down(0x26), now)) g_smSel = sm_next_sel(g_smKind, g_smN, g_smSel, -1);
+            if (sm_key(g_smKeys[1], sm_down(0x28), now)) g_smSel = sm_next_sel(g_smKind, g_smN, g_smSel, 1);
+            if (g_smKind[s] == 's') {
+                if (left)  sm_set(s, sm_stepr(g_smFollow[s] ? g_smVal[s] : e, e, -d, lo, hi));
+                if (right) sm_set(s, sm_stepr(g_smFollow[s] ? g_smVal[s] : e, e, d, lo, hi));
+            } else {             /* switch / choice: presses only, no repeat while held */
+                int fresh = 0;
+                if (left  && g_smKeys[2][1] == now + SM_REPEAT_MS) fresh = -1;
+                if (right && g_smKeys[3][1] == now + SM_REPEAT_MS) fresh = 1;
+                if (enter) fresh = 2;
+                if (g_smKind[s] == 'w' && fresh) sm_set(s, fresh == 2 ? !g_smVal[s] : fresh > 0);   /* Left = Off, Right = On, Enter toggles */
+                if (g_smKind[s] == 'c' && fresh && hi >= 0) {
+                    int n = hi + 1, v = g_smVal[s] < 0 ? (fresh < 0 ? 0 : -1) : g_smVal[s];
+                    sm_set(s, (v + (fresh < 0 ? -1 : 1) + n) % n);   /* wraps around; Enter = next */
+                }
+            }
+            if (sm_key(g_smKeys[4], sm_down(0x2E), now) && g_smFollow[s]) sm_set(s, 0);
         }
         if (sm_key(g_smKeys[5], sm_down(0x08), now) && g_smKeys[5][1] == now + SM_REPEAT_MS) sm_undo();
     }

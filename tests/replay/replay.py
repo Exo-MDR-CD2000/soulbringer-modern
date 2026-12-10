@@ -2424,8 +2424,9 @@ def settings_menu_test(cc):
     di = open(os.path.join(ROOT, 'src', 'dinput_mouse.inc'), encoding='utf-8').read()
     wiring = ('#include "settings_menu.inc"' in main and 'sm_frame();' in main and '"MenuKey"' in main and 'g_cfgMenuKey = 0;' in main
               and 'sm_keyboard_state(d, cb, data)' in di and 'sm_keyboard_data(d, cbo, rg, n)' in di)
-    # the page table (M2c): every row is a key of the shipped ini, with its default there, and (until C1 adds
-    # "next start" rows) one the DLL applies live, with live_settings.inc's range and default
+    # the page table (M2c): every row is a key of the shipped ini, with its default there (a choice: its default
+    # option's value); a row the DLL applies live (live_settings.inc) has its range and default; the others are
+    # "next start" rows (C1: ls_is_live decides, nothing in the table); every live setting outside [Debug] has a row
     sm = open(os.path.join(ROOT, 'src', 'settings_menu.inc'), encoding='utf-8').read()
     ls = open(os.path.join(ROOT, 'src', 'live_settings.inc'), encoding='utf-8').read()
     ini = open(os.path.join(ROOT, 'dist', 'SoulbringerModern.ini'), encoding='utf-8').read()
@@ -2437,15 +2438,32 @@ def settings_menu_test(cc):
         if m and sect: keys[(sect, m.group(1))] = m.group(2).strip()
     live = {(m.group(1), m.group(2)): (int(m.group(3)), int(m.group(4)), int(m.group(5)))
             for m in re.finditer(r'\{\s*"(\w+)",\s*"(\w+)",\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),', ls)}
-    rows = re.findall(r'\{\s*"(\w+)",\s*"(\w+)",\s*"[^"]*",\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),\s*(\d+),', sm)
-    bad = []
-    for sec, key, lo, hi, de, st in rows:
-        lo, hi, de = int(lo), int(hi), int(de)
+    rows = []   # (kind, sec, key, lo, hi, default as the ini writes it)
+    for m in re.finditer(r'SM_SL\("(\w+)",\s*"(\w+)",\s*"[^"]*",\s*(-?\d+),\s*(-?\d+),\s*(-?\d+),', sm):
+        rows.append(('slider', m.group(1), m.group(2), int(m.group(3)), int(m.group(4)), m.group(5)))
+    for m in re.finditer(r'SM_SW\("(\w+)",\s*"(\w+)",\s*"[^"]*",\s*(\d)\)', sm):
+        rows.append(('switch', m.group(1), m.group(2), 0, 1, m.group(3)))
+    for m in re.finditer(r'SM_CH\("(\w+)",\s*"(\w+)",\s*"[^"]*",\s*(\d+),\s*"([^"]*)"\)', sm):
+        opts = [o.split('=')[0] for o in m.group(4).split('|')]
+        de = int(m.group(3))
+        rows.append(('choice', m.group(1), m.group(2), 0, len(opts) - 1, opts[de] if de < len(opts) else '?'))
+    bad, nlive = [], 0
+    for kind, sec, key, lo, hi, de in rows:
         if (sec, key) not in keys: bad.append(f'[{sec}] {key} not in the shipped ini')
-        elif keys[(sec, key)] != str(de): bad.append(f'[{sec}] {key} default {de}, shipped {keys[(sec, key)]}')
-        if live.get((sec, key)) != (de, lo, hi): bad.append(f'[{sec}] {key} not live with range {lo}-{hi} default {de} (live_settings.inc: {live.get((sec, key))})')
+        elif keys[(sec, key)].lower() != de.lower(): bad.append(f'[{sec}] {key} default {de}, shipped {keys[(sec, key)]}')
+        if (sec, key) in live:
+            nlive += 1
+            if kind != 'choice' and live[(sec, key)] != (int(de), lo, hi): bad.append(f'[{sec}] {key}: range {lo}-{hi} default {de}, live_settings.inc {live[(sec, key)]}')
+    named = {(s, k) for _, s, k, *_ in rows}
+    for sec, key in live:
+        if sec != 'Debug' and (sec, key) not in named: bad.append(f'[{sec}] {key} is live but has no row in the settings menu')
+    for sec, key in (('Interface', 'Hud'), ('Display', 'MaxAspect')):   # live through their own code in ls_apply
+        if (sec, key) not in named: bad.append(f'[{sec}] {key} is live but has no row in the settings menu')
+        elif 'ls_eq(key, "%s")' % key not in ls: bad.append(f'[{sec}] {key}: ls_is_live does not name it')
+        else: nlive += 1
+    if len(rows) != len(re.findall(r'SM_(?:SL|SW|CH)\(\s*"', sm)): bad.append('a row the test could not read (SM_SL / SM_SW / SM_CH)')
     table = bool(rows) and not bad
-    print(('ok   ' if ok and wiring and table else 'FAIL ') + f'settings menu: [Interface] MenuKey (F10) panel; pages from one table ({len(rows)} rows + the [Text] sizes), sliding tab strip, steps per row, key repeat; drawn at EndFrame, game input hidden while open, off under Stock')
+    print(('ok   ' if ok and wiring and table else 'FAIL ') + f'settings menu: [Interface] MenuKey (F10) panel; pages from one table ({len(rows)} rows, {nlive} live, {len(rows) - nlive} next start, + the [Text] sizes; sliders, switches, choices, headings), sliding tab strip, steps per row, key repeat; drawn at EndFrame, game input hidden while open, off under Stock')
     if not ok: print(r.stdout, r.stderr)
     if not wiring: print('       the DLL does not wire the settings menu (include, sm_frame, MenuKey, Stock, DirectInput keyboard)')
     for x in bad: print('       ' + x)
