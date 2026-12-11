@@ -36,6 +36,8 @@ static int  ui_hud_mouse_active(void);
    and no mouse buttons; the menu key itself never reaches the game. The keyboard is the other device
    on this shared vtable: a 256-byte state, or buffered data whose offsets are scan codes. */
 static int  g_smBlock;
+static volatile DWORD g_smMB;     /* the mouse buttons as DirectInput reports them (bit 0 left), before they are hidden */
+static volatile int   g_smWheel;  /* wheel movement while the menu is open, hidden from the game (C4) */
 static int  sm_dik(int vk);
 static void sm_keyboard_state(void* d, DWORD cb, void* data) {
     int k;
@@ -70,8 +72,9 @@ static long __stdcall di_get_state(void* d, DWORD cb, void* data) {
     }
     if (d == g_diDev && r >= 0 && data && (cb == 16 || cb == 20) && GetCurrentThreadId() == g_mainThread) {   /* scroll_drag.inc: hidden while the scroll bar is dragged */
         unsigned char* b = (unsigned char*)data + 12;
+        g_smMB = (b[0] & 0x80 ? 1u : 0) | (b[1] & 0x80 ? 2u : 0) | (b[2] & 0x80 ? 4u : 0);
         if (sd_button((b[0] & 0x80) != 0)) b[0] &= 0x7F;
-        if (g_smBlock) b[0] = b[1] = b[2] = b[3] = 0;     /* settings menu open: no clicks for the game */
+        if (g_smBlock) { b[0] = b[1] = b[2] = b[3] = 0; g_smWheel += ((int*)data)[2]; ((int*)data)[2] = 0; }   /* settings menu open: no clicks, no wheel for the game */
     }
     return r;
 }
@@ -80,7 +83,12 @@ static long __stdcall di_get_data(void* d, DWORD cbo, void* rg, DWORD* n, DWORD 
     if (r >= 0) sm_keyboard_data(d, cbo, rg, n);
     if (d == g_diDev && r >= 0 && rg && n && cbo >= 8 && g_smBlock) {   /* settings menu open: no clicks for the game */
         DWORD i;
-        for (i = 0; i < *n; i++) { DWORD* o = (DWORD*)((char*)rg + i * cbo); if (o[0] >= 12 && o[0] <= 15) o[1] = 0; }
+        for (i = 0; i < *n; i++) {
+            DWORD* o = (DWORD*)((char*)rg + i * cbo);
+            if (!(flags & 1) && o[0] >= 12 && o[0] <= 14) { DWORD bit = 1u << (o[0] - 12); if (o[1] & 0x80) g_smMB |= bit; else g_smMB &= ~bit; }   /* the menu's own view */
+            if (!(flags & 1) && o[0] == 8) g_smWheel += (int)o[1];                                  /* DIMOFS_Z */
+            if ((o[0] >= 12 && o[0] <= 15) || o[0] == 8) o[1] = 0;
+        }
     }
     if (d == g_diDev && r >= 0 && rg && n && (flags & 1) && cbo >= 8 && g_sdHide) {   /* a peek sees it hidden too */
         DWORD i;

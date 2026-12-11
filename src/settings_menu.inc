@@ -120,14 +120,15 @@ static void sm_pack_init(SmPack* p) {
     p->y[0] = 96;  p->h[0] = 70; p->x[0] = SM_PRE_X;
     p->y[1] = 168; p->h[1] = 66; p->x[1] = SM_PRE_X;
 }
+static int g_smShelfH;            /* the height of the shelf sm_pack used last (sm_clear_strip) */
 static int sm_pack(SmPack* p, int w, int h, int* x, int* y) {
     int i;
     if (w > SM_SIDE || h <= 0) return 0;
     for (i = 0; i < p->n; i++)
-        if (h <= p->h[i] && p->x[i] + w <= SM_SIDE) { *x = p->x[i]; *y = p->y[i]; p->x[i] = (short)(p->x[i] + w + 2); return 1; }
+        if (h <= p->h[i] && p->x[i] + w <= SM_SIDE) { *x = p->x[i]; *y = p->y[i]; g_smShelfH = p->h[i]; p->x[i] = (short)(p->x[i] + w + 2); return 1; }
     if (p->n >= SM_SHELVES || p->bottom + h > SM_SIDE) return 0;
     p->y[i] = (short)p->bottom; p->h[i] = (short)h; p->x[i] = (short)(w + 2); p->n++;
-    *x = 0; *y = p->bottom; p->bottom += h + 2;
+    *x = 0; *y = p->bottom; g_smShelfH = h; p->bottom += h + 2;
     return 1;
 }
 
@@ -291,6 +292,50 @@ static float sm_knob_xr(int v, int lo, int hi, float x0, float x1, float cw, flo
     if (v > hi) v = hi;
     return x0 + cw + (v - lo) * (x1 - x0 - 2 * cw - kw) / (float)(hi > lo ? hi - lo : 1);
 }
+/* a knob's value from its left edge kx (the inverse of sm_knob_xr), snapped to the row's step
+   (MQ-1: text sizes in tens) and kept in lo..hi (C4: dragging) */
+static int sm_knob_val(float kx, int lo, int hi, int step, float x0, float x1, float cw, float kw) {
+    float span = x1 - x0 - 2 * cw - kw, f = span > 0 ? (kx - x0 - cw) / span : 0;
+    int v;
+    if (f < 0) f = 0;
+    if (f > 1) f = 1;
+    v = lo + (int)(f * (hi - lo) + 0.5f);
+    if (step > 1) v = lo + (v - lo + step / 2) / step * step;
+    return v < lo ? lo : v > hi ? hi : v;
+}
+/* what the pointer is on (C4, LAUNCHER_PLAN 12.9 design 2), in layout pixels of a panel w x h:
+   *idx gets the row or the page of a tab. tabs: the tab strip's spans in view (x0, x1 pairs) for the
+   pages from tab0; prev/next: the end prompts shown; kind/knob: the rows (knob: a slider's knob's
+   left edge) */
+enum { SMH_OUT, SMH_IN, SMH_CLOSE, SMH_TAB, SMH_PREV, SMH_NEXT, SMH_ROW, SMH_KNOB, SMH_LEFT, SMH_RIGHT, SMH_OFF, SMH_ON };
+#define SM_KNOB_W (23 * 1.55f)   /* SM_SS (the slider art's scale) x the knob's 23 texels */
+#define SM_GRAB   10             /* a press this close to the knob takes it */
+static int sm_hit(float x, float y, float w, float h, const float* tabs, int ntabs, int tab0, int prev, int next,
+                  int n, const char* kind, const float* knob, int* idx) {
+    float ty0 = SM_BY + SM_BARH, ty1 = ty0 + SM_TABH, bs = SM_BARH - 28;
+    int j;
+    *idx = -1;
+    if (x < 0 || y < 0 || x >= w || y >= h) return SMH_OUT;
+    if (x >= w - 100 - bs && x < w - 100 && y >= SM_BY + 14 && y < SM_BY + 14 + bs) return SMH_CLOSE;
+    if (y >= ty0 && y < ty1) {
+        if (prev && x >= 80 && x < 190) return SMH_PREV;
+        if (next && x >= w - 190 && x < w - 80) return SMH_NEXT;
+        for (j = 0; j < ntabs; j++) if (x >= tabs[2 * j] && x < tabs[2 * j + 1]) { *idx = tab0 + j; return SMH_TAB; }
+        return SMH_IN;
+    }
+    if (y >= SM_TOP && y < SM_TOP + (n < SM_VIS ? n : SM_VIS) * SM_RH && x >= 70 && x < w - 70) {
+        int i = (int)((y - SM_TOP) / SM_RH);
+        *idx = i;
+        if (kind[i] == 'h') return SMH_IN;
+        if (kind[i] == 's' && x >= knob[i] - SM_GRAB && x < knob[i] + SM_KNOB_W + SM_GRAB) return SMH_KNOB;
+        if (kind[i] == 'c' && x >= SM_SX0 && x < SM_SX0 + 70) return SMH_LEFT;
+        if (kind[i] == 'c' && x >= SM_SX1 - 70 && x < SM_SX1) return SMH_RIGHT;
+        if (kind[i] == 'w' && x >= SM_SX0 && x < SM_SX0 + 110) return SMH_OFF;
+        if (kind[i] == 'w' && x >= SM_SX0 + 110 && x < SM_SX0 + 220) return SMH_ON;
+        return SMH_ROW;
+    }
+    return SMH_IN;
+}
 /* a label's size: the largest em from want down to lo (steps of 2) whose width (wf(em), in layout
    pixels) fits room; lo if none does (C1, 2026-12-10: a long label never runs under the controls) */
 static int sm_fit_em(int want, int lo, float room, float (*wf)(int em, void* ctx), void* ctx) {
@@ -435,6 +480,16 @@ static SmUndo g_smUndo[SM_UNDO];
 static int   g_smNUndo;
 static DWORD g_smKeys[11][2];    /* up, down, left, right, delete, backspace, menu key, escape, previous page, next page, enter */
 static int   g_smWasDown;        /* the menu key / Escape held at the last frame */
+/* the mouse (C4, LAUNCHER_PLAN 12.9): the game's cursor as placed this frame (drawn again over the
+   panel), the tab strip's spans as drawn, a knob being dragged */
+static float g_smCurV[48];
+static DWORD g_smCurB, g_smCurM, g_smCurA3;
+static int   g_smCurHave, g_smCurNew, g_smCurLogged;   /* a cursor seen since the menu opened; one this frame (to draw); its depth logged */
+static float g_smTabSpan[2 * SM_TABS_SHOWN];
+static int   g_smTabN, g_smTabPrev, g_smTabNext;
+static int   g_smDrag = -1, g_smDragV, g_smDragA, g_smLastL, g_smMouseHeld, g_smLastHit = -1, g_smLastIdx;
+static float g_smGrab, g_smPX = -1, g_smPY = -1;
+static DWORD g_smDragT;
 static int   g_smArt;            /* 0 not read, 1 the game's pages copied in, -1 missing (plain panel) */
 static int   g_smScrH;           /* screen height the strips were rendered for */
 static float g_smR = 1.0f;       /* strips rendered at r x their screen size (r < 1 only when they do not fit) */
@@ -502,6 +557,32 @@ static void sm_load_art(void) {
     LOG("settings menu: %s\r\n", g_smArt > 0 ? "frame and sliders from the game's qu.b16 and optblu.b16" : "plain panel (game pages missing)");
 }
 
+/* letter widths remembered per face and size while the menu is open (session 15352: 1662 GDI
+   measurements, about 18 us each, were 48 of a redraw's 59 ms; the same letters measured again and
+   again by the wrap). Only what the menu uses: the advance and the left offset. 8 sizes, 10 KB. */
+#define SM_MC 8
+typedef struct { const FrCtx* c; int em; short adv[256], ox[256]; unsigned char st[256]; } SmMetC;   /* st: 0 unknown, 1 known, 2 not in the face */
+static SmMetC g_smMc[SM_MC];
+static int    g_smMcNext;
+static void sm_met_clear(void) { int k; for (k = 0; k < SM_MC; k++) g_smMc[k].c = 0; g_smMcNext = 0; }
+static int sm_met(FrCtx* c, int em, int code, FpgMet* m) {
+    SmMetC* e = 0; int k;
+    code &= 0xFF;
+    for (k = 0; k < SM_MC; k++) if (g_smMc[k].c == c && g_smMc[k].em == em) { e = &g_smMc[k]; break; }
+    if (!e) {
+        e = &g_smMc[g_smMcNext]; g_smMcNext = (g_smMcNext + 1) % SM_MC;
+        e->c = c; e->em = em;
+        for (k = 0; k < 256; k++) e->st[k] = 0;
+    }
+    if (!e->st[code]) {
+        FpgMet g;
+        if (fr_met(c, em, code, &g)) { e->adv[code] = (short)g.adv; e->ox[code] = (short)g.ox; e->st[code] = 1; }
+        else e->st[code] = 2;
+    }
+    if (e->st[code] != 1) return 0;
+    m->adv = e->adv[code]; m->ox = e->ox[code]; m->bbx = m->bby = m->oy = 0;
+    return 1;
+}
 /* glyph coverage composited over the atlas: colour rgb, at most amax (0-255), clipped to the strip */
 static void sm_put(int x0, int y0, const unsigned char* cov, int cw, int ch, DWORD rgb, int amax, int cx0, int cy0, int cx1, int cy1) {
     int x, y;
@@ -520,18 +601,40 @@ static void sm_put(int x0, int y0, const unsigned char* cov, int cw, int ch, DWO
         }
 }
 /* one strip of text (white with a dark shadow; tinted by the vertex colour) packed into the atlas */
+/* rows of the texture written since the last upload (only they are uploaded: a changed row of the
+   menu redraws its strips, not the page) */
+static int g_smDirty0 = SM_SIDE, g_smDirty1;
+static void sm_dirty(int x, int y, int w, int h) {
+    int yy, xx;
+    if (x < 0) { w += x; x = 0; }
+    if (y < 0) { h += y; y = 0; }
+    for (yy = y; yy < y + h && yy < SM_SIDE; yy++) for (xx = x; xx < x + w && xx < SM_SIDE; xx++) g_enPix[yy * SM_SIDE + xx] = 0;   /* an earlier strip's pixels */
+    if (y < g_smDirty0) g_smDirty0 = y;
+    if (y + h > g_smDirty1) g_smDirty1 = y + h;
+}
+/* a strip's place cleared with what no live strip uses around it (session 14564: dots before small
+   strips, an earlier larger strip's pixels picked up by the texture filter): the 2-pixel gaps left and
+   right (not left of a shelf's start: the art is there), the shelf's rows below the strip and the
+   gap under it, and the row above (not above the first text row: the EAX message) */
+static void sm_clear_strip(int x, int y, int w, int h) {
+    int l = x != 0 && x != SM_PRE_X ? 2 : 0, u = y > SM_TXT_Y ? 1 : 0, hh = g_smShelfH + 2 > h ? g_smShelfH + 2 : h;
+    if (x + w + 2 <= SM_SIDE) w += 2;
+    sm_dirty(x - l, y - u, w + l, hh + u);
+}
 static int sm_strip(FrCtx* c, int em, const char* s, SmPack* pk, SmStrip* st) {
     static unsigned char cov[FPG_MAXW * FPG_MAXW];
     int i, w = 0, h = em * 3 / 2, base = em * 11 / 10, d = em / 16 + 1, x, y, pen;
     st->w = 0; st->h = 0;
     if (!s[0]) return 1;
-    for (i = 0; s[i]; i++) { FpgMet m; if (fr_met(c, em, (unsigned char)s[i], &m)) w += m.adv; }
+    for (i = 0; s[i]; i++) { FpgMet m; if (sm_met(c, em, (unsigned char)s[i], &m)) w += m.adv; }
     w += d + 2;
     if (!sm_pack(pk, w, h + d, &x, &y)) return 0;
     st->x = (short)x; st->y = (short)y; st->w = (short)w; st->h = (short)(h + d);
+    sm_clear_strip(x, y, w, h + d);
+    if (!fr_size(c, em)) return 0;   /* the bitmaps below are drawn at the selected size (sm_met may not have selected it) */
     for (pen = 1, i = 0; s[i]; i++) {
         FpgMet m; int cw, ch, top;
-        if (!fr_met(c, em, (unsigned char)s[i], &m)) continue;
+        if (!sm_met(c, em, (unsigned char)s[i], &m)) continue;
         if (s[i] != ' ' && fr_glyph(c, (unsigned char)s[i], cov, &cw, &ch, &top)) {
             sm_put(x + pen + m.ox + d, y + base - top + d, cov, cw, ch, 0x000000u, 220, x, y, x + w, y + h + d);
             sm_put(x + pen + m.ox, y + base - top, cov, cw, ch, 0xFFFFFFu, 255, x, y, x + w, y + h + d);
@@ -545,7 +648,7 @@ static int sm_strip(FrCtx* c, int em, const char* s, SmPack* pk, SmStrip* st) {
 typedef struct { FrCtx* c; const char* s; float sc; } SmWCtx;
 static float sm_strip_w(int em, void* p) {
     SmWCtx* x = (SmWCtx*)p; int i, w = 0;
-    for (i = 0; x->s[i]; i++) { FpgMet m; if (fr_met(x->c, em, (unsigned char)x->s[i], &m)) w += m.adv; }
+    for (i = 0; x->s[i]; i++) { FpgMet m; if (sm_met(x->c, em, (unsigned char)x->s[i], &m)) w += m.adv; }
     return (w + em / 16 + 3) / x->sc;
 }
 static const char* const sm_uncial_fb[2] = { "Palatino Linotype", "Book Antiqua" };
@@ -564,13 +667,15 @@ static int sm_digits(FrCtx* c, int em, SmPack* pk) {
     static unsigned char cov[FPG_MAXW * FPG_MAXW];
     int i, w = 1, h = em * 3 / 2, base = em * 11 / 10, d = em / 16 + 1, gap = em / 4 + d, x, y, pen;
     const char* s = SM_DIGITS;
-    for (i = 0; s[i]; i++) { FpgMet m; if (fr_met(c, em, (unsigned char)s[i], &m)) w += m.adv + gap; }
+    for (i = 0; s[i]; i++) { FpgMet m; if (sm_met(c, em, (unsigned char)s[i], &m)) w += m.adv + gap; }
     if (!sm_pack(pk, w, h + d, &x, &y)) return 0;
     g_smDig.x = (short)x; g_smDig.y = (short)y; g_smDig.w = (short)w; g_smDig.h = (short)(h + d); g_smDigD = d;
+    sm_clear_strip(x, y, w, h + d);
+    if (!fr_size(c, em)) return 0;
     for (pen = 1, i = 0; s[i]; i++) {
         FpgMet m; int cw, ch, top;
         g_smDigX[i] = (short)pen; g_smDigA[i] = 0;
-        if (!fr_met(c, em, (unsigned char)s[i], &m)) continue;
+        if (!sm_met(c, em, (unsigned char)s[i], &m)) continue;
         g_smDigA[i] = (short)m.adv;
         if (s[i] != ' ' && fr_glyph(c, (unsigned char)s[i], cov, &cw, &ch, &top)) {
             sm_put(x + pen + m.ox + d, y + base - top + d, cov, cw, ch, 0x000000u, 220, x + pen - gap / 2, y, x + pen + m.adv + gap / 2, y + h + d);
@@ -606,15 +711,22 @@ static __attribute__((noinline)) void sm_info_desc(int i, char* out, int n) {
 typedef struct { FrCtx* c; int em; float sc; } SmSubW;
 static float sm_sub_w(const char* s, int n, void* p) {
     SmSubW* x = (SmSubW*)p; int i, w = 0;
-    for (i = 0; i < n; i++) { FpgMet m; if (fr_met(x->c, x->em, (unsigned char)s[i], &m)) w += m.adv; }
+    for (i = 0; i < n; i++) { FpgMet m; if (sm_met(x->c, x->em, (unsigned char)s[i], &m)) w += m.adv; }
     return w / x->sc;
 }
 static void sm_copy(char* o, const char* s, int n, int cap) { int k; for (k = 0; k < n && k < cap - 1 && s[k]; k++) o[k] = s[k]; o[k] = 0; }
+/* the pieces of a redraw, timed (Log=1): one `redraw` line each (sm_ph_line) */
+enum { SMP_VALUES, SMP_NAME, SMP_READ, SMP_WRAP, SMP_DESC, SMP_KEYS, SMP_N };
+static unsigned g_smPh[SMP_N];
+static unsigned sm_t0(void);
+static unsigned sm_us_since(unsigned t0);
+#define SM_PH(k, t) do { unsigned t1_ = sm_t0(); g_smPh[k] += sm_us_since(t); t = t1_; } while (0)
 /* the info area's strips for the selected row (s: screen pixels per layout pixel) */
 static __attribute__((noinline)) int sm_render_info(FrCtx* cu, FrCtx* ct, float s, SmPack* pk) {
     static char desc[600];
     char t[96], v[24];
     int i = g_smSel, ok, k, em;
+    unsigned tp = sm_t0();
     g_smNTag = g_smNDesc = g_smNKP = 0; g_smIName.w = 0;
     if (i < 0 || i >= g_smN || g_smKind[i] == 'h') return 1;
     /* name */
@@ -635,9 +747,12 @@ static __attribute__((noinline)) int sm_render_info(FrCtx* cu, FrCtx* ct, float 
     if (ok) {
         int st[3], le[3], dots, nl;
         SmSubW sw;
+        SM_PH(SMP_NAME, tp);
         sm_info_desc(i, desc, sizeof desc);
+        SM_PH(SMP_READ, tp);
         em = (int)(33 * s + 0.5f); sw.c = ct; sw.em = em; sw.sc = s; g_smIDescD = em / 16 + 3;   /* sm_strip: d + 2, d = em / 16 + 1 */
         nl = desc[0] ? sm_wrap(desc, SM_PW - 220, sm_sub_w, &sw, 3, st, le, &dots) : 0;
+        SM_PH(SMP_WRAP, tp);
         for (k = 0; ok && k < nl; k++) {
             char lb[300]; int n = le[k], cut = -1, j;
             sm_copy(lb, desc + st[k], n, sizeof lb - 4);
@@ -653,6 +768,7 @@ static __attribute__((noinline)) int sm_render_info(FrCtx* cu, FrCtx* ct, float 
             } else ok = sm_strip(ct, em, lb, pk, &g_smIDesc[k][0]);
         }
         g_smNDesc = nl;
+        SM_PH(SMP_DESC, tp);
     }
     /* key prompts, fitted to the row's kind */
     if (ok) {
@@ -675,36 +791,131 @@ static __attribute__((noinline)) int sm_render_info(FrCtx* cu, FrCtx* ct, float 
             if (ok) ok = sm_strip(ct, (int)(28 * s + 0.5f), l, pk, &q->lab);
         }
         g_smNKP = k;
+        SM_PH(SMP_KEYS, tp);
     }
     return ok;
 }
 /* every text strip into the atlas at the screen's size (r < 1 if they would not fit) */
-static __attribute__((noinline)) int sm_render(void) {
-    char up[700], tp[700], t[64];
-    FrCtx cu, ct; int au, at, i, y, x, ok = 0;
+/* the two faces, opened at the first render and kept until the menu closes (each render used to add
+   the font files and open the faces again: a part of the delay at each change) */
+/* timing (Log=1 only; measuring the menu's cost, session 22040): where a frame's time goes while the
+   menu is open, one line a second. Microseconds from QueryPerformanceCounter. */
+__declspec(dllimport) BOOL WINAPI QueryPerformanceCounter(void*);
+__declspec(dllimport) BOOL WINAPI QueryPerformanceFrequency(void*);
+typedef struct { unsigned n, sum, max; } SmTm;
+enum { SMT_FRAME, SMT_GAP, SMT_DRAW, SMT_RENDER, SMT_PART, SMT_WRITE, SMT_APPLY, SMT_UPLOAD, SMT_N };
+static SmTm     g_smTm[SMT_N];
+static unsigned g_smTmDiv, g_smTmRows, g_smTmLast, g_smTmPrev;
+static unsigned sm_t0(void) {
+    unsigned q[2] = { 0, 0 };
+    if (!g_cfgLog) return 0;
+    if (!g_smTmDiv) { unsigned f[2] = { 0, 0 }; QueryPerformanceFrequency(f); g_smTmDiv = f[1] ? 0xFFFFFFFFu / 1000000u : f[0] / 1000000u; if (!g_smTmDiv) g_smTmDiv = 1; }
+    QueryPerformanceCounter(q);
+    return q[0];
+}
+static unsigned sm_us_since(unsigned t0) { return g_cfgLog && g_smTmDiv ? (sm_t0() - t0) / g_smTmDiv : 0; }
+/* one line per redraw: its pieces in microseconds and the GDI work (font objects, metrics, bitmaps) */
+static unsigned g_smGdi0[3];
+static void sm_ph_begin(void) {
+    int k;
+    for (k = 0; k < SMP_N; k++) g_smPh[k] = 0;
+    g_smGdi0[0] = g_frNSize; g_smGdi0[1] = g_frNMet; g_smGdi0[2] = g_frNGlyph;
+}
+static void sm_ph_line(const char* what, unsigned t0) {
+    if (!g_cfgLog) return;
+    LOG("settings menu: %s %u us: values %u, name and tags %u, ini read %u, wrap %u, description %u, key prompts %u; GDI %u font(s) made, %u metrics, %u bitmaps\r\n",
+        what, sm_us_since(t0), g_smPh[SMP_VALUES], g_smPh[SMP_NAME], g_smPh[SMP_READ], g_smPh[SMP_WRAP], g_smPh[SMP_DESC], g_smPh[SMP_KEYS],
+        g_frNSize - g_smGdi0[0], g_frNMet - g_smGdi0[1], g_frNGlyph - g_smGdi0[2]);
+}
+static void sm_tm(int k, unsigned t0) {          /* one measurement since t0 */
+    unsigned us;
+    if (!g_cfgLog) return;
+    us = (sm_t0() - t0) / g_smTmDiv;
+    g_smTm[k].n++; g_smTm[k].sum += us; if (us > g_smTm[k].max) g_smTm[k].max = us;
+}
+static void sm_tm_line(DWORD now) {             /* once a second while open */
+    static const char* nm[SMT_N] = { "menu work", "frame gap", "panel draw", "full redraw", "part redraw", "ini write", "apply", "upload" };
+    char b[600]; int k, o;
+    if (!g_cfgLog || now - g_smTmLast < 1000) return;
+    g_smTmLast = now;
+    if (!g_smTm[SMT_FRAME].n) return;
+    o = wsprintfA(b, "settings menu: timing %u frames", g_smTm[SMT_FRAME].n);
+    for (k = 0; k < SMT_N; k++) {
+        if (!g_smTm[k].n) continue;
+        o += wsprintfA(b + o, "; %s %ux avg %u max %u us", nm[k], g_smTm[k].n, g_smTm[k].sum / g_smTm[k].n, g_smTm[k].max);
+    }
+    if (g_smTm[SMT_UPLOAD].n) o += wsprintfA(b + o, " (%u rows)", g_smTmRows);
+    LOG("%s\r\n", b);
+    for (k = 0; k < SMT_N; k++) g_smTm[k].n = g_smTm[k].sum = g_smTm[k].max = 0;
+    g_smTmRows = 0;
+}
+static void sm_commit(void);     /* below: a slider value waiting to be written */
+static FrCtx g_smCu, g_smCt;
+static int   g_smFonts, g_smAu, g_smAt;
+static char  g_smUp[700], g_smTp[700];
+static int sm_fonts(void) {
+    if (g_smFonts) return g_smCu.dc && g_smCt.dc;
+    if (!fr_load()) return 0;
+    wsprintfA(g_smUp, "%sSoulbringerModern\\fonts\\SoulbringerUncial-Regular.ttf", g_dir);
+    wsprintfA(g_smTp, "%s%s", g_dir, FR_MGRN_FILE);
+    g_smAu = fr_AddFontResourceExA(g_smUp, 0x10 /*FR_PRIVATE*/, 0);
+    g_smAt = fr_AddFontResourceExA(g_smTp, 0x10, 0);
+    fr_open_face(&g_smCu, "Soulbringer Uncial", 400, sm_uncial_fb, 2);
+    fr_open_face(&g_smCt, FR_MGRN_FACE, 400, sm_text_fb, 2);
+    g_smFonts = 1;
+    return g_smCu.dc && g_smCt.dc;
+}
+static void sm_fonts_close(void) {
+    if (!g_smFonts) return;
+    sm_met_clear();
+    fr_close(&g_smCu); fr_close(&g_smCt);
+    if (g_smAu) fr_RemoveFontResourceExA(g_smUp, 0x10, 0);
+    if (g_smAt) fr_RemoveFontResourceExA(g_smTp, 0x10, 0);
+    g_smFonts = g_smAu = g_smAt = 0;
+}
+/* the strips that change with the selected row or a value: the choices' values and the info area */
+static SmPack g_smPackS;          /* the packer after the page's fixed strips */
+static int sm_render_dyn(float s, SmPack* pk) {
+    char t[64];
+    int i, ok = 1;
+    unsigned tv = sm_t0();
+    for (i = 0; ok && i < g_smN; i++) {
+        if (g_smKind[i] != 'c') continue;
+        {
+            char v[24];
+            if (g_smVal[i] < 0 || !sm_opt(g_smOpts[i], g_smVal[i], v, sizeof v, t, sizeof t)) { int k; for (k = 0; g_smRaw[i][k]; k++) t[k] = g_smRaw[i][k]; t[k] = 0; }
+            ok = sm_strip(&g_smCu, (int)(40 * s + 0.5f), t, pk, &g_smValue[i]);
+        }
+    }
+    g_smPh[SMP_VALUES] += sm_us_since(tv);
+    return ok && sm_render_info(&g_smCu, &g_smCt, s, pk);
+}
+static void sm_rows_used(const SmPack* pk) {   /* how much room is left: logged at each new high */
+    static int most;
+    if (pk->bottom > most) { most = pk->bottom; LOG("settings menu: texture rows used %d of %d (%s)\r\n", most - SM_TXT_Y, SM_SIDE - SM_TXT_Y, sm_pages[g_smPage].name); }
+}
+static __attribute__((noinline)) int sm_render_do(void);
+static int sm_render(void) { unsigned t0 = sm_t0(); int r; sm_ph_begin(); r = sm_render_do(); sm_tm(SMT_RENDER, t0); sm_ph_line("full redraw", t0); return r; }
+static __attribute__((noinline)) int sm_render_do(void) {
+    char t[64];
+    int i, y, x, ok = 0;
     SmPack pk[1];
     float s;
-    if (!fr_load()) return 0;
+    if (!sm_fonts()) { LOG("settings menu: text could not be drawn\r\n"); return 0; }
     if (!g_smArt) sm_load_art();
-    wsprintfA(up, "%sSoulbringerModern\\fonts\\SoulbringerUncial-Regular.ttf", g_dir);
-    wsprintfA(tp, "%s%s", g_dir, FR_MGRN_FILE);
-    au = fr_AddFontResourceExA(up, 0x10 /*FR_PRIVATE*/, 0);
-    at = fr_AddFontResourceExA(tp, 0x10, 0);
-    fr_open_face(&cu, "Soulbringer Uncial", 400, sm_uncial_fb, 2);
-    fr_open_face(&ct, FR_MGRN_FACE, 400, sm_text_fb, 2);
     g_smScrH = *EXE_SCREEN_H > 0 ? *EXE_SCREEN_H : 2160;
     for (g_smR = 1.0f; g_smR > 0.3f; g_smR -= 0.1f) {
         s = g_smScrH / 2160.0f * g_smR;
         for (y = SM_TXT_Y; y < SM_SIDE; y++) for (x = 0; x < SM_SIDE; x++) g_enPix[y * SM_SIDE + x] = 0;
         for (y = 96; y < SM_TXT_Y; y++) for (x = SM_PRE_X; x < SM_SIDE; x++) g_enPix[y * SM_SIDE + x] = 0;   /* the shelves beside the art */
         sm_pack_init(pk);
-        ok = cu.dc && ct.dc && sm_strip(&cu, (int)(42 * s + 0.5f), "Soulbringer Modern", pk, &g_smTitle) &&
-             sm_strip(&ct, (int)(32 * s + 0.5f), "settings", pk, &g_smTitle2) &&
-             sm_strip(&ct, (int)(30 * s + 0.5f), "follows", pk, &g_smFollows) &&
-             sm_strip(&ct, (int)(34 * s + 0.5f), "Q", pk, &g_smQ) && sm_strip(&ct, (int)(34 * s + 0.5f), "E", pk, &g_smE) &&
-             sm_strip(&ct, (int)(34 * s + 0.5f), "Off", pk, &g_smOff) && sm_strip(&ct, (int)(34 * s + 0.5f), "On", pk, &g_smOn) &&
-             sm_strip(&ct, (int)(30 * s + 0.5f), "next start", pk, &g_smNextS) && sm_digits(&ct, (int)(42 * s + 0.5f), pk);
-        for (i = 0; ok && i < SM_NPAGES; i++) ok = sm_strip(&cu, (int)((i == g_smPage ? 42 : 38) * s + 0.5f), sm_pages[i].name, pk, &g_smTab[i]);
+        ok = sm_strip(&g_smCu, (int)(42 * s + 0.5f), "Soulbringer Modern", pk, &g_smTitle) &&
+             sm_strip(&g_smCt, (int)(32 * s + 0.5f), "settings", pk, &g_smTitle2) &&
+             sm_strip(&g_smCt, (int)(30 * s + 0.5f), "follows", pk, &g_smFollows) &&
+             sm_strip(&g_smCt, (int)(34 * s + 0.5f), "Q", pk, &g_smQ) && sm_strip(&g_smCt, (int)(34 * s + 0.5f), "E", pk, &g_smE) &&
+             sm_strip(&g_smCt, (int)(34 * s + 0.5f), "Off", pk, &g_smOff) && sm_strip(&g_smCt, (int)(34 * s + 0.5f), "On", pk, &g_smOn) &&
+             sm_strip(&g_smCt, (int)(30 * s + 0.5f), "next start", pk, &g_smNextS) && sm_digits(&g_smCt, (int)(42 * s + 0.5f), pk);
+        for (i = 0; ok && i < SM_NPAGES; i++) ok = sm_strip(&g_smCu, (int)((i == g_smPage ? 42 : 38) * s + 0.5f), sm_pages[i].name, pk, &g_smTab[i]);
         for (i = 0; ok && i < g_smN; i++) {
             char kd = g_smKind[i];
             if (g_smLab[i]) { int k; for (k = 0; g_smLab[i][k] && k < (int)sizeof t - 1; k++) t[k] = g_smLab[i][k]; t[k] = 0; }
@@ -712,30 +923,40 @@ static __attribute__((noinline)) int sm_render(void) {
             {
                 int want = (int)((kd == 'h' ? 46 : !g_smFollow[i] || sm_depth(g_smPar, i) < 2 ? 44 : 38) * s + 0.5f);
                 float room = kd == 'h' ? SM_PW - 110 - 110 : SM_SX0 - SM_LGAP - sm_label_x(i);
-                SmWCtx wc; wc.c = &cu; wc.s = t; wc.sc = s;
-                ok = sm_strip(&cu, sm_fit_em(want, want * 2 / 3, room, sm_strip_w, &wc), t, pk, &g_smLabel[i]);
+                SmWCtx wc; wc.c = &g_smCu; wc.s = t; wc.sc = s;
+                ok = sm_strip(&g_smCu, sm_fit_em(want, want * 2 / 3, room, sm_strip_w, &wc), t, pk, &g_smLabel[i]);
             }
             g_smValue[i].w = 0;
-            if (!ok || kd == 'h' || kd == 'w' || kd == 's') continue;   /* slider numbers: from the digits strip */
-            if (kd == 'c') {
-                char v[24];
-                if (g_smVal[i] < 0 || !sm_opt(g_smOpts[i], g_smVal[i], v, sizeof v, t, sizeof t)) { int k; for (k = 0; g_smRaw[i][k]; k++) t[k] = g_smRaw[i][k]; t[k] = 0; }
-                ok = sm_strip(&cu, (int)(40 * s + 0.5f), t, pk, &g_smValue[i]);
-            }
         }
-        if (ok) ok = sm_render_info(&cu, &ct, s, pk);
+        g_smPackS = *pk;
+        if (ok) ok = sm_render_dyn(s, pk);
         if (ok) break;
     }
-    fr_close(&cu); fr_close(&ct);
-    if (au) fr_RemoveFontResourceExA(up, 0x10, 0);
-    if (at) fr_RemoveFontResourceExA(tp, 0x10, 0);
     if (!ok) { LOG("settings menu: text could not be drawn\r\n"); return 0; }
     if (g_smR < 0.99f) LOG("settings menu: text drawn at %d %% of its size (does not fit the texture)\r\n", (int)(g_smR * 100 + 0.5f));
-    {   /* how much room is left: logged at each new high (the Text page with a long description is the largest) */
-        static int most;
-        if (ok && pk->bottom > most) { most = pk->bottom; LOG("settings menu: texture rows used %d of %d (%s)\r\n", most - SM_TXT_Y, SM_SIDE - SM_TXT_Y, sm_pages[g_smPage].name); }
-    }
+    sm_rows_used(pk);
+    g_smDirty0 = 0; g_smDirty1 = SM_SIDE;      /* the whole texture (the art too, the first time) */
     g_smRendered = 1; g_smUploaded = 0;
+    return 1;
+}
+/* after the selected row or a value changed: only the changing strips again, where the page's fixed
+   ones end; the whole page when they no longer fit there */
+static __attribute__((noinline)) int sm_render_part(void) {
+    SmPack pk[1];
+    int keep0 = g_smDirty0, keep1 = g_smDirty1;
+    if (!g_smRendered || !g_smFonts || g_smScrH != *EXE_SCREEN_H) return sm_render();
+    *pk = g_smPackS;
+    {
+    unsigned t0 = sm_t0();
+    sm_ph_begin();
+    if (g_smUploaded) { g_smDirty0 = SM_SIDE; g_smDirty1 = 0; }   /* else keep what still waits for its upload */
+    else { if (keep0 < g_smDirty0) g_smDirty0 = keep0; if (keep1 > g_smDirty1) g_smDirty1 = keep1; }
+    if (!sm_render_dyn(g_smScrH / 2160.0f * g_smR, pk)) return sm_render();
+    sm_rows_used(pk);
+    g_smUploaded = 0;
+    sm_tm(SMT_PART, t0);
+    sm_ph_line("part redraw", t0);
+    }
     return 1;
 }
 
@@ -839,8 +1060,10 @@ static void sm_tabs(float W) {
     g_smWin = sm_tab_win(g_smPage, g_smWin, n, shown);
     for (j = 0; j < shown; j++) sum += sm_tw(&g_smTab[g_smWin + j]);
     pad = ((W - 160 - 2 * aw) - sum) / shown;
+    g_smTabN = shown; g_smTabPrev = g_smWin > 0; g_smTabNext = g_smWin + shown < n;
     for (j = 0; j < shown; j++) {
         int p = g_smWin + j; float w = sm_tw(&g_smTab[p]) + pad;
+        g_smTabSpan[2 * j] = x; g_smTabSpan[2 * j + 1] = x + w;   /* for the mouse (C4) */
         if (p == g_smPage) {
             a0 = x + 6; a1 = x + w - 6;
             sm_art(0, 24, 60, 84, 106, a0, y0, a1 - a0, y1 - y0, 0, 0, 0xE6000000u | SM_ARTC);
@@ -988,7 +1211,7 @@ static __attribute__((noinline)) void sm_draw(void) {
     for (i = 0; i < g_smN && i < SM_VIS; i++) {   /* a page longer than SM_VIS: scrolling comes with C4 */
         float y = SM_TOP + i * SM_RH, my = y + SM_RH * 0.5f, ry = y + (SM_RH - ch) * 0.5f;
         char kd = g_smKind[i];
-        int own = !g_smFollow[i] || g_smVal[i] > 0;
+        int own = !g_smFollow[i] || g_smVal[i] > 0 || i == g_smDrag;
         DWORD tc = sm_col(255, own ? (i == g_smSel ? SM_PALE : SM_GOLD) : SM_DIM);
         DWORD lit = (own ? 0xFF000000u : 0x8C000000u) | SM_ARTC, dim = 0x5A000000u | SM_ARTC;
         if (kd == 'h') {         /* a heading: gold, a thin rule after it */
@@ -1022,7 +1245,8 @@ static __attribute__((noinline)) void sm_draw(void) {
             sm_text(&g_smOff, x0 + hw * 0.5f, my + 2, 1, sm_col(255, g_smVal[i] ? SM_DIM : SM_PALE));
             sm_text(&g_smOn, x0 + hw * 1.5f, my + 2, 1, sm_col(255, g_smVal[i] ? SM_PALE : SM_DIM));
         } else {                 /* slider: rail lit up to the knob, dim after; caps; knob */
-            float k = sm_knob_xr(sm_row_eff(i), g_smLo[i], g_smHi[i], SM_SX0, SM_SX1, cw, kw);
+            int ev = i == g_smDrag ? g_smDragV : sm_row_eff(i);   /* while dragged: where the pointer has it */
+            float k = sm_knob_xr(ev, g_smLo[i], g_smHi[i], SM_SX0, SM_SX1, cw, kw);
             sm_art(1, 212, 20, 256, 58, SM_SX0 + cw, ry, k - SM_SX0 - cw, ch, 0, 0, own ? lit : dim);
             sm_art(1, 212, 20, 256, 58, k, ry, SM_SX1 - cw - k, ch, 0, 0, dim);
             sm_art(1, 186, 20, 209, 58, SM_SX0, ry, cw, ch, 1, 0, art);
@@ -1030,7 +1254,7 @@ static __attribute__((noinline)) void sm_draw(void) {
             sm_art(1, 98, 20, 121, 58, k, ry, kw, ch, 0, 0, lit);
             {
                 char nb[16];
-                wsprintfA(nb, g_smUnit[i] == 'p' ? "%d px" : g_smUnit[i] == 's' ? "%d s" : "%d %%", sm_row_eff(i));
+                wsprintfA(nb, g_smUnit[i] == 'p' ? "%d px" : g_smUnit[i] == 's' ? "%d s" : "%d %%", ev);
                 sm_num(nb, W - 110, my + 2, tc);
             }
             if (!own) sm_text(&g_smFollows, W - 270, my + 4, 2, sm_col(255, SM_DIM));
@@ -1088,6 +1312,7 @@ static void sm_open(void) {
 }
 static void sm_page(int p) {
     if (p < 0 || p >= SM_NPAGES || p == g_smPage) return;
+    sm_commit();
     g_smSelP[g_smPage] = g_smSel;
     g_smPage = p; g_smSel = g_smSelP[p];
     sm_load_page(p);
@@ -1106,10 +1331,32 @@ static void sm_text_of(int i, int v, char* t, int n) {
     if (v >= 0 && sm_opt(g_smOpts[i], v, t, n, d, sizeof d)) return;
     { int k; for (k = 0; g_smRaw[i][k] && k < n - 1; k++) t[k] = g_smRaw[i][k]; t[k] = 0; }
 }
-static void sm_set(int i, int v) {
+/* a slider's value is shown at once but written and applied once it has rested (SM_SETTLE_MS) or the
+   key / mouse button is let go: each step reapplied the settings (a text size reloads the game's
+   fonts) and the menu was sluggish while a key repeated (session 9304) */
+#define SM_SETTLE_MS 200
+static int   g_smPend = -1;       /* the row waiting to be written */
+static DWORD g_smPendT;
+static void sm_commit(void) {
     char t[24];
+    unsigned t0;
+    int i = g_smPend;
+    if (i < 0) return;
+    g_smPend = -1;
+    t0 = sm_t0();
+    sm_text_of(i, g_smVal[i], t, sizeof t);
+    sm_write(g_smSec[i], g_smKey[i], t);
+    sm_tm(SMT_WRITE, t0);
+    if (g_smNext[i]) LOG("settings menu: [%s] %s=%s saved, applies at the next start\r\n", g_smSec[i], g_smKey[i], t);
+    g_smSaved++;
+    t0 = sm_t0();
+    ls_now();                    /* live_settings.inc: applied at once, not at the next file check */
+    sm_tm(SMT_APPLY, t0);
+}
+static void sm_set_ex(int i, int v, int later) {
     int u;
     if (v == g_smVal[i]) return;
+    if (g_smPend >= 0 && g_smPend != i) sm_commit();
     for (u = 0; u < g_smNUndo && !(g_smUndo[u].sec == g_smSec[i] && g_smUndo[u].key == g_smKey[i]); u++) ;
     if (u == g_smNUndo && u < SM_UNDO) {
         g_smUndo[u].sec = g_smSec[i]; g_smUndo[u].key = g_smKey[i];
@@ -1117,16 +1364,83 @@ static void sm_set(int i, int v) {
         g_smNUndo++;
     }
     g_smVal[i] = v;
-    sm_text_of(i, v, t, sizeof t);
-    sm_write(g_smSec[i], g_smKey[i], t);
-    if (g_smNext[i]) LOG("settings menu: [%s] %s=%s saved, applies at the next start\r\n", g_smSec[i], g_smKey[i], t);
-    g_smSaved++;
-    ls_now();                    /* live_settings.inc: applied at once, not at the next file check */
-    sm_render();
+    g_smPend = i; g_smPendT = GetTickCount();
+    if (!later) sm_commit();
+    sm_render_part();            /* the info area's "changed" tag, a choice's value */
+}
+static void sm_set(int i, int v) { sm_set_ex(i, v, 0); }
+/* a choice one option on (dir 1) or back (-1), wrapping around */
+static void sm_choice(int s, int dir) {
+    int n = g_smHi[s] + 1, v;
+    if (n < 1) return;
+    v = g_smVal[s] < 0 ? (dir < 0 ? 0 : -1) : g_smVal[s];
+    sm_set(s, (v + dir + n) % n);
+}
+/* the game's cursor as placed this frame (ui_flush, UI_CURSOR_HOOK): drawn again over the panel */
+static void sm_cursor(const float* e, DWORD bucket, DWORD mat, DWORD a3) {
+    int k;
+    if (!g_smOpen) return;
+    for (k = 0; k < 48; k++) ((DWORD*)g_smCurV)[k] = ((const DWORD*)e)[k];   /* as words (the colour is a NaN as a float) */
+    if (g_cfgLog && !g_smCurLogged) { char z[32]; ftoa(e[2], z); LOG("settings menu: cursor seen (material %X, depth %s)\r\n", (unsigned)mat, z); g_smCurLogged = 1; }
+    for (k = 0; k < 6; k++) g_smCurV[k * 8 + 2] = 0.0f;   /* at depth 0 like the panel (session 17184: at the game's depth it was hidden behind it) */
+    g_smCurB = bucket; g_smCurM = mat; g_smCurA3 = a3; g_smCurHave = g_smCurNew = 1;
+}
+static void sm_close(const char* how) {
+    sm_commit(); sm_fonts_close();
+    g_smOpen = 0; g_smDrag = -1; g_smCurHave = g_smCurNew = g_smCurLogged = 0;
+    LOG("settings menu: closed%s (%d change(s) saved)\r\n", how, g_smSaved);
+}
+/* the mouse (C4; LAUNCHER_PLAN 12.9 as decided: hover highlights, values change only by dragging a
+   knob (snapped to the row's step), clicking a tab, an end arrow, a choice's arrow, a switch's half,
+   the close button; a click outside the panel does nothing). The pointer is the cursor as drawn. */
+static __attribute__((noinline)) void sm_mouse(DWORD now) {
+    float px = 1e30f, py = 1e30f, lx, ly, knob[SM_ROWS], cw = 23 * SM_SS;
+    int k, i, hit, idx, left = sm_down(0x01) || (g_smMB & 1), press = left && !g_smLastL;
+    g_smLastL = left;
+    if (g_smDrag >= 0 && !left) {                /* let go: the value saved once (if the pauses did not already) */
+        i = g_smDrag; g_smDrag = -1;
+        if (g_smDragV != sm_row_eff(i) || (g_smFollow[i] && !g_smVal[i])) sm_set_ex(i, g_smDragV, 1);
+        sm_commit();
+        LOG("settings menu: [%s] %s dragged to %d\r\n", g_smSec[i], g_smKey[i], g_smDragV);
+    }
+    if (!g_smCurHave || g_smS <= 0) return;
+    for (k = 0; k < 6; k++) { if (g_smCurV[k * 8] < px) px = g_smCurV[k * 8]; if (g_smCurV[k * 8 + 1] < py) py = g_smCurV[k * 8 + 1]; }
+    lx = (px - g_smX0) / g_smS; ly = (py - g_smY0) / g_smS;
+    for (i = 0; i < g_smN; i++) knob[i] = g_smKind[i] == 's' ? sm_knob_xr(sm_row_eff(i), g_smLo[i], g_smHi[i], SM_SX0, SM_SX1, cw, SM_KNOB_W) : 0;
+    hit = sm_hit(lx, ly, SM_PW, SM_H, g_smTabSpan, g_smTabN, g_smWin, g_smTabPrev, g_smTabNext, g_smN, g_smKind, knob, &idx);
+    if (g_cfgLog && (hit != g_smLastHit || idx != g_smLastIdx)) {   /* B0: the piece under the pointer */
+        static const char* const nm[] = { "outside", "panel", "close", "tab", "prev", "next", "row", "knob", "left arrow", "right arrow", "off", "on" };
+        char a[32], b[32];
+        ftoa(lx, a); ftoa(ly, b);
+        LOG("settings menu: pointer %s %d at %d,%d (layout %s,%s)\r\n", nm[hit], idx, (int)px, (int)py, a, b);
+        g_smLastHit = hit; g_smLastIdx = idx;
+    }
+    if (g_smDrag >= 0) {                         /* dragging: the knob follows; applied when the pointer rests 0.15 s */
+        int v;
+        i = g_smDrag;
+        v = sm_knob_val(lx - g_smGrab, g_smLo[i], g_smHi[i], g_smStep[i], SM_SX0, SM_SX1, cw, SM_KNOB_W);
+        if (v != g_smDragV) { g_smDragV = v; g_smDragT = now; sm_set_ex(i, v, 1); }   /* applied once it rests (sm_frame) */
+        g_smPX = lx; g_smPY = ly;
+        return;
+    }
+    if ((lx != g_smPX || ly != g_smPY) && idx >= 0 && hit >= SMH_ROW && g_smKind[idx] != 'h') g_smSel = idx;   /* hover: highlight only */
+    g_smPX = lx; g_smPY = ly;
+    if (!press) return;
+    if (hit == SMH_CLOSE) { g_smMouseHeld = 1; sm_close(" (close button)"); return; }
+    if (hit == SMH_TAB && idx != g_smPage) sm_page(idx);
+    else if (hit == SMH_PREV) sm_page(g_smPage - 1);
+    else if (hit == SMH_NEXT) sm_page(g_smPage + 1);
+    else if (hit == SMH_LEFT || hit == SMH_RIGHT) { g_smSel = idx; sm_choice(idx, hit == SMH_LEFT ? -1 : 1); }
+    else if (hit == SMH_OFF || hit == SMH_ON) { g_smSel = idx; sm_set(idx, hit == SMH_ON); }
+    else if (hit == SMH_KNOB) {
+        g_smSel = idx; g_smDrag = idx; g_smGrab = lx - knob[idx];
+        g_smDragV = g_smDragA = sm_row_eff(idx); g_smDragT = now;
+    }
 }
 /* Backspace: every key changed since the menu opened back to its value then, on every page */
 static void sm_undo(void) {
     int u;
+    sm_commit();
     if (!g_smNUndo) return;
     for (u = 0; u < g_smNUndo; u++) sm_write(g_smUndo[u].sec, g_smUndo[u].key, g_smUndo[u].old);   /* the text it had */
     LOG("settings menu: undone (%d setting(s))\r\n", g_smNUndo);
@@ -1137,7 +1451,15 @@ static void sm_undo(void) {
 }
 
 /* once per frame (EndFrame, main thread) */
-static __attribute__((noinline)) void sm_frame(void) {
+static __attribute__((noinline)) void sm_frame_do(void);
+static void sm_frame(void) {
+    unsigned t0 = sm_t0();
+    if (g_smOpen && g_smTmPrev) sm_tm(SMT_GAP, g_smTmPrev);   /* EndFrame to EndFrame */
+    g_smTmPrev = g_smOpen ? t0 : 0;
+    sm_frame_do();
+    if (g_smOpen) { sm_tm(SMT_FRAME, t0); sm_tm_line(GetTickCount()); }
+}
+static __attribute__((noinline)) void sm_frame_do(void) {
     DWORD now = GetTickCount();
     int fg, menu, esc;
     if (!g_cfgMenuKey || !g_lsIni[0]) return;
@@ -1145,14 +1467,15 @@ static __attribute__((noinline)) void sm_frame(void) {
     menu = fg && sm_down(g_cfgMenuKey);
     esc = fg && sm_down(0x1B) && (g_smOpen || g_smKeys[7][0]);   /* Escape is the menu's only while it is open (and until let go after closing it) */
     if (sm_key(g_smKeys[6], menu, now) && g_smKeys[6][1] == now + SM_REPEAT_MS) {   /* pressed now (not a repeat) */
-        if (g_smOpen) { g_smOpen = 0; LOG("settings menu: closed (%d change(s) saved)\r\n", g_smSaved); }
+        if (g_smOpen) sm_close("");
         else if (g_enCreated) sm_open();
         else LOG("settings menu: no texture slot yet\r\n");
     }
-    if (g_smOpen && sm_key(g_smKeys[7], esc, now) && g_smKeys[7][1] == now + SM_REPEAT_MS) { g_smOpen = 0; LOG("settings menu: closed (%d change(s) saved)\r\n", g_smSaved); }
+    if (g_smOpen && sm_key(g_smKeys[7], esc, now) && g_smKeys[7][1] == now + SM_REPEAT_MS) sm_close("");
     if (!esc) g_smKeys[7][0] = 0;
     g_smWasDown = menu || esc;
-    g_smBlock = g_smOpen || g_smWasDown;     /* the keys that closed it stay hidden until let go */
+    if (g_smMouseHeld && !sm_down(0x01) && !(g_smMB & 1)) g_smMouseHeld = 0;
+    g_smBlock = g_smOpen || g_smWasDown || g_smMouseHeld;   /* the keys (or the click) that closed it stay hidden until let go */
     if (!g_smOpen) return;
     if (fg) {
         int shift = sm_down(0x10), ctrl = sm_down(0x11), tab = sm_down(0x09);
@@ -1167,30 +1490,36 @@ static __attribute__((noinline)) void sm_frame(void) {
             if (sm_key(g_smKeys[0], sm_down(0x26), now)) g_smSel = sm_next_sel(g_smKind, g_smN, g_smSel, -1);
             if (sm_key(g_smKeys[1], sm_down(0x28), now)) g_smSel = sm_next_sel(g_smKind, g_smN, g_smSel, 1);
             if (g_smKind[s] == 's') {
-                if (left)  sm_set(s, sm_stepr(g_smFollow[s] ? g_smVal[s] : e, e, -d, lo, hi));
-                if (right) sm_set(s, sm_stepr(g_smFollow[s] ? g_smVal[s] : e, e, d, lo, hi));
+                if (left)  sm_set_ex(s, sm_stepr(g_smFollow[s] ? g_smVal[s] : e, e, -d, lo, hi), 1);
+                if (right) sm_set_ex(s, sm_stepr(g_smFollow[s] ? g_smVal[s] : e, e, d, lo, hi), 1);
             } else {             /* switch / choice: presses only, no repeat while held */
                 int fresh = 0;
                 if (left  && g_smKeys[2][1] == now + SM_REPEAT_MS) fresh = -1;
                 if (right && g_smKeys[3][1] == now + SM_REPEAT_MS) fresh = 1;
                 if (enter) fresh = 2;
                 if (g_smKind[s] == 'w' && fresh) sm_set(s, fresh == 2 ? !g_smVal[s] : fresh > 0);   /* Left = Off, Right = On, Enter toggles */
-                if (g_smKind[s] == 'c' && fresh && hi >= 0) {
-                    int n = hi + 1, v = g_smVal[s] < 0 ? (fresh < 0 ? 0 : -1) : g_smVal[s];
-                    sm_set(s, (v + (fresh < 0 ? -1 : 1) + n) % n);   /* wraps around; Enter = next */
-                }
+                if (g_smKind[s] == 'c' && fresh) sm_choice(s, fresh < 0 ? -1 : 1);   /* Enter = next */
             }
             if (sm_key(g_smKeys[4], sm_down(0x2E), now) && g_smFollow[s]) sm_set(s, 0);
         }
         if (sm_key(g_smKeys[5], sm_down(0x08), now) && g_smKeys[5][1] == now + SM_REPEAT_MS) sm_undo();
+        sm_mouse(now);
+        if (!g_smOpen) return;               /* closed by its button */
     }
+    g_smWheel = 0;                           /* hidden from the game; no page scrolls yet (a page over SM_VIS rows: M3) */
     {   /* the info area follows the selected row (C2) */
         static int shown = -1, shownPage = -1;
-        if (g_smSel != shown || g_smPage != shownPage) { if (shown >= 0 && shownPage == g_smPage) sm_render(); shown = g_smSel; shownPage = g_smPage; }
+        if (g_smSel != shown || g_smPage != shownPage) { if (shown >= 0 && shownPage == g_smPage) sm_render_part(); shown = g_smSel; shownPage = g_smPage; }
     }
+    if (g_smPend >= 0 && now - g_smPendT >= SM_SETTLE_MS && !(g_smKind[g_smPend] == 's' && (sm_down(0x25) || sm_down(0x27)))) sm_commit();   /* rested, or the arrow let go */
     if (!g_smRendered || g_smScrH != *EXE_SCREEN_H) sm_render();
     if (!g_smRendered || !en_base()) return;           /* the slot has no cached copy yet */
-    if (!g_smUploaded) { g_fpgQuiet = 1; fpg_write_pixels(EN_SLOT, g_enPix, EN_SIDE); g_fpgQuiet = 0; g_smUploaded = 1; }
+    if (!g_smUploaded) {   /* only the rows written since the last upload */
+        unsigned t0 = sm_t0();
+        g_fpgQuiet = 1; fpg_write_rows(EN_SLOT, g_enPix, EN_SIDE, g_smDirty0, g_smDirty1); g_fpgQuiet = 0;
+        sm_tm(SMT_UPLOAD, t0); if (g_smDirty1 > g_smDirty0) g_smTmRows += g_smDirty1 - g_smDirty0;
+        g_smUploaded = 1; g_smDirty0 = SM_SIDE; g_smDirty1 = 0;
+    }
 }
 /* at EndFrame, after the layout has placed this pass (hook_pre): the panel goes on top of everything.
    Added to a bucket, it would be drawn before the game's text and its menu 3D models (later
@@ -1203,9 +1532,18 @@ static __attribute__((noinline)) void sm_frame(void) {
    depth test there; the panel is now drawn at z 0 (sm_quad), as near as the game's own 2D. */
 static void sm_end_frame(void) {
     typedef void (__cdecl *RabFn)(void);
+    unsigned t0;
     if (!g_smOpen || !g_smUploaded || !g_enHaveText || !g_fn[IDX_RenderAllBuffers]) return;
+    t0 = sm_t0();
     ((RabFn)g_fn[IDX_RenderAllBuffers])();
     tbf_pass_end();              /* text_buffer.inc: the renderer's buffers start again */
     sm_draw();
+    if (g_smCurNew) {            /* the game's cursor again, over the panel (C4): the panel drawn first, then the cursor */
+        ((RabFn)g_fn[IDX_RenderAllBuffers])();
+        tbf_pass_end();
+        ui_draw_quad(g_smCurB, g_smCurM, g_smCurA3, g_smCurV);
+    }
+    sm_tm(SMT_DRAW, t0);         /* the game's buffers drawn early, the panel and the cursor */
+    g_smCurNew = 0;              /* kept for the pointer: sm_frame runs before EndFrame's flush, where the cursor usually comes (session 17184) */
 }
 #endif

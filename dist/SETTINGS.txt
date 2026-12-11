@@ -112,7 +112,9 @@ Every setting can be left out: the game then uses the default shown here.
                           Fixes; Q/E or PageUp/PageDown change page,
                           Up/Down select, Left/Right change, Shift: 1,
                           Enter = switch / next choice, Delete = follow,
-                          Backspace = undo, Esc = close). Changes are saved
+                          Backspace = undo, Esc = close; mouse: point
+                          at a row, click tabs, arrows, Off/On and the
+                          close button, drag a slider's knob). Changes are saved
                           to SoulbringerModern.ini at once; "next start"
                           ones apply when the game starts again. Each
                           setting's description comes from the comments

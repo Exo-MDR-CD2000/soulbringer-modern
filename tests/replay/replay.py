@@ -2423,7 +2423,10 @@ def settings_menu_test(cc):
     main = open(os.path.join(ROOT, 'src', 'soulbringer_modern.c'), encoding='utf-8').read()
     di = open(os.path.join(ROOT, 'src', 'dinput_mouse.inc'), encoding='utf-8').read()
     wiring = ('#include "settings_menu.inc"' in main and 'sm_frame();' in main and '"MenuKey"' in main and 'g_cfgMenuKey = 0;' in main
-              and 'sm_keyboard_state(d, cb, data)' in di and 'sm_keyboard_data(d, cbo, rg, n)' in di)
+              and 'sm_keyboard_state(d, cb, data)' in di and 'sm_keyboard_data(d, cbo, rg, n)' in di
+              # C4 mouse: the placed cursor handed to the menu, the wheel hidden from the game in both DirectInput paths
+              and '#define UI_CURSOR_HOOK sm_cursor' in main and 'UI_CURSOR_HOOK(e,' in open(os.path.join(ROOT, 'src', 'ui_layout.inc'), encoding='utf-8').read()
+              and 'g_smWheel += ((int*)data)[2]; ((int*)data)[2] = 0;' in di and 'o[0] == 8) g_smWheel' in di)
     # the page table (M2c): every row is a key of the shipped ini, with its default there (a choice: its default
     # option's value); a row the DLL applies live (live_settings.inc) has its range and default; the others are
     # "next start" rows (C1: ls_is_live decides, nothing in the table); every live setting outside [Debug] has a row

@@ -160,8 +160,12 @@ static int fr_load(void) {
 /* GDI face at one em size; re-created when the size changes */
 typedef struct { void* dc; HFONT_ font; void* old; int em; const char* face; int weight; } FrCtx;
 static const MAT2_ fr_identity = { 0, 1, 0, 0, 0, 0, 0, 1 };
+/* GDI work counted for the settings menu's timing lines (Log=1): font objects made, glyph metrics,
+   glyph bitmaps */
+static unsigned g_frNSize, g_frNMet, g_frNGlyph;
 static int fr_size(FrCtx* c, int em) {
     if (c->font && c->em == em) return 1;
+    g_frNSize++;
     if (c->font) { fr_SelectObject(c->dc, c->old); fr_DeleteObject(c->font); c->font = 0; }
     /* negative height = em size in pixels; ANSI_CHARSET 0, OUT_TT_ONLY_PRECIS 7, ANTIALIASED_QUALITY 4 */
     c->font = fr_CreateFontA(-em, 0, 0, 0, c->weight ? c->weight : g_fpgWeight, 0, 0, 0, 0, 7, 0, 4, 0, c->face);
@@ -181,6 +185,7 @@ static int fr_metrics(void* ctx, int em, int code, int* top, int* height) {
 static unsigned char g_frRaw[FPG_MAXW * FPG_MAXW * 2];
 static int fr_glyph(FrCtx* c, int code, unsigned char* cov, int* cw, int* ch, int* top) {
     GLYPHMETRICS_ gm; DWORD n; int x, y, pitch;
+    g_frNGlyph++;
     n = fr_GetGlyphOutlineA(c->dc, (unsigned)code, 6 /*GGO_GRAY8_BITMAP*/, &gm, 0, 0, &fr_identity);
     if (n == 0xFFFFFFFFu || n == 0 || n > sizeof g_frRaw) return 0;
     if (gm.bbx > FPG_MAXW || gm.bby > FPG_MAXW) return 0;
@@ -667,7 +672,9 @@ static __attribute__((noinline)) void fpg_hook(int idx, DWORD* frame) {
  * OverWriteTexture does itself (0x1000E8B5). */
 typedef long (WINAPI *d3d_load_t)(void* dev, void* dst, void* dstPoint, void* src, void* srcRect, DWORD flags);
 static int g_fpgQuiet;           /* 1: no line for a successful write (the settings menu writes on every key) */
-static __attribute__((noinline)) void fpg_write_pixels(int slot, const DWORD* px, int side) {
+/* rows y0..y1-1 of px into the slot (the settings menu redraws only the strips that changed); the
+   whole page when y0 = 0 and y1 = side */
+static __attribute__((noinline)) void fpg_write_rows(int slot, const DWORD* px, int side, int y0, int y1) {
     const unsigned char* o = (const unsigned char*)g_orig;
     const unsigned char* rec = fp_slot(slot);
     const unsigned char* obj = readable(o + 0x786CC, 4) ? *(const unsigned char* const*)(o + 0x786CC) : 0;
@@ -687,7 +694,9 @@ static __attribute__((noinline)) void fpg_write_pixels(int slot, const DWORD* px
         ((dds_unlock_t)FP_VT(surf, DDS7_Unlock))(surf, 0);
         return;
     }
-    for (y = 0; y < side; y++) memcpy(bits + y * pitch, px + y * side, side * 4);
+    if (y0 < 0) y0 = 0;
+    if (y1 > side) y1 = side;
+    for (y = y0; y < y1; y++) memcpy(bits + y * pitch, px + y * side, side * 4);
     ((dds_unlock_t)FP_VT(surf, DDS7_Unlock))(surf, 0);
     /* refresh the video-memory copy, if the slot has one */
     ci = *(const int*)(rec + 0x60);
@@ -700,10 +709,18 @@ static __attribute__((noinline)) void fpg_write_pixels(int slot, const DWORD* px
             LOG("font redraw: slot %02X cached copy %d not found (device %08X, texture %08X) - screen keeps the old page\r\n", slot, ci, (DWORD)dev, (DWORD)tex);
             return;
         }
+        if (y0 > 0 || y1 < side) {   /* only the band written: a source rectangle and the same place in the copy */
+            long rc[4], pt[2];
+            rc[0] = 0; rc[1] = y0; rc[2] = side; rc[3] = y1; pt[0] = 0; pt[1] = y0;
+            hr = y1 > y0 ? ((d3d_load_t)(((void* const*)*(void* const*)dev)[0xAC / 4]))(dev, tex, pt, surf, rc, 0) : 0;
+            if (hr == 0) return;
+            LOG("font redraw: slot %02X rows %d-%d not refreshed (Load %08X), whole page\r\n", slot, y0, y1, (DWORD)hr);
+        }
         hr = ((d3d_load_t)(((void* const*)*(void* const*)dev)[0xAC / 4]))(dev, tex, 0, surf, 0, 0);
         if (!g_fpgQuiet || hr) LOG("font redraw: slot %02X written, cached copy %d refreshed (Load %08X)\r\n", slot, ci, (DWORD)hr);
     }
 }
+static void fpg_write_pixels(int slot, const DWORD* px, int side) { fpg_write_rows(slot, px, side, 0, side); }
 static void fpg_write_page(int slot) { fpg_write_pixels(slot, g_fpgPage, FPG_SIDE * g_fpgK); }
 
 /* every renderer call while the larger font pages are on: redraw the pages uploaded by the previous call */
@@ -746,6 +763,7 @@ static void fpg_tick(void) {
 static int fr_met(void* ctx, int em, int code, FpgMet* m) {
     FrCtx* c = (FrCtx*)ctx; GLYPHMETRICS_ gm;
     if (!fr_size(c, em)) return 0;
+    g_frNMet++;
     if (fr_GetGlyphIndicesA) {      /* not in the face: no new cell, the game's letter stays (GGI_MARK_NONEXISTING_GLYPHS) */
         char s[2]; unsigned short gi = 0;
         s[0] = (char)code; s[1] = 0;

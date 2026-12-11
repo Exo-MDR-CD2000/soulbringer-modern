@@ -118,6 +118,33 @@ int main(int argc, char** argv) {
         CHECK(SM_TOP + SM_VIS * SM_RH + 20 <= SM_INFO_Y && SM_INFO_Y + SM_INFO_H <= SM_H - 30 * SM_FS + 6, "rows, info area and bottom rail in order");
         CHECK(SM_TOP >= SM_BY + SM_BARH + SM_TABH + 30, "rows under the tab strip's dots");
     }
+    /* C4: the knob's value from its place (the inverse of sm_knob_xr, snapped to the step) and what
+       the pointer is on */
+    {
+        float cw = 23 * SM_SS, kw = SM_KNOB_W, tabs[4] = { 300, 500, 500, 700 }, knob[6];
+        char kind[6] = { 'h', 's', 'c', 'w', 's', 0 };
+        int v, ok = 1, idx, h, rowy;
+        for (v = 50; v <= 600; v += 10) if (sm_knob_val(sm_knob_xr(v, 50, 600, SM_SX0, SM_SX1, cw, kw), 50, 600, 10, SM_SX0, SM_SX1, cw, kw) != v) ok = 0;
+        CHECK(ok, "knob place -> value -> place round trip, 50-600 in tens");
+        CHECK(sm_knob_val(sm_knob_xr(237, 50, 600, SM_SX0, SM_SX1, cw, kw), 50, 600, 10, SM_SX0, SM_SX1, cw, kw) == 240, "snapped to the step of 10");
+        CHECK(sm_knob_val(sm_knob_xr(7, 0, 32, SM_SX0, SM_SX1, cw, kw), 0, 32, 1, SM_SX0, SM_SX1, cw, kw) == 7, "step 1 (pixels): every value");
+        CHECK(sm_knob_val(SM_SX0 - 500, 50, 600, 10, SM_SX0, SM_SX1, cw, kw) == 50 && sm_knob_val(SM_SX1 + 500, 50, 600, 10, SM_SX0, SM_SX1, cw, kw) == 600, "past the ends: clamped");
+        knob[1] = knob[4] = sm_knob_xr(300, 50, 600, SM_SX0, SM_SX1, cw, kw); knob[0] = knob[2] = knob[3] = 0;
+        rowy = SM_TOP + SM_RH / 2;
+        CHECK(sm_hit(-5, 500, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_OUT, "left of the panel: outside");
+        CHECK(sm_hit(500, SM_H + 1, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_OUT, "below: outside");
+        CHECK(sm_hit(SM_PW - 128, SM_BY + 42, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_CLOSE, "the close button");
+        h = sm_hit(550, SM_BY + SM_BARH + 40, SM_PW, SM_H, tabs, 2, 1, 1, 0, 5, kind, knob, &idx);
+        CHECK(h == SMH_TAB && idx == 2, "the second tab in view, pages from 1 (%d %d)", h, idx);
+        CHECK(sm_hit(120, SM_BY + SM_BARH + 40, SM_PW, SM_H, tabs, 2, 1, 1, 0, 5, kind, knob, &idx) == SMH_PREV, "the left prompt when shown");
+        CHECK(sm_hit(120, SM_BY + SM_BARH + 40, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_IN, "... and nothing when not");
+        CHECK(sm_hit(300, rowy, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_IN && idx == 0, "a heading: no row");
+        CHECK(sm_hit(knob[1] + 5, rowy + SM_RH, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_KNOB && idx == 1, "a slider's knob");
+        CHECK(sm_hit(knob[1] + 150, rowy + SM_RH, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_ROW, "the rail away from the knob: only the row (no jump)");
+        CHECK(sm_hit(SM_SX0 + 20, rowy + 2 * SM_RH, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_LEFT && sm_hit(SM_SX1 - 20, rowy + 2 * SM_RH, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_RIGHT, "a choice's arrows");
+        CHECK(sm_hit(SM_SX0 + 50, rowy + 3 * SM_RH, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_OFF && sm_hit(SM_SX0 + 170, rowy + 3 * SM_RH, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_ON && idx == 3, "a switch's halves");
+        CHECK(sm_hit(300, rowy + 5 * SM_RH, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_IN, "under the last row: the panel");
+    }
     /* the info area's description from the ini comments (C2) */
     {
         static const char* ini[] = {

@@ -868,6 +868,9 @@ static void ui_flush(void) {
                 if (tc_keep(e)) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }                     /* thumb_cover.inc */
                 if (!wide && ot_keep(e)) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }      /* orb_tops.inc: in the bar's bucket */
                 ui_note(&g_ui[i], how_char(how, menu), cursor ? 'C' : rigid ? 'G' : 'S');
+#ifdef UI_CURSOR_HOOK
+                if (cursor) UI_CURSOR_HOOK(e, g_ui[i].bucket, g_ui[i].mat, g_ui[i].a3);   /* the settings menu draws it again over its panel */
+#endif
             }
             g_dMoved++; if (cursor) g_dCursor++;
         }

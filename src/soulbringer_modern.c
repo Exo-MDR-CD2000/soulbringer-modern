@@ -1540,6 +1540,8 @@ static void ui_draw_bars(float x0, float x1, float x2, float x3, float h, DWORD 
 static void ui_draw_quad(DWORD bucket, DWORD mat, DWORD a3, const float* v6);
 #include "dinput_mouse.inc"
 #define UI_LIVE_CURSOR readable((const void*)EXE_CURSOR, 8)   /* tooltip anchor: the game's cursor this frame */
+static void sm_cursor(const float* e, DWORD bucket, DWORD mat, DWORD a3);   /* settings_menu.inc: the placed cursor, drawn again over the menu */
+#define UI_CURSOR_HOOK sm_cursor
 #include "ui_layout.inc"
 #include "text_box_hook.inc"    /* [FontFixes] DescriptionSpacing: the two line breakers and the box's per-line calls */
 /* live_settings.inc: is the part a live setting needs set up in this process? */
