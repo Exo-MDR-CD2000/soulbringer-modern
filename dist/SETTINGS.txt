@@ -109,8 +109,8 @@ Every setting can be left out: the game then uses the default shown here.
                           Needs DragScrollBar=1.
   MenuKey = F10           EXPERIMENTAL: opens and closes the in-game
                           settings menu (pages Interface, Text, Font fixes,
-                          Fixes; Q/E or PageUp/PageDown change page,
-                          Up/Down select, Left/Right change, Shift: 1,
+                          Fixes, Textures, Sound; Q/E or PageUp/PageDown
+                          change page, Up/Down select, Left/Right change, Shift: 1,
                           Enter = switch / next choice, Delete = follow,
                           Backspace = undo, Esc = close; mouse: point
                           at a row, click tabs, arrows, Off/On and the

@@ -397,7 +397,7 @@ static int sm_next_sel(const char* kind, int n, int sel, int dir) {
 
 /* ---- the pages (LAUNCHER_PLAN 12.10). A new page or setting is an entry here; the strip, keys,
    saving and drawing work from the table. Kinds (12.10, step C1): 'h' a heading, 's' a slider
-   (lo..hi, step, unit '%' / 'p' px / 's' seconds), 'w' a switch (0 / 1), 'c' a choice (opts; def =
+   (lo..hi, step, unit '%' / 'p' px / 's' seconds / 'M' MB), 'w' a switch (0 / 1), 'c' a choice (opts; def =
    the default's index). Whether a row applies live or at the next start is not in the table: it
    comes from live_settings.inc (ls_is_live), so the two can never disagree. */
 typedef struct { const char* section; const char* key; const char* label; char kind; short lo, hi, def, step; char unit; char flags; const char* opts; } SmRowDef;
@@ -407,6 +407,8 @@ typedef struct { const char* name; const SmRowDef* rows; int n; } SmPage;      /
 #define SM_SL(sec, key, l, lo, hi, def, step, unit, fl) { sec, key, l, 's', lo, hi, def, step, unit, fl, 0 }
 #define SM_SW(sec, key, l, def, fl)        { sec, key, l, 'w', 0, 1, def, 1, 0, fl, 0 }
 #define SM_CH(sec, key, l, def, fl, opts)  { sec, key, l, 'c', 0, 0, def, 1, 0, fl, opts }
+/* a slider's number as shown: "300 %", "8 px", "5 s", "64 MB" (glyphs from SM_DIGITS) */
+static const char* sm_ufmt(char u) { return u == 'p' ? "%d px" : u == 's' ? "%d s" : u == 'M' ? "%d MB" : "%d %%"; }
 static const SmRowDef sm_rows_interface[] = {
     SM_HEAD("Screens"),
     SM_SW("Interface", "Layout",         "Menus at 4:3", 1, 0),
@@ -445,12 +447,32 @@ static const SmRowDef sm_rows_fixes[] = {
     SM_SW("Fixes", "HudCompass",       "Sharp compass", 0, SM_EXP),
     SM_SW("Fixes", "DialogBoxes",      "Sharp dialog boxes", 0, SM_EXP),
 };
+/* M2d D1 (LAUNCHER_PLAN 12.12): read at the game's texture creation (texture_hd.inc th_config), so all
+   "next start"; ranges as th_config clamps them; PackDir (a folder path) is not offered */
+static const SmRowDef sm_rows_textures[] = {
+    SM_HEAD("HD texture pack"),
+    SM_SW("Textures", "Interface",  "Interface textures", 1, 0),
+    SM_SW("Textures", "World",      "World textures", 1, 0),
+    SM_HEAD("Quality"),
+    SM_CH("Textures", "MaxSize",    "Largest size", 1, 0, "1024|2048|4096"),
+    SM_SW("Textures", "Compress",   "Compressed", 1, 0),
+    SM_HEAD("Memory and loading"),
+    SM_SL("Textures", "CacheMB",    "Memory cache", 0, 1024,  64, 16, 'M', 0),
+    SM_SW("Textures", "DiskCache",  "Disk cache", 1, 0),
+    SM_SL("Textures", "ReserveMB",  "Memory kept free", 0, 1024, 384, 32, 'M', 0),
+};
+static const SmRowDef sm_rows_sound[] = {
+    SM_HEAD("EAX"),
+    SM_SL("Sound", "EaxNotice",     "EAX message", 0, 60, 5, 1, 's', 0),
+};
 #define SM_PAGE(name, rows) { name, rows, (int)(sizeof rows / sizeof rows[0]) }
 static const SmPage sm_pages[] = {
     SM_PAGE("Interface", sm_rows_interface),
     { "Text", 0, 0 },
     SM_PAGE("Font fixes", sm_rows_fontfixes),
     SM_PAGE("Fixes", sm_rows_fixes),
+    SM_PAGE("Textures", sm_rows_textures),
+    SM_PAGE("Sound", sm_rows_sound),
 };
 #define SM_NPAGES     ((int)(sizeof sm_pages / sizeof sm_pages[0]))
 #define SM_TABS_SHOWN 5          /* tabs in view at most */
@@ -506,9 +528,9 @@ static SmStrip g_smTab[SM_NPAGES], g_smQ, g_smE, g_smLabel[SM_ROWS], g_smValue[S
 static SmStrip g_smOff, g_smOn, g_smNextS, g_smTitle, g_smTitle2;   /* C3: "Soulbringer Modern" "settings" */                 /* a switch's halves; the "next start" tag */
 /* numbers (C2: one strip of digits instead of a strip per row, so the info area fits): the glyphs
    of SM_DIGITS at gaps, each one's x in the strip and advance (screen pixels) */
-#define SM_DIGITS "0123456789% pxs"
+#define SM_DIGITS "0123456789% pxsMB"   /* M2d D1: "MB" for the Textures page */
 static SmStrip g_smDig;
-static short   g_smDigX[16], g_smDigA[16];
+static short   g_smDigX[sizeof SM_DIGITS], g_smDigA[sizeof SM_DIGITS];
 static int     g_smDigD;       /* the strip's shadow offset (texels) */
 /* the info area (C2): the selected row's name, tags, up to three description lines (each one or two
    strips: a strip is at most the atlas wide), key prompts */
@@ -750,7 +772,7 @@ static __attribute__((noinline)) int sm_render_info(FrCtx* cu, FrCtx* ct, float 
         else wsprintfA(t, "default: 100 %%");
     } else if (g_smKind[i] == 'w') wsprintfA(t, "default: %s", g_smDef[i] ? "On" : "Off");
     else if (g_smKind[i] == 'c') { char sh[40]; sh[0] = 0; sm_opt(g_smOpts[i], g_smDef[i], v, sizeof v, sh, sizeof sh); wsprintfA(t, "default: %s", sh); }
-    else wsprintfA(t, g_smUnit[i] == 'p' ? "default: %d px" : g_smUnit[i] == 's' ? "default: %d s" : "default: %d %%", g_smDef[i]);
+    else { char nb[16]; wsprintfA(nb, sm_ufmt(g_smUnit[i]), g_smDef[i]); wsprintfA(t, "default: %s", nb); }
     if (ok) { ok = sm_strip(ct, (int)(28 * s + 0.5f), t, pk, &g_smITag[0]); g_smITagC[0] = 0xC8AE78u; g_smNTag = 1; }
     if (ok && (g_smFollow[i] ? g_smVal[i] != 0 : g_smVal[i] != g_smDef[i])) { ok = sm_strip(ct, (int)(28 * s + 0.5f), "changed", pk, &g_smITag[g_smNTag]); g_smITagC[g_smNTag++] = 0xECC46Eu; }
     if (ok && (g_smFlags[i] & SM_EXP)) { ok = sm_strip(ct, (int)(28 * s + 0.5f), "experimental", pk, &g_smITag[g_smNTag]); g_smITagC[g_smNTag++] = 0xD2783Cu; }
@@ -1301,7 +1323,7 @@ static __attribute__((noinline)) void sm_draw(void) {
             sm_art(1, 98, 20, 121, 58, k, ry, kw, ch, 0, 0, lit);
             {
                 char nb[16];
-                wsprintfA(nb, g_smUnit[i] == 'p' ? "%d px" : g_smUnit[i] == 's' ? "%d s" : "%d %%", ev);
+                wsprintfA(nb, sm_ufmt(g_smUnit[i]), ev);
                 sm_num(nb, W - 110, my + 2, tc);
             }
             if (!own) sm_text(&g_smFollows, W - 270, my + 4, 2, sm_col(255, SM_DIM));

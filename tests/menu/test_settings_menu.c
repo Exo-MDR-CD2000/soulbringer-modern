@@ -80,7 +80,7 @@ int main(int argc, char** argv) {
                 CHECK(r->section && r->key, "row %s: section and key", r->label);
                 if (r->kind == 's') {
                     CHECK(r->lo < r->hi && r->def >= r->lo && r->def <= r->hi && r->step > 0, "row %s range", r->key);
-                    CHECK(r->unit == '%' || r->unit == 'p' || r->unit == 's', "row %s unit", r->key);
+                    CHECK(r->unit == '%' || r->unit == 'p' || r->unit == 's' || r->unit == 'M', "row %s unit", r->key);
                 } else if (r->kind == 'w') CHECK(r->lo == 0 && r->hi == 1 && (r->def == 0 || r->def == 1), "switch %s", r->key);
                 else CHECK(sm_opt_count(r->opts) >= 2 && sm_opt(r->opts, r->def, v, sizeof v, d, sizeof d) && v[0] && d[0], "choice %s: options and default", r->key);
             }
