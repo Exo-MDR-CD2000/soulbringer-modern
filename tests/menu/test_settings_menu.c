@@ -209,10 +209,18 @@ int main(int argc, char** argv) {
         for (i = 0; i < SM_NPAGES; i++) for (j = 0; sm_pages[i].rows && j < sm_pages[i].n; j++) {
             const SmRowDef* r = &sm_pages[i].rows[j]; static SmDesc d; char out[600];
             if (r->kind == 'h') continue;
-            sm_desc_begin(&d, r->section, r->key);
-            for (a = 0; a < len; a = b + 1) { for (b = a; b < len && file[b] != '\n'; b++) ; sm_desc_line(&d, file + a, b - a); }
+            CHECK(r->file == 0 || r->file == SM_DXW, "[%s] %s: file", r->section, r->key);
+            CHECK(!r->file == !r->desc, "[%s] %s: a DXWrapper row brings its own description, ours read the ini", r->section, r->key);
+            if (r->desc) {           /* M2d D2: DXWrapper's rows (its file has no comments) */
+                int k; for (k = 0; r->desc[k] && k < SM_DESCN - 1; k++) d.cur[k] = r->desc[k]; d.cur[k] = 0; d.found = 1;
+                CHECK(!r->desc[k] && k < 400, "[%s] %s: description short enough for the info area (%d)", r->section, r->key, k);
+            } else {
+                sm_desc_begin(&d, r->section, r->key);
+                for (a = 0; a < len; a = b + 1) { for (b = a; b < len && file[b] != '\n'; b++) ; sm_desc_line(&d, file + a, b - a); }
+            }
             sm_desc_text(d.cur, r->key, 0, 0, out, sizeof out);
             CHECK(d.found && strlen(out) > 15, "[%s] %s: a description in the shipped ini (%s)", r->section, r->key, out);
+            CHECK(!r->desc || strncmp(out, r->key, strlen(r->key)), "[%s] %s: the leading \"Key:\" left out (%s)", r->section, r->key, out);
             if (r->kind == 'c') {        /* C5: every option of a choice shows a description (its own line, or the setting's) */
                 char v[24], sh[40]; int o;
                 for (o = 0; sm_opt(r->opts, o, v, sizeof v, sh, sizeof sh); o++) {

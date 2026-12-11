@@ -372,8 +372,19 @@ def hud_mouse_tests(exe):
             if not pts or abs(min(p[0] for p in pts) - wx) > 0.5 or abs(min(p[1] for p in pts) - wy) > 0.5:
                 errs.append(f'cursor sprite in the world strip drawn at {min(p[0] for p in pts) if pts else "?"},'
                             f'{min(p[1] for p in pts) if pts else "?"}, real mouse at {wx},{wy}')
+            # 6. settings menu open (MK 1, settings_menu.inc sets g_hmPark): the game's cursor rests on the empty bar spot (canvas
+            #    153, 478: on no button, below the bar line) wherever the real mouse goes, also during a right-drag, the cursor
+            #    still drawn at the real mouse; closed again (MK 0), the game's cursor is back at the real point
+            px, py = int(153.0 * W / 640), int(478.0 * H / 480)
+            out = run_harness(exe, head, ['Q 0 1 1', f'C {sx} {sy}', 'D 0 0 0 0', 'MK 1', 'D 0 0 0 0', 'D 37 -21 0 0', 'D 12 9 2 1', 'MK 0', 'D 5 5 0 0'])
+            parked = out[1:4]
+            for o, (ex, ey) in zip(parked, ((sx, sy), (sx + 37, sy - 21), (sx + 49, sy - 12))):
+                if (int(o[1]), int(o[2])) != (px, py) or (int(o[3]), int(o[4])) != (ex, ey) or abs(float(o[5]) - (ex - px)) > 0.01 or abs(float(o[6]) - (ey - py)) > 0.01:
+                    errs.append(f'menu open: game cursor {o[1]},{o[2]} (expected parked {px},{py}), real {o[3]},{o[4]} (expected {ex},{ey}), drawn offset {o[5]},{o[6]}')
+            if button_at(buttons, 153.0, 478.0) is not None: errs.append(f'the parked point is on {button_at(buttons, 153.0, 478.0)}')
+            if (int(out[4][1]), int(out[4][2])) != (sx + 54, sy - 7): errs.append(f'menu closed: game cursor {out[4][1]},{out[4][2]}, expected the real point {sx + 54},{sy - 7}')
             fails += bool(errs)
-            print(f"{'ok  ' if not errs else 'FAIL'} hud mouse        [{label:32s}] {len(cs)} buttons, {len(pts2)} screen points, sweeps, menu, right-drag, cursor drawing"
+            print(f"{'ok  ' if not errs else 'FAIL'} hud mouse        [{label:32s}] {len(cs)} buttons, {len(pts2)} screen points, sweeps, menu, right-drag, cursor drawing, settings menu open"
                   + ('' if not errs else ':\n       ' + '\n       '.join(errs[:8])))
     return fails
 
@@ -2469,8 +2480,34 @@ def settings_menu_test(cc):
     so, sa, sf, sr = stock_lists()
     for _, sec, key, *_ in rows:
         if (sec, key) not in so and (sec, key) not in sa and (sec, key) not in sf and (sec, key) not in sr: bad.append(f'[{sec}] {key} has a menu row but is in no Stock list')
+    # M2d D2: DXWrapper's rows (SM_XSW / SM_XCH) are keys of the shipped dxwrapper.ini with its value as their default; another
+    # program's file, so Stock leaves them alone (the fourth list) and none is live (DXWrapper reads its file only at start)
+    dxw, dsect = {}, None
+    for line in open(os.path.join(ROOT, 'third_party', 'dxwrapper', 'dxwrapper.ini'), encoding='utf-8', errors='replace').read().splitlines():
+        m = re.match(r'\s*\[(\w+)\]', line)
+        if m: dsect = m.group(1); continue
+        m = re.match(r'\s*(\w+)\s*=\s*(.*?)\s*$', line)
+        if m and dsect and not line.lstrip().startswith(';'): dxw[(dsect, m.group(1))] = m.group(2)
+    xrows = []
+    for m in re.finditer(r'SM_XSW\("(\w+)",\s*"(\w+)",\s*"[^"]*",\s*(\d),', sm): xrows.append((m.group(1), m.group(2), m.group(3)))
+    for m in re.finditer(r'SM_XCH\("(\w+)",\s*"(\w+)",\s*"[^"]*",\s*(\d+),\s*(?:0|SM_EXP),\s*"([^"]*)"', sm):
+        opts = [o.split('=')[0] for o in m.group(4).split('|')]
+        de = int(m.group(3))
+        xrows.append((m.group(1), m.group(2), opts[de] if de < len(opts) else '?'))
+    if len(xrows) != len(re.findall(r'SM_X(?:SW|CH)\(\s*"', sm)): bad.append('a DXWrapper row the test could not read (SM_XSW / SM_XCH)')
+    for sec, key, de in xrows:
+        if (sec, key) not in dxw: bad.append(f'[{sec}] {key} not in the shipped dxwrapper.ini')
+        elif dxw[(sec, key)].lower() != de.lower(): bad.append(f'[{sec}] {key} default {de}, shipped dxwrapper.ini {dxw[(sec, key)]}')
+        if (sec, key) in live or (sec, key) in keys: bad.append(f'[{sec}] {key}: a DXWrapper row named like one of ours')
+        for lst in (so, sa, sf, sr):
+            if (sec, key) in lst: bad.append(f'[{sec}] {key}: DXWrapper\'s setting in a Stock list (Stock never touches it)')
+    for key in ('LimitPerFrameFPS', 'SingleProcAffinity', 'Dd7to9', 'LoadPlugins'):
+        if f'"{key}"' in sm: bad.append(f'{key} offered in the menu (required by the game or the mod: never)')
+    pages = re.findall(r'SM_PAGE\("([^"]+)"|\{\s*"(Text)",\s*0,\s*0\s*\}', sm)
+    order = [a or b for a, b in pages]
+    if order != ['Graphics', 'Interface', 'Text', 'Font fixes', 'Fixes', 'Textures', 'Sound']: bad.append(f'tab order {order} (user, 2026-12-11: Graphics, Interface, Text, Font fixes, Fixes, Textures, Sound)')
     table = bool(rows) and not bad
-    print(('ok   ' if ok and wiring and table else 'FAIL ') + f'settings menu: [Interface] MenuKey (F10) panel; pages from one table ({len(rows)} rows, {nlive} live, {len(rows) - nlive} next start, + the [Text] sizes; sliders, switches, choices, headings), sliding tab strip, steps per row, key repeat; drawn at EndFrame, game input hidden while open, off under Stock')
+    print(('ok   ' if ok and wiring and table else 'FAIL ') + f'settings menu: [Interface] MenuKey (F10) panel; pages from one table ({len(rows)} rows, {nlive} live, {len(rows) - nlive} next start, {len(xrows)} in dxwrapper.ini, + the [Text] sizes; sliders, switches, choices, headings), sliding tab strip, steps per row, key repeat; drawn at EndFrame, game input hidden while open, off under Stock')
     if not ok: print(r.stdout, r.stderr)
     if not wiring: print('       the DLL does not wire the settings menu (include, sm_frame, MenuKey, Stock, DirectInput keyboard)')
     for x in bad: print('       ' + x)

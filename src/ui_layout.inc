@@ -263,6 +263,15 @@ static int ui_hud_aim(float X, float Y, int col, int bar, float* gx) {
 static int   g_hmHave, g_hmRX, g_hmRY, g_hmCX, g_hmCY;  /* real position; game position we last produced */
 static float g_hmDX, g_hmDY;       /* real - game, for drawing the cursor and its tooltip */
 static int   g_prevMode = -1;      /* last decided mode (g_mode is -1 between frame start and flush) */
+/* The in-game settings menu is open (settings_menu.inc sets it each frame; M2d, 2026-12-11): the game
+   still reads the mouse and picks the world under its cursor, so over a door or a chest it showed its
+   interact cursor over the panel (clicks were already hidden). While set, the game's cursor rests on
+   an empty spot of the HUD bar (canvas 153, 478: between the inventory orb and the hit points gauge,
+   below every button, tests/data/hud_buttons.txt); the cursor is still drawn at the real mouse
+   (g_hmDX/DY), and the game's cursor goes back to the real point when the menu closes. */
+static int   g_hmPark;
+#define HM_PARK_X 153.0f
+#define HM_PARK_Y 478.0f
 
 /* The world now shows where the stretched HUD used to be (beside the moved
    bar, left of the moved column), but the game still has its HUD there:
@@ -291,17 +300,20 @@ static void ui_hud_mouse(int* st, int oldx, int oldy) {
     if (!g_hmHave || oldx != g_hmCX || oldy != g_hmCY) {    /* start, or the game moved its cursor itself */
         g_hmRX = oldx; g_hmRY = oldy;
     }
-    if ((((unsigned char*)st)[13] & 0x80) && *EXE_RDRAG) {   /* right-drag camera: game holds its cursor */
+    if ((((unsigned char*)st)[13] & 0x80) && *EXE_RDRAG && !g_hmPark) {   /* right-drag camera: game holds its cursor */
         g_hmCX = oldx; g_hmCY = oldy; g_hmHave = 1;
         return;
     }
     g_hmRX += st[0]; g_hmRY += st[1];
     if (g_hmRX < 0) g_hmRX = 0; if (g_hmRX > W - 1) g_hmRX = W - 1;
     if (g_hmRY < 0) g_hmRY = 0; if (g_hmRY > H - 1) g_hmRY = H - 1;
-    part = ui_hud_aim((float)g_hmRX, (float)g_hmRY, g_fCol || g_pCol, g_fBar || g_pBar, &gx);
-    cx = part ? (int)(gx + 0.5f) : g_hmRX;
-    cy = g_hmRY;
-    if (!part) ui_hud_dead(&cx, &cy, g_fCol || g_pCol, g_fBar || g_pBar);
+    if (g_hmPark) { cx = (int)(HM_PARK_X * W / 640.0f); cy = (int)(HM_PARK_Y * H / 480.0f); }   /* settings menu open */
+    else {
+        part = ui_hud_aim((float)g_hmRX, (float)g_hmRY, g_fCol || g_pCol, g_fBar || g_pBar, &gx);
+        cx = part ? (int)(gx + 0.5f) : g_hmRX;
+        cy = g_hmRY;
+        if (!part) ui_hud_dead(&cx, &cy, g_fCol || g_pCol, g_fBar || g_pBar);
+    }
     if (cx < 0) cx = 0; if (cx > W - 1) cx = W - 1;
     st[0] = cx - oldx; st[1] = cy - oldy;
     g_hmCX = cx; g_hmCY = cy; g_hmHave = 1;

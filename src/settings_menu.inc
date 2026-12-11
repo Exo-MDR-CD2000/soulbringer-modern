@@ -400,15 +400,43 @@ static int sm_next_sel(const char* kind, int n, int sel, int dir) {
    (lo..hi, step, unit '%' / 'p' px / 's' seconds / 'M' MB), 'w' a switch (0 / 1), 'c' a choice (opts; def =
    the default's index). Whether a row applies live or at the next start is not in the table: it
    comes from live_settings.inc (ls_is_live), so the two can never disagree. */
-typedef struct { const char* section; const char* key; const char* label; char kind; short lo, hi, def, step; char unit; char flags; const char* opts; } SmRowDef;
+typedef struct { const char* section; const char* key; const char* label; char kind; short lo, hi, def, step; char unit; char flags; const char* opts; char file; const char* desc; } SmRowDef;
 #define SM_EXP 1                 /* flags: tagged "experimental" in the info area (C2) */
+/* file (M2d D2): 0 = SoulbringerModern.ini, SM_DXW = dxwrapper.ini in the game folder (DXWrapper's own
+   settings: read at its start, so "next start"; that file has no comment above each key, so such a
+   row brings its description, desc, in the ini comments' form: lines joined by '\n', "  <value> = ..."
+   lines for a choice's options) */
+#define SM_DXW 'x'
 typedef struct { const char* name; const SmRowDef* rows; int n; } SmPage;      /* rows 0: the [Text] sizes */
 #define SM_HEAD(l)                         { 0, 0, l, 'h', 0, 0, 0, 0, 0, 0, 0 }
 #define SM_SL(sec, key, l, lo, hi, def, step, unit, fl) { sec, key, l, 's', lo, hi, def, step, unit, fl, 0 }
 #define SM_SW(sec, key, l, def, fl)        { sec, key, l, 'w', 0, 1, def, 1, 0, fl, 0 }
 #define SM_CH(sec, key, l, def, fl, opts)  { sec, key, l, 'c', 0, 0, def, 1, 0, fl, opts }
+#define SM_XSW(sec, key, l, def, fl, desc)       { sec, key, l, 'w', 0, 1, def, 1, 0, fl, 0, SM_DXW, desc }
+#define SM_XCH(sec, key, l, def, fl, opts, desc) { sec, key, l, 'c', 0, 0, def, 1, 0, fl, opts, SM_DXW, desc }
 /* a slider's number as shown: "300 %", "8 px", "5 s", "64 MB" (glyphs from SM_DIGITS) */
 static const char* sm_ufmt(char u) { return u == 'p' ? "%d px" : u == 's' ? "%d s" : u == 'M' ? "%d MB" : "%d %%"; }
+/* M2d D2 (LAUNCHER_PLAN 12.12): [Display] Mode (ours, the display module) and DXWrapper's [d3d9] options
+   (its wiki, Configuration page; defaults as the shipped third_party/dxwrapper/dxwrapper.ini). Not
+   offered: LimitPerFrameFPS (60 required), SingleProcAffinity (required), the compatibility settings. */
+static const SmRowDef sm_rows_graphics[] = {
+    SM_HEAD("Display"),
+    SM_CH("Display", "Mode",              "Display mode", 0, 0, "borderless=Borderless|windowed=Windowed|exclusive=Exclusive"),
+    SM_HEAD("DXWrapper"),
+    SM_XCH("d3d9", "AntiAliasing",        "Anti-aliasing", 0, SM_EXP, "0=Off|1=Highest|2=2x|4=4x|8=8x|16=16x",
+           "AntiAliasing: smooths jagged edges (DXWrapper, dxwrapper.ini). Highest = the most your graphics card\n"
+           "supports. Can cause flickering or missing surfaces in some games; costs frame rate."),
+    SM_XCH("d3d9", "AnisotropicFiltering", "Anisotropic filtering", 0, 0, "0=Off|1=Highest|2=2x|4=4x|8=8x|16=16x",
+           "AnisotropicFiltering: sharper textures seen at an angle (DXWrapper, dxwrapper.ini). Highest = the\n"
+           "most your graphics card supports. DXWrapper notes it may have little effect; costs frame rate on\n"
+           "integrated graphics."),
+    SM_XSW("d3d9", "EnableVSync",         "V-sync", 1, 0,
+           "EnableVSync: waits for the screen's refresh before showing each frame, so the picture never tears\n"
+           "(DXWrapper, dxwrapper.ini). Off can feel more responsive but may tear."),
+    SM_XCH("d3d9", "ShowFPSCounter",      "FPS counter", 0, 0, "0=Off|1=Top left|2=Top right|3=Bottom right|4=Bottom left",
+           "ShowFPSCounter: shows the frames per second in a corner of the screen (DXWrapper, dxwrapper.ini).\n"
+           "The game is held at 60."),
+};
 static const SmRowDef sm_rows_interface[] = {
     SM_HEAD("Screens"),
     SM_SW("Interface", "Layout",         "Menus at 4:3", 1, 0),
@@ -467,6 +495,7 @@ static const SmRowDef sm_rows_sound[] = {
 };
 #define SM_PAGE(name, rows) { name, rows, (int)(sizeof rows / sizeof rows[0]) }
 static const SmPage sm_pages[] = {
+    SM_PAGE("Graphics", sm_rows_graphics),
     SM_PAGE("Interface", sm_rows_interface),
     { "Text", 0, 0 },
     SM_PAGE("Font fixes", sm_rows_fontfixes),
@@ -491,19 +520,22 @@ __declspec(dllimport) BOOL  WINAPI WritePrivateProfileStringA(const char*, const
 __declspec(dllimport) void* WINAPI GetForegroundWindow(void);
 __declspec(dllimport) DWORD WINAPI GetWindowThreadProcessId(void*, DWORD*);
 static int   g_smOpen, g_smSel, g_smRendered, g_smUploaded, g_smSaved;   /* g_smBlock: dinput_mouse.inc */
-static int   g_smPage = 1, g_smWin, g_smSelP[SM_NPAGES];   /* open page (first time: Text), first tab in view, each page's row */
+static int   g_smPage = -1, g_smWin, g_smSelP[SM_NPAGES];  /* open page (first time: Text), first tab in view, each page's row */
 /* the open page's rows (sm_load_page) */
 static int   g_smN, g_smVal[SM_ROWS], g_smLo[SM_ROWS], g_smHi[SM_ROWS], g_smDef[SM_ROWS], g_smStep[SM_ROWS];
 static signed char g_smPar[SM_ROWS];
 static char  g_smUnit[SM_ROWS], g_smFollow[SM_ROWS];       /* g_smFollow: a text size (0 = follows its parent) */
 static char  g_smKind[SM_ROWS], g_smNext[SM_ROWS], g_smFlags[SM_ROWS];   /* kind ('h' 's' 'w' 'c'); applies at the next start only; SM_EXP */
+static char  g_smFile[SM_ROWS];                            /* 0 or SM_DXW: the row's file (M2d D2) */
+static const char* g_smDesc[SM_ROWS];                      /* a row's own description (DXWrapper's rows), else 0 */
+static char  g_smDxw[700];                                 /* dxwrapper.ini next to SoulbringerModern.ini; empty = none there */
 static char  g_smRaw[SM_ROWS][16];                         /* a choice's ini text when it is none of its options (g_smVal -1) */
 static const char* g_smSec[SM_ROWS];
 static const char* g_smKey[SM_ROWS];
 static const char* g_smLab[SM_ROWS];                       /* 0: the key made readable (sm_pretty) */
 static const char* g_smOpts[SM_ROWS];
 /* undo: each key's text in the ini before its first change since the menu opened, on any page */
-typedef struct { const char* sec; const char* key; char old[16]; } SmUndo;
+typedef struct { const char* sec; const char* key; char old[16]; char file; } SmUndo;
 #define SM_UNDO 64
 static SmUndo g_smUndo[SM_UNDO];
 static int   g_smNUndo;
@@ -726,6 +758,11 @@ static __attribute__((noinline)) void sm_info_desc(int i, char* out, int n) {
     char buf[512], line[400], v[24], sh[40];
     HANDLE f; DWORD got; int ln = 0, k;
     out[0] = 0;
+    if (g_smDesc[i]) {           /* a row with its own description (DXWrapper's: its file has none) */
+        if (g_smKind[i] == 'c' && g_smVal[i] >= 0 && sm_opt(g_smOpts[i], g_smVal[i], v, sizeof v, sh, sizeof sh)) sm_desc_text(g_smDesc[i], g_smKey[i], v, sh, out, n);
+        else sm_desc_text(g_smDesc[i], g_smKey[i], 0, 0, out, n);
+        return;
+    }
     sm_desc_begin(&d, g_smSec[i], g_smKey[i]);
     f = CreateFileA(g_lsIni, 0x80000000 /*GENERIC_READ*/, 3, 0, 3 /*OPEN_EXISTING*/, 0x80, 0);
     if (f == (HANDLE)-1) return;
@@ -793,8 +830,16 @@ static __attribute__((noinline)) int sm_render_info(FrCtx* cu, FrCtx* ct, float 
             n = 0; while (lb[n]) n++;
             if (k == nl - 1 && dots) { lb[n++] = '.'; lb[n++] = '.'; lb[n++] = '.'; lb[n] = 0; }
             g_smIDesc[k][1].w = 0;
-            if (sm_sub_w(lb, n, &sw) * s > SM_SIDE - 8)   /* too wide for one strip: split at the space nearest the middle */
-                for (j = 0; j < n; j++) if (lb[j] == ' ' && (cut < 0 || (j - n / 2) * (j - n / 2) < (cut - n / 2) * (cut - n / 2))) cut = j;
+            if (sm_sub_w(lb, n, &sw) * s > SM_SIDE - 8) {   /* too wide for one strip: split at the last space that keeps the first
+                   part within a texture row (M2d, 2026-12-11; split in the middle, two ~670-texel halves could never share a shelf,
+                   and a long description no longer fit with 7 tabs: text drawn at 90 %); the short rest shares a shelf */
+                int w = 0;
+                for (j = 0; j < n; j++) {
+                    FpgMet m;
+                    if (sm_met(ct, em, (unsigned char)lb[j], &m)) w += m.adv;
+                    if (lb[j] == ' ' && w + g_smIDescD + 8 <= SM_SIDE) cut = j;   /* the first part keeps its space */
+                }
+            }
             if (cut > 0) {
                 char a[300];
                 sm_copy(a, lb, cut + 1, sizeof a);   /* the first part keeps its space */
@@ -1334,6 +1379,22 @@ static __attribute__((noinline)) void sm_draw(void) {
     sm_info(W, SM_INFO_Y);
 }
 
+/* the file a row lives in (M2d D2); dxwrapper.ini only when it is there (sm_dxw_path), else an
+   empty name: nothing read from it (the defaults shown) and nothing written, so the menu never
+   makes a dxwrapper.ini of its own (a player's own ddraw.dll, DXWrapper not installed) */
+static const char* sm_ini(char file) { return file == SM_DXW ? g_smDxw : g_lsIni; }
+static void sm_dxw_path(void) {
+    int i, d = -1;
+    HANDLE f;
+    for (i = 0; g_lsIni[i]; i++) if (g_lsIni[i] == '\\' || g_lsIni[i] == '/') d = i;
+    g_smDxw[0] = 0;
+    if (d < 0 || d + 15 >= (int)sizeof g_smDxw) return;
+    for (i = 0; i <= d; i++) g_smDxw[i] = g_lsIni[i];
+    wsprintfA(g_smDxw + d + 1, "dxwrapper.ini");
+    f = CreateFileA(g_smDxw, 0x80000000 /*GENERIC_READ*/, 3, 0, 3 /*OPEN_EXISTING*/, 0x80, 0);
+    if (f == (HANDLE)-1) { LOG("settings menu: no dxwrapper.ini in the game folder - the DXWrapper rows change nothing\r\n"); g_smDxw[0] = 0; return; }
+    CloseHandle(f);
+}
 /* the rows of page p from the table (the Text page: the [Text] sizes), values from the ini */
 static void sm_load_page(int p) {
     const SmPage* pg = &sm_pages[p];
@@ -1341,16 +1402,16 @@ static void sm_load_page(int p) {
     g_smN = pg->rows ? pg->n : TS_N;
     if (g_smN > SM_ROWS) g_smN = SM_ROWS;
     for (i = 0; i < g_smN; i++) {
-        g_smOpts[i] = 0; g_smRaw[i][0] = 0; g_smNext[i] = 0;
+        g_smOpts[i] = 0; g_smRaw[i][0] = 0; g_smNext[i] = 0; g_smFile[i] = 0; g_smDesc[i] = 0;
         if (pg->rows) {
             const SmRowDef* r = &pg->rows[i];
             int live;
             g_smSec[i] = r->section; g_smKey[i] = r->key; g_smLab[i] = r->label; g_smKind[i] = r->kind; g_smFlags[i] = r->flags;
             g_smLo[i] = r->lo; g_smHi[i] = r->hi; g_smDef[i] = r->def; g_smStep[i] = r->step; g_smUnit[i] = r->unit;
-            g_smPar[i] = -1; g_smFollow[i] = 0;
+            g_smPar[i] = -1; g_smFollow[i] = 0; g_smFile[i] = r->file; g_smDesc[i] = r->desc;
             if (r->kind == 'c') { g_smOpts[i] = r->opts; g_smHi[i] = sm_opt_count(r->opts) - 1; }
             live = ls_is_live(r->section, r->key);   /* live_settings.inc */
-            g_smNext[i] = r->kind != 'h' && (!live || !ls_need(live - 1));
+            g_smNext[i] = r->kind != 'h' && (r->file || !live || !ls_need(live - 1));
         } else {
             g_smSec[i] = ts_key[i].section; g_smKey[i] = ts_key[i].key; g_smLab[i] = 0; g_smKind[i] = 's'; g_smFlags[i] = 0;
             g_smNext[i] = g_txIn < 3;   /* the text hook is off: sizes apply at the next start */
@@ -1358,13 +1419,14 @@ static void sm_load_page(int p) {
             g_smPar[i] = ts_key[i].parent; g_smFollow[i] = 1;
         }
         if (g_smKind[i] == 'h') g_smVal[i] = 0;
+        else if (g_smFile[i] && !sm_ini(g_smFile[i])[0]) g_smVal[i] = g_smDef[i];   /* no dxwrapper.ini: the default shown */
         else if (g_smKind[i] == 'c') {
             char dv[24], dd[8];
             sm_opt(g_smOpts[i], g_smDef[i], dv, sizeof dv, dd, sizeof dd);
-            GetPrivateProfileStringA(g_smSec[i], g_smKey[i], dv, g_smRaw[i], sizeof g_smRaw[i], g_lsIni);
+            GetPrivateProfileStringA(g_smSec[i], g_smKey[i], dv, g_smRaw[i], sizeof g_smRaw[i], sm_ini(g_smFile[i]));
             g_smVal[i] = sm_opt_find(g_smOpts[i], g_smRaw[i]);
         } else {
-            g_smVal[i] = (int)GetPrivateProfileIntA(g_smSec[i], g_smKey[i], g_smDef[i], g_lsIni);
+            g_smVal[i] = (int)GetPrivateProfileIntA(g_smSec[i], g_smKey[i], g_smDef[i], sm_ini(g_smFile[i]));
             if (g_smKind[i] == 'w') g_smVal[i] = g_smVal[i] != 0;
         }
     }
@@ -1373,7 +1435,8 @@ static void sm_load_page(int p) {
 }
 static void sm_open(void) {
     g_smOpen = 1; g_smSaved = 0; g_smNUndo = 0;
-    if (g_smPage < 0 || g_smPage >= SM_NPAGES) g_smPage = 0;
+    if (g_smPage < 0 || g_smPage >= SM_NPAGES) for (g_smPage = 0; g_smPage < SM_NPAGES - 1 && sm_pages[g_smPage].rows; g_smPage++) ;   /* first time: Text */
+    sm_dxw_path();
     g_smSel = g_smSelP[g_smPage];
     sm_load_page(g_smPage);
     LOG("settings menu: opened (%s)\r\n", sm_pages[g_smPage].name);
@@ -1388,9 +1451,11 @@ static void sm_page(int p) {
     LOG("settings menu: page %s\r\n", sm_pages[p].name);
     sm_render_page();
 }
-static int sm_write(const char* sec, const char* key, const char* t) {
-    if (WritePrivateProfileStringA(sec, key, t, g_lsIni)) return 1;
-    LOG("settings menu: could not write [%s] %s to %s\r\n", sec, key, g_lsIni);
+static int sm_write(char file, const char* sec, const char* key, const char* t) {
+    const char* ini = sm_ini(file);
+    if (!ini[0]) { LOG("settings menu: [%s] %s not written (no dxwrapper.ini)\r\n", sec, key); return 0; }
+    if (WritePrivateProfileStringA(sec, key, t, ini)) return 1;
+    LOG("settings menu: could not write [%s] %s to %s\r\n", sec, key, ini);
     return 0;
 }
 /* row i's value v as the ini writes it: a number, or a choice's option (its ini text if none) */
@@ -1414,9 +1479,9 @@ static void sm_commit(void) {
     g_smPend = -1;
     t0 = sm_t0();
     sm_text_of(i, g_smVal[i], t, sizeof t);
-    sm_write(g_smSec[i], g_smKey[i], t);
+    sm_write(g_smFile[i], g_smSec[i], g_smKey[i], t);
     sm_tm(SMT_WRITE, t0);
-    if (g_smNext[i]) LOG("settings menu: [%s] %s=%s saved, applies at the next start\r\n", g_smSec[i], g_smKey[i], t);
+    if (g_smNext[i]) LOG("settings menu: [%s] %s=%s saved%s, applies at the next start\r\n", g_smSec[i], g_smKey[i], t, g_smFile[i] ? " to dxwrapper.ini" : "");
     g_smSaved++;
     t0 = sm_t0();
     ls_now();                    /* live_settings.inc: applied at once, not at the next file check */
@@ -1428,7 +1493,7 @@ static void sm_set_ex(int i, int v, int later) {
     if (g_smPend >= 0 && g_smPend != i) sm_commit();
     for (u = 0; u < g_smNUndo && !(g_smUndo[u].sec == g_smSec[i] && g_smUndo[u].key == g_smKey[i]); u++) ;
     if (u == g_smNUndo && u < SM_UNDO) {
-        g_smUndo[u].sec = g_smSec[i]; g_smUndo[u].key = g_smKey[i];
+        g_smUndo[u].sec = g_smSec[i]; g_smUndo[u].key = g_smKey[i]; g_smUndo[u].file = g_smFile[i];
         sm_text_of(i, g_smVal[i], g_smUndo[u].old, sizeof g_smUndo[u].old);
         g_smNUndo++;
     }
@@ -1534,7 +1599,7 @@ static void sm_undo(void) {
     int u;
     sm_commit();
     if (!g_smNUndo) return;
-    for (u = 0; u < g_smNUndo; u++) sm_write(g_smUndo[u].sec, g_smUndo[u].key, g_smUndo[u].old);   /* the text it had */
+    for (u = 0; u < g_smNUndo; u++) sm_write(g_smUndo[u].file, g_smUndo[u].sec, g_smUndo[u].key, g_smUndo[u].old);   /* the text it had */
     LOG("settings menu: undone (%d setting(s))\r\n", g_smNUndo);
     g_smNUndo = 0; g_smSaved++;
     ls_now();
@@ -1567,6 +1632,7 @@ static __attribute__((noinline)) void sm_frame_do(void) {
     if (!esc) g_smKeys[7][0] = 0;
     g_smWasDown = menu || esc;
     if (g_smMouseHeld && !sm_down(0x01) && !(g_smMB & 1)) g_smMouseHeld = 0;
+    g_hmPark = g_smOpen;         /* ui_layout.inc: the game's cursor rests off the world while the menu is open */
     g_smBlock = g_smOpen || g_smWasDown || g_smMouseHeld;   /* the keys (or the click) that closed it stay hidden until let go */
     if (!g_smOpen) return;
     if (fg) {

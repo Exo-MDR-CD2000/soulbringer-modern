@@ -255,7 +255,8 @@ static float* bufs[MAXB]; static int ns[MAXB];
 int main(void) {
     char t[8]; int nv = 0, nb = 0;
     while (scanf("%7s", t) == 1) {
-        if (!strcmp(t, "SQ")) { if (scanf("%d", &g_cfgHideSpaceQuads) != 1) return 1; }   /* [FontFixes] HideSpaceQuads */
+        if (!strcmp(t, "MK")) { if (scanf("%d", &g_hmPark) != 1) return 1; }   /* settings menu open: the game's cursor parked */
+        else if (!strcmp(t, "SQ")) { if (scanf("%d", &g_cfgHideSpaceQuads) != 1) return 1; }   /* [FontFixes] HideSpaceQuads */
         else if (!strcmp(t, "LV")) {
             /* LV <dir> <font> <pctA> <pctB>: live text sizes (tx_unscale_font, LAUNCHER_PLAN 12.4): the font
                loaded and scaled at A with the spacing setter (-1), then changed live to B (unscale + scale),
