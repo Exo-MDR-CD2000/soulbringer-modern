@@ -345,3 +345,32 @@ Also built: a slider step is shown at once and written and applied only once it 
 6. **Keep the texture between openings.** Opening redraws everything (33 ms + 18.6 ms upload) because the slot's copy may have been lost while the menu was closed. With a check that the surface was not lost, an opening would only draw the changing strips.
 7. **Apply text sizes when the menu closes** (an option, not proposed): applying a text size costs 12-14 ms once the value rests; doing it at close would lose the live preview, which the user wants.
 8. **Cache glyph bitmaps** (not proposed): letters cost about 30 us each to draw (98-490 per redraw), but a cache of their coverage at the menu's sizes would take hundreds of KB, against the memory rule.
+
+### 12.12 Phase M2d: Sound, Textures and Graphics tabs (plan, 2026-12-11; user: "start by adding the other menu tabs such as Sound and Textures; a Graphics tab that taps into DXWrapper, e.g. anti-aliasing")
+
+Three new pages in the same table (`sm_pages`), after Fixes; the tab strip already slides (5 in view), so 7 pages fit. Every new row is "next start" unless `live_settings.inc` applies it; nothing here is made live in this phase (M3).
+
+**Sound** (`[Sound]`, SoulbringerModern.ini): `EaxNotice` slider 0-60 s (0 = never), step 1, unit s. Room for DSOAL / OpenAL Soft options later (their own `alsoft.ini`), not in this phase.
+
+**Textures** (`[Textures]`, SoulbringerModern.ini; read at the game's texture creation, so "next start"): `Interface`, `World`, `Compress`, `DiskCache` switches; `CacheMB` slider; `MaxSize` choice 1024 / 2048 / 4096; `ReserveMB` slider. `PackDir` is a folder path: not editable in the menu (shown nowhere; the ini keeps it).
+
+**Graphics** (two files):
+- `[Display] Mode` (ours, the display module): choice Borderless / Windowed / Exclusive.
+- DXWrapper (`dxwrapper.ini` in the game folder, `[d3d9]`; DXWrapper reads it only at start, so every row is "next start"; documented on DXWrapper's wiki, Configuration page):
+  - `AntiAliasing`: choice Off (0) / Highest (1) / 2x / 4x / 8x / 16x. Wiki: can cause artifacts or missing surfaces in games that do not expect it: experimental.
+  - `AnisotropicFiltering`: choice Off / Highest / 2x / 4x / 8x / 16x. Wiki: little visible effect when the game sets its own filtering; costs frame rate on integrated graphics (TEXTURE_LOADER_PLAN 9.10).
+  - `EnableVSync`: switch (shipped on).
+  - `ShowFPSCounter`: choice Off / Top left (1) / Top right (2) / Bottom right (3) / Bottom left (4) (the wiki's value meanings are unclear: check in game).
+  - Not offered: `LimitPerFrameFPS` (60 is required: the game runs too fast above it), `SingleProcAffinity` (required), `Dd7to9`, `LoadPlugins` and the rest of DXWrapper's file (compatibility settings).
+
+**How the menu handles DXWrapper's file:**
+- Rows get a file field: values are read from and written to `dxwrapper.ini` (`GetPrivateProfileIntA` / `WritePrivateProfileStringA`, kernel32, already imported); writing replaces only that key's line. If the game folder has no `dxwrapper.ini` (DXWrapper not installed: the player's own `ddraw.dll`), the Graphics page shows the DXWrapper rows dimmed with "DXWrapper not installed" and does nothing.
+- Descriptions: `dxwrapper.ini` has no comment above each key, so the menu's descriptions for these rows come from a short table in the code (one or two sentences each, from the wiki); our own rows keep reading SoulbringerModern.ini's comments.
+- Undo (Backspace) and "changed" work the same; the default shown is the shipped `dxwrapper.ini`'s.
+- `[Debug] Stock`: DXWrapper's settings are not ours and Stock does not touch them; the replay's Stock check lists them as "another program's file" (a fourth list). The menu stays off under Stock as now.
+
+**Decided (user, 2026-12-11):** G1 the menu writes any `dxwrapper.ini` in the game folder, the player's own too (only the changed key's line is rewritten); G2 all four groups: anti-aliasing, anisotropic filtering, v-sync and the FPS counter, and `[Display] Mode` on the Graphics page; G3 tab order Graphics, Interface, Text, Font fixes, Fixes, Textures, Sound.
+
+**Questions asked:** G1 whether the menu may write a `dxwrapper.ini` the player had before installing (not ours: `install.bat` left it alone), or only the one we installed (`SoulbringerModern\dxwrapper.installed`); G2 the Graphics rows (above) and whether `[Display] Mode` belongs there; G3 the order of the tabs.
+
+**Steps:** D1 Sound and Textures pages (rows only, SoulbringerModern.ini); D2 the file field and the Graphics page with `[Display] Mode` and the DXWrapper rows; D3 descriptions table, the dimmed "not installed" state; D4 replay tests (rows vs the shipped `dxwrapper.ini`, the Stock list) and docs (ini, SETTINGS.txt, README). Each step built, tested in game, then committed when the user says so.
