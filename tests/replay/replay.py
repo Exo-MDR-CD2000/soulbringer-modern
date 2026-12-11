@@ -2465,6 +2465,10 @@ def settings_menu_test(cc):
         elif 'ls_eq(key, "%s")' % key not in ls: bad.append(f'[{sec}] {key}: ls_is_live does not name it')
         else: nlive += 1
     if len(rows) != len(re.findall(r'SM_(?:SL|SW|CH)\(\s*"', sm)): bad.append('a row the test could not read (SM_SL / SM_SW / SM_CH)')
+    # C5: every row is classified for [Debug] Stock (stock_test's lists), so the menu can never offer a setting Stock forgot
+    so, sa, sf, sr = stock_lists()
+    for _, sec, key, *_ in rows:
+        if (sec, key) not in so and (sec, key) not in sa and (sec, key) not in sf and (sec, key) not in sr: bad.append(f'[{sec}] {key} has a menu row but is in no Stock list')
     table = bool(rows) and not bad
     print(('ok   ' if ok and wiring and table else 'FAIL ') + f'settings menu: [Interface] MenuKey (F10) panel; pages from one table ({len(rows)} rows, {nlive} live, {len(rows) - nlive} next start, + the [Text] sizes; sliders, switches, choices, headings), sliding tab strip, steps per row, key repeat; drawn at EndFrame, game input hidden while open, off under Stock')
     if not ok: print(r.stdout, r.stderr)
@@ -2605,13 +2609,8 @@ def stock_sources():
             if f.endswith(('.c', '.inc')): texts[(sub + '/' if sub else '') + f] = open(os.path.join(d, f), encoding='utf-8').read()
     return texts
 
-def stock_test(src_override=None):
-    """[Debug] Stock=1 must switch off everything that changes what the game shows. Every setting the
-    DLL reads must be listed below as switched off by Stock, as only mattering while a switched-off
-    feature is on, or as recording/measuring only; a new setting that is in none of the lists fails
-    this test (so Stock cannot be forgotten again). src_override: source text (for the mutation check)."""
-    import re
-    texts = src_override or stock_sources()
+def stock_lists():
+    """The Stock classification (stock_test): off in init(), off where read, follows a feature, recording only."""
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Interface', 'CursorSize'): 'g_cfgCursor', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
@@ -2629,6 +2628,16 @@ def stock_test(src_override=None):
               ('Launcher', 'Device'), ('Launcher', 'GraphicsMode')}   # [Launcher]: GOG's LauncherConfig.ini, read only in windowed mode (2c)
     # record or measure only: nothing on screen changes
     RECORD = {('Debug', 'Log'), ('Debug', 'AutoCapture'), ('Debug', 'FrameCapture'), ('Debug', 'FontDump'), ('Debug', 'ScreenshotKey'), ('Debug', 'Stock'), ('Debug', 'TextureLog'), ('Debug', 'TextureDump'), ('Debug', 'DisplayLog')}
+    return OFF, OFF_AT_READ, FOLLOW, RECORD
+
+def stock_test(src_override=None):
+    """[Debug] Stock=1 must switch off everything that changes what the game shows. Every setting the
+    DLL reads must be listed below as switched off by Stock, as only mattering while a switched-off
+    feature is on, or as recording/measuring only; a new setting that is in none of the lists fails
+    this test (so Stock cannot be forgotten again). src_override: source text (for the mutation check)."""
+    import re
+    texts = src_override or stock_sources()
+    OFF, OFF_AT_READ, FOLLOW, RECORD = stock_lists()
     errs = []
     read = set()
     for f, t in texts.items():

@@ -456,6 +456,13 @@ static const SmPage sm_pages[] = {
 #define SM_TABS_SHOWN 5          /* tabs in view at most */
 #define SM_ROWS       32         /* rows on a page at most */
 
+/* the panel on a screen sw x sh: s screen pixels per layout pixel (the layout is made for 2160
+   lines), its top-left corner centred and on whole pixels (C5: tested at 1080p, 1440p, 4K, 16:10, 4:3) */
+static void sm_place(int sw, int sh, float* s, float* x0, float* y0) {
+    *s = sh / 2160.0f;
+    *x0 = (float)(int)((sw - SM_PW * *s) * 0.5f);
+    *y0 = (float)(int)((sh - SM_H * *s) * 0.5f);
+}
 #ifndef SM_TEST
 /* ---------------------------------------------------------------- in the game */
 __declspec(dllimport) BOOL  WINAPI WritePrivateProfileStringA(const char*, const char*, const char*, const char*);
@@ -1201,9 +1208,7 @@ static __attribute__((noinline)) void sm_draw(void) {
     float cw = 23 * SS, ch = 38 * SS, kw = 23 * SS;
     DWORD art = 0xFF000000u | SM_ARTC;
     int i;
-    g_smS = *EXE_SCREEN_H / 2160.0f;
-    g_smX0 = (float)(int)((*EXE_SCREEN_W - W * g_smS) * 0.5f);
-    g_smY0 = (float)(int)((*EXE_SCREEN_H - H * g_smS) * 0.5f);
+    sm_place(*EXE_SCREEN_W, *EXE_SCREEN_H, &g_smS, &g_smX0, &g_smY0);
     /* inside: near black; the quit box's amber glow behind the title */
     sm_fill(60, 60, W - 60, H - 60, sm_col(238, 0x060504u));
     if (g_smArt <= 0) {          /* no game pages: a thin gold frame */

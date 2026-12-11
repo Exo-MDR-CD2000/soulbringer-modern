@@ -213,7 +213,35 @@ int main(int argc, char** argv) {
             for (a = 0; a < len; a = b + 1) { for (b = a; b < len && file[b] != '\n'; b++) ; sm_desc_line(&d, file + a, b - a); }
             sm_desc_text(d.cur, r->key, 0, 0, out, sizeof out);
             CHECK(d.found && strlen(out) > 15, "[%s] %s: a description in the shipped ini (%s)", r->section, r->key, out);
+            if (r->kind == 'c') {        /* C5: every option of a choice shows a description (its own line, or the setting's) */
+                char v[24], sh[40]; int o;
+                for (o = 0; sm_opt(r->opts, o, v, sizeof v, sh, sizeof sh); o++) {
+                    sm_desc_text(d.cur, r->key, v, sh, out, sizeof out);
+                    CHECK(strlen(out) > 15, "[%s] %s=%s: a description for the option (%s)", r->section, r->key, v, out);
+                }
+                CHECK(o >= 2 && o - 1 >= r->def, "[%s] %s: %d options, default %d", r->section, r->key, o, r->def);
+            }
         }
+    }
+    /* C5: the panel at common screen sizes: inside the screen and inside a 4:3 area (pillarboxed menus),
+       centred on whole pixels, 1:1 at 2160 lines; the smallest text (the 28 px tags and prompts) at
+       least 12 px at 1080p */
+    {
+        static const int sz[6][2] = { { 3840, 2160 }, { 2560, 1440 }, { 1920, 1080 }, { 1920, 1200 }, { 1680, 1050 }, { 1024, 768 } };
+        int k; float s, x0, y0;
+        for (k = 0; k < 6; k++) {
+            int W = sz[k][0], H = sz[k][1];
+            sm_place(W, H, &s, &x0, &y0);
+            CHECK(x0 >= 0 && y0 >= 0 && x0 + SM_PW * s <= W && y0 + SM_H * s <= H, "%dx%d: panel inside the screen (%g,%g)", W, H, x0, y0);
+            CHECK(SM_PW * s <= H * 4.0f / 3.0f, "%dx%d: panel inside the 4:3 area", W, H);
+            CHECK(x0 == (float)(int)x0 && y0 == (float)(int)y0, "%dx%d: corner on whole pixels", W, H);
+            CHECK(x0 - ((W - SM_PW * s) * 0.5f) > -1.0f && x0 - ((W - SM_PW * s) * 0.5f) <= 0.0f, "%dx%d: centred", W, H);
+        }
+        sm_place(3840, 2160, &s, &x0, &y0);
+        CHECK(s == 1.0f && x0 == 1140 && y0 == 130, "4K: 1:1, corner 1140,130 (%g, %g,%g)", s, x0, y0);
+        sm_place(1920, 1080, &s, &x0, &y0);
+        CHECK(s == 0.5f && x0 == 570 && y0 == 65, "1080p: half size, corner 570,65 (%g, %g,%g)", s, x0, y0);
+        CHECK(28 * s >= 12, "1080p: the smallest text %g px", 28 * s);
     }
     if (fails) { printf("%d failure(s)\n", fails); return 1; }
     printf("SETTINGS MENU PASSED\n");
