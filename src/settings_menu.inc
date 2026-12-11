@@ -494,6 +494,7 @@ static DWORD g_smCurB, g_smCurM, g_smCurA3;
 static int   g_smCurHave, g_smCurNew, g_smCurLogged;   /* a cursor seen since the menu opened; one this frame (to draw); its depth logged */
 static float g_smTabSpan[2 * SM_TABS_SHOWN];
 static int   g_smTabN, g_smTabPrev, g_smTabNext;
+static int   g_smCloseDown, g_smCloseHot;   /* the close button pressed (and the pointer still on it): drawn pressed, closes on release */
 static int   g_smDrag = -1, g_smDragV, g_smDragA, g_smLastL, g_smMouseHeld, g_smLastHit = -1, g_smLastIdx;
 static float g_smGrab, g_smPX = -1, g_smPY = -1;
 static DWORD g_smDragT;
@@ -1195,6 +1196,15 @@ static void sm_title(float W) {
     sm_fill(40, y1 - 1, W - 40, y1 + 2, sm_col(230, 0xC8963Cu));
     sm_text(&g_smTitle, 100, y0 + SM_BARH * 0.5f + 2, 0, sm_col(255, SM_PALE));
     sm_text(&g_smTitle2, 100 + sm_tw(&g_smTitle) + 24, y0 + SM_BARH * 0.5f + 6, 0, sm_col(255, SM_DIM));
+    if (g_smCloseDown && g_smCloseHot) {   /* pressed (user, 2026-12-11): orange, the X pushed in, no shadow; closes on release */
+        DWORD x = sm_col(255, 0xFFE6C0u);
+        sm_fill(bx, by, bx + bs, by + bs, sm_col(255, 0x8A4214u));
+        sm_box(bx, by, bx + bs, by + bs, 3, sm_col(255, 0xF09040u));
+        sm_box(bx + 5, by + 5, bx + bs - 5, by + bs - 5, 2, sm_col(255, 0x5A2A0Cu));
+        sm_diag(bx + m + 2, by + m + 2, bx + bs - m + 2, by + bs - m + 2, 6, x);
+        sm_diag(bx + bs - m + 2, by + m + 2, bx + m + 2, by + bs - m + 2, 6, x);
+        return;
+    }
     sm_fill(bx, by, bx + bs, by + bs, sm_col(255, 0x140E08u));
     sm_box(bx, by, bx + bs, by + bs, 3, rule);
     sm_box(bx + 5, by + 5, bx + bs - 5, by + bs - 5, 2, sm_col(255, 0x5A401Eu));
@@ -1414,17 +1424,28 @@ static void sm_choice(int s, int dir) {
     sm_set(s, (v + dir + n) % n);
 }
 /* the game's cursor as placed this frame (ui_flush, UI_CURSOR_HOOK): drawn again over the panel */
+/* where in the cursor sprite the game's cursor point is, 0-1 across and down (the gameplay arrow: its
+   top-left corner; the main menu's pentagram: its centre). Taken from the game's cursor (EXE_CURSOR)
+   and the sprite's top-left in the game's coordinates (g_curGX/GY, ui_layout.inc; 32 x 32), so the
+   pointer is the point the player aims with (main menu, 2026-12-11: the top-left corner of the
+   pentagram made tabs, knobs and the close button hard to hit). */
+static float g_smHotX, g_smHotY;
 static void sm_cursor(const float* e, DWORD bucket, DWORD mat, DWORD a3) {
     int k;
     if (!g_smOpen) return;
+    if (g_curSeen) {
+        float hx = (EXE_CURSOR[0] - g_curGX) / 32.0f, hy = (EXE_CURSOR[1] - g_curGY) / 32.0f;
+        g_smHotX = hx < 0 ? 0 : hx > 1 ? 1 : hx; g_smHotY = hy < 0 ? 0 : hy > 1 ? 1 : hy;
+    }
     for (k = 0; k < 48; k++) ((DWORD*)g_smCurV)[k] = ((const DWORD*)e)[k];   /* as words (the colour is a NaN as a float) */
-    if (g_cfgLog && !g_smCurLogged) { char z[32]; ftoa(e[2], z); LOG("settings menu: cursor seen (material %X, depth %s)\r\n", (unsigned)mat, z); g_smCurLogged = 1; }
+    if (g_cfgLog && !g_smCurLogged) { char z[32]; ftoa(e[2], z); char hx[32], hy[32]; ftoa(g_smHotX, hx); ftoa(g_smHotY, hy);
+        LOG("settings menu: cursor seen (material %X, depth %s, game cursor at %s,%s of the sprite)\r\n", (unsigned)mat, z, hx, hy); g_smCurLogged = 1; }
     for (k = 0; k < 6; k++) g_smCurV[k * 8 + 2] = 0.0f;   /* at depth 0 like the panel (session 17184: at the game's depth it was hidden behind it) */
     g_smCurB = bucket; g_smCurM = mat; g_smCurA3 = a3; g_smCurHave = g_smCurNew = 1;
 }
 static void sm_close(const char* how) {
     sm_commit(); sm_fonts_close();
-    g_smOpen = 0; g_smDrag = -1; g_smCurHave = g_smCurNew = g_smCurLogged = 0;
+    g_smOpen = 0; g_smDrag = -1; g_smCloseDown = 0; g_smCurHave = g_smCurNew = g_smCurLogged = 0;
     LOG("settings menu: closed%s (%d change(s) saved)\r\n", how, g_smSaved);
 }
 /* the mouse (C4; LAUNCHER_PLAN 12.9 as decided: hover highlights, values change only by dragging a
@@ -1440,8 +1461,15 @@ static __attribute__((noinline)) void sm_mouse(DWORD now) {
         sm_commit();
         LOG("settings menu: [%s] %s dragged to %d\r\n", g_smSec[i], g_smKey[i], g_smDragV);
     }
-    if (!g_smCurHave || g_smS <= 0) return;
-    for (k = 0; k < 6; k++) { if (g_smCurV[k * 8] < px) px = g_smCurV[k * 8]; if (g_smCurV[k * 8 + 1] < py) py = g_smCurV[k * 8 + 1]; }
+    if (!g_smCurHave || g_smS <= 0) { if (!left) g_smCloseDown = 0; return; }
+    {   /* the drawn sprite's box, and the game's cursor point in it */
+        float qx = -1e9f, qy = -1e9f;
+        for (k = 0; k < 6; k++) {
+            if (g_smCurV[k * 8] < px) px = g_smCurV[k * 8]; if (g_smCurV[k * 8 + 1] < py) py = g_smCurV[k * 8 + 1];
+            if (g_smCurV[k * 8] > qx) qx = g_smCurV[k * 8]; if (g_smCurV[k * 8 + 1] > qy) qy = g_smCurV[k * 8 + 1];
+        }
+        px += (qx - px) * g_smHotX; py += (qy - py) * g_smHotY;
+    }
     lx = (px - g_smX0) / g_smS; ly = (py - g_smY0) / g_smS;
     for (i = 0; i < g_smN; i++) knob[i] = g_smKind[i] == 's' ? sm_knob_xr(sm_row_eff(i), g_smLo[i], g_smHi[i], SM_SX0, SM_SX1, cw, SM_KNOB_W) : 0;
     hit = sm_hit(lx, ly, SM_PW, SM_H, g_smTabSpan, g_smTabN, g_smWin, g_smTabPrev, g_smTabNext, g_smN, g_smKind, knob, &idx);
@@ -1451,6 +1479,11 @@ static __attribute__((noinline)) void sm_mouse(DWORD now) {
         ftoa(lx, a); ftoa(ly, b);
         LOG("settings menu: pointer %s %d at %d,%d (layout %s,%s)\r\n", nm[hit], idx, (int)px, (int)py, a, b);
         g_smLastHit = hit; g_smLastIdx = idx;
+    }
+    if (g_smCloseDown) {                         /* the close button held: pressed while the pointer is on it, closes when let go there */
+        g_smCloseHot = hit == SMH_CLOSE;
+        if (!left) { g_smCloseDown = 0; if (g_smCloseHot) sm_close(" (close button)"); }
+        return;
     }
     if (g_smDrag >= 0) {                         /* dragging: the knob follows; applied when the pointer rests 0.15 s */
         int v;
@@ -1463,7 +1496,7 @@ static __attribute__((noinline)) void sm_mouse(DWORD now) {
     if ((lx != g_smPX || ly != g_smPY) && idx >= 0 && hit >= SMH_ROW && g_smKind[idx] != 'h') g_smSel = idx;   /* hover: highlight only */
     g_smPX = lx; g_smPY = ly;
     if (!press) return;
-    if (hit == SMH_CLOSE) { g_smMouseHeld = 1; sm_close(" (close button)"); return; }
+    if (hit == SMH_CLOSE) { g_smCloseDown = g_smCloseHot = 1; return; }   /* closes on release (above) */
     if (hit == SMH_TAB && idx != g_smPage) sm_page(idx);
     else if (hit == SMH_PREV) sm_page(g_smPage - 1);
     else if (hit == SMH_NEXT) sm_page(g_smPage + 1);
