@@ -186,10 +186,16 @@ static unsigned char g_frRaw[FPG_MAXW * FPG_MAXW * 2];
 static int fr_glyph(FrCtx* c, int code, unsigned char* cov, int* cw, int* ch, int* top) {
     GLYPHMETRICS_ gm; DWORD n; int x, y, pitch;
     g_frNGlyph++;
-    n = fr_GetGlyphOutlineA(c->dc, (unsigned)code, 6 /*GGO_GRAY8_BITMAP*/, &gm, 0, 0, &fr_identity);
-    if (n == 0xFFFFFFFFu || n == 0 || n > sizeof g_frRaw) return 0;
+    /* one call into the whole buffer (it holds the largest glyph allowed); asking for the size first
+       doubled the calls */
+    n = fr_GetGlyphOutlineA(c->dc, (unsigned)code, 6 /*GGO_GRAY8_BITMAP*/, &gm, sizeof g_frRaw, g_frRaw, &fr_identity);
+    if (n == 0xFFFFFFFFu) {      /* too large for the buffer, or no glyph: as before */
+        n = fr_GetGlyphOutlineA(c->dc, (unsigned)code, 6, &gm, 0, 0, &fr_identity);
+        if (n == 0xFFFFFFFFu || n == 0 || n > sizeof g_frRaw) return 0;
+        if (fr_GetGlyphOutlineA(c->dc, (unsigned)code, 6, &gm, n, g_frRaw, &fr_identity) == 0xFFFFFFFFu) return 0;
+    }
+    if (n == 0 || gm.bbx == 0 || gm.bby == 0) return 0;
     if (gm.bbx > FPG_MAXW || gm.bby > FPG_MAXW) return 0;
-    if (fr_GetGlyphOutlineA(c->dc, (unsigned)code, 6, &gm, n, g_frRaw, &fr_identity) == 0xFFFFFFFFu) return 0;
     pitch = ((int)gm.bbx + 3) & ~3;
     for (y = 0; y < (int)gm.bby; y++)
         for (x = 0; x < (int)gm.bbx; x++) {

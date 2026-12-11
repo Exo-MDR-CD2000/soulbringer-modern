@@ -588,10 +588,14 @@ static void sm_put(int x0, int y0, const unsigned char* cov, int cw, int ch, DWO
     int x, y;
     for (y = 0; y < ch; y++)
         for (x = 0; x < cw; x++) {
-            int X = x0 + x, Y = y0 + y, sa = cov[y * cw + x] * amax / 255, da, oa, k;
+            int X = x0 + x, Y = y0 + y, c = cov[y * cw + x], sa, da, oa, k;
             DWORD d, o = 0;
-            if (!sa || X < cx0 || Y < cy0 || X >= cx1 || Y >= cy1) continue;
+            if (!c || X < cx0 || Y < cy0 || X >= cx1 || Y >= cy1) continue;
+            sa = c == 255 ? amax : c * amax / 255;
             d = g_enPix[Y * SM_SIDE + X]; da = (int)(d >> 24);
+            /* the common cases without divisions (session 11632: about 50 us a glyph): an opaque
+               pixel, or one over an empty texel */
+            if (sa == 255 || !da) { g_enPix[Y * SM_SIDE + X] = ((DWORD)sa << 24) | (rgb & 0xFFFFFFu); continue; }
             oa = sa + da * (255 - sa) / 255;
             for (k = 0; k < 24; k += 8) {
                 int s = (int)((rgb >> k) & 0xFF), t = (int)((d >> k) & 0xFF);
@@ -894,11 +898,32 @@ static void sm_rows_used(const SmPack* pk) {   /* how much room is left: logged 
     static int most;
     if (pk->bottom > most) { most = pk->bottom; LOG("settings menu: texture rows used %d of %d (%s)\r\n", most - SM_TXT_Y, SM_SIDE - SM_TXT_Y, sm_pages[g_smPage].name); }
 }
+/* the strips of the page: tab names (the selected one larger), row labels; then the changing ones
+   (sm_render_dyn). pk continues after the strips every page shares (g_smPackG). */
+static SmPack g_smPackG;
+static int sm_render_page_strips(float s, SmPack* pk) {
+    char t[64];
+    int i, ok = 1;
+    for (i = 0; ok && i < SM_NPAGES; i++) ok = sm_strip(&g_smCu, (int)((i == g_smPage ? 42 : 38) * s + 0.5f), sm_pages[i].name, pk, &g_smTab[i]);
+    for (i = 0; ok && i < g_smN; i++) {
+        char kd = g_smKind[i];
+        if (g_smLab[i]) { int k; for (k = 0; g_smLab[i][k] && k < (int)sizeof t - 1; k++) t[k] = g_smLab[i][k]; t[k] = 0; }
+        else sm_pretty(g_smKey[i], t, sizeof t);
+        {
+            int want = (int)((kd == 'h' ? 46 : !g_smFollow[i] || sm_depth(g_smPar, i) < 2 ? 44 : 38) * s + 0.5f);
+            float room = kd == 'h' ? SM_PW - 110 - 110 : SM_SX0 - SM_LGAP - sm_label_x(i);
+            SmWCtx wc; wc.c = &g_smCu; wc.s = t; wc.sc = s;
+            ok = sm_strip(&g_smCu, sm_fit_em(want, want * 2 / 3, room, sm_strip_w, &wc), t, pk, &g_smLabel[i]);
+        }
+        g_smValue[i].w = 0;
+    }
+    g_smPackS = *pk;
+    return ok && sm_render_dyn(s, pk);
+}
 static __attribute__((noinline)) int sm_render_do(void);
 static int sm_render(void) { unsigned t0 = sm_t0(); int r; sm_ph_begin(); r = sm_render_do(); sm_tm(SMT_RENDER, t0); sm_ph_line("full redraw", t0); return r; }
 static __attribute__((noinline)) int sm_render_do(void) {
-    char t[64];
-    int i, y, x, ok = 0;
+    int y, x, ok = 0;
     SmPack pk[1];
     float s;
     if (!sm_fonts()) { LOG("settings menu: text could not be drawn\r\n"); return 0; }
@@ -915,21 +940,8 @@ static __attribute__((noinline)) int sm_render_do(void) {
              sm_strip(&g_smCt, (int)(34 * s + 0.5f), "Q", pk, &g_smQ) && sm_strip(&g_smCt, (int)(34 * s + 0.5f), "E", pk, &g_smE) &&
              sm_strip(&g_smCt, (int)(34 * s + 0.5f), "Off", pk, &g_smOff) && sm_strip(&g_smCt, (int)(34 * s + 0.5f), "On", pk, &g_smOn) &&
              sm_strip(&g_smCt, (int)(30 * s + 0.5f), "next start", pk, &g_smNextS) && sm_digits(&g_smCt, (int)(42 * s + 0.5f), pk);
-        for (i = 0; ok && i < SM_NPAGES; i++) ok = sm_strip(&g_smCu, (int)((i == g_smPage ? 42 : 38) * s + 0.5f), sm_pages[i].name, pk, &g_smTab[i]);
-        for (i = 0; ok && i < g_smN; i++) {
-            char kd = g_smKind[i];
-            if (g_smLab[i]) { int k; for (k = 0; g_smLab[i][k] && k < (int)sizeof t - 1; k++) t[k] = g_smLab[i][k]; t[k] = 0; }
-            else sm_pretty(g_smKey[i], t, sizeof t);
-            {
-                int want = (int)((kd == 'h' ? 46 : !g_smFollow[i] || sm_depth(g_smPar, i) < 2 ? 44 : 38) * s + 0.5f);
-                float room = kd == 'h' ? SM_PW - 110 - 110 : SM_SX0 - SM_LGAP - sm_label_x(i);
-                SmWCtx wc; wc.c = &g_smCu; wc.s = t; wc.sc = s;
-                ok = sm_strip(&g_smCu, sm_fit_em(want, want * 2 / 3, room, sm_strip_w, &wc), t, pk, &g_smLabel[i]);
-            }
-            g_smValue[i].w = 0;
-        }
-        g_smPackS = *pk;
-        if (ok) ok = sm_render_dyn(s, pk);
+        g_smPackG = *pk;                       /* the strips every page shares end here */
+        if (ok) ok = sm_render_page_strips(s, pk);
         if (ok) break;
     }
     if (!ok) { LOG("settings menu: text could not be drawn\r\n"); return 0; }
@@ -937,6 +949,26 @@ static __attribute__((noinline)) int sm_render_do(void) {
     sm_rows_used(pk);
     g_smDirty0 = 0; g_smDirty1 = SM_SIDE;      /* the whole texture (the art too, the first time) */
     g_smRendered = 1; g_smUploaded = 0;
+    return 1;
+}
+/* another page: the strips every page shares (title, Off/On, digits ...) and the art kept; only the
+   page's strips drawn and uploaded (session 21888: a page change redrew everything and uploaded all
+   1024 rows, about 60 ms); everything again when they no longer fit */
+static __attribute__((noinline)) int sm_render_page(void) {
+    SmPack pk[1];
+    unsigned t0;
+    int ok;
+    if (!g_smRendered || !g_smFonts || g_smScrH != *EXE_SCREEN_H) return sm_render();
+    t0 = sm_t0();
+    sm_ph_begin();
+    *pk = g_smPackG;
+    if (g_smUploaded) { g_smDirty0 = SM_SIDE; g_smDirty1 = 0; }   /* else what still waits for its upload is kept */
+    ok = sm_render_page_strips(g_smScrH / 2160.0f * g_smR, pk);
+    if (!ok) return sm_render();
+    sm_rows_used(pk);
+    g_smUploaded = 0;
+    sm_tm(SMT_RENDER, t0);
+    sm_ph_line("page redraw", t0);
     return 1;
 }
 /* after the selected row or a value changed: only the changing strips again, where the page's fixed
@@ -1317,7 +1349,7 @@ static void sm_page(int p) {
     g_smPage = p; g_smSel = g_smSelP[p];
     sm_load_page(p);
     LOG("settings menu: page %s\r\n", sm_pages[p].name);
-    sm_render();
+    sm_render_page();
 }
 static int sm_write(const char* sec, const char* key, const char* t) {
     if (WritePrivateProfileStringA(sec, key, t, g_lsIni)) return 1;
