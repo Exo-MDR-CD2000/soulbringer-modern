@@ -1,4 +1,5 @@
-"""Renders docs/banner.png from docs/branding/banner.svg.
+"""Renders docs/banner.png from docs/branding/banner.svg, and docs/launcher_banner.png
+(1800 x 192, twice its 900 x 96 size) from docs/branding/launcher_banner.svg.
 
 Draws the SVG at 2560 x 640 (twice its 1280 x 320 size, sharp on high-resolution screens) with
 Microsoft Edge (headless). The lettering uses the project's own bundled fonts, loaded from
@@ -73,4 +74,7 @@ def render(svg_path, width, height, png_path):
 if __name__ == "__main__":
     out = os.path.join(root, "docs", "banner.png")
     img = render(os.path.join(branding, "banner.svg"), 2560, 640, out)
+    print("wrote", out, img.size, os.path.getsize(out), "bytes")
+    out = os.path.join(root, "docs", "launcher_banner.png")
+    img = render(os.path.join(branding, "launcher_banner.svg"), 1800, 192, out)
     print("wrote", out, img.size, os.path.getsize(out), "bytes")

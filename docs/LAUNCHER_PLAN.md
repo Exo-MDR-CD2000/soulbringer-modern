@@ -19,7 +19,7 @@ The in-game settings menu (section 12, M2 to M2d, released in 0.2.7) now covers 
 - **The launcher's pages match the menu's.** The menu's order is Graphics, Interface, Text, Font fixes, Fixes, Textures, Sound, About. The launcher uses the same pages and order, with Play and Advanced added (6.1).
 - **Graphics overlaps.** The menu's Graphics page already writes `dxwrapper.ini` (`AntiAliasing`, `AnisotropicFiltering`, `EnableVSync`, `ShowFPSCounter`) with the same in-place rules. The launcher reuses that code instead of writing its own (6.3).
 - **The launcher's main job is the start, not the settings.** The menu covers "try a setting while playing", which was the main reason for the settings pages. The launcher's essentials are the device, the monitor, the resolution, the display mode and Play. Its settings pages come after those and may be less urgent.
-- **The look is open (Q11).** Plain Windows controls, as first planned, or the game's panel style that the user approved for the menu. The menu's style would keep the two consistent and lets them share drawing code.
+- **The look is open (Q11).** Plain Windows controls, as first planned, or the game's panel style that the user approved for the menu. The menu's style would keep the two consistent and lets them share drawing code. *Decided 2026-12-12 (D1): standard Windows controls with our compact launcher banner as the title (`docs/branding/launcher_banner.svg`, 6.1).*
 
 ## 0c. Status and remaining steps (2026-12-11)
 
@@ -97,7 +97,7 @@ C. **Test `devopt.ini`** (user runs; a backup first) — **answered statically b
 
 D. **Decide the design** (user)
  D2. **The monitor route (new, 2026-12-12, from B1):** (a) `Device` picks the monitor (works only where DXWrapper's GUIDs are distinct; DISPLAY1 unreachable here), or (b, proposed) `Device` stays on the primary's T&L HAL block and our display module creates the device on the chosen monitor (`[Display] Monitor`, written by the launcher), which also works for identical graphics cards. *Exit:* the user's choice, written here. **Decided (user, 2026-12-12): (b), the display module picks the monitor.** Design rules that follow: the launcher's contract is the setting (`[Display] Monitor`), not the module, so a later replacement of the module only has to honour that key; **the module picks the monitor in all three modes, exclusive included (user, 2026-12-12)**: in `exclusive` it changes only the adapter index at `CreateDevice`, nothing else (an exception to "exclusive is DXWrapper's alone", DISPLAY_MODE_PLAN 6.11); the launcher checks that the module is installed (6.2) and, without it, falls back to (a) and offers only the monitors `Device` can reach (the primary at least).
- D1. Q11, the launcher's look (its window, pages, the settings table). *Exit:* the decision is written in section 6.1.
+ D1. Q11, the launcher's look (its window, pages, the settings table). *Exit:* the decision is written in section 6.1. **DONE 2026-12-12:** standard Windows controls with our compact launcher banner as the title (`docs/branding/launcher_banner.svg`, 6.1).
 
 E. **Build the phase-1 launcher** (after D1 and B)
  E1. Source: `src/launcher/` (C, no CRT, `build.sh` target `build/Soulbringer-Modern.exe`), imports from `kernel32`/`user32`/`shell32`/`advapi32` only, listed in `src/imports/*.def`.
@@ -196,7 +196,7 @@ The number must match the list the **game** builds with the same renderers at st
 
 - One resizable window, **per-monitor DPI aware (v2)** by manifest, default about 900 x 640 at 100 % scaling, scaled with the monitor's DPI; remembers its size and place (`SoulbringerModern\launcher.txt`, a few lines).
 - Left: pages (**Play**, then the menu's order: **Graphics**, **Interface**, **Text**, **Font fixes**, **Fixes**, **Textures**, **Sound**, **About**, and **Advanced** last; revised 2026-12-11, 0b). Right: the page's settings, each with its one-line description from the shipped ini (the same words as `SETTINGS.txt`). Bottom: **Play**, **Close**, and a status line ("DX7 on DISPLAY3, 3840x2160, borderless").
-- Look (open, Q11): either plain, readable Windows controls (common controls v6 by manifest, system font at the DPI's size), as first planned, or the game's panel style of the in-game menu (revised 2026-12-11, 0b); a themed look later (phase 4) using the bundled OFL fonts (Soulbringer Uncial for headings, Soulbringer Text for body) and **original art only** (no game art in the repo; the HUD art is the user's one exception and is not used here). Dark and light follow Windows.
+- **Look (decided by the user, 2026-12-12, D1): standard Windows controls** (common controls v6 by manifest, the system font at the DPI's size, keyboard and screen-reader support from Windows), with **our own launcher banner as the title** across the top of the window: `docs/branding/launcher_banner.svg` (chosen by the user 2026-12-12 from five drafts, "C2 compact, no line": 900 × 96 at 100 % scaling, the README banner's night sky, snow and pentacle, "Soulbringer" + "MODERN" on one line, no frame, sword or tagline; original art, no game art), rendered to `docs/launcher_banner.png` (1800 × 192) by `tools/render_branding.py`. The game-styled panel (0b) and a layout mirroring GOG's launcher with the game's art strip are dropped (mocked up 2026-12-12, `soulbringer-github\launcher-mockups\`). Consequences: the menu's drawing code is not shared (only the settings table, phase 2); the banner is the one picture, built into the exe as a resource and scaled to the window's DPI (format and size to settle in phase 1: a PNG decoded with Windows' own WIC or a pre-scaled bitmap, keeping the exe small, 6.5). Dark and light follow Windows.
 - Language: English first. The original's text comes from `lang.dat` per language; translations of our own text are later (Q8).
 
 ### 6.2 Play page
@@ -274,7 +274,7 @@ The user asked that the launcher not trigger malware detection. Nothing can guar
 - **Q8 (user):** other languages for the launcher's text?
 - **Q9 (user):** after Play: close or minimise? Show the launcher again when the game ends (e.g. to change settings between sessions)?
 - **Q10 (user):** which settings belong on the main pages and which only under Advanced.
-- **Q11 (user, 2026-12-11):** the launcher's look: plain Windows controls (as first planned) or the in-game menu's game-styled panel? Recommendation: the menu's panel style, so the two share drawing code (0b).
+- **Q11 (user, 2026-12-11): answered 2026-12-12 (D1):** standard Windows controls, with our own compact launcher banner as the title (`docs/branding/launcher_banner.svg`, chosen 2026-12-12); the game-styled panel and a layout mirroring GOG's launcher (art strip on the left) were mocked up and dropped by the user (mockups in `soulbringer-github\launcher-mockups\`, outside the repo). See 6.1.
 
 ## 10. Phases
 
