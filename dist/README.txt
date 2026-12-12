@@ -26,7 +26,7 @@ INSTALL
        monitor, try the next "Dx7:" entry.
      - Resolution: your native resolution.
      - EAX: off.
-  4. Play. With EAX working, "EAX 2.0 on (DSOAL)" shows for 5 seconds.
+  4. Play. With EAX working, "EAX 2.0 on" (tagged DSOAL) shows for 5 seconds.
 
   Updating: back up your SoulbringerModern.ini first (this zip contains the
   default one), extract over the old version, run install.bat again.
@@ -55,7 +55,7 @@ INSTALL
 
   EAX (reverb that changes with the place): install.bat also copies DSOAL's
   dsound.dll and dsoal-aldrv.dll into the game folder; the game then turns
-  its own EAX on, and a message after the start says "EAX 2.0 on (DSOAL)".
+  its own EAX on, and a banner after the start says "EAX 2.0 on" (DSOAL).
   Keep the launcher's EAX option off. An existing dsound.dll that is not
   Soulbringer Modern's is left alone. Without EAX: run "install.bat noeax".
   DSOAL needs the Microsoft Visual C++ 2015-2022 Redistributable, x86

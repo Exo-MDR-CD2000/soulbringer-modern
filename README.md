@@ -34,7 +34,7 @@ A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run we
    - **Renderer:** pick a **DirectX 7** entry, one whose name starts with **`Dx7:`** (not `Dx6:`). The mod only works with the DirectX 7 renderer. With more than one monitor or graphics card the list can show several `Dx7:` entries with the same name, one per display; pick the one for the monitor you play on (normally the first `Dx7:` entry, your main monitor). If the game starts on the wrong monitor or without the mod's widescreen, try the next `Dx7:` entry.
    - **Resolution:** your monitor's **native resolution**.
    - **EAX:** leave it **off** (EAX still works through DSOAL).
-5. Play. With EAX working, "EAX 2.0 on (DSOAL)" shows at the top for 5 seconds (`[Sound] EaxNotice` sets how long, `0` = never).
+5. Play. With EAX working, a banner "EAX 2.0 on" with a DSOAL tag shows at the top for 5 seconds (`[Sound] EaxNotice` sets how long, `0` = never).
 
 Don't set a Windows compatibility mode on the game's exe.
 

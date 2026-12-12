@@ -37,7 +37,7 @@ already on screen keeps its line breaks until the game lays it out again).
                  A lower one works too: in borderless mode it is scaled up
                  to fill the screen.
     EAX          OFF. With DSOAL installed the game turns EAX on by itself
-                 (a message after the start says "EAX 2.0 on (DSOAL)").
+                 (a banner after the start says "EAX 2.0 on", DSOAL).
 
   Windows
     - No compatibility mode on the game exe (Properties > Compatibility):
@@ -213,8 +213,8 @@ Every setting can be left out: the game then uses the default shown here.
 
 [Sound]
   EaxNotice = 5           after the start, show whether EAX is on for this
-                          many seconds (1-60; with DSOAL: "EAX 2.0 on
-                          (DSOAL)" or "DSOAL found, but EAX is off");
+                          many seconds (1-60; with DSOAL a banner: "EAX 2.0
+                          on" or "EAX off", tagged DSOAL);
                           nothing without DSOAL. 0 = never.
 
 [Fixes]  fixes for bugs in the game itself

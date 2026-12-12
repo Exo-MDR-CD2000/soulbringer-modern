@@ -9,10 +9,8 @@ typedef unsigned int DWORD;
 
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL: " __VA_ARGS__); printf("\n"); } } while (0)
-static DWORD px[64 * 64];
 
 int main(void) {
-    float v[48];
     int k;
     /* message per state */
     CHECK(en_state(1, 1) == EN_ON && en_state(1, 0) == EN_ON, "EAX on is on whatever DirectSound");
@@ -31,28 +29,45 @@ int main(void) {
     for (k = 9400; k < 10000; k += 50) CHECK(en_alpha(k + 50, 10000) <= en_alpha(k, 10000), "fade never brightens at %d", k);
     CHECK(en_alpha(4400, 5000) == 255 && en_alpha(4700, 5000) > 100 && en_alpha(5000, 5000) == 0, "5 s: fades from 4.4 s, gone at 5 s");
     CHECK(en_alpha(0, 1000) == 255 && en_alpha(1000, 1000) == 0, "1 s");
-    /* box and text pixels */
-    memset(px, 0, sizeof px);
-    en_box(px, 64, 40, 20);
-    CHECK(px[0] == 0xB4000000u && px[19 * 64 + 39] == 0xB4000000u && px[20 * 64] == 0 && px[40] == 0, "box 40x20 only");
+    /* the banner's texts (2026-12-11: the menu's title bar; title and tag centred, no right-hand text) */
     {
-        unsigned char cov[4] = { 255, 128, 0, 30 };
-        en_blit(px, 64, 2, 2, cov, 2, 2);      /* inside the box */
-        CHECK(px[2 * 64 + 2] == 0xFFFFFFFFu, "full coverage: opaque white (%08X)", px[2 * 64 + 2]);
-        CHECK((px[2 * 64 + 3] >> 24) == 0xB4, "half coverage under the box alpha keeps the box alpha");
-        CHECK(px[3 * 64 + 2] == 0xB4000000u, "no coverage: box unchanged");
-        en_blit(px, 64, 50, 50, cov, 2, 2);    /* outside the box: text alone */
-        CHECK(px[50 * 64 + 51] == 0x80FFFFFFu, "outside the box: white at the coverage (%08X)", px[50 * 64 + 51]);
-        en_blit(px, 64, 63, 63, cov, 2, 2);    /* clipped at the edge, no write outside */
-        CHECK(px[63 * 64 + 63] == 0xFFFFFFFFu, "clipped glyph keeps its visible part");
+        const char *t, *g;
+        en_parts(EN_ON, 2, 1, &t, &g);
+        CHECK(!strcmp(t, "EAX 2.0 on") && g && !strcmp(g, "DSOAL"), "on with DSOAL: %s / %s", t, g ? g : "-");
+        en_parts(EN_ON, 1, 0, &t, &g);
+        CHECK(!strcmp(t, "EAX on") && !g, "on without DSOAL: no tag");
+        en_parts(EN_OFF_DSOAL, 0, 1, &t, &g);
+        CHECK(!strcmp(t, "EAX off") && g, "off with DSOAL: %s", t);
     }
-    /* quad: centred at the top, 1:1 at 2160 px, half at 1080, alpha in the vertex colour */
-    en_quad(3840, 2160, 400, 96, 1024, 255, v);
-    CHECK(v[0] == 1720 && v[8] == 2120 && v[1] == 108 && v[17] == 204, "4K quad (%g,%g)-(%g,%g)", v[0], v[1], v[8], v[17]);
-    CHECK(v[6] == 0 && v[14] > 0.39f && v[14] < 0.391f && v[23] > 0.093f && v[23] < 0.094f, "texture part 400x96 of 1024");
-    en_quad(1920, 1080, 400, 96, 1024, 128, v);
-    CHECK(v[8] - v[0] == 200 && v[17] - v[1] == 48 && (((DWORD*)v)[4] >> 24) == 128, "1080p: half size, alpha 128");
-    for (k = 0; k < 6; k++) CHECK(v[k * 8 + 3] == 1.0f && v[k * 8 + 2] > 0 && v[k * 8 + 2] < 0.001f, "flat UI vertex %d (rhw 1, tiny z)", k);
+    /* the banner's quads: as wide as title + tag + margins, centred at the top (5 %), 1:1 at 4K, text on whole
+       pixels and centred, tag optional, half size at 1080p, the fade in every vertex's alpha, flat UI vertices */
+    {
+        static float q[48 * EN_MAXQ];
+        EnStrip st[2] = { { 16, 0, 330, 85 }, { 350, 0, 100, 44 } };
+        float bw = 330 + EN_TAG_GAP + 116 + 2 * EN_MARGIN, l0, r0, r1;
+        int n = en_banner(3840, 2160, st, 255, q, 1024), i, j, inside = 1;
+        CHECK(n == 15, "quads with a tag: %d", n);
+        CHECK(q[0] == (float)(int)((3840 - bw) * 0.5f + 0.5f) && q[1] == 108 && q[8 * 48 + 8] - q[0] == bw && q[17] == 108 + EN_BH, "band %g wide from %g (%g,%g)", bw, q[0], q[8 * 48 + 8], q[17]);
+        CHECK((((DWORD*)q)[4] >> 24) == 0 && (((DWORD*)q)[5 * 8 + 4] >> 24) == 0 && (((DWORD*)(q + 48))[4] >> 24) == 0, "soft left end: alpha 0 at the edge");
+        CHECK((((DWORD*)(q + 3 * 48))[4] >> 24) == 255, "band middle opaque");
+        for (i = 9; i < n; i++) for (j = 0; j < 6; j++) {
+            float x = q[i * 48 + j * 8], y = q[i * 48 + j * 8 + 1];
+            if (x < q[0] || x > q[8 * 48 + 8] || y < 108 || y > 108 + EN_BH) inside = 0;
+            if (j == 0 && (x != (float)(int)x || y != (float)(int)y)) inside = 0;
+        }
+        CHECK(inside, "text and tag inside the band, on whole pixels");
+        l0 = q[9 * 48] - q[0]; r0 = q[10 * 48 + 8]; r1 = q[8 * 48 + 8] - r0;   /* title's left gap; tag border's right edge */
+        CHECK(l0 >= EN_MARGIN - 1 && l0 <= EN_MARGIN + 1 && r1 >= EN_MARGIN - 1 && r1 <= EN_MARGIN + 1, "title and tag centred (%g / %g)", l0, r1);
+        CHECK(q[9 * 48 + 8] - q[9 * 48] == 330 && q[9 * 48 + 6] > 0.0156f && q[9 * 48 + 6] < 0.0157f, "title 1:1 from its strip");
+        st[1].w = 0;
+        n = en_banner(3840, 2160, st, 255, q, 1024);
+        CHECK(n == 10 && q[8 * 48 + 8] - q[0] == 330 + 2 * EN_MARGIN, "no tag: 10 quads, band hugs the title");
+        n = en_banner(1920, 1080, st, 128, q, 1024);
+        CHECK(q[8 * 48 + 8] - q[0] == (330 + 2 * EN_MARGIN) / 2 && q[17] - q[1] == EN_BH / 2, "1080p: half size");
+        CHECK((((DWORD*)(q + 3 * 48))[4] >> 24) == 128, "fade 128 in the band's alpha");
+        CHECK(en_vc(255, 0xFAE8B4u, 255) == 0xFF7D745Au, "vertex colour halved (the renderer doubles it): %08X", en_vc(255, 0xFAE8B4u, 255));
+        for (i = 0; i < n; i++) for (k = 0; k < 6; k++) CHECK(q[i * 48 + k * 8 + 3] == 1.0f && q[i * 48 + k * 8 + 2] > 0 && q[i * 48 + k * 8 + 2] < 0.001f, "flat UI vertex %d.%d", i, k);
+    }
     if (fails) { printf("EAX NOTICE FAILED (%d)\n", fails); return 1; }
     printf("EAX NOTICE PASSED\n");
     return 0;

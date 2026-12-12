@@ -167,7 +167,7 @@ User, 2026-12-09: "an in game settings option accessed only by a function key", 
 
 ### 12.1 Feasible? Yes, with the pieces the DLL already has
 
-- **Drawing our own things in the game:** the EAX notice is a picture of our own in texture slot `0xF0`, written with `fpg_write_pixels` and drawn as one quad at EndFrame; the wide HUD uses slot `0xF3`; `ui_draw_quad` draws such quads. A menu is the same: one texture with the menu drawn into it, one or a few quads on top of everything.
+- **Drawing our own things in the game:** the EAX notice is a picture of our own in texture slot `0xF0`, written with `fpg_write_pixels` and drawn at EndFrame (one quad until 2026-12-11; now a few stretched quads styled as the settings menu's title bar); the wide HUD uses slot `0xF3`; `ui_draw_quad` draws such quads. A menu is the same: one texture with the menu drawn into it, one or a few quads on top of everything.
 - **Text in it:** the HD font code already draws letters with GDI into locked surfaces from the bundled TrueType faces (`font_pages.inc`, `font_hd.inc`); the menu's texture can be drawn the same way (GDI text into a bitmap, copied into the slot), in Soulbringer Text, crisp at any resolution.
 - **Keys:** `GetAsyncKeyState` already serves `ScreenshotKey` (F11) and the frame capture (F9).
 - **Mouse:** the DirectInput mouse patch (`dinput_mouse.inc`) already sees every mouse state and can hide the left button from the game (`sd_button`, the scroll-bar drag); the same can hide clicks from the game while the menu is open.
