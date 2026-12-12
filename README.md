@@ -14,6 +14,8 @@ A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run we
 - **Menus at their original 4:3 shape** and an unstretched **HUD** (five layouts, among them an experimental native 16:9 HUD)
 - **Larger, sharper text**: every font redrawn at high resolution, with fixes for letter spacing on wide screens
 - **Sharper HUD**, whole long item descriptions and a **draggable description scroll bar** *(experimental)*
+- **In-game settings menu** on **F10** *(experimental)*: change the mod's settings while you play, with keyboard or mouse; most apply at once
+- **Mouse and camera speed** for large screens (the game's cursor crawls at 4K otherwise)
 - **EAX audio** through the bundled [DSOAL](https://github.com/kcat/dsoal)
 - **HD textures** *(in testing)* from a texture pack you add
 - Fixes for bugs in the game itself, such as the ferryman Allis's path at the start
