@@ -83,6 +83,7 @@ static int     g_cfgLayout = 1; /* [Interface] Layout */
 static int     g_cfgCursor = 100; /* [Interface] CursorSize, percent (100 = the game's own cursor, the default since 2026-12-05) */
 static int     g_cfgMouseSpeed = 100;  /* [Interface] MouseSpeed, percent of the game's cursor movement (mouse_speed.inc) */
 static int     g_cfgMouseFollow = 0;   /* [Interface] MouseSpeedFollowsScreen: the speed x screen height / 1080 */
+static int     g_cfgCameraSpeed = 100; /* [Interface] CameraSpeed: the right-drag camera, percent (10-800) */
 static int     g_cfgHud = 1;    /* [Interface] Hud, see ui_layout.inc */
 static int     g_cfgWideBar;    /* [Interface] Hud=extended: Hud=right with the native 16:9 bar running to the left edge (wide_hud.inc) */
 static float   g_cfgMaxAspect;  /* [Display] MaxAspect, width/height; 0 = no cap */
@@ -382,7 +383,7 @@ static void init(void) {
         /* The settings (layout of the ini, 2026-11-28: one section per area, text sizes by
            category, one switch for the fonts; the 0.2-dev keys of before are not read any more).
            [Display]   Widescreen, MaxAspect
-           [Interface] Layout, Hud, CursorSize, MouseSpeed, MouseSpeedFollowsScreen
+           [Interface] Layout, Hud, CursorSize, MouseSpeed, MouseSpeedFollowsScreen, CameraSpeed
            [Text]: text sizes (ts_key in font_places.inc)
            [Fonts]     All = Sharp | Original, and per font: Names, Tooltips, Journal, Menu,
                        Interface, Numbers, Credits (empty = follow All)
@@ -398,6 +399,7 @@ static void init(void) {
         g_cfgCursor = (int)GetPrivateProfileIntA("Interface", "CursorSize", 100, ini);
         g_cfgMouseSpeed = (int)GetPrivateProfileIntA("Interface", "MouseSpeed", 100, ini);
         g_cfgMouseFollow = (int)GetPrivateProfileIntA("Interface", "MouseSpeedFollowsScreen", 0, ini) != 0;
+        g_cfgCameraSpeed = (int)GetPrivateProfileIntA("Interface", "CameraSpeed", 100, ini);
         g_cfgDragScroll = (int)GetPrivateProfileIntA("Interface", "DragScrollBar", 1, ini);   /* experimental, on */
         g_cfgDragMargin = (int)GetPrivateProfileIntA("Interface", "DragGrabMargin", 8, ini);  /* only with DragScrollBar */
         GetPrivateProfileStringA("Interface", "Hud", "extended", t, sizeof t, ini);   /* default extended since 2026-12-08 (user) */
@@ -471,7 +473,7 @@ static void init(void) {
                measuring stays: Log, AutoCapture, ScreenshotKey, TextureLog, TextureDump. The replay
                test "stock" fails when a setting is added without being listed as one or the other. */
             g_cfgWide = 0; g_cfgLayout = 0; g_cfgMaxAspect = 0; g_cfgCursor = 100;
-            g_cfgMouseSpeed = 100; g_cfgMouseFollow = 0;   /* the cursor moves one pixel per mouse count, as shipped */
+            g_cfgMouseSpeed = 100; g_cfgMouseFollow = 0; g_cfgCameraSpeed = 100;   /* the cursor and camera move by the mouse counts, as shipped */
             g_cfgWideBar = 0;          /* the widescreen bar is drawn from a texture of our own */
             g_cfgHudMouse = 0; g_cfgTextHook = 0; g_cfgFontPlaces = 0; g_cfgHideSpaceQuads = 0; g_cfgUiFont = 0; g_cfgNumFont = 0; g_cfgCredFont = 0; g_cfgMenuFont = 0; g_cfgNameFont = 0; g_cfgTipFont = 3; g_cfgJournalFont = 3;
             g_cfgEaxNotice = 0;        /* the EAX message is drawn from a texture of our own */

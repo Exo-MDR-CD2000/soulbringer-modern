@@ -26,6 +26,7 @@ static const LsInt ls_ints[] = {
     { "Interface", "CursorSize",           100, 50, 600, &g_cfgCursor,          LS_UI    },
     { "Interface", "MouseSpeed",           100, 10, 800, &g_cfgMouseSpeed,      LS_ANY   },
     { "Interface", "MouseSpeedFollowsScreen", 0, 0,   1, &g_cfgMouseFollow,     LS_ANY   },
+    { "Interface", "CameraSpeed",     100, 10, 800, &g_cfgCameraSpeed,     LS_ANY   },
     { "Interface", "DragScrollBar",          1,  0,   1, &g_cfgDragScroll,      LS_LINES },
     { "Interface", "DragGrabMargin",         8,  0,  40, &g_cfgDragMargin,      LS_LINES },
     { "FontFixes", "HideSpaceQuads",         1,  0,   1, &g_cfgHideSpaceQuads,  LS_UI    },

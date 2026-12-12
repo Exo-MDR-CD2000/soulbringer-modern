@@ -454,6 +454,7 @@ static const SmRowDef sm_rows_interface[] = {
     SM_SL("Interface", "CursorSize",     "Cursor size", 50, 600, 100, 10, '%', 0),
     SM_SL("Interface", "MouseSpeed",     "Mouse speed", 10, 800, 100, 10, '%', 0),
     SM_SW("Interface", "MouseSpeedFollowsScreen", "Speed follows screen", 0, 0),
+    SM_SL("Interface", "CameraSpeed",    "Camera speed", 10, 800, 100, 10, '%', 0),
     SM_SW("Interface", "DragScrollBar",  "Drag scroll bars", 1, SM_EXP),
     SM_SL("Interface", "DragGrabMargin", "Grab margin",  0,  40,   8,  2, 'p', 0),
     SM_HEAD("Settings menu"),

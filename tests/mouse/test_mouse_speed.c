@@ -2,7 +2,7 @@
    Run: cc -O1 -o test_mouse_speed tests/mouse/test_mouse_speed.c -Isrc
    Prints MOUSE SPEED PASSED (exit 0) or the failures. */
 #include <stdio.h>
-static int g_cfgMouseSpeed = 100, g_cfgMouseFollow = 0;
+static int g_cfgMouseSpeed = 100, g_cfgMouseFollow = 0, g_cfgCameraSpeed = 100;
 #include "mouse_speed.inc"
 
 static int fails;
@@ -50,9 +50,18 @@ int main(void) {
     /* a factor change clears the fraction */
     g_cfgMouseSpeed = 50; g_msAcc[0] = 0; run(1, 1, 0, 1080);
     g_cfgMouseSpeed = 70; { int st[4] = { 0, 0, 0, 0 }; ms_apply(st, 0, 1080); CHECK(g_msAcc[0] == 0, "factor change clears"); }
-    /* camera drag: the game's own speed, fraction cleared */
+    /* camera drag at CameraSpeed 100: the game's own speed whatever MouseSpeed is; the cursor's fraction cleared */
     g_cfgMouseSpeed = 300; g_msAcc[0] = 0; run(1, 1, 0, 1080);
     { int st[4] = { 5, -4, 0, 0 }; ms_apply(st, 1, 1080); CHECK(st[0] == 5 && st[1] == -4 && g_msAcc[0] == 0, "camera unchanged"); }
+    /* CameraSpeed: its own factor and fraction, not following the screen, MouseSpeed not applied */
+    g_cfgMouseSpeed = 100; g_cfgMouseFollow = 1; g_cfgCameraSpeed = 250;
+    CHECK(ms_wanted(), "wanted with CameraSpeed");
+    CHECK(run(1000, 1, 1, 2160) == 2500 && run(1000, -1, 1, 1080) == -2500, "camera 250 %%: 1000 single counts -> 2500, not x2 at 4K");
+    g_cfgCameraSpeed = 50; CHECK(run(1000, 1, 1, 1080) == 500, "camera 50 %%: no count lost");
+    { int st[4] = { 4, 6, 0, 0 }; g_msCAcc[0] = g_msCAcc[1] = 0; ms_apply(st, 1, 1080); CHECK(st[0] == 2 && st[1] == 3, "camera 50 %%: both axes"); }
+    g_cfgMouseFollow = 0; g_cfgMouseSpeed = 200; g_cfgCameraSpeed = 100; g_msCAcc[0] = 0;
+    CHECK(run(10, 3, 0, 1080) == 60 && run(10, 3, 1, 1080) == 30, "cursor 200 %%, camera 100 %%");
+    g_cfgMouseSpeed = 100; CHECK(!ms_wanted(), "not wanted when all at 100");
     /* follows the screen: 4K doubles, 1080p unchanged */
     g_cfgMouseSpeed = 100; g_cfgMouseFollow = 1; g_msAcc[0] = 0;
     CHECK(run(10, 3, 0, 2160) == 60 && run(10, 3, 0, 1080) == 30, "follow: 4K x2, 1080p x1");

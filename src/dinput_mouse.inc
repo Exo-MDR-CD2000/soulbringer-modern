@@ -63,7 +63,7 @@ static void sm_keyboard_data(void* d, DWORD cbo, void* rg, DWORD* n) {
    game set is logged once at the hook. 40 bytes, no allocation. */
 __declspec(dllimport) BOOL WINAPI QueryPerformanceCounter(void*);
 __declspec(dllimport) BOOL WINAPI QueryPerformanceFrequency(void*);
-static unsigned g_mlReads, g_mlCounts, g_mlMax, g_mlOutMax, g_mlData, g_mlEvents, g_mlEvMax, g_mlOver, g_mlGap, g_mlT0, g_mlLastQ, g_mlDiv, g_mlF;
+static unsigned g_mlReads, g_mlCounts, g_mlMax, g_mlOutMax, g_mlData, g_mlEvents, g_mlEvMax, g_mlOver, g_mlGap, g_mlT0, g_mlLastQ, g_mlDiv, g_mlF, g_mlCF;
 static unsigned ml_ticks(void) {                 /* the counter's low 32 bits: differences survive a wrap (divide after subtracting) */
     unsigned q[2] = { 0, 0 };
     if (!g_mlDiv) { unsigned f[2] = { 0, 0 }; QueryPerformanceFrequency(f); g_mlDiv = f[1] ? 0xFFFFFFFFu / 1000000u : f[0] / 1000000u; if (!g_mlDiv) g_mlDiv = 1; }
@@ -76,9 +76,10 @@ static void ml_read(int dx, int dy, int ox, int oy) {   /* one game read of the 
     if (g_mlLastQ && (now - g_mlLastQ) / g_mlDiv > g_mlGap) g_mlGap = (now - g_mlLastQ) / g_mlDiv;   /* microseconds (session 15272: dividing first gave a bogus 3865 s gap at a wrap) */
     g_mlLastQ = now;
     g_mlReads++; g_mlCounts += c; if (c > g_mlMax) g_mlMax = c; if (o > g_mlOutMax) g_mlOutMax = o;
-    if ((unsigned)g_msF != g_mlF) {
-        char f[24]; g_mlF = (unsigned)g_msF;
-        LOG("mouse speed: x%s (MouseSpeed %d %%%s)\r\n", ftoa((float)g_msF / MS_ONE, f), g_cfgMouseSpeed, g_cfgMouseFollow ? ", follows the screen height" : "");
+    if ((unsigned)g_msF != g_mlF || (unsigned)g_msCF != g_mlCF) {
+        char f[24], cf[24]; g_mlF = (unsigned)g_msF; g_mlCF = (unsigned)g_msCF;
+        LOG("mouse speed: x%s (MouseSpeed %d %%%s), camera x%s (CameraSpeed %d %%)\r\n", ftoa((float)g_msF / MS_ONE, f), g_cfgMouseSpeed,
+            g_cfgMouseFollow ? ", follows the screen height" : "", ftoa((float)g_msCF / MS_ONE, cf), g_cfgCameraSpeed);
     }
     if (!g_mlT0) g_mlT0 = t;
     if (t - g_mlT0 < 1000) return;
