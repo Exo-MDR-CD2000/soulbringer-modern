@@ -151,6 +151,7 @@ DDrawCompat is treated as the cause of the `ai.dll` crash for now (KNOWN_CRASHES
 - [x] Test build 0.2.0-beta.5: borderless and windowed display modes, `[Fixes]`, `SETTINGS.txt` (2026-12-05, Releases page)
 - [x] Release 0.2.1 (2026-12-06; user: plain version numbers from now on, no `-beta`): the native 16:9 HUD (`Hud=extended`, experimental), one `[Text]` section, the game-text fixes since beta.5
 - [x] Release 0.2.2 (2026-12-06): the experimental HUD sharpness fixes (`[Fixes] HudOrbTops`, `HudTexels`, `MenuHudOrbs`)
+- [ ] Release 0.2.7 (prepared 2026-12-11 on `launcher`: `SBM_VERSION`, CHANGELOG, `docs/release-notes/0.2.7.md`): the in-game settings menu, live settings and text sizes, `MouseSpeed`/`CameraSpeed`, the restyled EAX message; merge `launcher` into `main` (fast-forward), then tag `v0.2.7`
 
 ## DX6 move (user, 2026-12-02; plan: [`DX6_PLAN.md`](DX6_PLAN.md)): **on hold** (2026-12-02 late)
 On hold with UCyborg's patch work: its premise (DX7 crashes) came from sessions under DDrawCompat, which is now the suspect.
