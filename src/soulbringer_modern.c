@@ -1051,6 +1051,7 @@ static void pl_glyph(DWORD font, DWORD obj, int code, int x, int y, int x1) {
 
 #include "text_box_log.inc"     /* item description spacing, phase 0: the description box's glyphs ([Debug] Log=1 only) */
 #include "device_log.inc"       /* [Debug] DeviceLog: Detect's arguments and results (phase 0 of the launcher plan; recording only) */
+#include "device_list.inc"      /* the renderer's devices and modes for SoulbringerModern.exe (devices.txt; launcher plan E2) */
 static void ts_note(DWORD obj, int l, int t, int r, int b, int align, const char* str, int x, int y, int h);   /* text_spacing.inc */
 /* text_spacing.inc ([FontFixes] WideTextLines and its log): the glyph's text object, its text rectangle (+0x2C..+0x38),
    alignment (+0x1C0) and string, with the glyph's unclipped top-left corner and height; dy = rows its top
@@ -1770,13 +1771,15 @@ void __cdecl hook_pre(DWORD* frame) {
 
     if (!g_inited) init();
     frame[0] = (DWORD)g_fn[idx];
-    if (!g_cfgLog && !g_uiOn && !g_fpgK && !g_tlOn && !g_cfgDeviceLog) return;   /* nothing to do: pure pass-through */
+    if (!g_cfgLog && !g_uiOn && !g_fpgK && !g_tlOn && !g_cfgDeviceLog && idx != IDX_Detect) return;   /* nothing to do: pure pass-through (Detect: device_list.inc) */
     if (GetCurrentThreadId() != g_mainThread) return;   /* pass through untouched */
-    if (idx == IDX_Detect && g_cfgDeviceLog && g_depth < MAXDEPTH) {   /* device_log.inc: Detect's results after the call */
+    if (idx == IDX_Detect && g_depth < MAXDEPTH) {      /* device_list.inc (always) and device_log.inc: Detect's results after the call */
         Frame* f = &g_stack[g_depth++];
         f->ret = caller; f->idx = idx; f->s = 0; f->td = -1;
-        dl_begin(a);
+        dv_begin(a);
+        if (g_cfgDeviceLog) dl_begin(a);
         frame[1] = (DWORD)post_thunk;
+        return;                                         /* Detect is a setup call: nothing else of ours applies */
     }
     if (g_fpgK) {                                       /* HD font pages: redraws of the previous upload, argument swaps */
         fpg_tick();
@@ -1876,7 +1879,7 @@ void __cdecl hook_pre(DWORD* frame) {
 
 DWORD __cdecl hook_post(DWORD retval) {
     Frame* f = &g_stack[--g_depth];
-    if (f->idx == IDX_Detect && g_cfgDeviceLog) dl_end(retval);   /* device_log.inc */
+    if (f->idx == IDX_Detect) { if (g_cfgDeviceLog) dl_end(retval); dv_end(); }   /* device_log.inc, device_list.inc */
     int n = vcount(f->idx, f->args);
     if (n > 0 && g_npend < MAXPEND) {
         g_pend[g_npend].v = (const float*)retval;

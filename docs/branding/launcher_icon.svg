@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Soulbringer Modern launcher icon: the banner's pentacle emblem (original artwork, no game images).
+       Rendered on a transparent background to src/launcher/sbm_launcher.ico by tools/render_branding.py. -->
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff1a8"/><stop offset="0.45" stop-color="#e8c24a"/><stop offset="1" stop-color="#a8761c"/>
+    </linearGradient>
+    <radialGradient id="orb" cx="0.38" cy="0.32" r="0.7">
+      <stop offset="0" stop-color="#c9f2ff"/><stop offset="0.25" stop-color="#3fb4e8"/><stop offset="0.7" stop-color="#0b4b84"/><stop offset="1" stop-color="#05213f"/>
+    </radialGradient>
+    <radialGradient id="face" cx="0.5" cy="0.45" r="0.6">
+      <stop offset="0" stop-color="#3a1c0e"/><stop offset="1" stop-color="#120a08"/>
+    </radialGradient>
+  </defs>
+  <g transform="translate(128 128) scale(1.5)">
+    <circle r="80" fill="url(#face)"/>
+    <circle r="78" fill="none" stroke="url(#gold)" stroke-width="9"/>
+    <circle r="64" fill="none" stroke="#c99a32" stroke-width="2.5" opacity="0.8"/>
+    <path d="M0 -62 L36.4 50.2 L-59 -19.2 L59 -19.2 L-36.4 50.2 Z" fill="none" stroke="url(#gold)" stroke-width="8" stroke-linejoin="round"/>
+    <circle r="12" fill="url(#orb)" stroke="#2a1a06" stroke-width="1.5"/>
+  </g>
+</svg>

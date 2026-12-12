@@ -1,0 +1,14 @@
+LIBRARY GDI32.dll
+EXPORTS
+CreateFontIndirectA@4
+DeleteObject@4
+SelectObject@8
+CreateCompatibleDC@4
+DeleteDC@4
+CreateDIBSection@24
+BitBlt@36
+StretchBlt@44
+SetStretchBltMode@8
+SetBkColor@8
+SetTextColor@8
+SetBkMode@8

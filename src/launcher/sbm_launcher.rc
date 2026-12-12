@@ -1,0 +1,31 @@
+// Resources of SoulbringerModern.exe (built by build.sh with llvm-rc; SBM_V1..SBM_V3 and SBM_VERSION_STR
+// come from SBM_VERSION in src/soulbringer_modern.c).
+1 ICON "sbm_launcher.ico"
+1 24 "sbm_launcher.manifest"
+101 RCDATA "launcher_banner.png"
+
+1 VERSIONINFO
+FILEVERSION SBM_V1, SBM_V2, SBM_V3, 0
+PRODUCTVERSION SBM_V1, SBM_V2, SBM_V3, 0
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "Soulbringer Modern"
+      VALUE "FileDescription", "Soulbringer Modern launcher"
+      VALUE "FileVersion", SBM_VERSION_STR
+      VALUE "InternalName", "SoulbringerModern"
+      VALUE "LegalCopyright", "Soulbringer Modern contributors"
+      VALUE "OriginalFilename", "SoulbringerModern.exe"
+      VALUE "ProductName", "Soulbringer Modern"
+      VALUE "ProductVersion", SBM_VERSION_STR
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

@@ -1,0 +1,34 @@
+; a devices.txt as D3d7Lib.dll writes it, shaped like the test PC's (records 10-17, the modes of
+; DEVLOG 2026-12-11; the full lists are made up from the decoded layout: 40 modes, 16 then 32 bit)
+first=10
+device=10,HAL,primary,4
+mode=10,0,640,480,16
+mode=10,1,1920,1080,16
+mode=10,2,640,480,32
+mode=10,3,3840,2160,32
+device=11,TnL,primary,4
+mode=11,0,640,480,16
+mode=11,1,1920,1080,16
+mode=11,2,640,480,32
+mode=11,3,3840,2160,32
+device=12,HAL,{D7B71E3E-6F42-11CF-1234-56789ABCDEF0},6
+mode=12,0,640,480,16
+mode=12,1,1024,768,16
+mode=12,2,640,480,32
+mode=12,3,1024,768,32
+mode=12,4,2560,1440,32
+mode=12,5,3840,2160,32
+device=13,TnL,{D7B71E3E-6F42-11CF-1234-56789ABCDEF0},7
+mode=13,0,640,480,16
+mode=13,1,1024,768,16
+mode=13,2,640,480,32
+mode=13,3,1024,768,32
+mode=13,4,1920,1080,32
+mode=13,5,2560,1440,32
+mode=13,6,3840,2160,32
+device=14,HAL,{D7B71E3F-6F42-11CF-1234-56789ABCDEF0},2
+mode=14,0,640,480,16
+mode=14,1,1600,900,32
+device=15,TnL,{D7B71E3F-6F42-11CF-1234-56789ABCDEF0},2
+mode=15,0,640,480,16
+mode=15,1,1600,900,32
