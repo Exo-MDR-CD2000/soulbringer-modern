@@ -305,7 +305,16 @@ ones set for Soulbringer:
   ConfigureDpiAwareness = 5   per-monitor DPI aware
   [d3d9]
   LimitPerFrameFPS = 60       REQUIRED: the game runs too fast above 60
-  EnableVSync = 1             v-sync (no tearing)
+  EnableVSync = 1             v-sync (no tearing); on the in-game menu's
+                              Graphics page
+  AntiAliasing = 0            smooths edges: 1 = the most the graphics
+                              card offers, or 2/4/8/16; Graphics page
+  AnisotropicFiltering = 0    sharper textures at an angle: 1 = the most
+                              the card offers, or 2/4/8/16 (little effect
+                              in this game); Graphics page
+  ShowFPSCounter = 0          1-4 = a frame counter in a corner (top left,
+                              top right, bottom right, bottom left);
+                              Graphics page
   EnableCursorClip = 1        keeps the mouse in the game window (several
                               monitors)
   [Plugins]
@@ -318,6 +327,10 @@ ones set for Soulbringer:
   Keep at 0: FullscreenWindowMode (use Mode = borderless instead),
   EnableDsoundWrapper (DSOAL supplies the sound), HandleExceptions (would
   hide crashes), DDrawCompat, Dinputto8, EnableDinput8Wrapper.
+
+  The menu's Graphics page changes these four in the dxwrapper.ini in the
+  game folder (your own too: only the changed key's line is rewritten);
+  they apply at the next start.
 
   An older dxwrapper.ini of yours keeps your settings: compare it with
   SoulbringerModern\dxwrapper\dxwrapper.ini, or delete it and run

@@ -71,7 +71,12 @@ UNINSTALL
 SETTINGS
   SETTINGS.txt lists every setting (this mod's, DXWrapper's and the
   launcher's) with its default and what we recommend.
-  Edit SoulbringerModern.ini (each option is explained inside):
+  F10 in the game (experimental) opens the settings menu: tabs Graphics,
+  Interface, Text, Font fixes, Fixes, Textures, Sound and About. Changes
+  are saved at once; "next start" ones apply when the game starts again.
+  The Graphics tab also writes DXWrapper's anti-aliasing, anisotropic
+  filtering, v-sync and FPS counter to dxwrapper.ini.
+  Or edit SoulbringerModern.ini (each option is explained inside):
     [Display]    Widescreen (1 = native widescreen), MaxAspect (0 = no limit,
                  or a cap such as 16:9 / 21:9), Mode (borderless, windowed
                  or exclusive)

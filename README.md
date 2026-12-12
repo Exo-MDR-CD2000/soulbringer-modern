@@ -46,7 +46,9 @@ Don't set a Windows compatibility mode on the game's exe.
 
 The mod comes preconfigured for 16:9 screens; on other screens the defaults work too, but you may want to adjust the HUD and text size.
 
-Edit **`SoulbringerModern.ini`** in the game folder; every option is explained inside, and `SETTINGS.txt` lists each one with its default. Most experimental settings are on by default and can be turned off one by one. The ones you're most likely to change:
+Press **F10** in the game *(experimental)* to open the settings menu: tabs Graphics, Interface, Text, Font fixes, Fixes, Textures, Sound and About, with keyboard and mouse. Each change is saved at once; settings marked "next start" apply when the game starts again. The Graphics tab also changes DXWrapper's anti-aliasing, anisotropic filtering, v-sync and FPS counter in `dxwrapper.ini`.
+
+Or edit **`SoulbringerModern.ini`** in the game folder; every option is explained inside, and `SETTINGS.txt` lists each one with its default. Most experimental settings are on by default and can be turned off one by one. The ones you're most likely to change:
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -59,7 +61,7 @@ Edit **`SoulbringerModern.ini`** in the game folder; every option is explained i
 
 ### DXWrapper
 
-The game's old DirectX 7 graphics need a wrapper on modern Windows, so the zip bundles [DXWrapper](https://github.com/elishacloud/dxwrapper) (installed only if the game folder has no `ddraw.dll`). Its settings in `dxwrapper.ini` (v-sync, 60 FPS limit, one CPU core) are already set up for Soulbringer; leave them as they are.
+The game's old DirectX 7 graphics need a wrapper on modern Windows, so the zip bundles [DXWrapper](https://github.com/elishacloud/dxwrapper) (installed only if the game folder has no `ddraw.dll`). Its settings in `dxwrapper.ini` (v-sync, 60 FPS limit, one CPU core) are already set up for Soulbringer; leave them as they are, apart from the four on the menu's Graphics tab.
 
 ### HD textures
 
