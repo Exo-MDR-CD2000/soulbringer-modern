@@ -366,7 +366,7 @@ Not ours: the game's main menu runs at 50 frames a second (20.0 ms, with or with
 11. **Apply text sizes when the menu closes** (not proposed): would lose the live preview, which the user wants.
 12. **Cache glyph bitmaps** (not proposed): hundreds of KB, against the memory rule; ideas 1, 4 and 7 get most of the gain without it.
 
-Suggested order: 1 and 2 (the stutter on value changes and on mouse movement), then 3, then measure; 4-6 only if a change still drops a frame. **Next:** measure 1-3 in game (part redraws a second while sweeping the pointer, frame gap max on slider steps and row changes, `texture rows used` and no "drawn at 90 %").
+Suggested order: 1 and 2 (the stutter on value changes and on mouse movement), then 3, then measure; 4-6 only if a change still drops a frame. **Decided (user, 2026-12-11): menu speed work stops here** after 1-3 (value changes smooth). Left as they are: a page change (redraw about 19 ms + upload about 15 ms in one frame, 36-42 ms; would gain from idea 3 extended to page redraws and idea 6) and the opening (about 57 ms, idea 10). Free atlas room (2 rows left) before M3 adds rows.
 
 ### 12.12 Phase M2d: Sound, Textures and Graphics tabs (plan, 2026-12-11; user: "start by adding the other menu tabs such as Sound and Textures; a Graphics tab that taps into DXWrapper, e.g. anti-aliasing")
 
