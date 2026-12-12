@@ -402,6 +402,7 @@ static int sm_next_sel(const char* kind, int n, int sel, int dir) {
    comes from live_settings.inc (ls_is_live), so the two can never disagree. */
 typedef struct { const char* section; const char* key; const char* label; char kind; short lo, hi, def, step; char unit; char flags; const char* opts; char file; const char* desc; } SmRowDef;
 #define SM_EXP 1                 /* flags: tagged "experimental" in the info area (C2) */
+#define SM_NAMEV 2               /* flags (About): the info area's name is "label: text" (the Version row: "Version: 0.2.6") */
 /* file (M2d D2): 0 = SoulbringerModern.ini, SM_DXW = dxwrapper.ini in the game folder (DXWrapper's own
    settings: read at its start, so "next start"; that file has no comment above each key, so such a
    row brings its description, desc, in the ini comments' form: lines joined by '\n', "  <value> = ..."
@@ -412,6 +413,13 @@ typedef struct { const char* name; const SmRowDef* rows; int n; } SmPage;      /
 #define SM_SL(sec, key, l, lo, hi, def, step, unit, fl) { sec, key, l, 's', lo, hi, def, step, unit, fl, 0 }
 #define SM_SW(sec, key, l, def, fl)        { sec, key, l, 'w', 0, 1, def, 1, 0, fl, 0 }
 #define SM_CH(sec, key, l, def, fl, opts)  { sec, key, l, 'c', 0, 0, def, 1, 0, fl, opts }
+/* an About row (2026-12-11, user): a name and a short text on the right (opts), its details in the info
+   area (desc); no setting, nothing to change; Up/Down and the mouse select it like any row */
+#define SM_AB(l, val, desc)                { 0, 0, l, 'a', 0, 0, 0, 0, 0, 0, val, 0, desc }
+#define SM_ABV(l, val, desc)               { 0, 0, l, 'a', 0, 0, 0, 0, 0, SM_NAMEV, val, 0, desc }
+#ifndef SBM_VERSION
+#define SBM_VERSION "?"
+#endif
 #define SM_XSW(sec, key, l, def, fl, desc)       { sec, key, l, 'w', 0, 1, def, 1, 0, fl, 0, SM_DXW, desc }
 #define SM_XCH(sec, key, l, def, fl, opts, desc) { sec, key, l, 'c', 0, 0, def, 1, 0, fl, opts, SM_DXW, desc }
 /* a slider's number as shown: "300 %", "8 px", "5 s", "64 MB" (glyphs from SM_DIGITS) */
@@ -493,6 +501,30 @@ static const SmRowDef sm_rows_sound[] = {
     SM_HEAD("EAX"),
     SM_SL("Sound", "EaxNotice",     "EAX message", 0, 60, 5, 1, 's', 0),
 };
+/* About (2026-12-11, user: a short explanation of the mod and the credits; README "Credits") */
+static const SmRowDef sm_rows_about[] = {
+    SM_HEAD("Soulbringer Modern"),
+    SM_ABV("Version", SBM_VERSION,   /* the info area's name: "Version: 0.2.6" (user, session 3860) */
+          "Makes Soulbringer (Gremlin Interactive / Infogrames, 2000) run well on modern Windows PCs and widescreen monitors. "
+          "A drop-in DLL for your own copy: the game's files are not changed, and it contains no game code, art or data."),
+    SM_AB("Made by", "Claude (Anthropic) and Exo-MDR-CD2000",
+          "Written by Claude (Anthropic), directed and play-tested by Exo-MDR-CD2000. Inspired by requiem-modern."),
+    SM_AB("Home page", "github.com/Exo-MDR-CD2000/soulbringer-modern",
+          "Releases, the change log, the settings reference and the source code. Report problems there."),
+    SM_HEAD("Bundled"),   /* one row per credit, the fonts in one (session 20180: a row each did not fit the texture) */
+    SM_AB("DXWrapper", "Elisha Riedlinger",
+          "DXWrapper (github.com/elishacloud/dxwrapper) runs the game's DirectDraw and Direct3D 7 on Direct3D 9. Bundled unmodified."),
+    SM_AB("DSOAL, OpenAL Soft", "Chris Robinson (kcat)",
+          "DSOAL and OpenAL Soft (github.com/kcat) give the game its EAX sound on modern Windows. By Chris Robinson and contributors, "
+          "GNU LGPL; bundled unmodified, source with each release."),
+    SM_AB("Fonts", "Cardo, Montserrat, Eagle Lake, MedievalSharp",
+          "SIL Open Font License: Cardo by David J. Perry, Montserrat by the Montserrat Project Authors, Eagle Lake by Astigmatic "
+          "(as Soulbringer Uncial), MedievalSharp by wmk69. Soulbringer Text and Credits: upscaled from the game's fonts."),
+    SM_HEAD("Thanks"),
+    SM_AB("HD textures", "HelloKittyDeathMachine", "HelloKittyDeathMachine for the HD Textures pack (Nexus Mods), whose format the HD textures build on."),
+    SM_AB("Pathfinding", "UCyborg", "UCyborg, whose Better DirectX Compatibility Patch showed that the game's own pathfinding gets Allis's path right."),
+    SM_AB("Compatibility patch", "GOG", "GOG for the 2012 compatibility patch shipped with the game."),
+};
 #define SM_PAGE(name, rows) { name, rows, (int)(sizeof rows / sizeof rows[0]) }
 static const SmPage sm_pages[] = {
     SM_PAGE("Graphics", sm_rows_graphics),
@@ -502,6 +534,7 @@ static const SmPage sm_pages[] = {
     SM_PAGE("Fixes", sm_rows_fixes),
     SM_PAGE("Textures", sm_rows_textures),
     SM_PAGE("Sound", sm_rows_sound),
+    SM_PAGE("About", sm_rows_about),
 };
 #define SM_NPAGES     ((int)(sizeof sm_pages / sizeof sm_pages[0]))
 #define SM_TABS_SHOWN 5          /* tabs in view at most */
@@ -822,6 +855,7 @@ static __attribute__((noinline)) int sm_render_info(FrCtx* cu, FrCtx* ct, float 
     if (i < 0 || i >= g_smN || g_smKind[i] == 'h') return 1;
     /* name */
     if (g_smLab[i]) sm_copy(t, g_smLab[i], 64, sizeof t); else sm_pretty(g_smKey[i], t, sizeof t);
+    if ((g_smFlags[i] & SM_NAMEV) && g_smOpts[i]) { int k0 = 0; while (t[k0]) k0++; t[k0++] = ':'; t[k0++] = ' '; sm_copy(t + k0, g_smOpts[i], 24, sizeof t - k0); }
     ok = sm_strip(cu, (int)(46 * s + 0.5f), t, pk, &g_smIName);
     /* tags: default, changed, experimental, next start */
     if (g_smFollow[i]) {
@@ -830,7 +864,7 @@ static __attribute__((noinline)) int sm_render_info(FrCtx* cu, FrCtx* ct, float 
     } else if (g_smKind[i] == 'w') wsprintfA(t, "default: %s", g_smDef[i] ? "On" : "Off");
     else if (g_smKind[i] == 'c') { char sh[40]; sh[0] = 0; sm_opt(g_smOpts[i], g_smDef[i], v, sizeof v, sh, sizeof sh); wsprintfA(t, "default: %s", sh); }
     else { char nb[16]; wsprintfA(nb, sm_ufmt(g_smUnit[i]), g_smDef[i]); wsprintfA(t, "default: %s", nb); }
-    if (ok) { ok = sm_strip(ct, (int)(28 * s + 0.5f), t, pk, &g_smITag[0]); g_smITagC[0] = 0xC8AE78u; g_smNTag = 1; }
+    if (ok && g_smKind[i] != 'a') { ok = sm_strip(ct, (int)(28 * s + 0.5f), t, pk, &g_smITag[0]); g_smITagC[0] = 0xC8AE78u; g_smNTag = 1; }
     if (ok && (g_smFollow[i] ? g_smVal[i] != 0 : g_smVal[i] != g_smDef[i])) { ok = sm_strip(ct, (int)(28 * s + 0.5f), "changed", pk, &g_smITag[g_smNTag]); g_smITagC[g_smNTag++] = 0xECC46Eu; }
     if (ok && (g_smFlags[i] & SM_EXP)) { ok = sm_strip(ct, (int)(28 * s + 0.5f), "experimental", pk, &g_smITag[g_smNTag]); g_smITagC[g_smNTag++] = 0xD2783Cu; }
     if (ok && sm_row_off(i)) { ok = sm_strip(ct, (int)(28 * s + 0.5f), "DXWrapper not installed", pk, &g_smITag[g_smNTag]); g_smITagC[g_smNTag++] = 0xD2783Cu; }
@@ -876,8 +910,8 @@ static __attribute__((noinline)) int sm_render_info(FrCtx* cu, FrCtx* ct, float 
         int item[8], ni = 0;
         char kn[8];
         if (g_smKind[i] == 's') { item[ni++] = 0; item[ni++] = 1; if (g_smFollow[i]) item[ni++] = 2; }
-        else item[ni++] = g_smKind[i] == 'c' ? 3 : 4;
-        item[ni++] = 5; item[ni++] = 6; item[ni++] = 7; item[ni++] = 8;
+        else if (g_smKind[i] != 'a') item[ni++] = g_smKind[i] == 'c' ? 3 : 4;
+        item[ni++] = 5; item[ni++] = 6; if (g_smKind[i] != 'a') item[ni++] = 7; item[ni++] = 8;
         wsprintfA(kn, "F%d", g_cfgMenuKey - 0x6F);
         for (k = 0; ok && k < ni && k < SM_KP; k++) {
             SmKeyP* q = &g_smKP[k]; int c = item[k];
@@ -1006,12 +1040,21 @@ static int sm_render_page_strips(float s, SmPack* pk) {
         if (g_smLab[i]) { int k; for (k = 0; g_smLab[i][k] && k < (int)sizeof t - 1; k++) t[k] = g_smLab[i][k]; t[k] = 0; }
         else sm_pretty(g_smKey[i], t, sizeof t);
         {
-            int want = (int)((kd == 'h' ? 46 : !g_smFollow[i] || sm_depth(g_smPar, i) < 2 ? 44 : 38) * s + 0.5f);
+            int want = (int)((kd == 'h' ? 46 : kd == 'a' ? 38 : !g_smFollow[i] || sm_depth(g_smPar, i) < 2 ? 44 : 38) * s + 0.5f);
             float room = kd == 'h' ? SM_PW - 110 - 110 : SM_SX0 - SM_LGAP - sm_label_x(i);
             SmWCtx wc; wc.c = &g_smCu; wc.s = t; wc.sc = s;
             ok = sm_strip(&g_smCu, sm_fit_em(want, want * 2 / 3, room, sm_strip_w, &wc), t, pk, &g_smLabel[i]);
         }
         g_smValue[i].w = 0;
+    }
+    /* About: the texts on the right, after all the labels: shorter than a label, they fill the labels' shelves; made
+       between the labels each long one opened a low shelf no label fits in. With the labels at 38 and these at 28
+       (session 23600: at 44 and 32 the page was drawn at 90 %) a packing simulation leaves about 80 rows free at 4K */
+    for (i = 0; ok && i < g_smN; i++) {
+        SmWCtx wc;
+        if (g_smKind[i] != 'a' || !g_smOpts[i]) continue;
+        wc.c = &g_smCt; wc.s = g_smOpts[i]; wc.sc = s;
+        ok = sm_strip(&g_smCt, sm_fit_em((int)(28 * s + 0.5f), (int)(22 * s + 0.5f), SM_PW - 110 - SM_SX0, sm_strip_w, &wc), g_smOpts[i], pk, &g_smValue[i]);
     }
     g_smNotInst.w = 0;
     for (i = 0; ok && i < g_smN; i++)
@@ -1058,6 +1101,8 @@ static __attribute__((noinline)) int sm_render_page(void) {
     unsigned t0;
     int ok;
     if (!g_smRendered || !g_smFonts || g_smScrH != *EXE_SCREEN_H) return sm_render();
+    if (g_smR < 0.99f) return sm_render();   /* drawn smaller for a page that did not fit: the next page tries its full size again
+                                                (session 20180: the About page at 80 % left every page after it blurry) */
     t0 = sm_t0();
     sm_ph_begin();
     *pk = g_smPackG;
@@ -1364,7 +1409,10 @@ static __attribute__((noinline)) void sm_draw(void) {
             sm_fill(80, y + SM_RH - 2, W - 80, y + SM_RH, sm_col(200, 0xC8963Cu));
         }
         sm_text(&g_smLabel[i], sm_label_x(i), my + 2, 0, tc);
-        if (kd == 'c') {         /* choice: ◀ value ▶ in a dark box with a thin bronze border */
+        if (kd == 'a') {         /* About: the text on the right, from the controls' column */
+            if (g_smValue[i].w) sm_text(&g_smValue[i], SM_SX0, my + 2, 0, sm_col(255, i == g_smSel ? SM_PALE : 0xC8AE78u));
+            continue;
+        } else if (kd == 'c') {         /* choice: ◀ value ▶ in a dark box with a thin bronze border */
             DWORD ar = sm_col(255, SM_GOLD), sh = sm_col(200, 0x000000u);
             float a = 16, lx = SM_SX0 + 34, rx = SM_SX1 - 34;
             sm_fill(SM_SX0, y + 10, SM_SX1, y + SM_RH - 10, sm_col(255, 0x100B06u));
@@ -1424,14 +1472,15 @@ static void sm_load_page(int p) {
             g_smPar[i] = -1; g_smFollow[i] = 0; g_smFile[i] = r->file; g_smDesc[i] = r->desc;
             if (r->kind == 'c') { g_smOpts[i] = r->opts; g_smHi[i] = sm_opt_count(r->opts) - 1; }
             live = ls_is_live(r->section, r->key);   /* live_settings.inc */
-            g_smNext[i] = r->kind != 'h' && (r->file || !live || !ls_need(live - 1));
+            g_smNext[i] = r->kind != 'h' && r->kind != 'a' && (r->file || !live || !ls_need(live - 1));
+            if (r->kind == 'a') g_smOpts[i] = r->opts;   /* the text on the right */
         } else {
             g_smSec[i] = ts_key[i].section; g_smKey[i] = ts_key[i].key; g_smLab[i] = 0; g_smKind[i] = 's'; g_smFlags[i] = 0;
             g_smNext[i] = g_txIn < 3;   /* the text hook is off: sizes apply at the next start */
             g_smLo[i] = SM_MIN; g_smHi[i] = SM_MAX; g_smDef[i] = 0; g_smStep[i] = 10; g_smUnit[i] = '%';
             g_smPar[i] = ts_key[i].parent; g_smFollow[i] = 1;
         }
-        if (g_smKind[i] == 'h') g_smVal[i] = 0;
+        if (g_smKind[i] == 'h' || g_smKind[i] == 'a') g_smVal[i] = 0;
         else if (g_smFile[i] && !sm_ini(g_smFile[i])[0]) g_smVal[i] = g_smDef[i];   /* no dxwrapper.ini: the default shown */
         else if (g_smKind[i] == 'c') {
             char dv[24], dd[8];

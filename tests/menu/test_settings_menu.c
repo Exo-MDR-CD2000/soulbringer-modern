@@ -74,9 +74,14 @@ int main(int argc, char** argv) {
             for (j = 0; j < sm_pages[i].n; j++) {
                 const SmRowDef* r = &sm_pages[i].rows[j];
                 char v[24], d[40];
-                CHECK(r->kind == 'h' || r->kind == 's' || r->kind == 'w' || r->kind == 'c', "row %d of %s: kind", j, sm_pages[i].name);
+                CHECK(r->kind == 'h' || r->kind == 's' || r->kind == 'w' || r->kind == 'c' || r->kind == 'a', "row %d of %s: kind", j, sm_pages[i].name);
                 CHECK(r->label && r->label[0], "row %d of %s: label", j, sm_pages[i].name);
                 if (r->kind == 'h') { CHECK(!r->key && j + 1 < sm_pages[i].n && sm_pages[i].rows[j + 1].kind != 'h', "heading %s: no key, a row under it", r->label); continue; }
+                if (r->kind == 'a') {    /* About: no setting; a text on the right, details for the info area (three lines at most) */
+                    CHECK(!r->section && !r->key && !r->file && r->opts && r->opts[0] && r->desc && strlen(r->desc) >= 15 && strlen(r->desc) <= 240,
+                          "About row %s: no key, a text, a description of 15-240 characters (%d)", r->label, r->desc ? (int)strlen(r->desc) : -1);
+                    continue;
+                }
                 CHECK(r->section && r->key, "row %s: section and key", r->label);
                 if (r->kind == 's') {
                     CHECK(r->lo < r->hi && r->def >= r->lo && r->def <= r->hi && r->step > 0, "row %s range", r->key);
@@ -208,7 +213,7 @@ int main(int argc, char** argv) {
         CHECK(len > 1000, "shipped ini read (%s)", argv[1]);
         for (i = 0; i < SM_NPAGES; i++) for (j = 0; sm_pages[i].rows && j < sm_pages[i].n; j++) {
             const SmRowDef* r = &sm_pages[i].rows[j]; static SmDesc d; char out[600];
-            if (r->kind == 'h') continue;
+            if (r->kind == 'h' || r->kind == 'a') continue;
             CHECK(r->file == 0 || r->file == SM_DXW, "[%s] %s: file", r->section, r->key);
             CHECK(!r->file == !r->desc, "[%s] %s: a DXWrapper row brings its own description, ours read the ini", r->section, r->key);
             if (r->desc) {           /* M2d D2: DXWrapper's rows (its file has no comments) */

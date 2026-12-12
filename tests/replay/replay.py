@@ -2507,7 +2507,7 @@ def settings_menu_test(cc):
         if f'"{key}"' in sm: bad.append(f'{key} offered in the menu (required by the game or the mod: never)')
     pages = re.findall(r'SM_PAGE\("([^"]+)"|\{\s*"(Text)",\s*0,\s*0\s*\}', sm)
     order = [a or b for a, b in pages]
-    if order != ['Graphics', 'Interface', 'Text', 'Font fixes', 'Fixes', 'Textures', 'Sound']: bad.append(f'tab order {order} (user, 2026-12-11: Graphics, Interface, Text, Font fixes, Fixes, Textures, Sound)')
+    if order != ['Graphics', 'Interface', 'Text', 'Font fixes', 'Fixes', 'Textures', 'Sound', 'About']: bad.append(f'tab order {order} (user, 2026-12-11: Graphics, Interface, Text, Font fixes, Fixes, Textures, Sound, About)')
     table = bool(rows) and not bad
     print(('ok   ' if ok and wiring and table else 'FAIL ') + f'settings menu: [Interface] MenuKey (F10) panel; pages from one table ({len(rows)} rows, {nlive} live, {len(rows) - nlive} next start, {len(xrows)} in dxwrapper.ini, + the [Text] sizes; sliders, switches, choices, headings), sliding tab strip, steps per row, key repeat; drawn at EndFrame, game input hidden while open, off under Stock')
     if not ok: print(r.stdout, r.stderr)
