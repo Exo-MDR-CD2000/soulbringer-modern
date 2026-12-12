@@ -557,6 +557,7 @@ static int   g_smScrH;           /* screen height the strips were rendered for *
 static float g_smR = 1.0f;       /* strips rendered at r x their screen size (r < 1 only when they do not fit) */
 typedef struct { short x, y, w, h; } SmStrip;
 static SmStrip g_smTab[SM_NPAGES], g_smQ, g_smE, g_smLabel[SM_ROWS], g_smValue[SM_ROWS], g_smFollows;
+static SmStrip g_smNotInst;      /* "not installed" (D3): only drawn on a page with DXWrapper rows and no dxwrapper.ini */
 static SmStrip g_smOff, g_smOn, g_smNextS, g_smTitle, g_smTitle2;   /* C3: "Soulbringer Modern" "settings" */                 /* a switch's halves; the "next start" tag */
 /* numbers (C2: one strip of digits instead of a strip per row, so the info area fits): the glyphs
    of SM_DIGITS at gaps, each one's x in the strip and advance (screen pixels) */
@@ -751,6 +752,25 @@ static int sm_digits(FrCtx* c, int em, SmPack* pk) {
     }
     return 1;
 }
+/* the file a row lives in (M2d D2); dxwrapper.ini only when it is there (sm_dxw_path), else an
+   empty name: nothing read from it (the defaults shown) and nothing written, so the menu never
+   makes a dxwrapper.ini of its own (a player's own ddraw.dll, DXWrapper not installed) */
+static const char* sm_ini(char file) { return file == SM_DXW ? g_smDxw : g_lsIni; }
+/* a row whose file is not there (D3, LAUNCHER_PLAN 12.12: DXWrapper not installed, a player's own ddraw.dll):
+   drawn dimmed with "not installed", its value DXWrapper's default, keys and clicks change nothing */
+static int sm_row_off(int i) { return g_smFile[i] && !sm_ini(g_smFile[i])[0]; }
+static void sm_dxw_path(void) {
+    int i, d = -1;
+    HANDLE f;
+    for (i = 0; g_lsIni[i]; i++) if (g_lsIni[i] == '\\' || g_lsIni[i] == '/') d = i;
+    g_smDxw[0] = 0;
+    if (d < 0 || d + 15 >= (int)sizeof g_smDxw) return;
+    for (i = 0; i <= d; i++) g_smDxw[i] = g_lsIni[i];
+    wsprintfA(g_smDxw + d + 1, "dxwrapper.ini");
+    f = CreateFileA(g_smDxw, 0x80000000 /*GENERIC_READ*/, 3, 0, 3 /*OPEN_EXISTING*/, 0x80, 0);
+    if (f == (HANDLE)-1) { LOG("settings menu: no dxwrapper.ini in the game folder - the DXWrapper rows change nothing\r\n"); g_smDxw[0] = 0; return; }
+    CloseHandle(f);
+}
 /* the description of [sec] key from the comments in the player's ini (sm_desc_line), shown as text
    (sm_desc_text; a choice: the line of its value); empty when the ini has none */
 static __attribute__((noinline)) void sm_info_desc(int i, char* out, int n) {
@@ -813,7 +833,8 @@ static __attribute__((noinline)) int sm_render_info(FrCtx* cu, FrCtx* ct, float 
     if (ok) { ok = sm_strip(ct, (int)(28 * s + 0.5f), t, pk, &g_smITag[0]); g_smITagC[0] = 0xC8AE78u; g_smNTag = 1; }
     if (ok && (g_smFollow[i] ? g_smVal[i] != 0 : g_smVal[i] != g_smDef[i])) { ok = sm_strip(ct, (int)(28 * s + 0.5f), "changed", pk, &g_smITag[g_smNTag]); g_smITagC[g_smNTag++] = 0xECC46Eu; }
     if (ok && (g_smFlags[i] & SM_EXP)) { ok = sm_strip(ct, (int)(28 * s + 0.5f), "experimental", pk, &g_smITag[g_smNTag]); g_smITagC[g_smNTag++] = 0xD2783Cu; }
-    if (ok && g_smNext[i]) { ok = sm_strip(ct, (int)(28 * s + 0.5f), "next start", pk, &g_smITag[g_smNTag]); g_smITagC[g_smNTag++] = 0xD2783Cu; }
+    if (ok && sm_row_off(i)) { ok = sm_strip(ct, (int)(28 * s + 0.5f), "DXWrapper not installed", pk, &g_smITag[g_smNTag]); g_smITagC[g_smNTag++] = 0xD2783Cu; }
+    else if (ok && g_smNext[i]) { ok = sm_strip(ct, (int)(28 * s + 0.5f), "next start", pk, &g_smITag[g_smNTag]); g_smITagC[g_smNTag++] = 0xD2783Cu; }
     /* description: up to three lines; a line wider than the atlas in two strips */
     if (ok) {
         int st[3], le[3], dots, nl;
@@ -992,6 +1013,9 @@ static int sm_render_page_strips(float s, SmPack* pk) {
         }
         g_smValue[i].w = 0;
     }
+    g_smNotInst.w = 0;
+    for (i = 0; ok && i < g_smN; i++)
+        if (sm_row_off(i)) { ok = sm_strip(&g_smCt, (int)(30 * s + 0.5f), "not installed", pk, &g_smNotInst); break; }
     g_smPackS = *pk;
     return ok && sm_render_dyn(s, pk);
 }
@@ -1326,7 +1350,7 @@ static __attribute__((noinline)) void sm_draw(void) {
         float y = SM_TOP + i * SM_RH, my = y + SM_RH * 0.5f, ry = y + (SM_RH - ch) * 0.5f;
         char kd = g_smKind[i];
         int own = !g_smFollow[i] || g_smVal[i] > 0 || i == g_smDrag;
-        DWORD tc = sm_col(255, own ? (i == g_smSel ? SM_PALE : SM_GOLD) : SM_DIM);
+        DWORD tc = sm_col(255, own && !sm_row_off(i) ? (i == g_smSel ? SM_PALE : SM_GOLD) : SM_DIM);
         DWORD lit = (own ? 0xFF000000u : 0x8C000000u) | SM_ARTC, dim = 0x5A000000u | SM_ARTC;
         if (kd == 'h') {         /* a heading: gold, a thin rule after it */
             float x1 = 110 + sm_tw(&g_smLabel[i]) + 30;
@@ -1373,28 +1397,17 @@ static __attribute__((noinline)) void sm_draw(void) {
             }
             if (!own) sm_text(&g_smFollows, W - 270, my + 4, 2, sm_col(255, SM_DIM));
         }
+        if (sm_row_off(i)) {     /* its file is not there (D3): the controls veiled, "not installed" in the value column */
+            sm_fill(SM_SX0 - 4, y + 6, SM_SX1 + 4, y + SM_RH - 6, sm_col(170, 0x0A0705u));
+            if (g_smNotInst.w) sm_text(&g_smNotInst, W - 110, my + 4, 2, sm_col(255, SM_DIM));
+            continue;
+        }
         /* applies at the next start: an orange tag in the value column (left of a slider's number) */
         if (g_smNext[i]) sm_text(&g_smNextS, kd == 's' ? W - 270 : W - 110, my + 4, 2, sm_col(255, 0xD2783Cu));
     }
     sm_info(W, SM_INFO_Y);
 }
 
-/* the file a row lives in (M2d D2); dxwrapper.ini only when it is there (sm_dxw_path), else an
-   empty name: nothing read from it (the defaults shown) and nothing written, so the menu never
-   makes a dxwrapper.ini of its own (a player's own ddraw.dll, DXWrapper not installed) */
-static const char* sm_ini(char file) { return file == SM_DXW ? g_smDxw : g_lsIni; }
-static void sm_dxw_path(void) {
-    int i, d = -1;
-    HANDLE f;
-    for (i = 0; g_lsIni[i]; i++) if (g_lsIni[i] == '\\' || g_lsIni[i] == '/') d = i;
-    g_smDxw[0] = 0;
-    if (d < 0 || d + 15 >= (int)sizeof g_smDxw) return;
-    for (i = 0; i <= d; i++) g_smDxw[i] = g_lsIni[i];
-    wsprintfA(g_smDxw + d + 1, "dxwrapper.ini");
-    f = CreateFileA(g_smDxw, 0x80000000 /*GENERIC_READ*/, 3, 0, 3 /*OPEN_EXISTING*/, 0x80, 0);
-    if (f == (HANDLE)-1) { LOG("settings menu: no dxwrapper.ini in the game folder - the DXWrapper rows change nothing\r\n"); g_smDxw[0] = 0; return; }
-    CloseHandle(f);
-}
 /* the rows of page p from the table (the Text page: the [Text] sizes), values from the ini */
 static void sm_load_page(int p) {
     const SmPage* pg = &sm_pages[p];
@@ -1489,7 +1502,7 @@ static void sm_commit(void) {
 }
 static void sm_set_ex(int i, int v, int later) {
     int u;
-    if (v == g_smVal[i]) return;
+    if (v == g_smVal[i] || sm_row_off(i)) return;
     if (g_smPend >= 0 && g_smPend != i) sm_commit();
     for (u = 0; u < g_smNUndo && !(g_smUndo[u].sec == g_smSec[i] && g_smUndo[u].key == g_smKey[i]); u++) ;
     if (u == g_smNUndo && u < SM_UNDO) {

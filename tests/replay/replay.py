@@ -2501,6 +2501,8 @@ def settings_menu_test(cc):
         if (sec, key) in live or (sec, key) in keys: bad.append(f'[{sec}] {key}: a DXWrapper row named like one of ours')
         for lst in (so, sa, sf, sr):
             if (sec, key) in lst: bad.append(f'[{sec}] {key}: DXWrapper\'s setting in a Stock list (Stock never touches it)')
+    # D3: without a dxwrapper.ini its rows change nothing (no value set, nothing written, the file never created) and are drawn dimmed
+    if 'if (v == g_smVal[i] || sm_row_off(i)) return;' not in sm or 'if (!ini[0])' not in sm or '"not installed"' not in sm: bad.append('DXWrapper rows without a dxwrapper.ini: not guarded (sm_row_off in sm_set_ex, sm_write refusing an empty file name, the "not installed" tag)')
     for key in ('LimitPerFrameFPS', 'SingleProcAffinity', 'Dd7to9', 'LoadPlugins'):
         if f'"{key}"' in sm: bad.append(f'{key} offered in the menu (required by the game or the mod: never)')
     pages = re.findall(r'SM_PAGE\("([^"]+)"|\{\s*"(Text)",\s*0,\s*0\s*\}', sm)
