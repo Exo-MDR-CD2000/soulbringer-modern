@@ -82,7 +82,7 @@ SETTINGS
                  or exclusive)
     [Interface]  Layout (1 = menus at 4:3 with black bars, HUD re-placed),
                  Hud (split | right | extended | center | stretched),
-                 CursorSize
+                 CursorSize, MouseSpeed (percent; 200 suits 4K)
     [Text]       Size = size of all text in percent (default 100, the
                  game's own; raise it for your screen: 200 suits 4K), and
                  optional sizes by category (Menus, Screens, Game) and

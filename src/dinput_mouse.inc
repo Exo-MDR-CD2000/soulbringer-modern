@@ -56,13 +56,52 @@ static void sm_keyboard_data(void* d, DWORD cbo, void* rg, DWORD* n) {
     }
 }
 
+/* mouse check (Log=1; MOUSE_SPEED_PLAN section 3, high polling rates): one "mouse:" line a second while
+   the mouse moves or sends events: the game's reads and the counts in them (largest a frame, before and
+   after MouseSpeed), its buffered reads and events (largest a read), DirectInput's overflows (events
+   lost, buttons too), the longest time between two reads (a stutter shows here). The buffer size the
+   game set is logged once at the hook. 40 bytes, no allocation. */
+__declspec(dllimport) BOOL WINAPI QueryPerformanceCounter(void*);
+__declspec(dllimport) BOOL WINAPI QueryPerformanceFrequency(void*);
+static unsigned g_mlReads, g_mlCounts, g_mlMax, g_mlOutMax, g_mlData, g_mlEvents, g_mlEvMax, g_mlOver, g_mlGap, g_mlT0, g_mlLastQ, g_mlDiv, g_mlF;
+static unsigned ml_ticks(void) {                 /* the counter's low 32 bits: differences survive a wrap (divide after subtracting) */
+    unsigned q[2] = { 0, 0 };
+    if (!g_mlDiv) { unsigned f[2] = { 0, 0 }; QueryPerformanceFrequency(f); g_mlDiv = f[1] ? 0xFFFFFFFFu / 1000000u : f[0] / 1000000u; if (!g_mlDiv) g_mlDiv = 1; }
+    QueryPerformanceCounter(q);
+    return q[0];
+}
+static int ml_abs(int v) { return v < 0 ? -v : v; }
+static void ml_read(int dx, int dy, int ox, int oy) {   /* one game read of the movement: raw and after the speed */
+    unsigned now = ml_ticks(), t = GetTickCount(), c = (unsigned)(ml_abs(dx) + ml_abs(dy)), o = (unsigned)(ml_abs(ox) + ml_abs(oy));
+    if (g_mlLastQ && (now - g_mlLastQ) / g_mlDiv > g_mlGap) g_mlGap = (now - g_mlLastQ) / g_mlDiv;   /* microseconds (session 15272: dividing first gave a bogus 3865 s gap at a wrap) */
+    g_mlLastQ = now;
+    g_mlReads++; g_mlCounts += c; if (c > g_mlMax) g_mlMax = c; if (o > g_mlOutMax) g_mlOutMax = o;
+    if ((unsigned)g_msF != g_mlF) {
+        char f[24]; g_mlF = (unsigned)g_msF;
+        LOG("mouse speed: x%s (MouseSpeed %d %%%s)\r\n", ftoa((float)g_msF / MS_ONE, f), g_cfgMouseSpeed, g_cfgMouseFollow ? ", follows the screen height" : "");
+    }
+    if (!g_mlT0) g_mlT0 = t;
+    if (t - g_mlT0 < 1000) return;
+    if (g_mlCounts || g_mlEvents || g_mlOver) {
+        char g[24];
+        LOG("mouse: %u reads, %u counts (max %u a frame, %u px after the speed), %u buffered reads with %u events (max %u a read), %u overflow(s), longest gap %s ms\r\n",
+            g_mlReads, g_mlCounts, g_mlMax, g_mlOutMax, g_mlData, g_mlEvents, g_mlEvMax, g_mlOver, ftoa((float)g_mlGap / 1000.0f, g));
+    }
+    g_mlReads = g_mlCounts = g_mlMax = g_mlOutMax = g_mlData = g_mlEvents = g_mlEvMax = g_mlOver = g_mlGap = 0; g_mlT0 = t;
+}
+
 static long __stdcall di_get_state(void* d, DWORD cb, void* data) {
     /* the game reads the mouse straight into its cursor block: remember x, y before */
     int hm = d == g_diDev && data == (void*)EXE_CURSOR && cb == 16 && GetCurrentThreadId() == g_mainThread;
     int ox = hm ? EXE_CURSOR[0] : 0, oy = hm ? EXE_CURSOR[1] : 0;
     long r = g_diGetState(d, cb, data);
     if (r >= 0) sm_keyboard_state(d, cb, data);
-    if (hm && r >= 0) ui_hud_mouse((int*)data, ox, oy);
+    if (hm && r >= 0) {
+        int rx = ((int*)data)[0], ry = ((int*)data)[1];
+        ms_apply((int*)data, (((unsigned char*)data)[13] & 0x80) && *EXE_RDRAG, *EXE_SCREEN_H);   /* mouse_speed.inc: before the HUD mapping */
+        if (g_cfgLog) ml_read(rx, ry, ((int*)data)[0], ((int*)data)[1]);
+        ui_hud_mouse((int*)data, ox, oy);
+    }
     if (d == g_diDev && r >= 0 && data && (cb == 16 || cb == 20) && g_cfgLog) {     /* DIMOUSESTATE(2): click log */
         const unsigned char* b = (const unsigned char*)data + 12;
         DWORD m = 0; int i;
@@ -80,6 +119,10 @@ static long __stdcall di_get_state(void* d, DWORD cb, void* data) {
 }
 static long __stdcall di_get_data(void* d, DWORD cbo, void* rg, DWORD* n, DWORD flags) {
     long r = g_diGetData(d, cbo, rg, n, flags);
+    if (g_cfgLog && d == g_diDev && r >= 0 && n && !(flags & 1) && GetCurrentThreadId() == g_mainThread) {   /* mouse check */
+        g_mlData++; g_mlEvents += *n; if (*n > g_mlEvMax) g_mlEvMax = *n;
+        if (r == 1 /* DI_BUFFEROVERFLOW */) g_mlOver++;
+    }
     if (r >= 0) sm_keyboard_data(d, cbo, rg, n);
     if (d == g_diDev && r >= 0 && rg && n && cbo >= 8 && g_smBlock) {   /* settings menu open: no clicks for the game */
         DWORD i;
@@ -146,6 +189,12 @@ static void di_try_hook(void) {
         if (!di_write_vt(vt, (void*)di_get_state, (void*)di_get_data)) { g_diDev = 0; LOG("event: mouse hook failed (VirtualProtect)\r\n"); return; }
         g_diVt = vt;
         LOG("event: mouse buttons hooked (DirectInput mouse device %08X, %u buttons)\r\n", (DWORD)dev, caps[4]);
+        if (g_cfgLog) {   /* mouse check: the event buffer the game asked for (DIPROP_BUFFERSIZE = 1, DIPROPDWORD, DIPH_DEVICE) */
+            typedef long (__stdcall *DiGetPropFn)(void*, const void*, DWORD*);
+            DWORD pd[5] = { 20, 16, 0, 0, 0 };
+            long pr = ((DiGetPropFn)vt[5])(dev, (const void*)1, pd);
+            if (pr >= 0) LOG("mouse: DirectInput event buffer %u events\r\n", pd[4]); else LOG("mouse: event buffer size not readable (%08X)\r\n", (DWORD)pr);
+        }
         flush();
         return;
     }

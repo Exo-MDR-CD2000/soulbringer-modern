@@ -1023,9 +1023,12 @@ static void ui_conv_end(void) {
     if (st != 1) g_convMissRun = 0;
     g_convState = st;
 }
+#ifndef UI_MOUSE_SPEED
+#define UI_MOUSE_SPEED 0              /* the DLL: ms_wanted() (mouse_speed.inc); the harness has no mouse hook */
+#endif
 static void ui_frame_start(void) {
     if (g_cfgLog) ui_events();
-    if ((g_cfgLog || (g_cfgHudMouse && g_uiOn) || g_cfgDragScroll) && !g_diDev && (g_sigFrame % 30) == 0) di_try_hook();
+    if ((g_cfgLog || (g_cfgHudMouse && g_uiOn) || g_cfgDragScroll || UI_MOUSE_SPEED) && !g_diDev && (g_sigFrame % 30) == 0) di_try_hook();
     {   /* this frame's tooltips become the fallback for the next frame */
         int t, k;
         for (t = 0; t < g_nftip; t++) for (k = 0; k < TIPF; k++) g_ptip[t][k] = g_ftip[t][k];

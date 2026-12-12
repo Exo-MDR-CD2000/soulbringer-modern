@@ -81,6 +81,8 @@ static int     g_cfgLog;        /* [Debug] Log */
 static int     g_cfgWide = 1;   /* [Display] Widescreen */
 static int     g_cfgLayout = 1; /* [Interface] Layout */
 static int     g_cfgCursor = 100; /* [Interface] CursorSize, percent (100 = the game's own cursor, the default since 2026-12-05) */
+static int     g_cfgMouseSpeed = 100;  /* [Interface] MouseSpeed, percent of the game's cursor movement (mouse_speed.inc) */
+static int     g_cfgMouseFollow = 0;   /* [Interface] MouseSpeedFollowsScreen: the speed x screen height / 1080 */
 static int     g_cfgHud = 1;    /* [Interface] Hud, see ui_layout.inc */
 static int     g_cfgWideBar;    /* [Interface] Hud=extended: Hud=right with the native 16:9 bar running to the left edge (wide_hud.inc) */
 static float   g_cfgMaxAspect;  /* [Display] MaxAspect, width/height; 0 = no cap */
@@ -380,7 +382,7 @@ static void init(void) {
         /* The settings (layout of the ini, 2026-11-28: one section per area, text sizes by
            category, one switch for the fonts; the 0.2-dev keys of before are not read any more).
            [Display]   Widescreen, MaxAspect
-           [Interface] Layout, Hud, CursorSize
+           [Interface] Layout, Hud, CursorSize, MouseSpeed, MouseSpeedFollowsScreen
            [Text]: text sizes (ts_key in font_places.inc)
            [Fonts]     All = Sharp | Original, and per font: Names, Tooltips, Journal, Menu,
                        Interface, Numbers, Credits (empty = follow All)
@@ -394,6 +396,8 @@ static void init(void) {
         g_cfgOldIni = t[0] != 0;
         g_cfgLayout = (int)GetPrivateProfileIntA("Interface", "Layout", 1, ini);
         g_cfgCursor = (int)GetPrivateProfileIntA("Interface", "CursorSize", 100, ini);
+        g_cfgMouseSpeed = (int)GetPrivateProfileIntA("Interface", "MouseSpeed", 100, ini);
+        g_cfgMouseFollow = (int)GetPrivateProfileIntA("Interface", "MouseSpeedFollowsScreen", 0, ini) != 0;
         g_cfgDragScroll = (int)GetPrivateProfileIntA("Interface", "DragScrollBar", 1, ini);   /* experimental, on */
         g_cfgDragMargin = (int)GetPrivateProfileIntA("Interface", "DragGrabMargin", 8, ini);  /* only with DragScrollBar */
         GetPrivateProfileStringA("Interface", "Hud", "extended", t, sizeof t, ini);   /* default extended since 2026-12-08 (user) */
@@ -467,6 +471,7 @@ static void init(void) {
                measuring stays: Log, AutoCapture, ScreenshotKey, TextureLog, TextureDump. The replay
                test "stock" fails when a setting is added without being listed as one or the other. */
             g_cfgWide = 0; g_cfgLayout = 0; g_cfgMaxAspect = 0; g_cfgCursor = 100;
+            g_cfgMouseSpeed = 100; g_cfgMouseFollow = 0;   /* the cursor moves one pixel per mouse count, as shipped */
             g_cfgWideBar = 0;          /* the widescreen bar is drawn from a texture of our own */
             g_cfgHudMouse = 0; g_cfgTextHook = 0; g_cfgFontPlaces = 0; g_cfgHideSpaceQuads = 0; g_cfgUiFont = 0; g_cfgNumFont = 0; g_cfgCredFont = 0; g_cfgMenuFont = 0; g_cfgNameFont = 0; g_cfgTipFont = 3; g_cfgJournalFont = 3;
             g_cfgEaxNotice = 0;        /* the EAX message is drawn from a texture of our own */
@@ -489,6 +494,7 @@ static void init(void) {
         }
         g_cfgFontPages = g_cfgUiFont || g_cfgNumFont || g_cfgCredFont || g_cfgMenuFont || g_cfgNameFont || g_cfgTipFont < 3 || g_cfgJournalFont < 3;
         if (g_cfgCursor < 50) g_cfgCursor = 50; if (g_cfgCursor > 600) g_cfgCursor = 600;
+        if (g_cfgMouseSpeed < 10) g_cfgMouseSpeed = 10; if (g_cfgMouseSpeed > 800) g_cfgMouseSpeed = 800;
         {   /* text sizes: every font kind's size, and (text hook) the items' own sizes; any item that
                differs from its kind turns the font copies on */
             int pm, k, i, mx;
@@ -1538,10 +1544,12 @@ typedef float* (__cdecl *AddTriFn)(DWORD, DWORD, DWORD, DWORD);
 typedef void   (__cdecl *CommitTriFn)(DWORD, DWORD, DWORD);
 static void ui_draw_bars(float x0, float x1, float x2, float x3, float h, DWORD bucket, DWORD mat, DWORD a3, float u, float v);
 static void ui_draw_quad(DWORD bucket, DWORD mat, DWORD a3, const float* v6);
+#include "mouse_speed.inc"      /* [Interface] MouseSpeed: the cursor's movement scaled in di_get_state */
 #include "dinput_mouse.inc"
 #define UI_LIVE_CURSOR readable((const void*)EXE_CURSOR, 8)   /* tooltip anchor: the game's cursor this frame */
 static void sm_cursor(const float* e, DWORD bucket, DWORD mat, DWORD a3);   /* settings_menu.inc: the placed cursor, drawn again over the menu */
 #define UI_CURSOR_HOOK sm_cursor
+#define UI_MOUSE_SPEED ms_wanted()   /* mouse_speed.inc: the mouse hook is wanted for the speed too */
 #include "ui_layout.inc"
 #include "text_box_hook.inc"    /* [FontFixes] DescriptionSpacing: the two line breakers and the box's per-line calls */
 /* live_settings.inc: is the part a live setting needs set up in this process? */
@@ -1780,6 +1788,7 @@ void __cdecl hook_pre(DWORD* frame) {
     if (g_cfgLog && idx == IDX_EndFrame) snd_watch();
     if (g_cfgLog && !g_tdLoaded) td_load(g_dir);
     g_tdCur = (g_cfgLog && idx == IDX_AddTri && caller == TEXT_CALLER) ? td_decode((const unsigned char*)frame[-9]) : -1;   /* frame[-9] = the game's edi = glyph batch */
+    if (idx == IDX_StartScene && !g_uiOn && !g_cfgLog && ms_wanted() && !g_diDev && (g_endFrames % 30) == 0) di_try_hook();   /* mouse speed without the layout */
     if (g_uiOn || g_cfgLog) {
         if (idx == IDX_StartScene) ui_frame_start();
         else if (idx == IDX_RenderAllBuffers || idx == IDX_EndFrame || idx == IDX_EndScene) {

@@ -1,6 +1,6 @@
 # Mouse speed plan
 
-Status: **plan only, nothing built** (user's request, 2026-12-11, branch `launcher`, before the launcher exe). Build only when the user says so.
+Status: **phase 1 built 2026-12-11** (user: "Start building the mouse speed option"; branch `launcher`): `src/mouse_speed.inc`, `[Interface] MouseSpeed` and `MouseSpeedFollowsScreen` (U1 offered, default off), camera at the game's speed (U3), 10-800 % (U4); the polling check's `mouse:` log lines (`Log=1`) in the same build, no polling fix (P1-P3 wait for the log). As built: fixed point 1/1000 (not 1/256 as sketched in 4.2: whole percents exact), input clamped to +-100000 counts. **Checked in game 2026-12-11** with an 8000 Hz mouse (sessions 4240, 15272, 11656; MouseSpeed changed live 100-290 %): the game reads the mouse only with `GetDeviceState` (event buffer 0, no `GetDeviceData` calls), so no events can be lost; reads at 60 a second, up to 17,218 counts a second arrived whole; every read gap over 40 ms matched a screen change, upload or settings-menu redraw, except one 473 ms gameplay stall with no logged cause (not the mouse; DEVLOG). **P1-P3 not needed** (phase 1b dropped unless a later log shows a problem). Not compared at 1000 Hz.
 
 Goals, both our own, in the mod, not DXWrapper's:
 1. a mouse sensitivity setting, because at high resolutions the game's cursor crawls;
@@ -112,7 +112,7 @@ GOG's `patch.dll` also has `[Input] MouseMulti` (with `WrapInput`, `MouseCamera`
 |---|---|---|
 | 0 | `Log=1` lines (`mouse:`), once a second while the mouse moves: counts read and the largest per frame; which path fills the cursor (DirectInput or `GetCursorPos`); camera drags; other `GetDeviceState` callers on the mouse device; **polling:** `GetDeviceData` calls, events per call, the buffer size the game set (`GetProperty DIPROP_BUFFERSIZE`), overflow returns (`DI_BUFFEROVERFLOW`); `WM_MOUSEMOVE`/`WM_INPUT` messages the game's thread takes per second (display module); the frame time while moving vs still; GOG's `Config.ini` `[Input]` values if the file exists | one session each with the mouse at 1000 Hz and at its highest rate (the user's mouse), main menu and gameplay: which of the problems in section 3 happen |
 | 1 | `MouseSpeed` (+ `MouseSpeedFollowsScreen` if U1 yes): `mouse_speed.inc`, the call in `di_get_state`, ini, live, settings-menu row, Stock | in game at 4K: the cursor at 200 % moves twice as far in the main menu, the game and the settings menu; slow movements smooth at 50 % and 200 %; HUD buttons, tooltips, scroll-bar drag and the menu pointer still line up |
-| 1b | The polling fixes phase 0 calls for (P1-P3), each with its log line | at the highest polling rate: no overflow lines, clicks never missed, frame time while moving as while still |
+| 1b | The polling fixes phase 0 calls for (P1-P3), each with its log line (**not needed**, 8000 Hz runs 2026-12-11) | at the highest polling rate: no overflow lines, clicks never missed, frame time while moving as while still |
 | 2 | `CameraSpeed` (U3) | camera turns at its own speed |
 | 3 | Docs: ini comments, `SETTINGS.txt`, README settings table and troubleshooting ("cursor slow at 4K", "stutter with a 4000-8000 Hz mouse"), CHANGELOG, DEVLOG | replay checks the shipped ini and the settings sheet |
 

@@ -14,7 +14,8 @@ Files:
 Changes take effect the next time the game starts. Exception: while the
 game runs, SoulbringerModern.ini is checked once a second, and these
 change at once when you save it: [Display] MaxAspect, [Interface] Hud,
-CursorSize, DragScrollBar, DragGrabMargin, [FontFixes] HideSpaceQuads,
+CursorSize, MouseSpeed, MouseSpeedFollowsScreen, DragScrollBar,
+DragGrabMargin, [FontFixes] HideSpaceQuads,
 WideTextLines, DescriptionSpacing, and the [Fixes] switches except
 PathfindingFix (only if the feature they belong to was on at start), and
 the [Text] sizes (only if a size other than 100 was set at start; text
@@ -101,6 +102,15 @@ Every setting can be left out: the game then uses the default shown here.
   CursorSize = 100        mouse cursor size in percent (50-600); 100 = the
                           game's own cursor (the default).
                           Suggested: 4K 200, 1440p 150, 1080p 100-125.
+  MouseSpeed = 100        mouse speed in percent (10-800); 100 = the game's
+                          own (one pixel per mouse count, slow on large
+                          screens); 200 = twice as far. The camera (right
+                          button) keeps the game's speed.
+                          Suggested: 4K 200, 1440p 150; lower for a fast
+                          (high-DPI) mouse.
+  MouseSpeedFollowsScreen = 0
+                          1 = the speed also grows with the screen height
+                          (x2 at 4K, x1 at 1080p).
   DragScrollBar = 1       EXPERIMENTAL: drag the item description's scroll
                           bar; the text follows a line at a time. 0 = the
                           game's bar (a line a click).

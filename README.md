@@ -56,6 +56,7 @@ Or edit **`SoulbringerModern.ini`** in the game folder; every option is explaine
 | `[Display] MaxAspect` | `0` | limit very wide screens, e.g. `16:9` or `21:9` |
 | `[Interface] Hud` | `extended` | `extended` (experimental native 16:9 HUD; narrower screens get `right`), `split`, `right`, `center` or `stretched` |
 | `[Interface] CursorSize` | `100` | cursor size in percent (suggested 200 at 4K) |
+| `[Interface] MouseSpeed` | `100` | mouse speed in percent (suggested 200 at 4K); `MouseSpeedFollowsScreen=1` scales it with the screen height |
 | `[Text] Size` | `100` | text size in percent (suggested 200 at 4K, 150 at 1440p) |
 | `[Fonts] All` | `Sharp` | `Original` = the game's own letters |
 
