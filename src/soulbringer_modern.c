@@ -78,6 +78,7 @@ static HANDLE  g_log = (HANDLE)-1;
 static int     g_inited;
 static DWORD   g_mainThread;
 static int     g_cfgLog;        /* [Debug] Log */
+static int     g_cfgDeviceLog;  /* [Debug] DeviceLog: Detect's arguments and results (device_log.inc) */
 static int     g_cfgWide = 1;   /* [Display] Widescreen */
 static int     g_cfgLayout = 1; /* [Interface] Layout */
 static int     g_cfgCursor = 100; /* [Interface] CursorSize, percent (100 = the game's own cursor, the default since 2026-12-05) */
@@ -408,6 +409,7 @@ static void init(void) {
         g_cfgAuto = (int)GetPrivateProfileIntA("Debug", "AutoCapture", 0, ini);
         g_cfgCapture = (int)GetPrivateProfileIntA("Debug", "FrameCapture", 0, ini);
         g_cfgFontDump = (int)GetPrivateProfileIntA("Debug", "FontDump", 0, ini);
+        g_cfgDeviceLog = (int)GetPrivateProfileIntA("Debug", "DeviceLog", 0, ini);   /* device_log.inc: recording only */
         if (!g_cfgCapture) g_cfgAuto = 0;     /* no captures at all: F9 and the screenshot key only mark the log */
         GetPrivateProfileStringA("Debug", "ScreenshotKey", "F11", t, 16, ini);
         g_shotKey = shot_parse_key(t);
@@ -1048,6 +1050,7 @@ static void pl_glyph(DWORD font, DWORD obj, int code, int x, int y, int x1) {
 }
 
 #include "text_box_log.inc"     /* item description spacing, phase 0: the description box's glyphs ([Debug] Log=1 only) */
+#include "device_log.inc"       /* [Debug] DeviceLog: Detect's arguments and results (phase 0 of the launcher plan; recording only) */
 static void ts_note(DWORD obj, int l, int t, int r, int b, int align, const char* str, int x, int y, int h);   /* text_spacing.inc */
 /* text_spacing.inc ([FontFixes] WideTextLines and its log): the glyph's text object, its text rectangle (+0x2C..+0x38),
    alignment (+0x1C0) and string, with the glyph's unclipped top-left corner and height; dy = rows its top
@@ -1767,8 +1770,14 @@ void __cdecl hook_pre(DWORD* frame) {
 
     if (!g_inited) init();
     frame[0] = (DWORD)g_fn[idx];
-    if (!g_cfgLog && !g_uiOn && !g_fpgK && !g_tlOn) return;   /* nothing to do: pure pass-through */
+    if (!g_cfgLog && !g_uiOn && !g_fpgK && !g_tlOn && !g_cfgDeviceLog) return;   /* nothing to do: pure pass-through */
     if (GetCurrentThreadId() != g_mainThread) return;   /* pass through untouched */
+    if (idx == IDX_Detect && g_cfgDeviceLog && g_depth < MAXDEPTH) {   /* device_log.inc: Detect's results after the call */
+        Frame* f = &g_stack[g_depth++];
+        f->ret = caller; f->idx = idx; f->s = 0; f->td = -1;
+        dl_begin(a);
+        frame[1] = (DWORD)post_thunk;
+    }
     if (g_fpgK) {                                       /* HD font pages: redraws of the previous upload, argument swaps */
         fpg_tick();
         if (idx == IDX_CreateTexture || idx == IDX_OverWriteTexture) fpg_hook(idx, frame);
@@ -1867,6 +1876,7 @@ void __cdecl hook_pre(DWORD* frame) {
 
 DWORD __cdecl hook_post(DWORD retval) {
     Frame* f = &g_stack[--g_depth];
+    if (f->idx == IDX_Detect && g_cfgDeviceLog) dl_end(retval);   /* device_log.inc */
     int n = vcount(f->idx, f->args);
     if (n > 0 && g_npend < MAXPEND) {
         g_pend[g_npend].v = (const float*)retval;

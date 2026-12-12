@@ -297,8 +297,9 @@ Every setting can be left out: the game then uses the default shown here.
   HudMouse = 1            troubleshooting switch, keep at 1: clicks and
                           tooltips on the HUD follow where [Interface] Hud
                           draws it. 0 = they no longer line up with it.
-  Log, FrameCapture, AutoCapture, FontDump, DisplayLog, TextureLog,
-  TextureDump = 0         developer logs and dumps: leave at 0
+  Log, FrameCapture, AutoCapture, FontDump, DisplayLog, DeviceLog,
+  TextureLog, TextureDump = 0
+                          developer logs and dumps: leave at 0
   ScreenshotKey = F11     with Log=1: saves a screenshot to Screenshots\
   FontPlaces = 0          developer setting
 

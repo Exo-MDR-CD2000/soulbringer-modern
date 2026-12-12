@@ -1,6 +1,6 @@
 # Soulbringer Modern launcher: plan
 
-Plan (2026-12-09, user's request; branch `launcher`). **Nothing built.** Build only when the user says so, one phase at a time; this file is a living plan: update the phase table (section 11) after every step or finding.
+Plan (2026-12-09, user's request; branch `launcher`; revised 2026-12-11 on branch `launcher-exe`, see section 0b). **Nothing built.** Build only when the user says so, one phase at a time; this file is a living plan: update the phase table (section 11) after every step or finding.
 
 ---
 
@@ -9,6 +9,39 @@ Plan (2026-12-09, user's request; branch `launcher`). **Nothing built.** Build o
 - **The original launcher is easy to get wrong.** On 2026-12-09 the new clean test folder would not start: the user had picked a DX7 entry for the 1920x1080 side monitor (`Device=12`, then `11`) instead of the one for the 4K main monitor (`Device=13`). With that entry GOG's `patch.dll` wrapped DirectDraw, opened the window on the side monitor and DXWrapper made an 8320x2160 device; the game crashed in `dxwrapper.dll` within a second (KNOWN_CRASHES #6). On a PC with several monitors the original list shows one entry per monitor and renderer, all named after the same graphics card, with nothing saying which monitor each one is.
 - **It is small and clunky** (user): a fixed-size MFC dialog from 2000, not DPI-aware, so tiny on a 4K screen.
 - **Soulbringer Modern's own settings** live in `SoulbringerModern.ini` (about 60 keys) and `dxwrapper.ini`; players edit them by hand. ROADMAP 0.4 already names "a settings launcher outside the game" as the fallback for the in-game settings menu.
+
+## 0b. Revisions (2026-12-11, after the in-game menu's work)
+
+The in-game settings menu (section 12, M2 to M2d, released in 0.2.7) now covers much of what sections 6.1 to 6.4 planned. These revisions follow from that (agreed with the user 2026-12-11); the one open point is Q11 in section 9.
+
+- **Phase 0 first, as planned.** Nothing changes in the research: Q2, Q3, Q4 and Q6 are still open and decide the device route.
+- **One settings table, taken from the menu.** The menu's page table `sm_pages` in `src/settings_menu.inc` already has the rows (heading, slider, switch, choice), the options and their descriptions (from the ini comments), and the "next start" tags. Phase 2 extracts that table into `src/settings_table.inc` and both the menu and the launcher use it. It is no longer a new table written from scratch (6.4).
+- **The launcher's pages match the menu's.** The menu's order is Graphics, Interface, Text, Font fixes, Fixes, Textures, Sound, About. The launcher uses the same pages and order, with Play and Advanced added (6.1).
+- **Graphics overlaps.** The menu's Graphics page already writes `dxwrapper.ini` (`AntiAliasing`, `AnisotropicFiltering`, `EnableVSync`, `ShowFPSCounter`) with the same in-place rules. The launcher reuses that code instead of writing its own (6.3).
+- **The launcher's main job is the start, not the settings.** The menu covers "try a setting while playing", which was the main reason for the settings pages. The launcher's essentials are the device, the monitor, the resolution, the display mode and Play. Its settings pages come after those and may be less urgent.
+- **The look is open (Q11).** Plain Windows controls, as first planned, or the game's panel style that the user approved for the menu. The menu's style would keep the two consistent and lets them share drawing code.
+
+## 0c. Status and remaining steps (2026-12-11)
+
+**Done in phase 0 (no launcher code yet):**
+- The renderer's device table (`Detect`, `D3d7Lib_orig.dll`) is decoded: one 0x44E0-byte block per device (`Direct3D HAL`, `Direct3D T&L HAL`), 40 modes each, 0x7C apart from block+0x510, with width, height, pitch and bits per pixel. Mode 39 = 3840x2160 32 bpp = the test folder's `GraphicsMode=39` (DEVLOG 2026-12-11; `tests/data/` does not hold it yet).
+- `DeviceLog=1` (shipped 0) dumps each `Detect` call's arguments, the list count before and after it, the device names and block headers, and the renderer's device table (`src/device_log.inc`, latest build `cd853de15e0f`).
+- **Decoded 2026-12-11 (DEVLOG):** the list count goes 10 -> 18 across our `Detect`: the renderers before us add 10 entries (`sft8lib` adds 1), `D3d7Lib` adds our 8 (entries 11-18), one 0x44E0-byte block each. Block 0 `Direct3D HAL` (entry 11), block 1 `Direct3D T&L HAL` (entry 12), blocks 2-7 `NVIDIA GeForce RTX 5080` (entries 13-18). The device type is the GUID at block+0xF0: HAL on entries 11, 13, 15, 17; T&L HAL on 12, 14, 16, 18. Modes: 40 per block, 0x7C apart from block+0x510; mode 39 = 3840x2160 32 bpp (`GraphicsMode=39`).
+- **Device test 2026-12-11** (DEVLOG): with `Device=13` and `Device=14` the game asked the renderer for the same device index (3) and opened on the same monitor (the primary, 3840x2160 at 150 % scaling). So `Device` did not choose the monitor in these runs. The game gets index 3 from its own code (caller `0x00694C4F`), not from the number in `LauncherConfig.ini` as far as we can see. Open.
+- Q3 mostly answered; Q6 partly; Q2 partly; Q4 partly (section 9).
+
+**Still open for the goals** (estimates are working sessions, not calendar time; each step ends with an exit check):
+1. **Q4, the `Device=` mapping** (no user time): decode how the launcher's combined list (the DX6 entries, then D3d7's two devices x their modes, `Device` 1-based) turns `Device=13` into a renderer device and mode, and which entries `patch.dll` wraps (its type 1/2 table, GOG_PATCH_DLL section 6). Estimate 2 sessions. Exit: a table from `Device` number to (renderer, device, mode) that matches the user's `Device=13` / `GraphicsMode=39`. **Status 2026-12-11:** the list layout and the device types are decoded (section 0c); the `Device` 13/14 test showed no change of renderer device or monitor, so where the game gets its index is still open (step 1 is not done).
+2. **Q2 and the file trace** (user time: about 30 minutes with Process Monitor on one launcher run and one game start): which of `devopt.ini` and `LauncherConfig.ini` the game reads, and what else the launcher touches. Estimate 1 session after the trace. Exit: section 3 of this plan confirmed or corrected.
+3. **Q3 `DllMain` and Q6 ini copy** (no user time): what `patch.dll`'s `DllMain` does in an exe that is neither the launcher nor the game (disassembly, as for `Detect`), and which `SoulbringerModern.ini` our DLL reads (the exe-folder path at `soulbringer_modern.c` around line 562). Estimate 1 session. Exit: both answered in section 9.
+4. **Q5, a second monitor** (user time, one test): whether the game runs on a non-primary monitor with an unwrapped DX7 entry. Decides whether the monitor field exists in phase 1. Estimate 0.5 session plus the test.
+5. **Q11, the look** (user decision, needed before the window is built).
+6. **Phase 1, minimal launcher** (estimate 4-6 sessions): window and manifest; `--detect` child process (route A, section 4) with the table reader from step 1; device, monitor and mode choice; the checks of 6.2; `LauncherConfig.ini` writing with a backup; Play. The false-positive rules of 6.7 apply from the first build (import list checked by a test). Exit: on the user's PC it picks `Device=13` and `GraphicsMode=39` for 4K and starts the game in each `[Display] Mode`.
+7. **Phase 2, settings pages** (estimate 4-5 sessions): extract `sm_pages` into `src/settings_table.inc` (the menu must still pass its tests unchanged); the pages in the menu's order; in-place ini writing with round-trip tests; Advanced and `dxwrapper.ini` reusing the menu's Graphics code (0b). Exit: every shipped key editable, round trips byte-exact except the changed values.
+8. **Phase 3, packaging and docs** (estimate 2 sessions, plus the user's clean-copy test): zip, `install.bat`/`uninstall.bat`, README, SETTINGS, CHANGELOG; release only when the user asks. Exit: a clean game copy installed from the zip starts from the new launcher on the first try.
+9. **Phase 4, polish** (optional; user's choice): themed look, remembered window, dark mode, translations (Q8).
+
+**Total to a first release (steps 1-8):** about 14-18 working sessions, with two user tests (the Process Monitor trace and the second-monitor check) and one decision (Q11) on the way. The phase 1 window can be built while step 1 runs, if the user agrees the look first.
 
 ## 1. Goal and scope (user, 2026-12-09)
 
@@ -54,7 +87,7 @@ The number must match the list the **game** builds with the same renderers at st
 
 **Proposed:** A, in a short-lived child process of the launcher (`SoulbringerModern.exe --detect`, or the same exe with a flag) so that `patch.dll` and the renderers never live in the window's process; result written to a small text file and cached with the adapter set (B's format). C only if A proves unsafe.
 
-**Which entry to pick:** the DX7 renderer's (`D3d7Lib`'s entries; DX6 is not supported by the mod) hardware T&L device on the **chosen monitor** (default: the primary), and of those the one `patch.dll` does **not** wrap (Q4: map `patch.dll`'s type 1/2 table to the renderer's list; on the user's PC that is `Device=13`). If no safe entry exists, say so and do not start.
+**Which entry to pick:** the DX7 renderer's (`D3d7Lib`'s entries; DX6 is not supported by the mod) hardware device (HAL or T&L HAL; the decode of 2026-12-11 puts `Device=13` on a HAL device, DEVLOG) on the **chosen monitor** (default: the primary), and of those the one `patch.dll` does **not** wrap (Q4: map `patch.dll`'s type 1/2 table to the renderer's list). On the user's PC `Device=13` is the working choice, but the 2026-12-11 test (DEVLOG) found that `Device` 13 and 14 gave the same renderer device and monitor, so this mapping is still open. If no safe entry exists, say so and do not start.
 
 **Monitor choice:** a "Monitor" field (default: main monitor) for players who want the game on another screen. Whether the game works on a non-primary monitor at all is unknown (#6 was a wrapped entry, not proof that every entry on that monitor fails); until tested it shows only the main monitor (Q5).
 
@@ -69,8 +102,8 @@ The number must match the list the **game** builds with the same renderers at st
 ### 6.1 Window and look
 
 - One resizable window, **per-monitor DPI aware (v2)** by manifest, default about 900 x 640 at 100 % scaling, scaled with the monitor's DPI; remembers its size and place (`SoulbringerModern\launcher.txt`, a few lines).
-- Left: pages (**Play**, **Display**, **Interface**, **Text and fonts**, **Textures**, **Sound**, **Fixes**, **Advanced**). Right: the page's settings, each with its one-line description from the shipped ini (the same words as `SETTINGS.txt`). Bottom: **Play**, **Close**, and a status line ("DX7 on DISPLAY3, 3840x2160, borderless").
-- Look: plain, readable Windows controls first (common controls v6 by manifest, system font at the DPI's size); a themed look later (phase 5) using the bundled OFL fonts (Soulbringer Uncial for headings, Soulbringer Text for body) and **original art only** (no game art in the repo; the HUD art is the user's one exception and is not used here). Dark and light follow Windows.
+- Left: pages (**Play**, then the menu's order: **Graphics**, **Interface**, **Text**, **Font fixes**, **Fixes**, **Textures**, **Sound**, **About**, and **Advanced** last; revised 2026-12-11, 0b). Right: the page's settings, each with its one-line description from the shipped ini (the same words as `SETTINGS.txt`). Bottom: **Play**, **Close**, and a status line ("DX7 on DISPLAY3, 3840x2160, borderless").
+- Look (open, Q11): either plain, readable Windows controls (common controls v6 by manifest, system font at the DPI's size), as first planned, or the game's panel style of the in-game menu (revised 2026-12-11, 0b); a themed look later (phase 4) using the bundled OFL fonts (Soulbringer Uncial for headings, Soulbringer Text for body) and **original art only** (no game art in the repo; the HUD art is the user's one exception and is not used here). Dark and light follow Windows.
 - Language: English first. The original's text comes from `lang.dat` per language; translations of our own text are later (Q8).
 
 ### 6.2 Play page
@@ -86,12 +119,12 @@ The number must match the list the **game** builds with the same renderers at st
 - **Writing the ini:** change only the value of the keys the player changed, in place, keeping comments, order, unknown keys and line endings (the shipped ini mixes CRLF/LF); a key missing from the player's ini is added at the end of its section; a backup before the first write of a session. Never rewrite the file from a template.
 - Both copies of `SoulbringerModern.ini` (the root and `data\Stealth\Render\`, when both exist and are the same file today) are written alike; if they differ, the launcher shows which one the DLL reads and writes that one (Q6).
 - A "Reset to defaults" per page from the shipped values.
-- `dxwrapper.ini`: only the keys we recommend (`SingleProcAffinity`, `EnableVSync`, `LimitPerFrameFPS`, `EnableCursorClip`, `LoadPlugins`), on Advanced, same in-place rules.
+- `dxwrapper.ini`: the keys the menu's Graphics page already writes (`AntiAliasing`, `AnisotropicFiltering`, `EnableVSync`, `ShowFPSCounter`) use the same code and the same in-place rules (revised 2026-12-11, 0b). The other recommended keys (`SingleProcAffinity`, `LimitPerFrameFPS`, `EnableCursorClip`, `LoadPlugins`) are on Advanced, same rules.
 
 ### 6.4 One settings table
 
 - The DLL reads its settings in `init()` (`soulbringer_modern.c`), text sizes from `ts_key`; `stock_test` (replay) lists them all. The launcher needs the same list with section, key, type, range or values, default and description.
-- Proposed: one table in plain C, `src/settings_table.inc` (section, key, type, values/range, default, page, short description), used by the launcher and later the in-game menu (ROADMAP 0.4); the replay test checks it against the keys the DLL reads, the shipped ini and `SETTINGS.txt` (it already checks those two against each other). The DLL itself keeps reading its keys as today (no change to `init()` in this work).
+- Revised 2026-12-11 (0b): the table is **extracted from the menu's `sm_pages`** into `src/settings_table.inc` (section, key, type, values/range, default, page, short description, and the "next start" tag), plain C; the menu and the launcher both read it. The menu's replay checks (rows against the shipped ini and `ls_ints`, `stock_lists`, option descriptions) move to the shared table and stay in the replay test, which also checks it against the keys the DLL reads, the shipped ini and `SETTINGS.txt`. The DLL itself keeps reading its keys as today (no change to `init()` in this work).
 
 ### 6.5 Code
 
@@ -106,6 +139,20 @@ The number must match the list the **game** builds with the same renderers at st
 - `install.bat`: copies it to the game folder; offers a desktop / Start menu shortcut "Soulbringer Modern" (PowerShell `WScript.Shell`, asked, never forced); never touches `Soulbringer.exe` or its shortcuts. `uninstall.bat` removes the exe and our shortcuts only.
 - Docs: README (install step "start the game with Soulbringer Modern.exe", troubleshooting), `dist/README.txt`, `SETTINGS.txt` (mentions the launcher), CHANGELOG, ROADMAP, DEVLOG, CLAUDE.md file table.
 - GOG Galaxy / Steam start `Soulbringer.exe`; players who start from them can add our exe (GOG Galaxy: "Manage installation > Configure > Add another executable"; Steam: "Add a non-Steam game"); written up in README (Q7, the exact steps checked when written).
+
+### 6.7 Avoiding false positives (requirement, 2026-12-11)
+
+The user asked that the launcher not trigger malware detection. Nothing can guarantee that for an unsigned exe (code signing is not planned, ROADMAP 0.3), so the launcher is built to look and behave as plain as possible, and the release checks for it. Rules for the code and the build:
+
+- **Behaviour:** no code injection, no remote threads, no hooks into other processes, no hidden or background windows, no autostart (no `Run` keys, no scheduled tasks, no services), no network access, no admin rights, no self-update. It starts the game with `ShellExecuteA` or `CreateProcessA`, as the original does, and writes only the three kinds of file the plan lists (`LauncherConfig.ini`, our ini files in `SoulbringerModern\` and the game folder, the desktop or Start menu shortcut, asked first).
+- **Child process for detection (section 4)** stays as planned: no `patch.dll` or renderer loaded into the launcher's own process.
+- **No packing or obfuscation:** no UPX or other packer, no encrypted or compressed sections, no self-modifying code, no embedded payloads. The exe is only the launcher's own code. Smart App Control and many scanners score packers and unknown code heavily.
+- **Imports kept small and ordinary:** `kernel32`, `user32`, `gdi32`, `comctl32`, `shell32`, `advapi32` (registry reads only). No API used only for injection or credential access. The import list is checked on every build (a test lists the imports and fails on a new one).
+- **Ordinary PE metadata:** a version resource with product name, file description, version and copyright, a manifest (DPI awareness, common controls, `asInvoker`), an icon, a normal build timestamp. No empty or random section names, no unusual entry point.
+- **Reproducible, plain build:** the same toolchain as the DLL (clang, lld-link, no CRT), no build-time downloads, the zip's contents listed in the release notes with SHA-256 hashes.
+- **Same name and place as the game's files:** `SoulbringerModern.exe` in the game folder, no copy of game files inside it.
+- **Release check before publishing:** the exe is scanned by the user's own Windows Defender and, if the user agrees, by a multi-engine scanner. Uploading the exe to an outside scanner publishes it, so this is only with the user's yes. Any detection is treated as a bug to fix (not whitelisted) and recorded in DEVLOG.
+- **Documented either way:** the README troubleshooting notes what to do if a scanner flags the exe (the same notice as for `patch.dll`), with the SHA-256 of the release copy so players can check it.
 
 ## 7. Tests
 
@@ -125,21 +172,22 @@ The number must match the list the **game** builds with the same renderers at st
 ## 9. Open questions
 
 - **Q1 (answered, user 2026-12-09):** the exe is **`SoulbringerModern.exe`**; the shortcut "Soulbringer Modern".
-- **Q2 (phase 0):** does the game read anything from `data\devopt.ini` that `patch.dll` does not replace? Must the launcher write it too?
-- **Q3 (phase 0):** `Detect`'s arguments and entry layout; what `patch.dll`'s `DllMain` does in an exe that is neither the launcher nor the game.
-- **Q4 (phase 0):** the mapping from `patch.dll`'s type 1/2 table to the renderers' list (which entries are wrapped), on this PC and in general.
+- **Q2 (phase 0):** does the game read anything from `data\devopt.ini` that `patch.dll` does not replace? Must the launcher write it too? *Partly answered 2026-12-11:* the engine does read `devopt.ini` (an empty one gives "Failed to read option from 'devopt.ini'", DEVLOG 2026-12-02). In the test folder it still reads `1, 27, 0, 1, 1` while `LauncherConfig.ini` says `GraphicsMode=39`, so `devopt.ini`'s mode does not follow the launcher's choice; which of the two the game uses is still open (needs the trace).
+- **Q3 (phase 0):** `Detect`'s arguments and entry layout; what `patch.dll`'s `DllMain` does in an exe that is neither the launcher nor the game. *Partly answered 2026-12-11:* the launcher process (`Soulbringer.exe`) calls our proxy's `Detect` once, from `00403D36`, with six arguments (log `SoulbringerModern\logs\2026-12-11_22-39-53_Soulbringer_12584.log`, test folder); the proxy's log shows only that call, so the other renderers' calls and the entry layout are not logged yet. The `DllMain` question is open. *Device log run, 2026-12-11 (23:02, test folder, logs `device_13696.log` = launcher, `device_19720.log` = game):* `Detect` was called once in each process, and returned 0 in both. Argument 0 is a pointer to a small struct (dword +0 an offset, +4 = 18 in both processes); the arguments' first 128 bytes show no device list. Disassembling the renderer (`D3d7Lib_orig.dll`, image base 0x10000000, `Detect` at 0x10002810, llvm-objdump, read only): `Detect` writes its device data into the renderer's own table at 0x10022460 (stride 0x510, counted from its data at +0x352C), not into the arguments. So DeviceLog must read that table after the call, next step, with the table's layout worked out from the same disassembly. *Layout decoded 2026-12-11 (full dump, `device_9976.log`, DEVLOG):* one 0x44E0-byte block per device (`Direct3D HAL` at RVA 0x22460, `Direct3D T&L HAL` at 0x26940), each with 40 modes at stride 0x7C from block+0x510 (width, height, pitch, bits per pixel); mode 39 = 3840x2160 32 bpp, which is the test folder's `GraphicsMode=39`. Still open: how the launcher's `Device=13` maps onto these two devices (Q4).
+- **Q4 (phase 0):** the mapping from `patch.dll`'s type 1/2 table to the renderers' list (which entries are wrapped), on this PC and in general. *Partly answered 2026-12-11:* on the user's PC `Device=13` is not wrapped and `11`/`12` are (DEVLOG 2026-12-09, KNOWN_CRASHES #6; GOG_PATCH_DLL section 6 gives the table layout); the general mapping is not derived yet.
 - **Q5 (test):** does the game run on a non-primary monitor with an unwrapped DX7 entry? If not, the launcher offers the main monitor only.
-- **Q6 (phase 0):** which `SoulbringerModern.ini` copy the DLL reads when both exist (next to the loaded DLL: the root or `data\Stealth\Render\`).
+- **Q6 (phase 0):** which `SoulbringerModern.ini` copy the DLL reads when both exist (next to the loaded DLL: the root or `data\Stealth\Render\`). *Partly answered 2026-12-11:* `init()` builds the path from the loaded DLL's own folder first (`src/soulbringer_modern.c` around line 382); a second path from the exe's folder (around lines 562-572) has not been checked against this yet.
 - **Q7 (user):** a shortcut by default? GOG Galaxy / Steam instructions in the README?
 - **Q8 (user):** other languages for the launcher's text?
 - **Q9 (user):** after Play: close or minimise? Show the launcher again when the game ends (e.g. to change settings between sessions)?
 - **Q10 (user):** which settings belong on the main pages and which only under Advanced.
+- **Q11 (user, 2026-12-11):** the launcher's look: plain Windows controls (as first planned) or the in-game menu's game-styled panel? Recommendation: the menu's panel style, so the two share drawing code (0b).
 
 ## 10. Phases
 
 - **Phase 0, research (read-only, logging):** one original launcher run and one game start with a file and registry trace (Process Monitor by the user, or our proxy's `Detect`/`SelectDevice` logging): `Detect`'s data (Q3), `devopt.ini` and `LauncherConfig.ini` reads and writes (Q2), the working directory and command line, `patch.dll`'s table vs the renderers' list (Q4), the ini copy read (Q6). Small additions behind `[Debug]` switches in the DLL only if needed (shipped 0). Exit: section 3 confirmed, Q2-Q4, Q6 answered, a recorded device list of the user's PC in `tests/data/`.
 - **Phase 1, minimal launcher:** the window, detection (A in a child process), monitor + resolution + display mode + Play, the checks of 6.2, `LauncherConfig.ini` writing. Not shipped. Exit: on the user's PC it picks `Device=13` and the right `GraphicsMode` for 4K, the game starts in every `[Display] Mode`, offline tests and smoke test pass.
-- **Phase 2, settings pages:** the settings table (6.4), the pages, in-place ini editing, Advanced/`dxwrapper.ini`. Exit: every shipped key editable, round trips byte-exact except the changed values, replay checks the table.
+- **Phase 2, settings pages:** extract the settings table from the menu's `sm_pages` (6.4, 0b) and check the menu still passes its replay tests unchanged, then the pages (menu order, 6.1), in-place ini editing, Advanced/`dxwrapper.ini`. Exit: every shipped key editable, round trips byte-exact except the changed values, replay checks the table.
 - **Phase 3, packaging and docs:** zip, `install.bat`/`uninstall.bat`, README, SETTINGS, CHANGELOG; release when the user asks. Exit: a clean game copy installed from the zip starts from the new launcher on first try.
 - **Phase 4, polish (user's choice):** remembered window, themed look with the bundled fonts, dark mode, the mismatch check of section 8, translations (Q8).
 - **Phase 5, optional fallback for the original launcher:** our proxy labels the original's DX7 entries by monitor in `Detect` ("main monitor", "second monitor") without changing their order, for players who keep using `Soulbringer.exe`.
@@ -148,9 +196,9 @@ The number must match the list the **game** builds with the same renderers at st
 
 | Phase | Status | User input | Notes |
 |---|---|---|---|
-| 0 research | not started | | |
-| 1 minimal launcher | not started | Q1 answered: `SoulbringerModern.exe` | |
-| 2 settings pages | not started | Q10 | |
+| 0 research | **in progress 2026-12-11** (read-only, from the existing records and the test folder) | | findings below in section 9 (Q2, Q3, Q4, Q6, partly answered); `[Debug] DeviceLog=1` (`src/device_log.inc`, shipped 0, recording only; writes `SoulbringerModern\logs\device_<pid>.log`) run on the user's PC 2026-12-11: the list counts, the device types and names, the block layout and the mode records decoded (section 0c); the `Device` 13/14 test showed no change of renderer device or monitor; still needed: where the game gets its device index (step 1), the file/registry trace (Q2), patch.dll's `DllMain` (Q3), and the second-monitor test (Q5) |
+| 1 minimal launcher | not started | Q1 answered: `SoulbringerModern.exe`; Q11 (look) | the look is needed before the window is built (0b) |
+| 2 settings pages | not started | Q10 | revised 2026-12-11 (0b): start by extracting `sm_pages` into `src/settings_table.inc`; the menu's pages and order |
 | 3 packaging and docs | not started | Q7 | |
 | 4 polish | not started | Q8, Q9 | |
 | 5 original launcher labels | not started | | optional |

@@ -2640,7 +2640,7 @@ def texture_log_test(cc):
     if sec.get('Interface') != '1' or sec.get('World') != '1' or sec.get('CacheMB') != '64' or sec.get('Compress') != '1' or sec.get('DiskCache') != '1' or sec.get('MaxSize') != '2048':
         errs.append(f'dist/SoulbringerModern.ini [Textures] not Interface=1, World=1, CacheMB=64, Compress=1, DiskCache=1, MaxSize=2048 (defaults since 2026-12-03): {sec}')
     dbg = shipped_ini().get('Debug', {})
-    for key in ('Log', 'FrameCapture', 'AutoCapture', 'FontDump', 'TextureLog', 'TextureDump', 'DisplayLog'):   # user, 2026-12-03: shipped builds write no debug logs
+    for key in ('Log', 'FrameCapture', 'AutoCapture', 'FontDump', 'TextureLog', 'TextureDump', 'DisplayLog', 'DeviceLog'):   # user, 2026-12-03: shipped builds write no debug logs
         if dbg.get(key) != '0': errs.append(f'dist/SoulbringerModern.ini [Debug] {key} is not 0 (shipped builds write no debug logs): {dbg.get(key)}')
     for imp in ('QueryPerformanceCounter@4', 'QueryPerformanceFrequency@4'):
         if imp not in defs: errs.append('kernel32.def lacks ' + imp)
@@ -2701,7 +2701,7 @@ def stock_lists():
               ('Textures', 'ReserveMB'), ('Textures', 'PackDir'),
               ('Launcher', 'Device'), ('Launcher', 'GraphicsMode')}   # [Launcher]: GOG's LauncherConfig.ini, read only in windowed mode (2c)
     # record or measure only: nothing on screen changes
-    RECORD = {('Debug', 'Log'), ('Debug', 'AutoCapture'), ('Debug', 'FrameCapture'), ('Debug', 'FontDump'), ('Debug', 'ScreenshotKey'), ('Debug', 'Stock'), ('Debug', 'TextureLog'), ('Debug', 'TextureDump'), ('Debug', 'DisplayLog')}
+    RECORD = {('Debug', 'Log'), ('Debug', 'AutoCapture'), ('Debug', 'FrameCapture'), ('Debug', 'FontDump'), ('Debug', 'ScreenshotKey'), ('Debug', 'Stock'), ('Debug', 'TextureLog'), ('Debug', 'TextureDump'), ('Debug', 'DisplayLog'), ('Debug', 'DeviceLog')}
     return OFF, OFF_AT_READ, FOLLOW, RECORD
 
 def stock_test(src_override=None):
