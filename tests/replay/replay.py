@@ -2527,6 +2527,24 @@ def eax_notice_test(cc):
     if not ok: print(r.stdout)
     return 0 if ok else 1
 
+def release_version_test():
+    """The About tab's version and the release files follow SBM_VERSION (user, 2026-12-11: the About tab must show each new release's
+    number): the About row takes SBM_VERSION itself (no number written in settings_menu.inc), CHANGELOG has a section for it,
+    docs/release-notes/<SBM_VERSION>.md exists and README names it as the latest release."""
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    rd = lambda p: open(os.path.join(root, p), encoding='utf-8', errors='replace').read()
+    m = re.search(r'^#define SBM_VERSION "([^"]+)"', rd('src/soulbringer_modern.c'), re.M)
+    ver = m.group(1) if m else '?'
+    menu = rd('src/settings_menu.inc')
+    probs = []
+    if 'SM_ABV("Version", SBM_VERSION' not in menu: probs.append('the About row does not take SBM_VERSION')
+    if re.search(r'"\d+\.\d+\.\d+"', menu): probs.append('a version number written in settings_menu.inc')
+    if not re.search(r'^## ' + re.escape(ver) + r'\b', rd('CHANGELOG.md'), re.M): probs.append('no CHANGELOG section ## ' + ver)
+    if not os.path.exists(os.path.join(root, 'docs', 'release-notes', ver + '.md')): probs.append('no docs/release-notes/' + ver + '.md')
+    if ('**Latest release:** ' + ver + ' ') not in rd('README.md'): probs.append('README latest release is not ' + ver)
+    print(('ok   ' if not probs else 'FAIL ') + 'release version ' + ver + ': the About tab shows SBM_VERSION; CHANGELOG, release notes and README follow it' + ('' if not probs else ' (' + '; '.join(probs) + ')'))
+    return 1 if probs else 0
+
 def mouse_speed_test(cc):
     """src/mouse_speed.inc ([Interface] MouseSpeed): factors, the carried fraction (no counts lost or jumps),
     reversal, camera at the game's speed, follows the screen; and the DLL's wiring (before HudMouse)."""
@@ -2842,7 +2860,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_orbs_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_orbs_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

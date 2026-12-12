@@ -402,7 +402,7 @@ static int sm_next_sel(const char* kind, int n, int sel, int dir) {
    comes from live_settings.inc (ls_is_live), so the two can never disagree. */
 typedef struct { const char* section; const char* key; const char* label; char kind; short lo, hi, def, step; char unit; char flags; const char* opts; char file; const char* desc; } SmRowDef;
 #define SM_EXP 1                 /* flags: tagged "experimental" in the info area (C2) */
-#define SM_NAMEV 2               /* flags (About): the info area's name is "label: text" (the Version row: "Version: 0.2.6") */
+#define SM_NAMEV 2               /* flags (About): the info area's name is "label: text" (the Version row: "Version: " SBM_VERSION) */
 /* file (M2d D2): 0 = SoulbringerModern.ini, SM_DXW = dxwrapper.ini in the game folder (DXWrapper's own
    settings: read at its start, so "next start"; that file has no comment above each key, so such a
    row brings its description, desc, in the ini comments' form: lines joined by '\n', "  <value> = ..."
@@ -507,7 +507,7 @@ static const SmRowDef sm_rows_sound[] = {
 /* About (2026-12-11, user: a short explanation of the mod and the credits; README "Credits") */
 static const SmRowDef sm_rows_about[] = {
     SM_HEAD("Soulbringer Modern"),
-    SM_ABV("Version", SBM_VERSION,   /* the info area's name: "Version: 0.2.6" (user, session 3860) */
+    SM_ABV("Version", SBM_VERSION,   /* the info area's name: "Version: <SBM_VERSION>" (user, session 3860); always SBM_VERSION, never a written number (replay "release version") */
           "Makes Soulbringer (Gremlin Interactive / Infogrames, 2000) run well on modern Windows PCs and widescreen monitors. "
           "A drop-in DLL for your own copy: the game's files are not changed, and it contains no game code, art or data."),
     SM_AB("Made by", "Claude (Anthropic) and Exo-MDR-CD2000",
