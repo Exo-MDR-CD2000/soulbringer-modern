@@ -605,11 +605,34 @@ static int     g_smDigD;       /* the strip's shadow offset (texels) */
 #define SM_TAGS 4
 #define SM_KP   8
 typedef struct { char arr[2]; SmStrip cap[2]; int ncap; SmStrip lab; } SmKeyP;   /* arr: 'L' 'R' 'U' 'D' a drawn arrow, 0 = cap[k] text */
-static SmStrip g_smIName, g_smITag[SM_TAGS], g_smIDesc[3][2];
-static DWORD   g_smITagC[SM_TAGS];
-static int     g_smNTag, g_smNDesc, g_smIDescD;   /* g_smIDescD: a description strip's padding after its last pen (texels) */
-static SmKeyP  g_smKP[SM_KP];
-static int     g_smNKP;
+/* the info area's strips as one set (LAUNCHER_PLAN 12.11, 2026-12-11): the set on screen (g_smI) and, after a
+   part redraw whose upload waits for the next frame, the new set (g_smHeld) that replaces it at that upload:
+   until then the texture still holds the old strips' pixels, so the screen draws the old set */
+typedef struct {
+    SmStrip name, tag[SM_TAGS], desc[3][2], def;   /* def: the "default: ..." tag (w 0: none) */
+    DWORD   tagc[SM_TAGS];
+    int     ntag, ndesc, descd, nkp, row;          /* descd: a description strip's padding after its last pen (texels); row: the row drawn */
+    SmKeyP  kp[SM_KP];
+} SmInfo;
+static SmInfo  g_smI, g_smHeld;
+static int     g_smHeldOn;       /* g_smHeld (and g_smHeldVal, the choices' value strips) wait for the upload */
+static int     g_smUpWait;       /* a part redraw this frame: its upload in the next frame (two shorter frames, not one long one) */
+static int     g_smInfoRow = -1; /* the row the newest info strips were drawn for (g_smHeld's while it waits, else g_smI's) */
+static int     g_smSelNow;       /* the selected row changed by a key or a click: its info area at once (the pointer: after SM_HOVER_MS) */
+#define SM_HOVER_MS 100
+#define g_smIName  g_smI.name
+#define g_smITag   g_smI.tag
+#define g_smITagC  g_smI.tagc
+#define g_smIDesc  g_smI.desc
+#define g_smNTag   g_smI.ntag
+#define g_smNDesc  g_smI.ndesc
+#define g_smIDescD g_smI.descd
+#define g_smKP     g_smI.kp
+#define g_smNKP    g_smI.nkp
+/* the tag words every row may show, drawn once with the strips every page shares: a value change of the row
+   on screen then only picks tags (sm_info_tags), it draws nothing */
+static SmStrip g_smTagS[4];      /* "changed", "experimental", "next start", "DXWrapper not installed" */
+static SmStrip g_smHeldVal[SM_ROWS];
 
 /* DirectInput scan code of an F key (VK_F1 0x70 ...), for hiding it from the game's keyboard */
 static int sm_dik(int vk) {
@@ -848,12 +871,24 @@ static unsigned sm_t0(void);
 static unsigned sm_us_since(unsigned t0);
 #define SM_PH(k, t) do { unsigned t1_ = sm_t0(); g_smPh[k] += sm_us_since(t); t = t1_; } while (0)
 /* the info area's strips for the selected row (s: screen pixels per layout pixel) */
+/* row i's tags from its "default: ..." strip and the shared tag words (no drawing): default, changed,
+   experimental, then DXWrapper not installed or next start */
+static void sm_info_tags(SmInfo* f, int i) {
+    int n = 0;
+    if (f->def.w) { f->tag[n] = f->def; f->tagc[n++] = 0xC8AE78u; }
+    if (g_smFollow[i] ? g_smVal[i] != 0 : g_smVal[i] != g_smDef[i]) { f->tag[n] = g_smTagS[0]; f->tagc[n++] = 0xECC46Eu; }
+    if (g_smFlags[i] & SM_EXP) { f->tag[n] = g_smTagS[1]; f->tagc[n++] = 0xD2783Cu; }
+    if (sm_row_off(i)) { f->tag[n] = g_smTagS[3]; f->tagc[n++] = 0xD2783Cu; }
+    else if (g_smNext[i]) { f->tag[n] = g_smTagS[2]; f->tagc[n++] = 0xD2783Cu; }
+    f->ntag = n;
+}
 static __attribute__((noinline)) int sm_render_info(FrCtx* cu, FrCtx* ct, float s, SmPack* pk) {
     static char desc[600];
     char t[96], v[24];
     int i = g_smSel, ok, k, em;
     unsigned tp = sm_t0();
-    g_smNTag = g_smNDesc = g_smNKP = 0; g_smIName.w = 0;
+    g_smNTag = g_smNDesc = g_smNKP = 0; g_smIName.w = 0; g_smI.def.w = 0;
+    g_smI.row = g_smInfoRow = i;
     if (i < 0 || i >= g_smN || g_smKind[i] == 'h') return 1;
     /* name */
     if (g_smLab[i]) sm_copy(t, g_smLab[i], 64, sizeof t); else sm_pretty(g_smKey[i], t, sizeof t);
@@ -866,11 +901,8 @@ static __attribute__((noinline)) int sm_render_info(FrCtx* cu, FrCtx* ct, float 
     } else if (g_smKind[i] == 'w') wsprintfA(t, "default: %s", g_smDef[i] ? "On" : "Off");
     else if (g_smKind[i] == 'c') { char sh[40]; sh[0] = 0; sm_opt(g_smOpts[i], g_smDef[i], v, sizeof v, sh, sizeof sh); wsprintfA(t, "default: %s", sh); }
     else { char nb[16]; wsprintfA(nb, sm_ufmt(g_smUnit[i]), g_smDef[i]); wsprintfA(t, "default: %s", nb); }
-    if (ok && g_smKind[i] != 'a') { ok = sm_strip(ct, (int)(28 * s + 0.5f), t, pk, &g_smITag[0]); g_smITagC[0] = 0xC8AE78u; g_smNTag = 1; }
-    if (ok && (g_smFollow[i] ? g_smVal[i] != 0 : g_smVal[i] != g_smDef[i])) { ok = sm_strip(ct, (int)(28 * s + 0.5f), "changed", pk, &g_smITag[g_smNTag]); g_smITagC[g_smNTag++] = 0xECC46Eu; }
-    if (ok && (g_smFlags[i] & SM_EXP)) { ok = sm_strip(ct, (int)(28 * s + 0.5f), "experimental", pk, &g_smITag[g_smNTag]); g_smITagC[g_smNTag++] = 0xD2783Cu; }
-    if (ok && sm_row_off(i)) { ok = sm_strip(ct, (int)(28 * s + 0.5f), "DXWrapper not installed", pk, &g_smITag[g_smNTag]); g_smITagC[g_smNTag++] = 0xD2783Cu; }
-    else if (ok && g_smNext[i]) { ok = sm_strip(ct, (int)(28 * s + 0.5f), "next start", pk, &g_smITag[g_smNTag]); g_smITagC[g_smNTag++] = 0xD2783Cu; }
+    if (ok && g_smKind[i] != 'a') ok = sm_strip(ct, (int)(28 * s + 0.5f), t, pk, &g_smI.def);
+    if (ok) sm_info_tags(&g_smI, i);   /* the other tags: shared strips */
     /* description: up to three lines; a line wider than the atlas in two strips */
     if (ok) {
         int st[3], le[3], dots, nl;
@@ -1071,6 +1103,7 @@ static __attribute__((noinline)) int sm_render_do(void) {
     SmPack pk[1];
     float s;
     if (!sm_fonts()) { LOG("settings menu: text could not be drawn\r\n"); return 0; }
+    g_smHeldOn = g_smUpWait = 0;   /* everything drawn again and uploaded in this frame */
     if (!g_smArt) sm_load_art();
     g_smScrH = *EXE_SCREEN_H > 0 ? *EXE_SCREEN_H : 2160;
     for (g_smR = 1.0f; g_smR > 0.3f; g_smR -= 0.1f) {
@@ -1083,7 +1116,9 @@ static __attribute__((noinline)) int sm_render_do(void) {
              sm_strip(&g_smCt, (int)(30 * s + 0.5f), "follows", pk, &g_smFollows) &&
              sm_strip(&g_smCt, (int)(34 * s + 0.5f), "Q", pk, &g_smQ) && sm_strip(&g_smCt, (int)(34 * s + 0.5f), "E", pk, &g_smE) &&
              sm_strip(&g_smCt, (int)(34 * s + 0.5f), "Off", pk, &g_smOff) && sm_strip(&g_smCt, (int)(34 * s + 0.5f), "On", pk, &g_smOn) &&
-             sm_strip(&g_smCt, (int)(30 * s + 0.5f), "next start", pk, &g_smNextS) && sm_digits(&g_smCt, (int)(42 * s + 0.5f), pk);
+             sm_strip(&g_smCt, (int)(30 * s + 0.5f), "next start", pk, &g_smNextS) && sm_digits(&g_smCt, (int)(42 * s + 0.5f), pk) &&
+             sm_strip(&g_smCt, (int)(28 * s + 0.5f), "changed", pk, &g_smTagS[0]) && sm_strip(&g_smCt, (int)(28 * s + 0.5f), "experimental", pk, &g_smTagS[1]) &&
+             sm_strip(&g_smCt, (int)(28 * s + 0.5f), "next start", pk, &g_smTagS[2]) && sm_strip(&g_smCt, (int)(28 * s + 0.5f), "DXWrapper not installed", pk, &g_smTagS[3]);
         g_smPackG = *pk;                       /* the strips every page shares end here */
         if (ok) ok = sm_render_page_strips(s, pk);
         if (ok) break;
@@ -1107,6 +1142,7 @@ static __attribute__((noinline)) int sm_render_page(void) {
                                                 (session 20180: the About page at 80 % left every page after it blurry) */
     t0 = sm_t0();
     sm_ph_begin();
+    g_smHeldOn = g_smUpWait = 0;   /* the page's strips drawn and uploaded in this frame (the set on screen is the new one) */
     *pk = g_smPackG;
     if (g_smUploaded) { g_smDirty0 = SM_SIDE; g_smDirty1 = 0; }   /* else what still waits for its upload is kept */
     ok = sm_render_page_strips(g_smScrH / 2160.0f * g_smR, pk);
@@ -1119,11 +1155,14 @@ static __attribute__((noinline)) int sm_render_page(void) {
 }
 /* after the selected row or a value changed: only the changing strips again, where the page's fixed
    ones end; the whole page when they no longer fit there */
+static SmInfo  g_smOldI;         /* sm_render_part: the set on screen while the new one is drawn */
+static SmStrip g_smOldVal[SM_ROWS];
 static __attribute__((noinline)) int sm_render_part(void) {
     SmPack pk[1];
-    int keep0 = g_smDirty0, keep1 = g_smDirty1;
+    int keep0 = g_smDirty0, keep1 = g_smDirty1, wasUp = g_smUploaded, hold = g_smUploaded || g_smHeldOn;
     if (!g_smRendered || !g_smFonts || g_smScrH != *EXE_SCREEN_H) return sm_render();
     *pk = g_smPackS;
+    if (hold) { g_smOldI = g_smI; memcpy(g_smOldVal, g_smValue, sizeof g_smValue); }   /* still on screen until the upload */
     {
     unsigned t0 = sm_t0();
     sm_ph_begin();
@@ -1132,6 +1171,12 @@ static __attribute__((noinline)) int sm_render_part(void) {
     if (!sm_render_dyn(g_smScrH / 2160.0f * g_smR, pk)) return sm_render();
     sm_rows_used(pk);
     g_smUploaded = 0;
+    if (hold) {   /* the new set waits for its upload, the old one stays on screen; the upload in the next frame if none was waiting */
+        g_smHeld = g_smI; memcpy(g_smHeldVal, g_smValue, sizeof g_smValue);
+        g_smI = g_smOldI; memcpy(g_smValue, g_smOldVal, sizeof g_smValue);
+        g_smHeldOn = 1;
+        if (wasUp) g_smUpWait = 1;
+    }
     sm_tm(SMT_PART, t0);
     sm_ph_line("part redraw", t0);
     }
@@ -1564,7 +1609,11 @@ static void sm_set_ex(int i, int v, int later) {
     g_smVal[i] = v;
     g_smPend = i; g_smPendT = GetTickCount();
     if (!later) sm_commit();
-    sm_render_part();            /* the info area's "changed" tag, a choice's value */
+    if ((g_smKind[i] == 's' || g_smKind[i] == 'w') && g_smInfoRow == i) {   /* the row on screen: a slider's number and a switch's
+               halves are shared strips, so only its tags change: nothing drawn, nothing uploaded (LAUNCHER_PLAN 12.11 idea 1) */
+        if (g_smI.row == i) sm_info_tags(&g_smI, i);
+        if (g_smHeldOn && g_smHeld.row == i) sm_info_tags(&g_smHeld, i);
+    } else sm_render_part();     /* a choice's value (and its description), or another row's info area */
 }
 static void sm_set(int i, int v) { sm_set_ex(i, v, 0); }
 /* a choice one option on (dir 1) or back (-1), wrapping around */
@@ -1596,6 +1645,7 @@ static void sm_cursor(const float* e, DWORD bucket, DWORD mat, DWORD a3) {
 }
 static void sm_close(const char* how) {
     sm_commit(); sm_fonts_close();
+    g_smHeldOn = g_smUpWait = 0; g_smInfoRow = -1;
     g_smOpen = 0; g_smDrag = -1; g_smCloseDown = 0; g_smCurHave = g_smCurNew = g_smCurLogged = 0;
     LOG("settings menu: closed%s (%d change(s) saved)\r\n", how, g_smSaved);
 }
@@ -1647,6 +1697,7 @@ static __attribute__((noinline)) void sm_mouse(DWORD now) {
     if ((lx != g_smPX || ly != g_smPY) && idx >= 0 && hit >= SMH_ROW && g_smKind[idx] != 'h') g_smSel = idx;   /* hover: highlight only */
     g_smPX = lx; g_smPY = ly;
     if (!press) return;
+    g_smSelNow = 1;              /* a click: the info area follows at once */
     if (hit == SMH_CLOSE) { g_smCloseDown = g_smCloseHot = 1; return; }   /* closes on release (above) */
     if (hit == SMH_TAB && idx != g_smPage) sm_page(idx);
     else if (hit == SMH_PREV) sm_page(g_smPage - 1);
@@ -1709,8 +1760,8 @@ static __attribute__((noinline)) void sm_frame_do(void) {
             int s = g_smSel, d = shift ? 1 : g_smStep[s], e = sm_row_eff(s), lo = g_smLo[s], hi = g_smHi[s];
             int left = sm_key(g_smKeys[2], sm_down(0x25), now), right = sm_key(g_smKeys[3], sm_down(0x27), now);
             int enter = sm_key(g_smKeys[10], sm_down(0x0D), now) && g_smKeys[10][1] == now + SM_REPEAT_MS;
-            if (sm_key(g_smKeys[0], sm_down(0x26), now)) g_smSel = sm_next_sel(g_smKind, g_smN, g_smSel, -1);
-            if (sm_key(g_smKeys[1], sm_down(0x28), now)) g_smSel = sm_next_sel(g_smKind, g_smN, g_smSel, 1);
+            if (sm_key(g_smKeys[0], sm_down(0x26), now)) { g_smSel = sm_next_sel(g_smKind, g_smN, g_smSel, -1); g_smSelNow = 1; }
+            if (sm_key(g_smKeys[1], sm_down(0x28), now)) { g_smSel = sm_next_sel(g_smKind, g_smN, g_smSel, 1); g_smSelNow = 1; }
             if (g_smKind[s] == 's') {
                 if (left)  sm_set_ex(s, sm_stepr(g_smFollow[s] ? g_smVal[s] : e, e, -d, lo, hi), 1);
                 if (right) sm_set_ex(s, sm_stepr(g_smFollow[s] ? g_smVal[s] : e, e, d, lo, hi), 1);
@@ -1729,18 +1780,24 @@ static __attribute__((noinline)) void sm_frame_do(void) {
         if (!g_smOpen) return;               /* closed by its button */
     }
     g_smWheel = 0;                           /* hidden from the game; no page scrolls yet (a page over SM_VIS rows: M3) */
-    {   /* the info area follows the selected row (C2) */
-        static int shown = -1, shownPage = -1;
-        if (g_smSel != shown || g_smPage != shownPage) { if (shown >= 0 && shownPage == g_smPage) sm_render_part(); shown = g_smSel; shownPage = g_smPage; }
+    {   /* the info area follows the selected row (C2): at once after a key or a click; under the pointer once it has rested
+           SM_HOVER_MS on a row (sweeping over the rows redrew it at every row crossed, up to 13 times a second: LAUNCHER_PLAN 12.11 idea 2) */
+        static int last = -1;
+        static DWORD lastT;
+        if (g_smSel != last) { last = g_smSel; lastT = now; }
+        if (g_smRendered && g_smSel != g_smInfoRow && (g_smSelNow || now - lastT >= SM_HOVER_MS)) sm_render_part();
+        g_smSelNow = 0;
     }
     if (g_smPend >= 0 && now - g_smPendT >= SM_SETTLE_MS && !(g_smKind[g_smPend] == 's' && (sm_down(0x25) || sm_down(0x27)))) sm_commit();   /* rested, or the arrow let go */
     if (!g_smRendered || g_smScrH != *EXE_SCREEN_H) sm_render();
     if (!g_smRendered || !en_base()) return;           /* the slot has no cached copy yet */
-    if (!g_smUploaded) {   /* only the rows written since the last upload */
+    if (g_smUpWait) g_smUpWait = 0;   /* a part redraw this frame: uploaded in the next one (LAUNCHER_PLAN 12.11 idea 3) */
+    else if (!g_smUploaded) {   /* only the rows written since the last upload */
         unsigned t0 = sm_t0();
         g_fpgQuiet = 1; fpg_write_rows(EN_SLOT, g_enPix, EN_SIDE, g_smDirty0, g_smDirty1); g_fpgQuiet = 0;
         sm_tm(SMT_UPLOAD, t0); if (g_smDirty1 > g_smDirty0) g_smTmRows += g_smDirty1 - g_smDirty0;
         g_smUploaded = 1; g_smDirty0 = SM_SIDE; g_smDirty1 = 0;
+        if (g_smHeldOn) { g_smI = g_smHeld; memcpy(g_smValue, g_smHeldVal, sizeof g_smValue); g_smHeldOn = 0; }   /* the texture now holds the new set */
     }
 }
 /* at EndFrame, after the layout has placed this pass (hook_pre): the panel goes on top of everything.
@@ -1755,7 +1812,7 @@ static __attribute__((noinline)) void sm_frame_do(void) {
 static void sm_end_frame(void) {
     typedef void (__cdecl *RabFn)(void);
     unsigned t0;
-    if (!g_smOpen || !g_smUploaded || !g_enHaveText || !g_fn[IDX_RenderAllBuffers]) return;
+    if (!g_smOpen || (!g_smUploaded && !g_smHeldOn) || !g_enHaveText || !g_fn[IDX_RenderAllBuffers]) return;
     t0 = sm_t0();
     ((RabFn)g_fn[IDX_RenderAllBuffers])();
     tbf_pass_end();              /* text_buffer.inc: the renderer's buffers start again */
