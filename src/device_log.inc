@@ -111,6 +111,25 @@ static __attribute__((noinline)) void dl_names(void) {
     }
 }
 
+/* the Detect list's records (0xB4 bytes each, list struct +0 = array, +4 = count): the kind dword at
+   +0xB0 (picks the export names, docs/LAUNCHER_PLAN.md 0d step 2) and the device dword at +0x3C (the
+   SelectDevice argument), for every record in the list, up to 32 */
+static __attribute__((noinline)) void dl_records(void) {
+    DWORD s = g_dlArgs[0], arr, count, i;
+    if (s < 0x10000 || !readable((const void*)s, 8)) return;
+    arr = *(const DWORD*)s;
+    count = dl_list_count();
+    wsprintfA(g_dlLine, "records: array %08X count %u\r\n", arr, count);
+    dl_write(g_dlLine);
+    if (arr < 0x10000 || count == 0 || count > 32 || !readable((const void*)arr, count * 0xB4u)) return;
+    for (i = 0; i < count; i++) {
+        const DWORD* rec = (const DWORD*)(arr + i * 0xB4u);
+        wsprintfA(g_dlLine, "record %u (list entry %u): kind +B0 %08X, device +3C %08X\r\n",
+                  i, i + 1, rec[0xB0 / 4], rec[0x3C / 4]);
+        dl_write(g_dlLine);
+    }
+}
+
 /* after the call: the return value and the arguments' first 128 bytes */
 static __attribute__((noinline)) void dl_end(DWORD ret) {
     int i, r, b;
@@ -136,6 +155,7 @@ static __attribute__((noinline)) void dl_end(DWORD ret) {
         }
     }
     dl_names();
+    dl_records();
     dl_table();
     if (g_dlFile != (HANDLE)-1) { FlushFileBuffers(g_dlFile); }
 }

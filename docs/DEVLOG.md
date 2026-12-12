@@ -2883,3 +2883,101 @@ Build `f9cb758a91e3`, replay ALL PASSED (the shipped-ini zero check and the Stoc
 - `LauncherConfig.ini` is left at `Device=14` (backup `LauncherConfig.ini.bak-2026-12-11-device13`, which has 13).
 
 **Plan updated (2026-12-11, `docs/LAUNCHER_PLAN.md`):** section 0c (the list layout, device types, the `Device` 13/14 test), section 4 ("Which entry to pick": `Device=13` is the working choice on the user's PC, but the mapping is open), section 9 Q4 status, the section 0c step 1 status, and the phase table row 0 now carry today's results. The DeviceLog description in 0c lists the current build `cd853de15e0f`. Not done: the test folder's `SoulbringerModern.ini` still has `DeviceLog=1` (ships 0), and the shipped default is unchanged.
+
+**Launcher step 1: the device index file (2026-12-12, static, no game run):** the routine at `SoulbringeVCnoeax.exe` `0x00493A00` opens `devopt.ini` with mode `rb` (`0x367E950` in `.data1`: `rb`, then `devopt.ini`; passed to `0x004551D8`). Its dwords go to `0x34FA134` (dword 0), `0x34FA138` (dword 1, `-1` = not set), `0x34FA13C` (dword 2), `0x6B8398` (dword 4). `0x00597110` passes `0x34FA134` to `0x006946C0`, the device-list builder that ends in `SelectDevice` at `0x00694C4F`. The test folder's `devopt.ini` (dated Dec 9, unchanged by the runs) has dword 0 = 1, which gives `SelectDevice` index 3 in every run, matching the 13/14 test. So `LauncherConfig.ini` `Device` does not reach this path. Open: dword 1 (27 in the file, 39 is `GraphicsMode`), and what `0x006946C0` does with dword 0 (step 2). Plan: `docs/LAUNCHER_PLAN.md` section 0d.
+
+**Launcher step 2, partly done (2026-12-12, static):** `0x006946C0(index)` (called from `0x00597161` with `ecx` = the renderer object at `0x35767D4`, index = `0x34FA134`):
+- Record offset: `index * 0xB4`, added to the record array `*(*(obj + 8))`. The same `0xB4` records as the Detect lists (the `SelectDevice` caller at `0x694C4F` adds `ebx` to that base and reads `+0x3C`).
+- Flags: the record's dword at `+0xB0` is tested as bits: `0x01`..`0x40` through a jump table (`0x694C5C`), `0x80` (at `0x694A0E`), `0x200`, `0x400`, `0x800` (`0x694A8A`), `0x1000` (`0x694BBA`); above `0x1000` a further table. Each branch calls `0x695350` (lookup, returns a pointer; gets a string constant from `0x6B8xxx`) and `0x694D50` (object + string; returns 1 on success), then logs through `0x6A92DE` ("ok" or "failed" text).
+- Returns the success value; `0x597161` tests it (`testl %eax`) and on success calls `0x68A2E0` twice.
+- Not yet read: `0x694D50` (what it does with the record and the flag), the meaning of each flag, and whether `+0x3C` is the value `SelectDevice` gets. Next: read `0x694D50` and one flag branch in full.
+
+**Launcher step 2, done (2026-12-12, static):** `0x00694D50(obj, name)` looks up an export of the renderer by name: it calls the import at `0x6B608C` (almost certainly `GetProcAddress`; its import name is not checked yet) with the name strings `Detect` (`0x6B946C`), `Initialise` (`0x6B9460`) and `SelectDevice` (`0x6B9450`), and stores the results at `obj+0x14`, `+0x18` and `+0x1C`. `SelectDevice` is called through `obj+0x1C` (`0x694C4C`).
+
+So `0x006946C0(index)`:
+- takes the record `index` (0-based, `*(*(obj+8))` + `index * 0xB4`, the Detect list records);
+- reads `+0xB0` of that record, a kind code (`0x80`, `0x200`, `0x400`, `0x800`, `0x1000`, and the jump-table values 1-64): the branches bind the export names above for that kind (the names are passed in each branch, so each kind may bind a different renderer's exports);
+- `SelectDevice` is then called with the record's `+0x3C` as its device argument (`0x694C4F` reads `0x3C(%eax,%ebx)`).
+
+So `devopt.ini` dword 0 = 1 selects record 1, the second entry of the list, and its `+0x3C` = 3 gives the argument seen in every run. **Caveat:** by the list counts (10 entries before our `D3d7Lib`), record 1 is probably in an earlier renderer's range, not D3d7's (records 10-17). Which is true needs the record bytes, which only exist in memory: a DeviceLog dump of the Detect list (`+0xB0`, `+0x3C` of records 0-17) would settle it. That is a run for the user (a launcher Play), so step 6 can include it.
+
+**Launcher step 3, done (2026-12-12, static):** who reads and writes each config file.
+- **`LauncherConfig.ini` `[Launcher] Device`, written:** `patch.dll` `SetupDefaultOptions` at `0x10001E10` writes the whole `[Launcher]` block (format `[Launcher]\r\nDevice=%d\r\nGraphicsMode=%d\r\nTexelCenter=%d\r\nEAX=%d\r\nSpinCD=%d`, fields from the caller's struct, dwords 0-4) with `CreateFileA`-style writes at `0x10001D8A` (`0x10016028`).
+- **`LauncherConfig.ini` `[Launcher] Device`, read:** `patch.dll` at `0x10005EC6`: the wide strings `Device` (`0x10018058`, UTF-16) and `Launcher` (`0x10018068`) are passed to the import called through `*%esi` (a `GetPrivateProfile…W` read, not yet confirmed by name). The result goes to `0x1001C000` and indexes `patch.dll`'s device table (16-byte entries at `0x1001BFAC`, `shl $4`). So `Device` in `LauncherConfig.ini` is an index into patch.dll's own table, the table the GOG notes call the type 1/2 table (`GOG_PATCH_DLL` section 6).
+- **`devopt.ini`, written and read by the launcher:** `Soulbringer.exe` opens `devopt.ini` with `rb` at `0x402400` (`fopen` from MSVCRT, the import at `0x407230`) and with `wb+` at `0x402520`; the second is on the launcher's own state, not the `LauncherConfig` `Device` value.
+- **`devopt.ini`, read by the game:** `SoulbringeVCnoeax.exe` `0x00493A00` (step 1).
+- Result: the game's device choice is `devopt.ini` dword 0. The launcher writes that from its own list (its strings `DeviceList->devicetotal`, `DeviceIndex` at `0x4082FC`, `0x408434`). `LauncherConfig.ini` `Device` feeds patch.dll's table. Whether patch.dll's choice reaches `devopt.ini` is not yet shown: the test runs (13 and 14, same `devopt.ini`) suggest it does not.
+- Open for step 4: the launcher's writes to `devopt.ini` (`0x402520`): which dword takes which value and when they run.
+
+**Launcher step 4, done (2026-12-12, static): what the launcher writes to `devopt.ini`.**
+- **Writer:** `Soulbringer.exe` `0x00402520`: `fopen("devopt.ini", "wb+")` (`0x408214`, `0x40822C`), then writes the launcher object's five dwords at `+0x144` (`0x402600`-area helpers `0x4066C2` with 16 bytes, `0x40668C` with one dword): 20 bytes, the same layout the game reads. Callers: `0x402203` (`0x402200`), `0x402240` (`0x402225`), `0x4023E3` (`0x4023E0`), each followed by `0x402760`.
+- **Reader:** `0x00402400` (`fopen "rb"`), called at startup from `0x401F4D`. It sets the defaults first: `+0x144 = 0`, `+0x148 = 0`, `+0x14C = 0`, `+0x150 = 1`, `+0x154 = 1`, and keeps them if the file is missing.
+- **Where each dword comes from (the dialog):** `0x402140` puts `+0x144` (dword 0) and `+0x148` (dword 1) into the dialog's controls (`+0xC8`, `+0xC4`) and reads them back at `0x402183`/`0x402189`: so dword 0 and dword 1 are the launcher dialog's selections (device index, mode index). Dwords 2-4 come from `0x4021D0`, which copies `+0x134`, `+0x138`, `+0x13C` into `+0x14C`, `+0x150`, `+0x154`.
+- **When it runs:** `0x402140` runs from `0x402790` when the dialog's flag `0x409618` is set. The test folder's `devopt.ini` is dated Dec 9, so the Dec 11 Play runs did not save it. Play does not rewrite `devopt.ini`.
+- **Two device numbers:** `devopt.ini` dword 0 (the launcher's combo index, 1 in the test folder) and `LauncherConfig.ini` `Device` (13, patch.dll's table index). The game's `SelectDevice` uses dword 0 (step 1-2), so the launcher's dialog picks the renderer device, and `LauncherConfig` `Device` only changes patch.dll's table.
+- **Open, found in the 13/14 runs:** the `OpenMode` struct logged at each game start has third dword `0x27` = 39 (the `GraphicsMode` from `LauncherConfig`), while `devopt.ini` dword 1 is 27. So the mode used for the window seems to come from `LauncherConfig` `GraphicsMode`, not dword 1. To confirm: check which value `OpenMode` reads (a step 5 item).
+
+**Launcher step 5, partly done (2026-12-12, static): the table, and the mode question.**
+
+Device path (complete for the device):
+
+| Source | Value (test folder) | Goes to | Used for |
+|---|---|---|---|
+| `devopt.ini` dword 0 | 1 | `0x34FA134` -> `0x6946C0` | record `1 * 0xB4` in the Detect list -> `SelectDevice` argument `[record+0x3C]` = 3 (every run) |
+| `LauncherConfig.ini` `Device` | 13 | patch.dll `0x10005EC6` -> its table `0x1001C000` (16-byte entries) | patch.dll's own device table (its type 1/2 wrap decision); no effect on the game's `SelectDevice` argument |
+| `devopt.ini` dword 1 | 27 | `0x34FA138` -> `0x6B86D4` only in one path (`0x597174`), then overwritten by the search below | not the mode the window opens with |
+| `LauncherConfig.ini` `GraphicsMode` | 39 | not found read by the game or patch.dll (only written by patch.dll `0x10001E10`) | unknown; the game's `OpenMode` third dword is 39 in every run |
+
+Explains the 13/14 test: `Device` 13 and 14 changed only `LauncherConfig.ini`, which feeds patch.dll's table, so the game's `SelectDevice` argument (3) and monitor (primary) stayed the same.
+
+Mode path (not closed): the value passed to `OpenMode` comes from `0x597240`-`0x597254`: a search over the game's mode list (`obj+0xAC`, 0x3C-byte entries), keeping 16-bit modes (`+0x39 == 0x10`) with width >= 640 and height >= 400 and the smallest `w + h - 1040`; an exact 640x400 is taken at once. The result is stored in `0x6B86D4`. So the mode index the window uses is the game's own choice from that list, not `devopt` dword 1 or `GraphicsMode`. But the logged value 39 is a 32-bit mode in the renderer's list (DEVLOG 2026-12-11), and the search only keeps 16-bit modes, so this list is not the renderer's 0x7C-entry list. Open: what fills `obj+0xAC` (the mode list), and whether 39 is its 16-bit entry.
+
+**Launcher step 6, prepared (2026-12-12):** `src/device_log.inc` gains `dl_records()`: after each Detect call it logs `records: array ... count ...` and one line per record (up to 32): `record i (list entry i+1): kind +B0 ..., device +3C ...`. That is the record data step 2 needed (which records the kind and device argument belong to). Build `66268d43f591` (SHA-1, the same in all three places in the test folder); replay ALL PASSED. Test folder: `SoulbringerModern.ini` `DeviceLog=1` (backup `SoulbringerModern.ini.bak-2026-12-12-step6`), `LauncherConfig.ini` `Device=13`, `devopt.ini` 1,27,0,1,1 (unchanged). Pending, needs the user: (A) start the launcher, Play with the current values, keep the window open, tell me; (B) choose a different device in the launcher's device list, save, Play again, tell me. Each run's `device_<pid>.log` gives the record table and the `SelectDevice` argument; the window position gives the monitor.
+
+**Launcher step 6, Run A (2026-12-12 00:14, device_23384.log, pid 23384; LauncherConfig Device=13, devopt 1,27,0,1,1, build 66268d43f591):**
+- Detect list: 18 records. Record 0 kind `+B0` = 0x01 (device 0). Records 1-9 kind 0x10, device `+3C` 0-8 (entries 2-10). Records 10-17 kind 0x20, device `+3C` 0-7 (entries 11-18, the D3d7 blocks: 0,2,4,6 HAL; 1,3,5,7 T&L HAL by GUID).
+- `SelectDevice` argument: 3 (`call SelectDevice from 00694C4F args 00000003`). That is record 13's device (list entry 14, block 3, the T&L HAL), not record 1 (device 0), which the step 2 model predicted from `devopt` dword 0 = 1. So the model (index = record number) is wrong, or the index is applied to another list. Not yet explained; the next run (B, a different devopt dword 0) will test it.
+- `OpenMode` third dword 0x27 (= 39), as in the 13/14 runs.
+- Monitor: `monitor now 3840x2160x32 144 Hz` in the display log.
+- The window position was not read: at the time of the check the game was no longer running (the user closed it).
+
+**Launcher step 6, Run A confirmed (2026-12-12 00:15, pid 25796, `Device=13`, devopt 1,27,0,1,1):** window L=0 T=0 R=2560 B=1440 (logical), centred on `\\.\DISPLAY2` (primary, 2560x1440 at 150 % = 3840x2160). Same `SelectDevice` argument (3, record 13's device, list entry 14) and mode 39 as the earlier runs; the record table matches Run A's (device_25796.log). Display log: `monitor now 3840x2160x32 144 Hz`; borderless CreateDevice fullscreen -> windowed on the monitor (0,0).
+
+**Launcher step 6, Run B (2026-12-12 00:18, pid 19868, `LauncherConfig` `Device=17`, `GraphicsMode=43`; devopt.ini unchanged at 1,27,0,1,1):**
+- `SelectDevice` argument: **7** (was 3 in Run A). Record table is the same as Run A.
+- `OpenMode` third dword: **0x2B = 43** = `GraphicsMode` from `LauncherConfig` (Run A: 0x27 = 39). So the window mode is `GraphicsMode` as written.
+- Window: centred on `\\.\DISPLAY3` (logical L=3840 T=0 R=6400 B=1440), not the primary.
+- Display log: `monitor now 3840x2160x32 144 Hz` (the primary's registry mode; DISPLAY3 is a different monitor).
+
+**Correction (supersedes steps 1, 2, 4 and 5 of the device path):**
+- `SelectDevice` = `record[Device].+0x3C`, where `Device` is the `LauncherConfig` `[Launcher] Device` value and `record` is the 0-based index in the Detect list. Checks: Device 13 -> record 13 -> device 3 (Run A); Device 17 -> record 17 -> device 7 (Run B). Both match.
+- `devopt.ini` dword 0 did not change the argument (it stayed 1 in both runs, and the argument changed), so dword 0 is not the device index. Its role is still open (the launcher writes it; the game's read of it at `0x493A00` is real).
+- `GraphicsMode` goes straight to `OpenMode`'s third dword (39, 43). The step 5 mode search (`0x597240`) gives a different path only when it is not overridden; treat it as open.
+- The renderer's record 17 (device 7) is list entry 18, the NVIDIA T&L HAL block 7 (DEVLOG 2026-12-11). Which monitor each record's adapter is on is now the open question: Run A (record 13) -> DISPLAY2, Run B (record 17) -> DISPLAY3.
+
+**Monitor test, next value (2026-12-12):** the user asked for the same test on the other monitors. Run B's file showed `Device=13` / `GraphicsMode=39` when I next looked (the launcher rewrote it; the user's edit, not ours). Set `LauncherConfig` `Device=15` (GraphicsMode 39; backup `LauncherConfig.ini.bak-2026-12-12-runB`, which has 13). Record 15 = device 5 (NVIDIA block 5, list entry 16, kind 0x20). Not the wrapped entries 11-12. Next: the user clicks Play; then read the window, `SelectDevice` argument and records (device_<pid>.log). Then Device 16, 14 and the others, one at a time, to map every monitor.
+
+**Monitor test, Device 15 (2026-12-12 00:21, pid 7648, `LauncherConfig` `Device=15`, `GraphicsMode=39`):** `SelectDevice` argument 5 = record 15's device `+3C` (5): the model holds (Devices 13, 15, 17 -> 3, 5, 7). Window L=0 T=0 R=2560 B=1440, centred on `\\.\DISPLAY2` (primary). Mode 39. Display log: `monitor now 3840x2160x32 144 Hz`. So Device 13 and 15 are both on DISPLAY2; Device 17 on DISPLAY3. DISPLAY1 is not reached yet.
+
+**Monitor test, Device 16 (2026-12-12 00:23, pid 21152, `Device=16`, `GraphicsMode=39`):** `SelectDevice` argument 6 = record 16's device `+3C` (6): the model holds again (13, 15, 16, 17 -> 3, 5, 6, 7). Window L=0 T=0 R=2560 B=1440, centred on `\\.\DISPLAY2` (primary). Mode 39. So Devices 13, 15 and 16 are on DISPLAY2; Device 17 on DISPLAY3. DISPLAY1 still not reached.
+
+**Monitor test, Device 14 (2026-12-12 00:26, pid 17224, `Device=14`, `GraphicsMode=39`):** `SelectDevice` argument 4 = record 14's device `+3C` (4): the model holds (13-17 -> 3-7). Window L=0 T=0 R=2560 B=1440, centred on `\\.\DISPLAY2` (primary). Mode 39. So Devices 13, 14, 15, 16 are all on DISPLAY2; Device 17 on DISPLAY3. DISPLAY1 still not reached.
+
+**Direction (2026-12-12, user):** the full `Device` -> monitor map is not needed: the numbers are specific to this PC's GPUs, monitors and renderer device list. The launcher should choose the device at run time from the monitor the user picks. Open: how a renderer device record is linked to a monitor (candidates: DirectDraw adapter order, device identifiers). Plan section 0d updated.
+
+**Plan 0e written (2026-12-12):** next steps in `docs/LAUNCHER_PLAN.md` section 0e: link device records to monitors, find how Play starts the game, test devopt.ini, confirm the mode rule, build the phase-1 window (monitor pick, run-time device choice), check on another setup, then phases 2-4.
+
+**Launcher step 1 (2026-12-12, partly done): device records to monitors.**
+- The renderer (`D3d7Lib_orig.dll`) imports `DirectDrawEnumerateExA` and `DirectDrawCreateEx` from `patch.dll` (IAT `0x1001C000`/`0x1001C004`); the call goes through a `jmp [0x1001C000]` thunk at `0x10013758`. Its callers were not found by a direct-call search (an indirect call is likely; not traced).
+- DXWrapper's log (`dxwrapper-soulbringevcnoeax.log`, pid 7648, 00:26:17) lists three display adapters: `0 \\.\DISPLAY2`, `1 \\.\DISPLAY1`, `2 \\.\DISPLAY3`, all `NVIDIA GeForce RTX 5080`.
+- Measured so far (SelectDevice argument = record device `+3C`): device 3, 4, 5, 6 -> DISPLAY2; device 7 -> DISPLAY3. DISPLAY1 (adapter 1) not reached. Records 10-12 (device 0-2) are untested; 11 and 12 are the entries `patch.dll` wraps, which crashed on the user's PC (KNOWN_CRASHES #6).
+- Open for step 1: the rule from device number to adapter. The device numbers run 0-7 but there are three adapters, so the device numbers are not one per adapter. Next test: Device 10 (record 10, device 0) to see whether it is DISPLAY1.
+
+**Device 10 crash (2026-12-12 00:33):** the game with `Device=10` crashed at start (`EIP=0x00000280`, access violation; DXWrapper log: `Error occurred in the application: ... addr=00000280`), after the device was created. Logged as KNOWN_CRASHES #7. Device 10 (record 10, device 0, the first D3d7 entry) is not usable; the others tested (13-17) start. Open: whether record 10's export lookups fail, or whether it is the device the renderer cannot use on this PC.
+
+**Device 11 (2026-12-12 00:35):** the same crash as Device 10 (`EIP=0x00000280`, game pid 26408). The launcher had set `GraphicsMode` to 12 for this device (it changes the mode with the device), so the mode is a second difference. Record 11 = device 1 = list entry 12, the entry `patch.dll` wraps. Devices 10 and 11 both crash; 13-17 start. Recorded in KNOWN_CRASHES #7.
+
+**Device 12 (2026-12-12 00:36, game pid 3860):** the same crash as 10 and 11 (`EIP=0x00000280`). Record 12 = device 2 (HAL, list entry 13). Devices 10, 11 and 12 crash; 13-17 start. Monitor test status: DISPLAY2 (13-16), DISPLAY3 (17); DISPLAY1 not reached.
+
+**Device tests closed (2026-12-12):** `LauncherConfig.ini` restored to `Device=13`, `GraphicsMode=39` (the values of the working runs; the test values are in `LauncherConfig.ini.bak-2026-12-12-devicetests`).
+Findings: Devices 13-17 start (DISPLAY2 for 13-16, DISPLAY3 for 17); Devices 10, 11, 12 crash at start (`EIP=0x00000280`, KNOWN_CRASHES #7). DISPLAY1 was not reached by any tested value. The map is not used for the launcher (step 1's direction: choose at run time from the monitor).
