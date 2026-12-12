@@ -1,6 +1,6 @@
 # Soulbringer Modern launcher: plan
 
-Plan (2026-12-09, user's request; branch `launcher`; revised 2026-12-11 on branch `launcher-exe`, see section 0b). **Nothing built.** Build only when the user says so, one phase at a time; this file is a living plan: update the phase table (section 11) after every step or finding.
+Plan (2026-12-09, user's request; branch `launcher`; revised 2026-12-11 on branch `launcher-exe`, see section 0b; steps A and B1 done and D2 decided 2026-12-12, sections 0e and 0f). **Nothing built.** Build only when the user says so, one phase at a time; this file is a living plan: update the phase table (section 11) after every step or finding.
 
 ---
 
@@ -75,33 +75,35 @@ Goal: a table from each `[Launcher] Device` value (and `GraphicsMode`) to the re
 **Status**
 
 - Done (static and runs, DEVLOG 2026-12-11/12): `devopt.ini` is read at `0x00493A00` (`rb`) and written by `Soulbringer.exe` at `0x00402520` (`wb+`, five dwords at launcher `+0x144`; the dialog's device and mode selections are dwords 0 and 1). `patch.dll` writes `LauncherConfig.ini` (`0x10001E10`) and reads `[Launcher] Device` (`0x10005EC6`). The game's device choice: `SelectDevice(record[Device].+0x3C)`, `Device` = 0-based index into the Detect list (13 -> 3, 17 -> 7). `GraphicsMode` is passed to `OpenMode` (39, 43). Devices 10, 11, 12 crash at start (`EIP=0x00000280`, KNOWN_CRASHES #7). Devices 13-16 open on DISPLAY2, 17 on DISPLAY3.
-- Partly done: how Play starts the game (`ShellExecuteA("open", <file>, NULL, <dir>, 1)` at `0x00402318`; `<file>` = `SoulbringeVCNoEax.exe` or `SoulbringeVC.exe` by the flag at launcher `+0x150`; `<dir>` from the registry value `HKLM\Software\Infogrames\Soulbringer\1.0`, `Install Dir`, which does not exist on this PC; the Play routine starts at `0x00402220` (SEH prologue), not yet reached from a message table).
+- **Done (step A, 2026-12-12, DEVLOG):** how Play starts the game. Play is the dialog's `&Play` button (id 1000, message map `0x407600` -> `0x402220`). The original routine (registry `Install Dir`, `ShellExecuteA`) never runs: GOG's `patch.dll` writes a `jmp` over it and starts the game itself with `CreateProcessA("..\SoulbringeVCnoeax.exe", "", ..., cwd "..")` from the launcher's `data\` folder, after writing `LauncherConfig.ini`; the EAX flag is ignored. `patch.dll` also redirects the launcher's three `devopt.ini` saves (Quit, Play, close) and its read to `LauncherConfig.ini`, and in the game replaces the `fread` of `devopt.ini` (`0x493A3E`) with a read of `LauncherConfig.ini`: dword 0 `Device`, 1 `GraphicsMode`, 2 `TexelCenter`, 3-4 zero. `devopt.ini` must exist, its contents are ignored. The `Install Dir` key exists nowhere on this PC and GOG's installer writes no registry values.
 - Partly done: monitor link. DXWrapper's log lists three adapters: 0 `\\.\DISPLAY2`, 1 `\\.\DISPLAY1`, 2 `\\.\DISPLAY3` (all NVIDIA RTX 5080). The renderer enumerates them with `DirectDrawEnumerateExA`, imported through `patch.dll`.
-- Not done: the rule from a device record to an adapter; DISPLAY1 has not been reached; `devopt.ini`'s effect on the game; the launcher itself.
+- Done (B1): the rule from a device record to an adapter (above, step B). Not done: DISPLAY1 is not reachable through `Device` on this PC; the monitor choice route (D2); the launcher itself. (`devopt.ini`'s effect: none while `patch.dll` is loaded, step A; C1 is optional now.)
 
 **Steps (each one: what to do, where, and its exit check)**
 
-A. **Find the game folder Play uses** (static; no user time)
+A. **Find the game folder Play uses** (static; no user time) — **DONE 2026-12-12** (DEVLOG "Launcher step A done"): the game root = the launcher's parent of `data\`; our launcher starts `<its own folder>\SoulbringeVCnoeax.exe` with that folder as the working directory and an empty command line; no registry.
  A1. Search `Soulbringer.exe` for the dword `0x00402220` (the Play routine's start) (a message table or vtable entry). Read the dispatcher that calls it. *Exit:* the message or menu item that runs Play is named.
  A2. Read the branch at `0x0040228F` (`RegOpenKeyExA` failed) and the code after `0x00402334`. *Exit:* we know what Play does when the key is missing, and which folder it starts.
  A3. Search the other hives (`HKCU`, `WOW6432Node`, GOG's own keys) for `Install Dir`. Read what GOG's installer writes, if the files are in the test folder. *Exit:* the folder Play uses on this PC, and on a GOG install.
 
 B. **Link device records to adapters** (static first; one run if needed)
- B1. In `D3d7Lib_orig.dll`, find the code that calls `DirectDrawEnumerateExA` (an indirect call through `patch.dll`'s import at `0x1001C000`, or the thunk at `0x10013758`) and its callback. Read what the callback stores per adapter (GUID, `hMonitor`, description) and where it goes in the Detect list. *Exit:* the record-to-adapter rule for records 10-17, as code.
+ **B1 DONE 2026-12-12** (DEVLOG "Launcher step B1 done"): record `r` -> block `r-10` -> DirectDraw entry `(r-10)/2` (NULL, then one per D3D9 adapter, in DXWrapper's order) -> its GUID (block `+0x4AC`) -> DXWrapper's adapter (GUID = the adapter's `DeviceIdentifier`, +1 on a repeat; a shared GUID goes to the last adapter). On this PC: 13 -> DISPLAY2, 14-17 -> DISPLAY3, DISPLAY1 unreachable (its GUID = DISPLAY3's). The earlier "14-16 on DISPLAY2" is contradicted by the display logs (adapter 2). `GraphicsMode` indexes the chosen block's own mode list (39 = 3840x2160 on the `…3E` blocks, 1600x900 on the `…3F` ones). Proposed consequence: the monitor is chosen by our display module at `CreateDevice` (`[Display] Monitor`), not by `Device` (user decision).
+ Original text: In `D3d7Lib_orig.dll`, find the code that calls `DirectDrawEnumerateExA` (an indirect call through `patch.dll`'s import at `0x1001C000`, or the thunk at `0x10013758`) and its callback. Read what the callback stores per adapter (GUID, `hMonitor`, description) and where it goes in the Detect list. *Exit:* the record-to-adapter rule for records 10-17, as code.
  B2. If the callback does not keep the adapter: a `DeviceLog` build that logs each enumerated adapter's GUID, description and `hMonitor`, next to the record table. Deploy as in the earlier runs. *Exit:* one run shows the mapping for this PC.
  B3. Test one crash-free device on DISPLAY1 (records 2-9 are an earlier renderer's kind `0x10` and are untested). *Exit:* the rule explains DISPLAY1 too.
 
-C. **Test `devopt.ini`** (user runs; a backup first)
+C. **Test `devopt.ini`** (user runs; a backup first) — **answered statically by step A**: `patch.dll` replaces the game's `fread` of it, so only its existence matters. C1 stays as an optional confirmation run.
  C1. Back up `data\devopt.ini`. Set dword 0 to 0, run Play with `Device=13`. Compare the `SelectDevice` argument and the window. Then vary dword 1. *Exit:* each dword's effect, or "unused".
 
 D. **Decide the design** (user)
+ D2. **The monitor route (new, 2026-12-12, from B1):** (a) `Device` picks the monitor (works only where DXWrapper's GUIDs are distinct; DISPLAY1 unreachable here), or (b, proposed) `Device` stays on the primary's T&L HAL block and our display module creates the device on the chosen monitor (`[Display] Monitor`, written by the launcher), which also works for identical graphics cards. *Exit:* the user's choice, written here. **Decided (user, 2026-12-12): (b), the display module picks the monitor.** Design rules that follow: the launcher's contract is the setting (`[Display] Monitor`), not the module, so a later replacement of the module only has to honour that key; **the module picks the monitor in all three modes, exclusive included (user, 2026-12-12)**: in `exclusive` it changes only the adapter index at `CreateDevice`, nothing else (an exception to "exclusive is DXWrapper's alone", DISPLAY_MODE_PLAN 6.11); the launcher checks that the module is installed (6.2) and, without it, falls back to (a) and offers only the monitors `Device` can reach (the primary at least).
  D1. Q11, the launcher's look (its window, pages, the settings table). *Exit:* the decision is written in section 6.1.
 
 E. **Build the phase-1 launcher** (after D1 and B)
  E1. Source: `src/launcher/` (C, no CRT, `build.sh` target `build/Soulbringer-Modern.exe`), imports from `kernel32`/`user32`/`shell32`/`advapi32` only, listed in `src/imports/*.def`.
  E2. Lists the monitors (`EnumDisplayMonitors`), lets the user pick one, chooses the record from B, and shows the mode list from the game's mode list (per monitor, once A3/B show how).
- E3. Writes `LauncherConfig.ini` (`[Launcher]`, the five keys, CRLF) and `devopt.ini` (five dwords, layout from step 4) exactly as `patch.dll` and `Soulbringer.exe` do; a round-trip test on the shipped files.
- E4. Play: `ShellExecuteA("open", <folder>\<exe>, NULL, <folder>, SW_SHOWNORMAL)`, with the folder and exe from A, and the EAX flag. *Exit:* Play starts the game on the chosen monitor on this PC; the DEVLOG shows the `SelectDevice` argument and the window.
+ E3. Writes `LauncherConfig.ini` (`[Launcher]`, the five keys, CRLF) exactly as `patch.dll` does (`0x100020D0`); a round-trip test on the shipped files. `devopt.ini` is not written (ignored by the game under `patch.dll`, step A); if `data\devopt.ini` is missing, a 20-byte one is created (the game's `fopen` needs it).
+ E4. Play: `CreateProcessA(<folder>\SoulbringeVCnoeax.exe, "", ..., <folder>)` as `patch.dll` does, `<folder>` = the launcher's own folder (step A); always the no-EAX exe. *Exit:* Play starts the game on the chosen monitor on this PC; the DEVLOG shows the `SelectDevice` argument and the window.
 
 F. **Test on this PC** (user runs)
  F1. Each monitor (DISPLAY1, 2, 3) through the new launcher, three Plays, window and log checked. *Exit:* three monitors, three correct windows.
@@ -112,6 +114,27 @@ G. **Test on another setup** (user)
 H. **Phase 2, settings pages**, **phase 3, packaging** (as 0d steps 7-8), **phase 4, polish** (0d step 9).
 
 **Who does what:** A, B1, B3 (static), E1-E4 are mine. B2, C1, F1, G1 need the user (Play runs, another setup). D1 needs the user's decision. Play stays a manual click: the screen tools cannot reach the launcher.
+
+## 0f. Without the display module (plan, 2026-12-12; nothing built)
+
+What happens to the launcher and the in-game menu if `scripts\sbm_display.asi` is removed later (or replaced by another solution for borderless and windowed). Follows from D2 (b): the module picks the monitor in all three modes (DISPLAY_MODE_PLAN 6.11).
+
+**Rule: the contract is the settings, not the module.** The launcher and the menu write `[Display] Mode` and `[Display] Monitor`; only the module reads them (`sbm_display.c` around line 2358; the renderer proxy does not). A replacement must read both and do the same: the device (and, in borderless/windowed, the window) on the chosen monitor, in all three modes. Then neither the launcher nor the menu changes. The monitor part of the module is kept small and separate so it can be copied or dropped.
+
+**Detecting the module.** "Installed" = `scripts\sbm_display.asi` present **and** `LoadPlugins = 1` in the game folder's `dxwrapper.ini` (the same test the launcher's checks of 6.2 use). A replacement would change this test only.
+
+**With no module and no replacement:**
+- **Monitor:** the launcher stops writing `[Display] Monitor` and falls back to (a): it picks the monitor through `Device`, as GOG's launcher does, and offers only the monitors `Device` can reach: the primary always; another monitor only if its DirectDraw GUID under DXWrapper is distinct (usually a different graphics card); monitors on identical cards can collide and are not offered (on the test PC DISPLAY1, whose GUID is DISPLAY3's). This applies to exclusive too.
+- **Resolution:** `GraphicsMode` from the chosen block's own mode list (B1: index 39 = 3840x2160 on one block, 1600x900 on another).
+- **Mode:** only exclusive fullscreen exists (DXWrapper alone). The launcher's Mode control shows Borderless and Windowed dimmed with a short note ("needs the display module"), Exclusive selected; it does not write `[Display] Mode`.
+- **Lost with the module:** borderless and windowed; the intro videos' fix (the monitor switches to 640x480 for them again, as with DXWrapper alone); the logo screen fix.
+- **Unaffected:** the game folder, starting the game (step A), `LauncherConfig.ini`, the settings pages.
+
+**In-game settings menu (Graphics tab).** Today the `[Display] Mode` row (`src/settings_menu.inc:432`) is a plain choice with no check; without the module, choosing Borderless or Windowed would do nothing at the next start. Planned, the same way the DXWrapper rows are dimmed without `dxwrapper.ini` (M2d D3, `sm_row_off`): with the module missing, the Mode row is drawn dimmed with "display module not installed" and ignores changes. A `[Display] Monitor` row in the menu is not planned yet: the option list would have to come from the PC's monitors at run time (the menu's options are fixed strings today), and the monitor is a next-start setting the launcher covers; to decide later (user).
+
+**Open (to settle with step E2):**
+- How the launcher knows which monitors `Device` can reach on a player's PC: list the Direct3D 9 adapters and their identifiers in the `--detect` child process and apply DXWrapper's GUID rule (identifier, +1 on a repeat; a shared GUID goes to the last adapter), checked against the device records' GUIDs (`+0x4AC`).
+- Whether the launcher should also warn when `[Display] Mode` in the ini says borderless or windowed but the module is missing (e.g. a player removed it by hand).
 
 ## 1. Goal and scope (user, 2026-12-09)
 
@@ -129,12 +152,12 @@ From `Soulbringer.exe`'s strings and imports (2026-12-09), DEVLOG 2026-11-20 and
 |---|---|
 | Program | MFC 4.2 dialog (`MFC42.DLL`, `DialogBoxParamA`, `IsDlgButtonChecked`), 200 KB, 2000-04-25 |
 | Text | localised strings from `data\lang.dat` / `hwdialog.uni` by id (`winvid`, `winply`, `winqut`, `winadv`, `windrv`, `winmod`, `wintex`, `wineax`, `winscd`, `wintst`, `merr01`-`merr06`, `tilerr`, `tiltst` …); "Fatal error: lang.dat not found." |
-| Game folder | registry `Software\Infogrames\Soulbringer\1.0` `Install Dir` (hive not yet read), then `\data` as the working directory ("Unable to change to directory data") |
+| Game folder | the original code reads `HKLM\Software\Infogrames\Soulbringer\1.0` `Install Dir`, but that code never runs with GOG's `patch.dll` (step A, 2026-12-12); the launcher runs in `\data` ("Unable to change to directory data") and `patch.dll` starts `..\SoulbringeVCnoeax.exe` in `..` |
 | Device list | its own copy of the engine's `TdLibL` loader: `LoadLibrary` of every renderer present in `data\Stealth\Render\` in a fixed order (`Sft8Lib`, `Sft16Lib`, `D3d5Lib`, `D3d6Lib`, `D3d7Lib`, `D3d8Lib`, `Fx2Lib`, `Fx3Lib`, `Pvr1Lib`, `OglLib`, `Ext1-3Lib`; this game ships `sft8lib.dll`, `D3d6Lib.dll`, `D3d7Lib.dll`), binds the same exports as the game (`Detect`, `Initialise`, `SelectDevice`, `OpenMode` …) and calls `Detect` in each: **`Device=` is the 1-based position in that combined list** (DEVLOG 2026-12-02: DX6 added 4 entries, DX7 8 on the user's PC then). This is the "hardware check" load of our proxy (CLAUDE.md safety rules: the renderer DLL is loaded twice) |
 | Test | a renderer test (`wintst`, `tiltst`/`tilerr`: probably the `RenderTest` export) |
 | Settings | the engine writes `data\devopt.ini` (20 bytes, **binary**: five 32-bit numbers, e.g. `1, 27, 0, 1, 1`; DISPLAY_MODE_PLAN 6.x); **GOG's `patch.dll` (loaded by the renderers in the launcher too) adds `%APPDATA%\GOG\SoulBringer\LauncherConfig.ini`** `[Launcher] Device`, `GraphicsMode`, `TexelCenter`, `EAX`, `SpinCD` (its format strings `Device=%d` …); in the new test folder `devopt.ini` still has the copied file's values while the game uses `LauncherConfig.ini`'s, so `patch.dll` is what the game's settings come from (to confirm in phase 0) |
 | `GraphicsMode` | an index into the chosen renderer's mode list (on the user's PC 24 = 1024x768, 30 = 1680x1050, 39 = 3840x2160; `window_modes.txt`, DISPLAY_MODE_PLAN 6.8) |
-| Start | `ShellExecuteA("open", "<dir>\SoulbringeVCNoEax.exe")`, or `SoulbringeVC.exe` with `EAX=1` (needs Creative's `EAX.DLL`, not shipped: unusable; ROADMAP 0.5); DXWrapper logs the game's command line as `"..\SoulbringeVCnoeax.exe"` (started from `data\`) |
+| Start | original: `ShellExecuteA("open", "<Install Dir>\SoulbringeVCNoEax.exe")`, or `SoulbringeVC.exe` with EAX; **with GOG's `patch.dll`** (step A): a `jmp` at `0x402220` to `CreateProcessA("..\SoulbringeVCnoeax.exe", "", ..., "..")`, EAX ignored; DXWrapper logs the game's command line as `"..\SoulbringeVCnoeax.exe"` |
 
 What `patch.dll` does with `Device` in the game (GOG_PATCH_DLL section 6): it builds its own table per DirectDraw adapter (entry 0 type 0; per adapter the first hardware Direct3D device type 1, every hardware device type 2) and **wraps DirectDraw when `Device` points at a type 2 entry**. On the user's PC `Device=13` is not wrapped (the working setup), `11`/`12` are (the crash of 2026-12-09).
 
@@ -143,8 +166,8 @@ What `patch.dll` does with `Device` in the game (GOG_PATCH_DLL section 6): it bu
 To be confirmed in phase 0; this is what we expect a working start to need:
 
 1. `%APPDATA%\GOG\SoulBringer\LauncherConfig.ini` `[Launcher]` with `Device`, `GraphicsMode`, `TexelCenter`, `EAX=0`, `SpinCD` (read by `patch.dll` in the game; `Device` also decides whether `patch.dll` wraps DirectDraw and caps at 62.5 FPS).
-2. Possibly `data\devopt.ini` (binary) in the format the engine reads, if the game reads anything from it that `patch.dll` does not replace (phase 0 Q2).
-3. `SoulbringeVCnoeax.exe` started with the working directory and command line the original uses.
+2. `data\devopt.ini` must exist (the game opens it), but `patch.dll` replaces its read, so its contents do not matter (step A, 2026-12-12).
+3. `SoulbringeVCnoeax.exe` started with the game root as working directory and an empty command line (as `patch.dll` does).
 4. Nothing else: no registry writes, no other files (phase 0 checks with a file/registry trace of one original launch).
 
 ## 4. Choosing the device (the core problem)
@@ -242,10 +265,10 @@ The user asked that the launcher not trigger malware detection. Nothing can guar
 ## 9. Open questions
 
 - **Q1 (answered, user 2026-12-09):** the exe is **`SoulbringerModern.exe`**; the shortcut "Soulbringer Modern".
-- **Q2 (phase 0):** does the game read anything from `data\devopt.ini` that `patch.dll` does not replace? Must the launcher write it too? *Partly answered 2026-12-11:* the engine does read `devopt.ini` (an empty one gives "Failed to read option from 'devopt.ini'", DEVLOG 2026-12-02). In the test folder it still reads `1, 27, 0, 1, 1` while `LauncherConfig.ini` says `GraphicsMode=39`, so `devopt.ini`'s mode does not follow the launcher's choice; which of the two the game uses is still open (needs the trace).
+- **Q2 (phase 0): answered 2026-12-12 (step A):** no; `patch.dll` replaces the game's `fread` of `devopt.ini` with `LauncherConfig.ini`'s `Device`, `GraphicsMode`, `TexelCenter`; the file must exist; the launcher need not write it. Earlier text: does the game read anything from `data\devopt.ini` that `patch.dll` does not replace? Must the launcher write it too? *Partly answered 2026-12-11:* the engine does read `devopt.ini` (an empty one gives "Failed to read option from 'devopt.ini'", DEVLOG 2026-12-02). In the test folder it still reads `1, 27, 0, 1, 1` while `LauncherConfig.ini` says `GraphicsMode=39`, so `devopt.ini`'s mode does not follow the launcher's choice; which of the two the game uses is still open (needs the trace).
 - **Q3 (phase 0):** `Detect`'s arguments and entry layout; what `patch.dll`'s `DllMain` does in an exe that is neither the launcher nor the game. *Partly answered 2026-12-11:* the launcher process (`Soulbringer.exe`) calls our proxy's `Detect` once, from `00403D36`, with six arguments (log `SoulbringerModern\logs\2026-12-11_22-39-53_Soulbringer_12584.log`, test folder); the proxy's log shows only that call, so the other renderers' calls and the entry layout are not logged yet. The `DllMain` question is open. *Device log run, 2026-12-11 (23:02, test folder, logs `device_13696.log` = launcher, `device_19720.log` = game):* `Detect` was called once in each process, and returned 0 in both. Argument 0 is a pointer to a small struct (dword +0 an offset, +4 = 18 in both processes); the arguments' first 128 bytes show no device list. Disassembling the renderer (`D3d7Lib_orig.dll`, image base 0x10000000, `Detect` at 0x10002810, llvm-objdump, read only): `Detect` writes its device data into the renderer's own table at 0x10022460 (stride 0x510, counted from its data at +0x352C), not into the arguments. So DeviceLog must read that table after the call, next step, with the table's layout worked out from the same disassembly. *Layout decoded 2026-12-11 (full dump, `device_9976.log`, DEVLOG):* one 0x44E0-byte block per device (`Direct3D HAL` at RVA 0x22460, `Direct3D T&L HAL` at 0x26940), each with 40 modes at stride 0x7C from block+0x510 (width, height, pitch, bits per pixel); mode 39 = 3840x2160 32 bpp, which is the test folder's `GraphicsMode=39`. Still open: how the launcher's `Device=13` maps onto these two devices (Q4).
-- **Q4 (phase 0):** the mapping from `patch.dll`'s type 1/2 table to the renderers' list (which entries are wrapped), on this PC and in general. *Partly answered 2026-12-11:* on the user's PC `Device=13` is not wrapped and `11`/`12` are (DEVLOG 2026-12-09, KNOWN_CRASHES #6; GOG_PATCH_DLL section 6 gives the table layout); the general mapping is not derived yet.
-- **Q5 (test):** does the game run on a non-primary monitor with an unwrapped DX7 entry? If not, the launcher offers the main monitor only.
+- **Q4 (phase 0):** the mapping from `patch.dll`'s type 1/2 table to the renderers' list (which entries are wrapped), on this PC and in general. *Partly answered 2026-12-11:* on the user's PC `Device=13` is not wrapped and `11`/`12` are (DEVLOG 2026-12-09, KNOWN_CRASHES #6; GOG_PATCH_DLL section 6 gives the table layout); the general mapping is not derived yet. *2026-12-12 (B1):* the renderer's record -> GUID -> DXWrapper adapter rule is derived (section 0e B1, DEVLOG "Launcher step B1 done"); `patch.dll`'s wrapped entries are a separate question and matter less now that `Device` stays on the primary's T&L HAL block (D2).
+- **Q5 (test): answered 2026-12-12 (B1, display logs):** yes: Devices 14-17 ran on DISPLAY3 (adapter 2). Under DXWrapper only the monitors with distinct DirectDraw GUIDs are reachable through `Device` (DISPLAY1 is not here); by D2 (b) the display module picks the monitor instead (section 0e, 0f).
 - **Q6 (phase 0):** which `SoulbringerModern.ini` copy the DLL reads when both exist (next to the loaded DLL: the root or `data\Stealth\Render\`). *Partly answered 2026-12-11:* `init()` builds the path from the loaded DLL's own folder first (`src/soulbringer_modern.c` around line 382); a second path from the exe's folder (around lines 562-572) has not been checked against this yet.
 - **Q7 (user):** a shortcut by default? GOG Galaxy / Steam instructions in the README?
 - **Q8 (user):** other languages for the launcher's text?
@@ -266,7 +289,7 @@ The user asked that the launcher not trigger malware detection. Nothing can guar
 
 | Phase | Status | User input | Notes |
 |---|---|---|---|
-| 0 research | **in progress 2026-12-11** (read-only, from the existing records and the test folder) | | findings below in section 9 (Q2, Q3, Q4, Q6, partly answered); `[Debug] DeviceLog=1` (`src/device_log.inc`, shipped 0, recording only; writes `SoulbringerModern\logs\device_<pid>.log`) run on the user's PC 2026-12-11: the list counts, the device types and names, the block layout and the mode records decoded (section 0c); the `Device` 13/14 test showed no change of renderer device or monitor; still needed: where the game gets its device index (step 1), the file/registry trace (Q2), patch.dll's `DllMain` (Q3), and the second-monitor test (Q5) |
+| 0 research | **in progress 2026-12-11; 2026-12-12: steps A and B1 done** (Play is replaced by `patch.dll`, which starts `..\SoulbringeVCnoeax.exe` in `..` and makes the game read `LauncherConfig.ini` instead of `devopt.ini`; record -> GUID -> DXWrapper adapter; D2 decided: the display module picks the monitor in all modes; section 0f: without the module) | D2 answered (user) | findings below in section 9 (Q2, Q3, Q4, Q6, partly answered); `[Debug] DeviceLog=1` (`src/device_log.inc`, shipped 0, recording only; writes `SoulbringerModern\logs\device_<pid>.log`) run on the user's PC 2026-12-11: the list counts, the device types and names, the block layout and the mode records decoded (section 0c); the `Device` 13/14 test showed no change of renderer device or monitor; still needed: where the game gets its device index (step 1), the file/registry trace (Q2), patch.dll's `DllMain` (Q3), and the second-monitor test (Q5) |
 | 1 minimal launcher | not started | Q1 answered: `SoulbringerModern.exe`; Q11 (look) | the look is needed before the window is built (0b) |
 | 2 settings pages | not started | Q10 | revised 2026-12-11 (0b): start by extracting `sm_pages` into `src/settings_table.inc`; the menu's pages and order |
 | 3 packaging and docs | not started | Q7 | |
