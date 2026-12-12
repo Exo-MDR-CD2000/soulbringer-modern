@@ -70,21 +70,48 @@ Goal: a table from each `[Launcher] Device` value (and `GraphicsMode`) to the re
 
 **Working notes:** disassembly dumps go in the scratchpad (`sbvc.asm`, about 784,000 lines from `llvm-objdump -d`). Use `sed -n` line ranges and `grep -n` to keep output small. Never change `LauncherConfig.ini` or `devopt.ini` without a backup and the user's say-so.
 
-## 0e. Next steps (2026-12-12, after the monitor runs; replaces the steps of 0d where they differ)
+## 0e. Action plan (2026-12-12; supersedes the 0d steps 6-8 and the earlier 0e list)
 
-Known now (DEVLOG 2026-12-12): `SelectDevice` gets `record[Device].+0x3C`, with `Device` from `LauncherConfig.ini`; `GraphicsMode` goes to `OpenMode`; `devopt.ini`'s role is open; on this PC Devices 13-16 open on DISPLAY2 and 17 on DISPLAY3. The full map is not needed: the launcher chooses the device at run time from the monitor the user picks.
+**Status**
 
-1. **Link renderer device records to monitors — PARTLY DONE 2026-12-12** (DEVLOG). The renderer enumerates adapters through `patch.dll`'s `DirectDrawEnumerateExA`; DXWrapper's log lists adapters 0 DISPLAY2, 1 DISPLAY1, 2 DISPLAY3 (NVIDIA). Devices 3-6 -> DISPLAY2, 7 -> DISPLAY3; DISPLAY1 not reached; records 10-12 untested (11, 12 wrapped by patch.dll). Device tests closed 2026-12-12: 10, 11, 12 crash at start (KNOWN_CRASHES #7); DISPLAY1 not reached; values 2-9 not tested (and not needed for the run-time design). Static (old wording): Find a rule from a device record to a monitor (DirectDraw adapter order, device identifiers, or the Windows adapter index). *Exit:* the rule gives DISPLAY2 for records 13-16 and DISPLAY3 for record 17 on this PC.
-2. **Find how Play starts the game** (static). The launcher calls `ShellExecuteA` with `SoulbringeVCNoEax.exe` / `SoulbringeVC.exe` (EAX setting). A direct start exits about one second after launch. *Exit:* a start from a script that stays up, or the missing step (command line, files written first).
-3. **Test `devopt.ini`'s role** (one user Play per change, backup first). Change dword 0 or 1 and see what the game reads. *Exit:* what each dword does, or that it is unused.
-4. **Confirm the mode rule** (static plus the runs). `GraphicsMode` to `OpenMode` is confirmed (39, 43); check whether the mode list depends on the monitor. *Exit:* a rule for the mode per monitor.
-5. **Build the phase-1 launcher window** (after Q11, the look decision). It lists monitors, lets the user pick one, chooses the device from step 1, writes `LauncherConfig.ini` and `devopt.ini` in their formats, and starts the game the way step 2 finds. *Exit:* Play starts the game on the chosen monitor on this PC.
-6. **Check on another setup** (the user's test on a second PC or a different monitor layout). *Exit:* the chosen monitor matches on that setup.
-7. **Phase 2, settings pages** (as 0d step 7), **phase 3, packaging** (as 0d step 8), **phase 4, polish** (as 0d step 9).
+- Done (static and runs, DEVLOG 2026-12-11/12): `devopt.ini` is read at `0x00493A00` (`rb`) and written by `Soulbringer.exe` at `0x00402520` (`wb+`, five dwords at launcher `+0x144`; the dialog's device and mode selections are dwords 0 and 1). `patch.dll` writes `LauncherConfig.ini` (`0x10001E10`) and reads `[Launcher] Device` (`0x10005EC6`). The game's device choice: `SelectDevice(record[Device].+0x3C)`, `Device` = 0-based index into the Detect list (13 -> 3, 17 -> 7). `GraphicsMode` is passed to `OpenMode` (39, 43). Devices 10, 11, 12 crash at start (`EIP=0x00000280`, KNOWN_CRASHES #7). Devices 13-16 open on DISPLAY2, 17 on DISPLAY3.
+- Partly done: how Play starts the game (`ShellExecuteA("open", <file>, NULL, <dir>, 1)` at `0x00402318`; `<file>` = `SoulbringeVCNoEax.exe` or `SoulbringeVC.exe` by the flag at launcher `+0x150`; `<dir>` from the registry value `HKLM\Software\Infogrames\Soulbringer\1.0`, `Install Dir`, which does not exist on this PC; the Play routine starts at `0x00402220` (SEH prologue), not yet reached from a message table).
+- Partly done: monitor link. DXWrapper's log lists three adapters: 0 `\\.\DISPLAY2`, 1 `\\.\DISPLAY1`, 2 `\\.\DISPLAY3` (all NVIDIA RTX 5080). The renderer enumerates them with `DirectDrawEnumerateExA`, imported through `patch.dll`.
+- Not done: the rule from a device record to an adapter; DISPLAY1 has not been reached; `devopt.ini`'s effect on the game; the launcher itself.
 
-Needs the user: step 3 (Play runs), step 5 (the look, Q11), step 6 (another setup). Steps 1, 2 and 4 are static work I can do alone.
+**Steps (each one: what to do, where, and its exit check)**
 
-Automating Play: the screen tools cannot reach the launcher (it is not a Start-menu app, access refused), so Play stays a manual click unless step 2 finds a script-friendly start.
+A. **Find the game folder Play uses** (static; no user time)
+ A1. Search `Soulbringer.exe` for the dword `0x00402220` (the Play routine's start) (a message table or vtable entry). Read the dispatcher that calls it. *Exit:* the message or menu item that runs Play is named.
+ A2. Read the branch at `0x0040228F` (`RegOpenKeyExA` failed) and the code after `0x00402334`. *Exit:* we know what Play does when the key is missing, and which folder it starts.
+ A3. Search the other hives (`HKCU`, `WOW6432Node`, GOG's own keys) for `Install Dir`. Read what GOG's installer writes, if the files are in the test folder. *Exit:* the folder Play uses on this PC, and on a GOG install.
+
+B. **Link device records to adapters** (static first; one run if needed)
+ B1. In `D3d7Lib_orig.dll`, find the code that calls `DirectDrawEnumerateExA` (an indirect call through `patch.dll`'s import at `0x1001C000`, or the thunk at `0x10013758`) and its callback. Read what the callback stores per adapter (GUID, `hMonitor`, description) and where it goes in the Detect list. *Exit:* the record-to-adapter rule for records 10-17, as code.
+ B2. If the callback does not keep the adapter: a `DeviceLog` build that logs each enumerated adapter's GUID, description and `hMonitor`, next to the record table. Deploy as in the earlier runs. *Exit:* one run shows the mapping for this PC.
+ B3. Test one crash-free device on DISPLAY1 (records 2-9 are an earlier renderer's kind `0x10` and are untested). *Exit:* the rule explains DISPLAY1 too.
+
+C. **Test `devopt.ini`** (user runs; a backup first)
+ C1. Back up `data\devopt.ini`. Set dword 0 to 0, run Play with `Device=13`. Compare the `SelectDevice` argument and the window. Then vary dword 1. *Exit:* each dword's effect, or "unused".
+
+D. **Decide the design** (user)
+ D1. Q11, the launcher's look (its window, pages, the settings table). *Exit:* the decision is written in section 6.1.
+
+E. **Build the phase-1 launcher** (after D1 and B)
+ E1. Source: `src/launcher/` (C, no CRT, `build.sh` target `build/Soulbringer-Modern.exe`), imports from `kernel32`/`user32`/`shell32`/`advapi32` only, listed in `src/imports/*.def`.
+ E2. Lists the monitors (`EnumDisplayMonitors`), lets the user pick one, chooses the record from B, and shows the mode list from the game's mode list (per monitor, once A3/B show how).
+ E3. Writes `LauncherConfig.ini` (`[Launcher]`, the five keys, CRLF) and `devopt.ini` (five dwords, layout from step 4) exactly as `patch.dll` and `Soulbringer.exe` do; a round-trip test on the shipped files.
+ E4. Play: `ShellExecuteA("open", <folder>\<exe>, NULL, <folder>, SW_SHOWNORMAL)`, with the folder and exe from A, and the EAX flag. *Exit:* Play starts the game on the chosen monitor on this PC; the DEVLOG shows the `SelectDevice` argument and the window.
+
+F. **Test on this PC** (user runs)
+ F1. Each monitor (DISPLAY1, 2, 3) through the new launcher, three Plays, window and log checked. *Exit:* three monitors, three correct windows.
+
+G. **Test on another setup** (user)
+ G1. A second PC, or a different monitor layout. *Exit:* the monitor choice matches there; the crash list stays the same or is recorded.
+
+H. **Phase 2, settings pages**, **phase 3, packaging** (as 0d steps 7-8), **phase 4, polish** (0d step 9).
+
+**Who does what:** A, B1, B3 (static), E1-E4 are mine. B2, C1, F1, G1 need the user (Play runs, another setup). D1 needs the user's decision. Play stays a manual click: the screen tools cannot reach the launcher.
 
 ## 1. Goal and scope (user, 2026-12-09)
 

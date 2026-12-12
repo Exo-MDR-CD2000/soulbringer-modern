@@ -2981,3 +2981,17 @@ Mode path (not closed): the value passed to `OpenMode` comes from `0x597240`-`0x
 
 **Device tests closed (2026-12-12):** `LauncherConfig.ini` restored to `Device=13`, `GraphicsMode=39` (the values of the working runs; the test values are in `LauncherConfig.ini.bak-2026-12-12-devicetests`).
 Findings: Devices 13-17 start (DISPLAY2 for 13-16, DISPLAY3 for 17); Devices 10, 11, 12 crash at start (`EIP=0x00000280`, KNOWN_CRASHES #7). DISPLAY1 was not reached by any tested value. The map is not used for the launcher (step 1's direction: choose at run time from the monitor).
+
+**Launcher step 2, partly done (2026-12-12, static): how Play starts the game.**
+- `Soulbringer.exe` starts the game with `ShellExecuteA(NULL, "open", <file>, NULL, <dir>, 1)` at `0x00402318` (IAT `0x407244`).
+- `<file>` is `\SoulbringeVCNoEax.exe` (`0x4081A8`) or `\SoulbringeVC.exe` (`0x4081C0`), chosen by a flag at `+0x150` in the launcher's object (`0x4022D3`); the EAX setting, most likely. `<dir>` is the value at `0x18(%esp)` (not yet traced).
+- Before the call, the launcher reads `HKLM\Software\Infogrames\Soulbringer\1.0`, value `Install Dir` (`0x4081E4`, `0x4081D4`, `RegOpenKeyEx`/`RegQueryValueEx` at `0x402287`/`0x4022A7`). That key does not exist on this PC (`reg query` finds nothing in the 64-bit or 32-bit view), yet Play starts the game, so the directory comes from somewhere else, or that branch is not the one that runs. Open: trace `0x18(%esp)` and the branch.
+- Play also calls `0x00402760` before the start (the routine that also follows the `devopt.ini` saves).
+- A direct start from the test folder (`SoulbringeVCnoeax.exe`, `WorkingDirectory` `data`) exits after about one second; the missing part is still open.
+
+**Launcher step 2, continued (2026-12-12, static):** the Play routine starts at `0x00402220` (SEH prologue). It saves `devopt.ini` (`0x402240` calls `0x402520`), then opens `HKLM\Software\Infogrames\Soulbringer\1.0` (`RegOpenKeyExA`, `KEY_READ`, at `0x402287`), queries `Install Dir` (`0x4022A7`), and builds two strings with the MFC-style helpers `0x4067A0`/`0x40679A`: the directory (`0x18(%esp)`, from `Install Dir`) and the file (`0x10(%esp)`, `Install Dir` + `\SoulbringeVCNoEax.exe` or `\SoulbringeVC.exe`). `ShellExecuteA` at `0x402318` gets the file and the directory.
+- **Inconsistency:** on this PC the key does not exist (`reg query` finds nothing under `HKLM\SOFTWARE\Infogrames`, nor in WOW6432Node), yet Play starts the game. With the key missing, the code at `0x40228F` jumps past the start (`edi` stays 0, no `ShellExecuteA`). So either that branch is not the one that runs on this PC, or a different routine starts the game. Not resolved.
+- Correction (same day, checked on the disassembly): the routine starts at `0x00402220` (`pushl $-1`, SEH prologue), not `0x402225`. No `call 0x402220` and no `call 0x402225` exists, so it is reached through a message table or vtable (not traced).
+- Next: find the message or vtable entry that reaches `0x402220`, and check the failure branch at `0x4022EF`-`0x402334`.
+
+**Plan rewritten as an action plan (2026-12-12):** `docs/LAUNCHER_PLAN.md` section 0e now lists the done and partly done items and the steps A-H, each with where and the exit check. Steps A (game folder), B (record-to-adapter rule) and E (phase-1 launcher) are next; B2, C1, F1 and G1 need the user's Play runs or another setup.
