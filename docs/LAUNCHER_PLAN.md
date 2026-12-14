@@ -79,6 +79,16 @@ Goal: a table from each `[Launcher] Device` value (and `GraphicsMode`) to the re
 - Partly done: monitor link. DXWrapper's log lists three adapters: 0 `\\.\DISPLAY2`, 1 `\\.\DISPLAY1`, 2 `\\.\DISPLAY3` (all NVIDIA RTX 5080). The renderer enumerates them with `DirectDrawEnumerateExA`, imported through `patch.dll`.
 - Done (B1): the rule from a device record to an adapter (above, step B). Not done: DISPLAY1 is not reachable through `Device` on this PC; the monitor choice route (D2); the launcher itself. (`devopt.ini`'s effect: none while `patch.dll` is loaded, step A; C1 is optional now.)
 
+**Next steps (2026-12-13, after E5; in this order)**
+
+1. **F1 rest** (user runs, logs read by me): borderless on the 1080p monitor; the main monitor named explicitly; windowed on a secondary monitor (drag, minimise/restore, the cursor lock); exclusive on a secondary monitor (only the adapter changes: watch for a refused device or a wrong refresh rate); a size below native on the chosen monitor (stretched, no switch); what the launcher does after Play (Q9). Done so far: borderless on the left 2560x1440 monitor (session 23304).
+2. **G1:** another PC or monitor layout.
+3. **Phase 2, settings pages:** `sm_pages` into `src/settings_table.inc` (the menu's tests unchanged), then the launcher's pages in the menu's order with in-place ini writing and round-trip tests (Q10).
+4. **Phase 3, packaging and docs:** the launcher in the zip, `install.bat`/`uninstall.bat`, README/SETTINGS/CHANGELOG; exit: a clean game copy starts from the new launcher (Q7).
+5. **Phase 4, polish** (optional): themed look, remembered window, dark mode, translations (Q8).
+- Smaller open items: below native the exe's pointer positions are moved, not scaled; the in-game menu's `[Display] Mode` row dimmed without the display module (0f); no `[Display] Monitor` row in the in-game menu yet.
+- Questions for the user: **Q7** (shortcut, GOG Galaxy/Steam steps), **Q9** (after Play: close, minimise or come back).
+
 **Steps (each one: what to do, where, and its exit check)**
 
 A. **Find the game folder Play uses** (static; no user time) — **DONE 2026-12-12** (DEVLOG "Launcher step A done"): the game root = the launcher's parent of `data\`; our launcher starts `<its own folder>\SoulbringeVCnoeax.exe` with that folder as the working directory and an empty command line; no registry.

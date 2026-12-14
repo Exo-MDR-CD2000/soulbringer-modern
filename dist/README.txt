@@ -79,7 +79,8 @@ SETTINGS
   Or edit SoulbringerModern.ini (each option is explained inside):
     [Display]    Widescreen (1 = native widescreen), MaxAspect (0 = no limit,
                  or a cap such as 16:9 / 21:9), Mode (borderless, windowed
-                 or exclusive)
+                 or exclusive), Monitor (empty = the main monitor, or a
+                 name such as DISPLAY2)
     [Interface]  Layout (1 = menus at 4:3 with black bars, HUD re-placed),
                  Hud (split | right | extended | center | stretched),
                  CursorSize, MouseSpeed (percent; 200 suits 4K), CameraSpeed
