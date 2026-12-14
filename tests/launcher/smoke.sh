@@ -12,7 +12,7 @@ fail=0
 ok() { echo "ok: $1"; }
 bad() { echo "FAIL: $1"; fail=1; }
 ${CC:-clang} -O1 tests/launcher/test_launcher_core.c -o build/test_launcher_core.exe
-./build/test_launcher_core.exe dist/SoulbringerModern.ini | tail -1 | grep -q "ALL PASSED" && ok "core" || bad "core"
+./build/test_launcher_core.exe dist/SoulbringerModern.ini third_party/dxwrapper/dxwrapper.ini | tail -1 | grep -q "ALL PASSED" && ok "core" || bad "core"
 llvm-objdump -p build/SoulbringerModern.exe | awk '/DLL Name:/{d=$3} /^ +[0-9]+ +[A-Za-z_]/{print d, $2}' | sort > build/launcher_imports.txt
 diff -u tests/launcher/imports.txt build/launcher_imports.txt > /dev/null && ok "imports" || { bad "imports (diff tests/launcher/imports.txt build/launcher_imports.txt)"; }
 T=build/launcher_smoke; rm -rf "$T"; mkdir -p "$T/game/data/Stealth/Render" "$T/game/scripts" "$T/appdata/GOG/SoulBringer"

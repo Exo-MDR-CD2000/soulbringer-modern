@@ -155,6 +155,8 @@ int _fltused;   /* the one floating-point argument (WIC's alpha threshold, 0.0) 
 #ifndef SBM_VERSION
 #define SBM_VERSION "?"
 #endif
+#include "../settings_table.inc"   /* the in-game menu's settings table: the settings tabs (phase 2) */
+#include "launcher_rows.inc"
 
 /* ===================================================================== state */
 
@@ -475,14 +477,17 @@ static HWND add(const char *cls, const char *text, DWORD style, int id) {
     return h;
 }
 
+#include "launcher_pages.inc"   /* the settings tabs (LAUNCHER_PLAN phase 2) */
+
 static void set_fonts(void) {
     static const int ids[] = { IDC_NAV, IDC_LMON, IDC_MON, IDC_LRES, IDC_RES, IDC_LMODE, IDC_BORDERLESS, IDC_WINDOWED,
-                               IDC_EXCLUSIVE, IDC_MODENOTE, IDC_CHECKS, IDC_ABOUT, IDC_VERSION, IDC_DMON, IDC_DRES, IDOK_PLAY, IDCANCEL_CLOSE };
+                               IDC_EXCLUSIVE, IDC_MODENOTE, IDC_CHECKS, IDC_ABOUT, IDC_VERSION, IDC_DMON, IDC_DRES, IDC_SDESC, IDOK_PLAY, IDCANCEL_CLOSE };
     unsigned i;
     for (i = 0; i < sizeof ids / sizeof ids[0]; i++) SendMessageA(item(ids[i]), 0x30 /*WM_SETFONT*/, (WPARAM)g_font, 1);
     SendMessageA(item(IDC_HSCREEN), 0x30, (WPARAM)g_head, 1);
     SendMessageA(item(IDC_HCHECKS), 0x30, (WPARAM)g_head, 1);
     SendMessageA(item(IDC_NAV), 0x1A0 /*LB_SETITEMHEIGHT*/, 0, S(36));
+    lp_refont();                                 /* the tabs' controls again in the new fonts */
 }
 
 static void show(int id, int on) { ShowWindow(item(id), on ? 5 : 0); }
@@ -491,7 +496,7 @@ static void place(int id, int x, int y, int w, int h) { SetWindowPos(item(id), 0
 
 static void layout(void) {
     RECT c;
-    int top, cx, lx, vx, vw, y, cw, ch, bar, play = g_page == 0;
+    int top, cx, lx, vx, vw, y, cw, ch, bar, play = g_page == 0, about = g_page == g_ntabs + 1, sets = !play && !about;
     static const int playIds[] = { IDC_HSCREEN, IDC_LMON, IDC_MON, IDC_DMON, IDC_LRES, IDC_RES, IDC_DRES, IDC_LMODE,
                                    IDC_BORDERLESS, IDC_WINDOWED, IDC_EXCLUSIVE, IDC_MODENOTE, IDC_HCHECKS, IDC_CHECKS };
     unsigned i;
@@ -521,11 +526,13 @@ static void layout(void) {
     place(IDC_HCHECKS, lx, y, cw - lx - S(24), S(30));           y += S(38);
     place(IDC_CHECKS, lx, y, cw - lx - S(24), ch - bar - y - S(8));
     place(IDC_ABOUT, lx, top + S(16), cw - lx - S(24), ch - bar - top - S(24));
+    place(IDC_SDESC, lx, ch - bar - S(112), cw - lx - S(24), S(104));
+    lp_tab(sets ? g_tabPage[g_page - 1] : -1, lx, top + S(12), cw - lx - S(12), ch - bar - top - S(12 + 120));
     place(IDC_VERSION, S(16), ch - bar + S(18), S(300), S(22));
     place(IDOK_PLAY, cw - S(16 + 110 + 10 + 110), ch - bar + S(12), S(110), S(32));
     place(IDCANCEL_CLOSE, cw - S(16 + 110), ch - bar + S(12), S(110), S(32));
     for (i = 0; i < sizeof playIds / sizeof playIds[0]; i++) show(playIds[i], play);
-    show(IDC_ABOUT, !play);
+    show(IDC_ABOUT, about);
     InvalidateRect(g_wnd, 0, 1);
 }
 
@@ -650,7 +657,9 @@ static void create_controls(void) {
     char v[80];
     add("LISTBOX", "", vis | tab | grp | 0x1 /*LBS_NOTIFY*/ | 0x100 /*LBS_NOINTEGRALHEIGHT*/ | 0x10 /*LBS_OWNERDRAWFIXED*/ | 0x40 /*LBS_HASSTRINGS*/, IDC_NAV);
     SendMessageA(item(IDC_NAV), 0x180 /*LB_ADDSTRING*/, 0, (LPARAM)"Play");
+    lp_init();                                   /* the settings tabs, from the settings table */
     SendMessageA(item(IDC_NAV), 0x180, 0, (LPARAM)"About");
+    SetTimer(g_wnd, LP_TIMER, 150, 0);            /* the focused setting's description */
     SendMessageA(item(IDC_NAV), 0x186 /*LB_SETCURSEL*/, 0, 0);
     add("STATIC", "Screen", vis | 0x80 /*SS_NOPREFIX*/, IDC_HSCREEN);
     add("STATIC", "Monitor", vis | 0x80, IDC_LMON);
@@ -740,6 +749,7 @@ static void play(void) {
     STARTUPINFOA si;
     PROCESS_INFORMATION pi;
     if (game_running()) { MessageBoxA(g_wnd, "The game is already running.", "Soulbringer Modern", 0x30); return; }
+    lp_flush();                                   /* the settings tabs' changes first */
     if (!write_config(err)) { MessageBoxA(g_wnd, err, "Soulbringer Modern", 0x10); return; }
     wsprintfA(exe, "%sSoulbringeVCnoeax.exe", g_dir);
     memset(&si, 0, sizeof si);
@@ -802,7 +812,7 @@ static LRESULT CALLBACK wnd_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     {   int bar = (HWND)lp == item(IDC_VERSION);
         int col = bar ? 15 : 5;
         SetBkColor((HDC)wp, GetSysColor(col));
-        if ((HWND)lp == item(IDC_DMON) || (HWND)lp == item(IDC_DRES) || (HWND)lp == item(IDC_MODENOTE) || bar)
+        if ((HWND)lp == item(IDC_DMON) || (HWND)lp == item(IDC_DRES) || (HWND)lp == item(IDC_MODENOTE) || (HWND)lp == item(IDC_SDESC) || bar)
             SetTextColor((HDC)wp, GetSysColor(17 /*COLOR_GRAYTEXT: descriptions*/));
         else SetTextColor((HDC)wp, GetSysColor(8 /*COLOR_WINDOWTEXT*/));
         return (LRESULT)GetSysColorBrush(col); }
@@ -851,7 +861,11 @@ static LRESULT CALLBACK wnd_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             if (s >= 0 && s < g_nsizes) { g_resW = (int)(g_sizes[s] >> 16); g_resH = (int)(g_sizes[s] & 0xFFFF); }
         }
         return 0; }
+    case 0x113: /* WM_TIMER: the settings tabs (focus, saving, building) */
+        if (wp == LP_TIMER) lp_tick(g_page > 0 && g_page <= g_ntabs);
+        return 0;
     case 0x2: /* WM_DESTROY */
+        lp_flush();                                  /* changes not yet written */
         PostQuitMessage(0);
         return 0;
     }
@@ -906,7 +920,7 @@ static int run(void) {
         char err[400];
         return write_config(err) ? 0 : 1;
     }
-    icc.size = sizeof icc; icc.icc = 0x4000 /*ICC_STANDARD_CLASSES*/ | 0x1 /*ICC_LISTVIEW*/;
+    icc.size = sizeof icc; icc.icc = 0x4000 /*ICC_STANDARD_CLASSES*/ | 0x1 /*ICC_LISTVIEW*/ | 0x4 /*ICC_BAR_CLASSES: the sliders*/;
     InitCommonControlsEx(&icc);
     CoInitializeEx(0, 2 /*COINIT_APARTMENTTHREADED*/);
     banner_load();

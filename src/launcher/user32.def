@@ -40,3 +40,7 @@ IsWindowEnabled@4
 DrawTextA@20
 DrawFocusRect@8
 EnumDisplaySettingsA@12
+SetScrollInfo@16
+GetFocus@0
+SetTimer@16
+ScrollWindowEx@32

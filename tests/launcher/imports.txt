@@ -59,6 +59,7 @@ USER32.dll EnumDisplaySettingsA
 USER32.dll FillRect
 USER32.dll GetClientRect
 USER32.dll GetDlgItem
+USER32.dll GetFocus
 USER32.dll GetMessageA
 USER32.dll GetMonitorInfoA
 USER32.dll GetSysColor
@@ -72,8 +73,11 @@ USER32.dll MessageBoxA
 USER32.dll MonitorFromPoint
 USER32.dll PostQuitMessage
 USER32.dll RegisterClassExA
+USER32.dll ScrollWindowEx
 USER32.dll SendMessageA
 USER32.dll SetFocus
+USER32.dll SetScrollInfo
+USER32.dll SetTimer
 USER32.dll SetWindowPos
 USER32.dll SetWindowTextA
 USER32.dll SetWindowTextW

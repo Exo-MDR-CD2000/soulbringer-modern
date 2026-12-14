@@ -2441,7 +2441,11 @@ def settings_menu_test(cc):
     # the page table (M2c): every row is a key of the shipped ini, with its default there (a choice: its default
     # option's value); a row the DLL applies live (live_settings.inc) has its range and default; the others are
     # "next start" rows (C1: ls_is_live decides, nothing in the table); every live setting outside [Debug] has a row
-    sm = open(os.path.join(ROOT, 'src', 'settings_menu.inc'), encoding='utf-8').read()
+    sm = open(os.path.join(ROOT, 'src', 'settings_menu.inc'), encoding='utf-8').read() + open(os.path.join(ROOT, 'src', 'settings_table.inc'), encoding='utf-8').read()   # the table moved to settings_table.inc (LAUNCHER_PLAN phase 2)
+    # st_text (settings_table.inc, the launcher's Text page) = ts_key's keys and parents (font_places.inc)
+    stt = re.findall(r'\{ "(\w+)", (-?\d+) \}', sm[sm.index('st_text[] = {'):sm.index('#define ST_NTEXT')])
+    if [(k, int(p)) for k, p in stt] != [(k, p) for _, k, p, _, _, _ in ts_table()]:
+        print('FAIL settings table: st_text (settings_table.inc) differs from ts_key (font_places.inc)'); return 1
     ls = open(os.path.join(ROOT, 'src', 'live_settings.inc'), encoding='utf-8').read()
     ini = open(os.path.join(ROOT, 'dist', 'SoulbringerModern.ini'), encoding='utf-8').read()
     sect, keys = None, {}
@@ -2513,7 +2517,7 @@ def settings_menu_test(cc):
     if not ok: print(r.stdout, r.stderr)
     if not wiring: print('       the DLL does not wire the settings menu (include, sm_frame, MenuKey, Stock, DirectInput keyboard)')
     for x in bad: print('       ' + x)
-    if not rows: print('       no page rows found in settings_menu.inc')
+    if not rows: print('       no page rows found in settings_table.inc')
     return 0 if ok and wiring and table else 1
 
 def eax_notice_test(cc):
@@ -2535,10 +2539,10 @@ def release_version_test():
     rd = lambda p: open(os.path.join(root, p), encoding='utf-8', errors='replace').read()
     m = re.search(r'^#define SBM_VERSION "([^"]+)"', rd('src/soulbringer_modern.c'), re.M)
     ver = m.group(1) if m else '?'
-    menu = rd('src/settings_menu.inc')
+    menu = rd('src/settings_menu.inc') + rd('src/settings_table.inc')   # the About rows live in settings_table.inc
     probs = []
     if 'SM_ABV("Version", SBM_VERSION' not in menu: probs.append('the About row does not take SBM_VERSION')
-    if re.search(r'"\d+\.\d+\.\d+"', menu): probs.append('a version number written in settings_menu.inc')
+    if re.search(r'"\d+\.\d+\.\d+"', menu): probs.append('a version number written in settings_menu.inc or settings_table.inc')
     if not re.search(r'^## ' + re.escape(ver) + r'\b', rd('CHANGELOG.md'), re.M): probs.append('no CHANGELOG section ## ' + ver)
     if not os.path.exists(os.path.join(root, 'docs', 'release-notes', ver + '.md')): probs.append('no docs/release-notes/' + ver + '.md')
     if ('**Latest release:** ' + ver + ' ') not in rd('README.md'): probs.append('README latest release is not ' + ver)
