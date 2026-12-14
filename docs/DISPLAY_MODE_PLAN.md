@@ -509,7 +509,7 @@ Values are read case-insensitively. `[Debug] Stock=1` still turns the module off
 
 **Next:** the user's play test in each mode with the current test folder; then a release candidate installed by its own `install.bat` into a clean game copy. Open from 2b: black bars for other aspects in borderless.
 
-### 6.11 Monitor choice for the launcher (decided 2026-12-12, nothing built)
+### 6.11 Monitor choice for the launcher (decided 2026-12-12; built 2026-12-13 as LAUNCHER_PLAN E5, not yet tried in game)
 
 From LAUNCHER_PLAN step B1 (DEVLOG "Launcher step B1 done"): under DXWrapper the launcher's `Device` reaches only the monitors whose DirectDraw GUIDs differ; with identical graphics cards they collide (on the test PC DISPLAY1 shares DISPLAY3's GUID and is unreachable). **Decided (user, 2026-12-12):** the module picks the monitor, **in all three modes**: a new `[Display] Monitor` (written by the launcher; empty = as today) is read by the module, which creates DXWrapper's Direct3D 9 device on that monitor's adapter (it already hooks `IDirect3D9::CreateDevice`) and, in borderless and windowed, places the window there. In `exclusive` this is the one change the module makes: only the adapter index at `CreateDevice`; everything else stays DXWrapper's (6.8, the 2026-12-04 decision otherwise unchanged). Kept as a small, separate part of the module so a later replacement can take it over or drop it; the launcher depends only on the setting. Not built: design and phases go with the launcher's phase 1 (LAUNCHER_PLAN E2).
 

@@ -183,5 +183,15 @@ int main(void) {
         CHECK(dc_modes_set("", 0, 13, 39, 3840, 2160, out, 10) == -1, "too small an output refused"); }
 
     if (!fails) printf("DISPLAY CORE PASSED\n");
+    /* [Display] Monitor names (E5) */
+    {   char o[40];
+        dc_mon_norm("\\\\.\\DISPLAY3", o, sizeof o); CHECK(strcmp(o, "\\\\.\\DISPLAY3") == 0, "monitor: full name kept");
+        dc_mon_norm("  display2 ", o, sizeof o); CHECK(strcmp(o, "\\\\.\\display2") == 0, "monitor: prefix added, spaces dropped");
+        dc_mon_norm("", o, sizeof o); CHECK(o[0] == 0, "monitor: empty stays empty");
+        dc_mon_norm("\\\\.\\", o, sizeof o); CHECK(o[0] == 0, "monitor: prefix alone is empty");
+        CHECK(dc_mon_eq("\\\\.\\DISPLAY3", "display3"), "monitor: equal without prefix, case ignored");
+        CHECK(!dc_mon_eq("\\\\.\\DISPLAY3", "\\\\.\\DISPLAY31"), "monitor: DISPLAY3 is not DISPLAY31");
+        CHECK(!dc_mon_eq("", ""), "monitor: empty never matches");
+    }
     return fails ? 1 : 0;
 }

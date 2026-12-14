@@ -55,6 +55,7 @@ Or edit **`SoulbringerModern.ini`** in the game folder; every option is explaine
 | Setting | Default | What it does |
 |---|---|---|
 | `[Display] Mode` | `borderless` | `borderless`, `windowed` or `exclusive` |
+| `[Display] Monitor` | (empty) | the monitor the game opens on, e.g. `DISPLAY2`; empty = the main monitor |
 | `[Display] MaxAspect` | `0` | limit very wide screens, e.g. `16:9` or `21:9` |
 | `[Interface] Hud` | `extended` | `extended` (experimental native 16:9 HUD; narrower screens get `right`), `split`, `right`, `center` or `stretched` |
 | `[Interface] CursorSize` | `100` | cursor size in percent (suggested 200 at 4K) |

@@ -6,6 +6,7 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 
 ### New features
 - `D3d7Lib.dll` writes `SoulbringerModern\devices.txt` after the renderer lists its devices (in GOG's launcher and at each game start): every DX7 device with its display modes in the renderer's own numbering, for the coming Soulbringer Modern launcher. Written only when it changes; safe to delete.
+- **`[Display] Monitor`**: the monitor the game opens on (`DISPLAY2`, as Windows numbers them; empty = the main monitor), in every `[Display] Mode`. The display module creates the game's Direct3D 9 device on that monitor's adapter; in borderless and windowed the window and the mouse pointer stay on it and no monitor changes resolution; in exclusive fullscreen that is all it changes (a refresh rate the monitor lacks falls back to its default, a refusal to the main monitor). Needs the display module. Not yet tried in game.
 
 ### Developer tools
 - The launcher `SoulbringerModern.exe` (`src/launcher/`, LAUNCHER_PLAN step E; built by `build.sh`, not in the zip yet): standard Windows window with the launcher banner, monitor, resolution (from `devices.txt`) and display mode, checks of the install, and Play writing `SoulbringerModern.ini`, `LauncherConfig.ini` (as GOG's `patch.dll` does) and `data\devopt.ini` before starting the game. The monitor choice needs the display module's `[Display] Monitor` (not built yet).

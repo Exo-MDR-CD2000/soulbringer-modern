@@ -5,8 +5,8 @@ set -e
 cd "$(dirname "$0")/../.."
 out=build/display_smoke
 rm -rf "$out"; mkdir -p "$out"
-printf 'LIBRARY KERNEL32.dll\nEXPORTS\nLoadLibraryA@4\nGetProcAddress@8\nExitProcess@4\nSleep@4\nGetPrivateProfileIntA@16\n' > "$out/k32.def"
-printf 'LIBRARY USER32.dll\nEXPORTS\nCreateWindowExA@48\nSetWindowPos@28\nShowWindow@8\nSetWindowLongA@12\nDestroyWindow@4\nEnumDisplaySettingsA@12\nChangeDisplaySettingsExA@20\nGetWindowLongA@8\nGetWindowRect@8\nSendMessageA@16\nCallWindowProcA@20\nShowCursor@4\nGetClientRect@8\nMonitorFromWindow@8\nGetMonitorInfoA@8\nGetDC@4\nReleaseDC@8\nPeekMessageA@20\nDispatchMessageA@4\n' > "$out/u32.def"
+printf 'LIBRARY KERNEL32.dll\nEXPORTS\nLoadLibraryA@4\nGetProcAddress@8\nExitProcess@4\nSleep@4\nGetPrivateProfileIntA@16\nWritePrivateProfileStringA@16\n' > "$out/k32.def"
+printf 'LIBRARY USER32.dll\nEXPORTS\nCreateWindowExA@48\nSetWindowPos@28\nShowWindow@8\nSetWindowLongA@12\nDestroyWindow@4\nEnumDisplaySettingsA@12\nChangeDisplaySettingsExA@20\nGetWindowLongA@8\nGetWindowRect@8\nSendMessageA@16\nCallWindowProcA@20\nShowCursor@4\nGetClientRect@8\nMonitorFromWindow@8\nGetMonitorInfoA@8\nGetDC@4\nReleaseDC@8\nPeekMessageA@20\nDispatchMessageA@4\nSetCursorPos@8\nGetCursorPos@4\nClientToScreen@8\nGetForegroundWindow@0\n' > "$out/u32.def"
 printf 'LIBRARY GDI32.dll\nEXPORTS\nCreateCompatibleDC@4\nCreateCompatibleBitmap@12\nSelectObject@8\nPatBlt@24\nStretchBlt@44\n' > "$out/g32.def"
 llvm-dlltool -m i386 -k -d "$out/g32.def" -l "$out/g32.lib"
 llvm-dlltool -m i386 -k -d "$out/k32.def" -l "$out/k32.lib"
@@ -55,7 +55,7 @@ check 'd3d9: CreateDevice adapter 0 type 1 flags 00000040 \[.*windowed 1, 0 Hz.*
 check 'borderless: CreateDevice refused the windowed device \(8876086C\): exclusive fullscreen as before'
 check 'borderless: Reset of [0-9A-F]+ \[.*windowed 0, 144 Hz.*\]: fullscreen -> windowed on monitor'
 check 'below native: the renderer [0-9A-F]+ asks for 1024x768x32 on the [0-9]+x[0-9]+ monitor: passed to DXWrapper at that size'
-check 'ChangeDisplaySettingsExA 1024x768x[0-9]+ [0-9]+ Hz flags 6 held: answered done, the monitor stays [0-9]+x[0-9]+, from test_display.exe\+'
+check 'ChangeDisplaySettingsExA \(no device: the main monitor\) 1024x768x[0-9]+ [0-9]+ Hz flags 6 held: answered done, the monitor stays [0-9]+x[0-9]+, from test_display.exe\+'
 check 'below native: SetWindowPos [0-9A-F]+ \[Static\] at 0,0 size 1024x768 kept over the monitor'
 check 'below native: device [0-9A-F]+ presents its 1024x768 picture (into|over the whole)'
 check 'below native: off \(the renderer [0-9A-F]+ asks for [0-9]+x[0-9]+, the monitor.s size\)'
@@ -118,6 +118,30 @@ check 'DD::SetDisplayMode [0-9A-F]+ v[0-9] 640x480x16 0 Hz flags 0 -> 00000000'
 if echo "$log" | grep -qE 'fmv: |borderless: Mode|windowed: Mode|held: answered done|made windowed'; then echo "display smoke (exclusive): the module changed something"; ok=0; fi
 [ $ok = 1 ] || { echo "--- exclusive log ---"; echo "$log"; exit 1; }
 
+# [Display] Monitor (LAUNCHER_PLAN E5): the test program names the main monitor, which its fake Direct3D 9 calls adapter 1
+mon="$out/mon"
+mkdir -p "$mon"
+cp "$out/test_display.exe" build/sbm_display.asi "$mon/"
+printf '[Display]\r\nMode=borderless\r\n[Debug]\r\nDisplayLog=1\r\n[Smoke]\r\nRun=3\r\n' > "$mon/SoulbringerModern.ini"
+rc=0; (cd "$mon" && ./test_display.exe) || rc=$?
+log=$(cat "$mon"/SoulbringerModern/logs/*_display.log 2>/dev/null || true)
+[ $rc -eq 0 ] || { echo "display smoke (monitor, borderless): test program exit code $rc"; ok=0; }
+check 'monitor: \[Display\] Monitor=\\\\\.\\DISPLAY[0-9]+: found'
+check 'monitor: CreateDevice adapter 0 -> 1 \(\\\\\.\\DISPLAY[0-9]+\)'
+check 'borderless: CreateDevice adapter 1 \['
+check 'monitor: SetWindowPos [0-9A-F]+ \[Static\] at 5,6 size 700x500 kept over the monitor'
+check 'ChangeDisplaySettingsExA \(no device: the main monitor\) [0-9]+x[0-9]+x[0-9]+ [0-9]+ Hz flags 2 held: answered done, the monitor stays [0-9]+x[0-9]+ \(\[Display\] Monitor: no display change in this mode\)'
+[ $ok = 1 ] || { echo "--- monitor (borderless) log ---"; echo "$log"; exit 1; }
+# exclusive + Monitor, no DisplayLog: only the adapter, nothing logged
+mex="$out/monexc"
+mkdir -p "$mex"
+cp "$out/test_display.exe" build/sbm_display.asi "$mex/"
+printf '[Display]\r\nMode=exclusive\r\n[Smoke]\r\nRun=4\r\n' > "$mex/SoulbringerModern.ini"
+rc=0; (cd "$mex" && ./test_display.exe) || rc=$?
+[ $rc -eq 0 ] || { echo "display smoke (monitor, exclusive): test program exit code $rc (bits: see the g_run == 4 block in tests/display/smoke.c)"; ok=0; }
+[ -d "$mex/SoulbringerModern/logs" ] && { echo "display smoke (monitor, exclusive): a log was written"; ok=0; }
+[ $ok = 1 ] || exit 1
+
 # an unknown [Display] Mode: borderless, said in the log
 unk="$out/unk"
 mkdir -p "$unk"
@@ -128,4 +152,4 @@ log=$(cat "$unk"/SoulbringerModern/logs/*_display.log 2>/dev/null || true)
 [ $rc -eq 0 ] || { echo "display smoke (unknown mode): test program exit code $rc"; ok=0; }
 check '\[Display\] Mode=fullscreen unknown: borderless'
 check 'borderless: Mode=borderless'
-if [ $ok = 1 ]; then echo "display smoke: ALL PASSED (borderless by default, windowed, exclusive left to DXWrapper, an unknown mode)"; else echo "--- unknown mode log ---"; echo "$log"; exit 1; fi
+if [ $ok = 1 ]; then echo "display smoke: ALL PASSED (borderless by default, windowed, exclusive left to DXWrapper, [Display] Monitor in borderless and exclusive, an unknown mode)"; else echo "--- unknown mode log ---"; echo "$log"; exit 1; fi

@@ -99,6 +99,7 @@ static unsigned g_vw, g_vh;     /* what DXWrapper is asked for in place of a vid
 static int g_mode;              /* [Display] Mode: 0 borderless, 1 windowed (2c), 2 exclusive fullscreen (DXWrapper's own) */
 static int g_native;            /* Mode=exclusive: the module changes nothing, DXWrapper shows the game */
 static char g_modeName[16];     /* the value as written, for the log when unknown */
+static char g_monWant[40];      /* [Display] Monitor (LAUNCHER_PLAN E5): "\\\\.\\DISPLAYn", empty = the main monitor */
 static int g_ww, g_wh;          /* windowed: the picture size before the renderer asks (W1: remembered, else 4:3) */
 static int g_vcw, g_vch;        /* windowed: the client area the video is shown in (its 4:3 rectangle is placed by this aspect) */
 static char g_dir[260];
@@ -1127,7 +1128,49 @@ static GdsFn p_gds;
 /* 2c: the windowed window for a picture of pw x ph on w's monitor (the primary one without a window):
  * wr = the window's rectangle, *cw x *ch its client area. 0 = the monitor is not known. */
 static int win_parked(HWND w);
+/* ---- [Display] Monitor (LAUNCHER_PLAN E5) ------------------------------------------------------
+ * The launcher writes the chosen monitor's device name. Direct3D 9's adapter for it replaces the one
+ * DXWrapper asks for at CreateDevice (in every Mode; in exclusive that is all the module does), and
+ * windowed places its first window there. Not there (unplugged): nothing changes. */
+typedef unsigned (WINAPI *GacFn)(void*);
+typedef BOOL (WINAPI *EdmFn)(void*, const void*, BOOL (WINAPI*)(void*, void*, void*, long), long);
+static void *g_monH;                                  /* the chosen monitor's handle, once found */
+static int mon_name(void *hm, char *dev) {            /* the display device name of a monitor handle */
+    struct { DWORD cb; int mon[4]; int work[4]; DWORD fl; char dev[32]; } mi;
+    mi.cb = sizeof mi;
+    if (!hm || !p_gmi || !p_gmi(hm, &mi)) return 0;
+    copyn(dev, mi.dev, 32);
+    return 1;
+}
+static BOOL WINAPI mon_enum_cb(void *hm, void *dc, void *rc, long lp) {
+    char d[32];
+    (void)dc; (void)rc; (void)lp;
+    if (mon_name(hm, d) && dc_mon_eq(d, g_monWant)) { g_monH = hm; return 0; }
+    return 1;
+}
+static void *mon_handle(void) {                       /* the chosen monitor, or 0 */
+    if (!g_monWant[0]) return 0;
+    if (!g_monH) {
+        EdmFn e = (EdmFn)GetProcAddress(GetModuleHandleA("user32.dll"), "EnumDisplayMonitors");
+        if (e) e(0, 0, mon_enum_cb, 0);
+    }
+    return g_monH;
+}
+/* the adapter on the chosen monitor, or -1 */
+static int mon_adapter(void *d3) {
+    void **vt = *(void***)d3;
+    unsigned n, a;
+    char d[32];
+    if (!g_monWant[0] || !is_code(vt[4]) || !is_code(vt[15])) return -1;
+    n = ((GacFn)vt[4])(d3);
+    for (a = 0; a < n && a < 16; a++)
+        if (mon_name(((GamFn)vt[15])(d3, a), d) && dc_mon_eq(d, g_monWant)) return (int)a;
+    return -1;
+}
+static int g_monMissLogged;
+
 static void *g_winMon;                                 /* the monitor the window was last on while not minimised */
+static int g_winMonFirst;                              /* windowed: the first placement went to the chosen monitor */
 static int win_place(HWND w, int pw, int ph, int *wr, int *cw, int *ch) {
     struct { DWORD cb; int mon[4]; int work[4]; DWORD fl; } mi;
     void *hm;
@@ -1138,7 +1181,10 @@ static int win_place(HWND w, int pw, int ph, int *wr, int *cw, int *ch) {
     /* minimised (or being restored) the window sits at -32000,-32000, nearest to whichever monitor is
      * leftmost: the window goes back to the monitor it was on (user, 2026-12-04 22:24: restored on the second monitor) */
     if (w && g_winMon && win_parked(w)) hm = g_winMon;
-    else {
+    else if (!g_winMonFirst && mon_handle()) {         /* E5: the first window on the chosen monitor */
+        hm = g_monH;
+        if (w) { g_winMonFirst = 1; g_winMon = hm; }
+    } else {
         hm = p_mfw(w, w ? 2 /* NEAREST */ : 1 /* PRIMARY */);
         if (w && hm) g_winMon = hm;
     }
@@ -1663,8 +1709,15 @@ static HRESULT bl_create(void *self, int ex, unsigned ad, unsigned type, HWND fo
     unsigned char keep[56];
     char a[200], cl[300];
     int ch = 0, rc[4] = { 0, 0, 0, 0 };
+    unsigned asked;
     HRESULT r;
     if (!o) { lg("d3d9: CreateDevice%s: vtable %08X unknown, cannot call the original", ex ? "Ex" : "", (unsigned)*(void**)self); return 0x80004005; }
+    asked = ad;
+    if (g_monWant[0] && !(fl & 0x8 /* ADAPTERGROUP_DEVICE */)) {   /* E5: the adapter on [Display] Monitor */
+        int m = mon_adapter(self);
+        if (m >= 0 && (unsigned)m != ad) { lg("monitor: CreateDevice%s adapter %u -> %d (%s)", ex ? "Ex" : "", ad, m, g_monWant); ad = (unsigned)m; }
+        else if (m < 0 && !g_monMissLogged++) lg("monitor: %s is not an adapter's monitor now: adapter %u as asked", g_monWant, ad);
+    }
     a[0] = 0;
     if (pp && is_readable(pp, 56)) {
         pp_str(a, pp);
@@ -1680,7 +1733,22 @@ static HRESULT bl_create(void *self, int ex, unsigned ad, unsigned type, HWND fo
         r = ex ? ((CdExFn)o)(self, ad, type, focus, fl, pp, mode, out) : ((CdFn)o)(self, ad, type, focus, fl, pp, out);
         ch = 0;
     }
-    if (r >= 0 && out && *out) d3_hook(*out, 1, ex);
+    if (r < 0 && ad != asked && pp && is_readable(pp, 56)) {   /* E5: the chosen monitor refused */
+        unsigned hz = *(unsigned*)(pp + 48);
+        if (!ex && !*(int*)(pp + 32) && hz) {           /* exclusive at a refresh rate only the main monitor has */
+            *(unsigned*)(pp + 48) = 0;
+            r = ((CdFn)o)(self, ad, type, focus, fl, pp, out);
+            lg("monitor: adapter %u refused %u Hz: the monitor's default rate -> %08X", ad, hz, (unsigned)r);
+            if (r < 0) *(unsigned*)(pp + 48) = hz;
+        }
+        if (r < 0) {
+            lg("monitor: adapter %u refused the device (%08X): adapter %u as asked", ad, (unsigned)r, asked);
+            ad = asked;
+            if (ch) bl_window(self, ad, *(HWND*)(pp + 28) ? *(HWND*)(pp + 28) : focus, rc);
+            r = ex ? ((CdExFn)o)(self, ad, type, focus, fl, pp, ch ? 0 : mode, out) : ((CdFn)o)(self, ad, type, focus, fl, pp, out);
+        }
+    }
+    if (r >= 0 && out && *out && (g_fmv || g_on)) d3_hook(*out, 1, ex);   /* exclusive without a log: the device is left alone */
     if (ch && r >= 0 && out && *out) {
         HWND dw = *(HWND*)(pp + 28) ? *(HWND*)(pp + 28) : focus;
         int i;
@@ -1992,8 +2060,12 @@ static int below_fix(HWND w, int x, int y, int cx, int cy, int *rc) {
         if (!win_place(w, pw, ph, rc, &ccw, &cch) || !win_want(w, rc)) return 0;
         return cx != rc[2] - rc[0] || cy != rc[3] - rc[1];
     }
-    if (!g_below || !w || !bl_dev_window_known(w) || !p_mfw || !p_gmi) return 0;
-    hm = p_mfw(w, 2 /* MONITOR_DEFAULTTONEAREST */);
+    if (!w || !bl_dev_window_known(w) || !p_mfw || !p_gmi) return 0;
+    /* E5: with [Display] Monitor the borderless window stays over that monitor at any size (the exe moves
+     * it to (0,0) at the main monitor's size for its logo, 2026-12-13); else only below native, over its own */
+    if (g_fmv && g_mode == 0 && mon_handle()) hm = g_monH;
+    else if (g_below) hm = p_mfw(w, 2 /* MONITOR_DEFAULTTONEAREST */);
+    else return 0;
     mi.cb = sizeof mi;
     if (!hm || !p_gmi(hm, &mi)) return 0;
     rc[0] = mi.mon[0]; rc[1] = mi.mon[1]; rc[2] = mi.mon[2]; rc[3] = mi.mon[3];
@@ -2005,7 +2077,7 @@ static void below_fix_log(const char *name, HWND w, int x, int y, int cx, int cy
     callers(c, ra, fp);
     hwnd_str(ws, w);
     if (g_mode == 1) lg("windowed: %s %s at %d,%d size %dx%d kept at the window's place (%d,%d)-(%d,%d), from %s", name, ws, x, y, cx, cy, rc[0], rc[1], rc[2], rc[3], c);
-    else lg("below native: %s %s at %d,%d size %dx%d kept over the monitor (%d,%d)-(%d,%d), from %s", name, ws, x, y, cx, cy, rc[0], rc[1], rc[2], rc[3], c);
+    else lg("%s: %s %s at %d,%d size %dx%d kept over the monitor (%d,%d)-(%d,%d), from %s", g_below ? "below native" : "monitor", name, ws, x, y, cx, cy, rc[0], rc[1], rc[2], rc[3], c);
 }
 
 typedef BOOL (WINAPI *SwpFn)(HWND, HWND, int, int, int, int, DWORD);
@@ -2106,23 +2178,31 @@ static void cds_log(int fn, const char *name, const unsigned char *dm, int wide,
     dc_devmode(dm, wide, &m, &fields);
     lg("%s %ux%ux%u %u Hz (fields %08X) flags %X -> %d, from %s", name, m.w, m.h, m.bpp, m.hz, fields, fl, (int)r, c);
 }
-/* 2b: a display change of another size is answered "done" (DISP_CHANGE_SUCCESSFUL) without changing the monitor */
-static int cds_held(const char *name, const unsigned char *dm, int wide, DWORD fl, unsigned ra, unsigned fp) {
+/* 2b: a display change of another size is answered "done" (DISP_CHANGE_SUCCESSFUL) without changing the monitor.
+ * E5 (2026-12-13): with [Display] Monitor set every sized change is held in borderless and windowed: DXWrapper asks
+ * for the chosen monitor's size while its window is still on the main monitor, and the change landed there.
+ * dev: the device name an Ex call was given (A or W), for the log */
+static int cds_held(const char *name, const unsigned char *dm, int wide, DWORD fl, unsigned ra, unsigned fp, const void *dev) {
     DcMode m;
     unsigned f = 0;
-    char c[300];
+    char c[300], dn[40];
+    int mon;
     memset(&m, 0, sizeof m);
     if (dm) dc_devmode(dm, wide, &m, &f);
-    if (!dc_cds_hold(g_fmv, dm != 0, f, m.w, m.h, g_tw, g_th)) return 0;
+    mon = g_fmv && g_monWant[0] && dm && (f & 0x00180000u) == 0x00180000u && m.w && m.h;
+    if (!mon && !dc_cds_hold(g_fmv, dm != 0, f, m.w, m.h, g_tw, g_th)) return 0;
     g_cdsHeld++;
     callers(c, ra, fp);
-    lg("%s %ux%ux%u %u Hz flags %X held: answered done, the monitor stays %ux%u, from %s", name, m.w, m.h, m.bpp, m.hz, fl, g_tw, g_th, c);
+    dn[0] = 0;
+    if (dev) { int i; for (i = 0; i < 39; i++) { unsigned ch = wide ? ((const unsigned short*)dev)[i] : ((const unsigned char*)dev)[i]; if (!ch) break; dn[i] = ch < 128 ? (char)ch : '?'; dn[i + 1] = 0; } }
+    lg("%s %s %ux%ux%u %u Hz flags %X held: answered done, the monitor stays %ux%u%s, from %s", name, dn[0] ? dn : "(no device: the main monitor)", m.w, m.h, m.bpp, m.hz, fl, g_tw, g_th,
+       mon ? " ([Display] Monitor: no display change in this mode)" : "", c);
     return 1;
 }
-static LONG WINAPI h_cdsa(void *dm, DWORD fl) { LONG r; if (cds_held("ChangeDisplaySettingsA", dm, 0, fl, (unsigned)__builtin_return_address(0), (unsigned)__builtin_frame_address(0))) return 0; lg("ChangeDisplaySettingsA ..."); r = o_cdsa(dm, fl); cds_log(F_CDSA, "ChangeDisplaySettingsA", dm, 0, fl, r, (unsigned)__builtin_return_address(0), (unsigned)__builtin_frame_address(0)); return r; }
-static LONG WINAPI h_cdsw(void *dm, DWORD fl) { LONG r; if (cds_held("ChangeDisplaySettingsW", dm, 1, fl, (unsigned)__builtin_return_address(0), (unsigned)__builtin_frame_address(0))) return 0; lg("ChangeDisplaySettingsW ..."); r = o_cdsw(dm, fl); cds_log(F_CDSW, "ChangeDisplaySettingsW", dm, 1, fl, r, (unsigned)__builtin_return_address(0), (unsigned)__builtin_frame_address(0)); return r; }
-static LONG WINAPI h_cdsexa(const void *dev, void *dm, HWND w, DWORD fl, void *lp) { LONG r; if (cds_held("ChangeDisplaySettingsExA", dm, 0, fl, (unsigned)__builtin_return_address(0), (unsigned)__builtin_frame_address(0))) return 0; lg("ChangeDisplaySettingsExA ..."); r = o_cdsexa(dev, dm, w, fl, lp); cds_log(F_CDSEXA, "ChangeDisplaySettingsExA", dm, 0, fl, r, (unsigned)__builtin_return_address(0), (unsigned)__builtin_frame_address(0)); return r; }
-static LONG WINAPI h_cdsexw(const void *dev, void *dm, HWND w, DWORD fl, void *lp) { LONG r; if (cds_held("ChangeDisplaySettingsExW", dm, 1, fl, (unsigned)__builtin_return_address(0), (unsigned)__builtin_frame_address(0))) return 0; lg("ChangeDisplaySettingsExW ..."); r = o_cdsexw(dev, dm, w, fl, lp); cds_log(F_CDSEXW, "ChangeDisplaySettingsExW", dm, 1, fl, r, (unsigned)__builtin_return_address(0), (unsigned)__builtin_frame_address(0)); return r; }
+static LONG WINAPI h_cdsa(void *dm, DWORD fl) { LONG r; if (cds_held("ChangeDisplaySettingsA", dm, 0, fl, (unsigned)__builtin_return_address(0), (unsigned)__builtin_frame_address(0), 0)) return 0; lg("ChangeDisplaySettingsA ..."); r = o_cdsa(dm, fl); cds_log(F_CDSA, "ChangeDisplaySettingsA", dm, 0, fl, r, (unsigned)__builtin_return_address(0), (unsigned)__builtin_frame_address(0)); return r; }
+static LONG WINAPI h_cdsw(void *dm, DWORD fl) { LONG r; if (cds_held("ChangeDisplaySettingsW", dm, 1, fl, (unsigned)__builtin_return_address(0), (unsigned)__builtin_frame_address(0), 0)) return 0; lg("ChangeDisplaySettingsW ..."); r = o_cdsw(dm, fl); cds_log(F_CDSW, "ChangeDisplaySettingsW", dm, 1, fl, r, (unsigned)__builtin_return_address(0), (unsigned)__builtin_frame_address(0)); return r; }
+static LONG WINAPI h_cdsexa(const void *dev, void *dm, HWND w, DWORD fl, void *lp) { LONG r; if (cds_held("ChangeDisplaySettingsExA", dm, 0, fl, (unsigned)__builtin_return_address(0), (unsigned)__builtin_frame_address(0), dev)) return 0; lg("ChangeDisplaySettingsExA ..."); r = o_cdsexa(dev, dm, w, fl, lp); cds_log(F_CDSEXA, "ChangeDisplaySettingsExA", dm, 0, fl, r, (unsigned)__builtin_return_address(0), (unsigned)__builtin_frame_address(0)); return r; }
+static LONG WINAPI h_cdsexw(const void *dev, void *dm, HWND w, DWORD fl, void *lp) { LONG r; if (cds_held("ChangeDisplaySettingsExW", dm, 1, fl, (unsigned)__builtin_return_address(0), (unsigned)__builtin_frame_address(0), dev)) return 0; lg("ChangeDisplaySettingsExW ..."); r = o_cdsexw(dev, dm, w, fl, lp); cds_log(F_CDSEXW, "ChangeDisplaySettingsExW", dm, 1, fl, r, (unsigned)__builtin_return_address(0), (unsigned)__builtin_frame_address(0)); return r; }
 
 /* the Windows cursor (logging only; 2c: is it kept in the window, does anything move it) */
 typedef BOOL (WINAPI *ClipFn)(const int*);
@@ -2167,6 +2247,9 @@ static BOOL WINAPI h_clip(const int *r) {
     if (g_mode == 1 && r) {                       /* DXWrapper's EnableCursorClip builds its rectangle from the mode size */
         if (g_lock && game_in_front(&w, cr)) use = cr; else use = 0;
         if (use != r) g_clipRepl++;
+    } else if (g_fmv && g_mode == 0 && g_monWant[0] && r && game_in_front(&w, cr)) {
+        use = cr;                                 /* E5: a clip built at (0,0) from the mode size would hold the pointer on the main monitor */
+        if (r[0] != cr[0] || r[1] != cr[1] || r[2] != cr[2] || r[3] != cr[3]) g_clipRepl++;
     }
     ok = o_clip(use);
     if (note(F_CLIP, (unsigned)__builtin_return_address(0), 40)) {
@@ -2185,9 +2268,32 @@ static BOOL WINAPI h_scp(int x, int y) {
         if (!g_lock || !game_in_front(&w, cr)) return 1;   /* not in front or not locked: the Windows cursor is the player's */
         dc_cursor_to_screen(x, y, (int)g_gw, (int)g_gh, cr[0], cr[1], cr[2] - cr[0], cr[3] - cr[1], &x, &y);
         g_scpMapped++;
+    } else if (g_fmv && g_mode == 0 && g_monWant[0] && ra >= g_exeLo && ra < g_exeHi) {
+        /* E5 borderless on a chosen monitor: the exe's positions assume its window at (0,0) (2026-12-13: it parked
+         * the hidden pointer on the main monitor ~60 times a second); moved by the window's client origin */
+        if (!game_in_front(&w, cr)) return 1;     /* not in front: the Windows cursor is the player's */
+        x += cr[0]; y += cr[1];
+        g_scpMapped++;
     }
     ok = o_scp(x, y);
     if (note(F_SCP, ra, 20)) { CALLERS(c); if (x != ox || y != oy) lg("SetCursorPos %d,%d mapped to %d,%d (the window's client area) -> %d, from %s", ox, oy, x, y, ok, c); else lg("SetCursorPos %d,%d -> %d, from %s", x, y, ok, c); }
+    return ok;
+}
+
+/* E5 borderless on a chosen monitor: the exe reads the pointer, keeps it inside its picture (0,0)-(w,h) and puts it
+ * back (2026-12-13: with only SetCursorPos moved, each round added the window's origin again and the pointer ended
+ * held at the picture's bottom left); so what the exe reads is moved by the client origin the other way */
+static GcpFn o_gcp;
+static unsigned g_gcpMapped;
+static BOOL WINAPI h_gcp(int *pt) {
+    unsigned ra = (unsigned)__builtin_return_address(0);
+    int cr[4];
+    HWND w;
+    BOOL ok = o_gcp(pt);
+    if (ok && pt && g_fmv && g_mode == 0 && g_monWant[0] && ra >= g_exeLo && ra < g_exeHi && game_in_front(&w, cr)) {
+        if (!g_gcpMapped++) lg("monitor: GetCursorPos %d,%d read by the exe as %d,%d (the window's client area at %d,%d)", pt[0], pt[1], pt[0] - cr[0], pt[1] - cr[1], cr[0], cr[1]);
+        pt[0] -= cr[0]; pt[1] -= cr[1];
+    }
     return ok;
 }
 
@@ -2233,7 +2339,11 @@ static void mode_now(DWORD which, DcMode *m) {
     unsigned f;
     memset(dm, 0, sizeof dm);
     *(unsigned short*)(dm + 36) = 156;                 /* dmSize of DEVMODEA */
-    if (!EnumDisplaySettingsA(0, which, dm)) { memset(m, 0, sizeof *m); return; }
+    if (!(g_monWant[0] && EnumDisplaySettingsA(g_monWant, which, dm))) {   /* the chosen monitor's (E5), else the main one's */
+        memset(dm, 0, sizeof dm);
+        *(unsigned short*)(dm + 36) = 156;
+        if (!EnumDisplaySettingsA(0, which, dm)) { memset(m, 0, sizeof *m); return; }
+    }
     dc_devmode(dm, 0, m, &f);
 }
 
@@ -2360,7 +2470,21 @@ static void init(HMODULE self, const char *how) {
         else if (streqi(g_modeName, "exclusive")) { g_mode = 2; g_native = 1; }   /* exclusive fullscreen: DXWrapper's own (user, 2026-12-04) */
         else if (streqi(g_modeName, "borderless")) g_mode = 0;
         else g_mode = -1;                                               /* unknown: borderless, logged below */
-        if (!logon && g_native) return;
+        {   char mon[64];
+            GetPrivateProfileStringA("Display", "Monitor", "", mon, sizeof mon, ini);
+            dc_mon_norm(mon, g_monWant, sizeof g_monWant);
+        }
+        if (!logon && g_native) {
+            if (!g_monWant[0]) return;
+            /* exclusive with a monitor chosen (E5): only the adapter at CreateDevice, nothing else, no log */
+            GetModuleHandleExA(1 /* PIN */ | 4 /* FROM_ADDRESS */, (const char*)init, &pin);
+            InitializeCriticalSection(&g_cs);
+            g_self = self;
+            g_active = 1;
+            g_log = (HANDLE)-1;
+            arm_borderless();
+            return;
+        }
         g_fmv = !g_native;
         if (!logon) g_log = (HANDLE)-1;
     }
@@ -2457,14 +2581,18 @@ static void init(HMODULE self, const char *how) {
         if (win_place(0, g_ww ? g_ww : 0, g_wh ? g_wh : 0, wr, &cw, &ch) && !g_ww) {
             struct { DWORD cb; int mon[4]; int work[4]; DWORD fl; } mi;
             mi.cb = sizeof mi;
-            if (p_gmi(p_mfw(0, 1), &mi)) dc_window_default(mi.work[3] - mi.work[1], &g_ww, &g_wh);
+            if (p_gmi(mon_handle() ? g_monH : p_mfw(0, 1), &mi)) dc_window_default(mi.work[3] - mi.work[1], &g_ww, &g_wh);
             lg("windowed: no remembered size: first window %dx%d (4:3, two thirds of the work area's height)", g_ww, g_wh);
             win_place(0, g_ww, g_wh, wr, &cw, &ch);
         }
         g_vcw = cw; g_vch = ch;                                /* DXWrapper is asked for the monitor's own mode (always one it has) */
         lg("windowed: Mode=windowed; window (%d,%d)-(%d,%d), client %dx%d: the videos are asked at the monitor's %ux%u and shown 4:3 in that client",
            wr[0], wr[1], wr[2], wr[3], cw, ch, g_tw, g_th);
-    } else if (g_native) lg("exclusive: Mode=exclusive: exclusive fullscreen is DXWrapper's own; the module changes nothing (logging only)");
+    } else if (g_native) {
+        if (g_monWant[0]) arm_borderless();            /* E5: the adapter at CreateDevice */
+        lg("exclusive: Mode=exclusive: exclusive fullscreen is DXWrapper's own; the module changes %s", g_monWant[0] ? "only the adapter (Monitor)" : "nothing (logging only)");
+    }
+    if (g_monWant[0]) lg("monitor: [Display] Monitor=%s: %s", g_monWant, mon_handle() ? "found" : "not connected now (the main monitor)");
     else if (g_fmv) lg("borderless: Mode=borderless");
 
     /* window and display-settings calls: 2b needs these whenever the module shows the game (window kept over
@@ -2480,7 +2608,8 @@ static void init(HMODULE self, const char *how) {
     hotpatch("user32.dll", "SetWindowLongW", (void*)h_swlw, (void**)&o_swlw);
     hotpatch("user32.dll", "ClipCursor", (void*)h_clip, (void**)&o_clip);       /* 2c: the cursor in the window */
     hotpatch("user32.dll", "SetCursorPos", (void*)h_scp, (void**)&o_scp);
-    if (g_fmv && g_mode == 1) {
+    if (g_fmv && g_mode == 0 && g_monWant[0]) hotpatch("user32.dll", "GetCursorPos", (void*)h_gcp, (void**)&o_gcp);
+    if (g_fmv && (g_mode == 1 || (g_mode == 0 && g_monWant[0]))) {   /* E5: borderless on a chosen monitor maps the exe's cursor too */
         HMODULE u = GetModuleHandleA("user32.dll");
         unsigned char *b = (unsigned char*)GetModuleHandleA(0);
         p_c2s = (C2sFn2)GetProcAddress(u, "ClientToScreen");
@@ -2489,7 +2618,8 @@ static void init(HMODULE self, const char *how) {
         p_gaks = (GaksFn)GetProcAddress(u, "GetAsyncKeyState");
         p_gcp = (GcpFn)GetProcAddress(u, "GetCursorPos");
         g_exeLo = (unsigned)b; g_exeHi = (unsigned)b + *(DWORD*)(b + *(int*)(b + 0x3C) + 0x50);   /* SizeOfImage */
-        if (o_clip && o_scp && p_c2s) CreateThread(0, 0, cursor_keeper, 0, 0, 0);
+        if (g_mode != 1) { if (!o_scp || !p_c2s) lg("monitor: SetCursorPos not hooked: the exe's cursor positions stay on the main monitor"); }
+        else if (o_clip && o_scp && p_c2s) CreateThread(0, 0, cursor_keeper, 0, 0, 0);
         else lg("windowed: ClipCursor/SetCursorPos not hooked: the cursor is not kept in the window");
     }
 
@@ -2532,6 +2662,7 @@ BOOL WINAPI DllMain(HMODULE h, DWORD reason, void *r) {
                                      g_gw, g_gh, g_cdsHeld, g_winFixed, g_styleKept, g_wpFixed, g_dragUndone, g_ptrShown, g_clipSet, g_clipRepl, g_scpMapped, g_locks);
         else if (g_fmv && g_mode == 0) lg("below native: %s; %u display change(s) held, %u window call(s) kept over the monitor, %u present(s)",
                       g_gw ? "used" : "not used (the renderer asked for the monitor's size)", g_cdsHeld, g_winFixed, g_presCount);
+        if (g_fmv && g_mode == 0 && g_monWant[0]) lg("monitor: %u game SetCursorPos moved onto the game window, %u GetCursorPos read in its client area, %u clip(s) replaced by its client area", g_scpMapped, g_gcpMapped, g_clipRepl);
         lg("process exit");
     }
     return 1;

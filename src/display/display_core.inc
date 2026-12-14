@@ -319,3 +319,31 @@ static int dc_pp_windowed(unsigned char *pp) {
  * WS_MINIMIZEBOX, WS_MAXIMIZEBOX off (0x00CF0000). Extended: dialog frame, window/client/static edge off. */
 static unsigned dc_borderless_style(unsigned st) { return (st & ~0x00CF0000u) | 0x80000000u; }
 static unsigned dc_borderless_exstyle(unsigned ex) { return ex & ~0x00020301u; }
+
+/* [Display] Monitor (LAUNCHER_PLAN E5): a display device name as the launcher writes it ("\\.\DISPLAY3"),
+ * also accepted without the "\\.\" prefix. dc_mon_norm writes the full name (empty stays empty);
+ * dc_mon_eq compares two names, case ignored, either with or without the prefix. */
+static const char *dc_mon_bare(const char *s) {
+    return (s[0] == '\\' && s[1] == '\\' && s[2] == '.' && s[3] == '\\') ? s + 4 : s;
+}
+static void dc_mon_norm(const char *in, char *out, int max) {
+    int i = 0, k = 0;
+    const char *b;
+    while (*in == ' ' || *in == '\t') in++;
+    b = dc_mon_bare(in);
+    if (!*b || max < 6) { out[0] = 0; return; }
+    out[k++] = '\\'; out[k++] = '\\'; out[k++] = '.'; out[k++] = '\\';
+    while (b[i] && b[i] != ' ' && b[i] != '\t' && b[i] != '\r' && b[i] != '\n' && k < max - 1) out[k++] = b[i++];
+    out[k] = 0;
+}
+static int dc_mon_eq(const char *a, const char *b) {
+    a = dc_mon_bare(a); b = dc_mon_bare(b);
+    if (!*a) return 0;
+    for (;; a++, b++) {
+        char x = *a, y = *b;
+        if (x >= 'a' && x <= 'z') x -= 32;
+        if (y >= 'a' && y <= 'z') y -= 32;
+        if (x != y) return 0;
+        if (!x) return 1;
+    }
+}

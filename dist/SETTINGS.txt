@@ -86,6 +86,11 @@ Every setting can be left out: the game then uses the default shown here.
                                         when you return to it.
                           borderless and windowed need LoadPlugins = 1 in
                           dxwrapper.ini (install.bat sets it).
+  Monitor = (empty)       the monitor the game opens on: \\.\DISPLAY2
+                          (or DISPLAY2), as Windows numbers them. Empty =
+                          the main monitor. Every Mode; needs LoadPlugins = 1.
+                          In exclusive the monitor must offer the chosen
+                          resolution, else the main monitor is used.
 
 [Interface]
   Layout = 1              1 = menus and full screens at their original 4:3

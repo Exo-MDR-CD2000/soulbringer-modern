@@ -842,8 +842,11 @@ static LRESULT CALLBACK wnd_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         } else if (id == IDC_BORDERLESS || id == IDC_WINDOWED || id == IDC_EXCLUSIVE) {
             g_mode = id - IDC_BORDERLESS;
             fill_res();                                /* exclusive on another monitor: only its sizes */
-        } else if (id == IDC_MON && code == 1 /*CBN_SELCHANGE*/) fill_res();
-        else if (id == IDC_RES && code == 1) {         /* remembered across monitor and mode changes */
+        } else if (id == IDC_MON && code == 1 /*CBN_SELCHANGE*/) {
+            g_resW = g_resH = 0;                       /* another monitor: its native size (2026-12-13: a smaller monitor's size stayed, stretched) */
+            fill_res();
+        }
+        else if (id == IDC_RES && code == 1) {         /* remembered across mode changes; a monitor change picks its native size */
             int s = (int)SendMessageA(item(IDC_RES), 0x147, 0, 0);
             if (s >= 0 && s < g_nsizes) { g_resW = (int)(g_sizes[s] >> 16); g_resH = (int)(g_sizes[s] & 0xFFFF); }
         }

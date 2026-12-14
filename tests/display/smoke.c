@@ -17,6 +17,7 @@ __declspec(dllimport) void*   WINAPI GetProcAddress(HMODULE, const char*);
 __declspec(dllimport) void    WINAPI ExitProcess(DWORD);
 __declspec(dllimport) void    WINAPI Sleep(DWORD);
 __declspec(dllimport) unsigned WINAPI GetPrivateProfileIntA(const char*, const char*, int, const char*);
+__declspec(dllimport) BOOL     WINAPI WritePrivateProfileStringA(const char*, const char*, const char*, const char*);
 __declspec(dllimport) HWND    WINAPI CreateWindowExA(DWORD, const char*, const char*, DWORD, int, int, int, int, HWND, void*, void*, void*);
 __declspec(dllimport) BOOL    WINAPI SetWindowPos(HWND, HWND, int, int, int, int, DWORD);
 __declspec(dllimport) BOOL    WINAPI ShowWindow(HWND, int);
@@ -33,6 +34,10 @@ __declspec(dllimport) int     WINAPI ShowCursor(BOOL);
 __declspec(dllimport) BOOL    WINAPI GetClientRect(HWND, int*);
 __declspec(dllimport) void*   WINAPI MonitorFromWindow(HWND, DWORD);
 __declspec(dllimport) BOOL    WINAPI GetMonitorInfoA(void*, void*);
+__declspec(dllimport) BOOL    WINAPI SetCursorPos(int, int);
+__declspec(dllimport) BOOL    WINAPI GetCursorPos(int*);
+__declspec(dllimport) BOOL    WINAPI ClientToScreen(HWND, int*);
+__declspec(dllimport) HWND    WINAPI GetForegroundWindow(void);
 __declspec(dllimport) void*   WINAPI GetDC(HWND);
 __declspec(dllimport) int     WINAPI ReleaseDC(HWND, void*);
 __declspec(dllimport) void*   WINAPI CreateCompatibleDC(void*);
@@ -125,13 +130,17 @@ static HRESULT WINAPI d_3(void *s, void *a, void *b) { (void)s; (void)a; (void)b
 /* ---- phase 1b: a fake IDirect3D9 and device ---- */
 static void *g_d3vt[21], *g_devvt[19];
 static struct { void **vt; } g_d3 = { g_d3vt }, g_dev = { g_devvt };
-static int g_cdCalls, g_cdWin[4], g_cdHz[4], g_refuse, g_resetWin = -1;
-static void *WINAPI d3_gam(void *s, unsigned a) { (void)s; (void)a; return 0; }      /* no monitor: the module uses the window's */
+static int g_cdCalls, g_cdWin[4], g_cdHz[4], g_cdAd[4], g_refuse, g_refuseAd1, g_resetWin = -1;
+static int g_run;                                 /* [Smoke] Run: 0 borderless, 1 windowed, 2 exclusive, 3 borderless + Monitor, 4 exclusive + Monitor */
+static void *g_mainMon;                           /* runs 3/4: the main monitor, named in [Display] Monitor, is adapter 1 */
+static unsigned WINAPI d3_gac(void *s) { (void)s; return g_run >= 3 ? 2 : 1; }
+static void *WINAPI d3_gam(void *s, unsigned a) { (void)s; return g_run >= 3 && a == 1 ? g_mainMon : 0; }   /* else no monitor: the module uses the window's */
 static HRESULT WINAPI d3_cd(void *s, unsigned ad, unsigned ty, HWND f, DWORD fl, unsigned char *pp, void **out) {
     (void)s; (void)ad; (void)ty; (void)f; (void)fl;
-    if (g_cdCalls < 4) { g_cdWin[g_cdCalls] = *(int*)(pp + 32); g_cdHz[g_cdCalls] = (int)*(unsigned*)(pp + 48); }
+    if (g_cdCalls < 4) { g_cdWin[g_cdCalls] = *(int*)(pp + 32); g_cdHz[g_cdCalls] = (int)*(unsigned*)(pp + 48); g_cdAd[g_cdCalls] = (int)ad; }
     g_cdCalls++;
     if (g_refuse && *(int*)(pp + 32)) return 0x8876086C;                             /* D3DERR_INVALIDCALL */
+    if (g_refuseAd1 && ad == 1) return 0x8876086C;                                 /* the chosen monitor refuses */
     *out = &g_dev;
     return 0;
 }
@@ -154,13 +163,21 @@ typedef HRESULT (WINAPI *Flip)(void*, void*, DWORD);
 typedef HRESULT (WINAPI *Lock)(void*, int*, void*, DWORD, void*);
 
 void start(void) {
-    HMODULE m = LoadLibraryA("sbm_display.asi");
+    HMODULE m;
     void (__cdecl *init)(void);
     void (__cdecl *hook)(void*, int);
     HWND w;
     unsigned char dm[220], desc[124];
     void *surf = 0;
     int i;
+    g_run = GetPrivateProfileIntA("Smoke", "Run", 0, ".\\SoulbringerModern.ini");
+    if (g_run >= 3) {                               /* [Display] Monitor = the main monitor's name, before the module reads the ini */
+        struct { DWORD cb; int mon[4]; int work[4]; DWORD fl; char dev[32]; } mi;
+        mi.cb = sizeof mi;
+        g_mainMon = MonitorFromWindow(0, 1 /* PRIMARY */);
+        if (!g_mainMon || !GetMonitorInfoA(g_mainMon, &mi) || !WritePrivateProfileStringA("Display", "Monitor", mi.dev, ".\\SoulbringerModern.ini")) ExitProcess(16);
+    }
+    m = LoadLibraryA("sbm_display.asi");
     if (!m) ExitProcess(10);
     init = (void (__cdecl*)(void))GetProcAddress(m, "InitializeASI");
     hook = (void (__cdecl*)(void*, int))GetProcAddress(m, "SbmDisplayTestHook");
@@ -168,6 +185,29 @@ void start(void) {
     g_win = GetPrivateProfileIntA("Smoke", "Run", 0, ".\\SoulbringerModern.ini") == 1;    /* which run, for the test program only ([Display] Mode for the module) */
     g_excl = GetPrivateProfileIntA("Smoke", "Run", 0, ".\\SoulbringerModern.ini") == 2;
     init();
+
+    if (g_run == 4) {                               /* exclusive + Monitor, no log: only the adapter changes */
+        unsigned char pp[56];
+        void *dev = 0;
+        HWND gw = CreateWindowExA(0, "STATIC", "game", 0x90C00000, 10, 20, 300, 200, 0, 0, 0, 0);
+        long st0 = GetWindowLongA(gw, -16);
+        for (i = 0; i < 21; i++) g_d3vt[i] = (void*)s_ok;
+        g_d3vt[4] = (void*)d3_gac; g_d3vt[15] = (void*)d3_gam; g_d3vt[16] = (void*)d3_cd;
+        for (i = 0; i < 19; i++) g_devvt[i] = (void*)s_ok;
+        g_devvt[16] = (void*)dev_reset;
+        hook(&g_d3, 300);
+        if (g_d3vt[16] == (void*)d3_cd) g_fail |= 1;                                /* CreateDevice is hooked */
+        memset(pp, 0, sizeof pp);
+        *(DWORD*)pp = 1920; *(DWORD*)(pp + 4) = 1080; *(DWORD*)(pp + 8) = 22; *(DWORD*)(pp + 12) = 1; *(DWORD*)(pp + 24) = 1;
+        *(HWND*)(pp + 28) = gw; *(DWORD*)(pp + 48) = 144;
+        if (((CreateDev)g_d3vt[16])(&g_d3, 0, 1, gw, 0x40, pp, &dev) != 0 || g_cdCalls != 1 || g_cdAd[0] != 1 || g_cdWin[0] != 0 || g_cdHz[0] != 144) g_fail |= 2;   /* adapter 1, still exclusive at 144 Hz */
+        if (g_devvt[16] != (void*)dev_reset) g_fail |= 4;                          /* the device is left alone */
+        if (GetWindowLongA(gw, -16) != st0) g_fail |= 8;                /* the window too */
+        g_refuseAd1 = 1; g_cdCalls = 0;                                            /* refused: the default rate, then the adapter asked */
+        if (((CreateDev)g_d3vt[16])(&g_d3, 0, 1, gw, 0x40, pp, &dev) != 0 || g_cdCalls != 3 || g_cdAd[0] != 1 || g_cdHz[0] != 144 ||
+            g_cdAd[1] != 1 || g_cdHz[1] != 0 || g_cdAd[2] != 0 || g_cdHz[2] != 144) g_fail |= 16;
+        ExitProcess(g_fail);
+    }
 
     w = CreateWindowExA(0, "STATIC", "smoke", 0x10000000, 10, 20, 300, 200, 0, 0, 0, 0);
     if (!w) ExitProcess(12);
@@ -240,7 +280,7 @@ void start(void) {
         g_fakeOld = (void*)GetWindowLongA(gw, -4);
         SetWindowLongA(gw, -4, (long)fake_dxw_proc);
         for (i = 0; i < 21; i++) g_d3vt[i] = (void*)s_ok;
-        g_d3vt[15] = (void*)d3_gam; g_d3vt[16] = (void*)d3_cd;
+        g_d3vt[4] = (void*)d3_gac; g_d3vt[15] = (void*)d3_gam; g_d3vt[16] = (void*)d3_cd;
         for (i = 0; i < 19; i++) g_devvt[i] = (void*)s_ok;
         g_devvt[16] = (void*)dev_reset; g_devvt[17] = (void*)dev_present; g_devvt[18] = (void*)dev_gbb;
         hook(&g_d3, 300);
@@ -249,6 +289,19 @@ void start(void) {
         *(DWORD*)pp = g_tw; *(DWORD*)(pp + 4) = g_th; *(DWORD*)(pp + 8) = 22; *(DWORD*)(pp + 12) = 1; *(DWORD*)(pp + 24) = 1;
         *(HWND*)(pp + 28) = gw; *(DWORD*)(pp + 48) = 144; *(DWORD*)(pp + 52) = 1;
         if (((CreateDev)g_d3vt[16])(&g_d3, 0, 1, gw, 0x40, pp, &dev) != 0 || dev != &g_dev || g_cdCalls != 1 || g_cdWin[0] != 1 || g_cdHz[0] != 0) g_fail |= 16384;
+        if (g_cdAd[0] != (g_run == 3 ? 1 : 0)) g_fail |= 16384;                    /* run 3: the adapter on [Display] Monitor */
+        if (g_run == 3) {                               /* the exe's own move (its logo: 0,0 at another size) is kept over the chosen monitor */
+            int wr[4], mm[10];
+            mm[0] = 40;
+            SetWindowPos(gw, (HWND)-1, 5, 6, 700, 500, 0x40);
+            if (!GetWindowRect(gw, wr) || !GetMonitorInfoA(g_mainMon, mm) || wr[0] != mm[1] || wr[1] != mm[2] || wr[2] != mm[3] || wr[3] != mm[4]) g_fail |= 16384;
+            {   int pt[2], o[2] = {0, 0};             /* the exe's SetCursorPos lands at the window's client origin + its position */
+                ClientToScreen(gw, o);
+                /* the exe reads its own coordinates back (the game keeps the pointer in its picture by read and put back) */
+                if (GetForegroundWindow() == gw && SetCursorPos(7, 9) && GetCursorPos(pt) && (pt[0] != 7 || pt[1] != 9)) g_fail |= 16384;
+                if (GetForegroundWindow() == gw && GetCursorPos(pt) && SetCursorPos(pt[0], pt[1]) && GetCursorPos(pt) && (pt[0] != 7 || pt[1] != 9)) g_fail |= 16384;
+            }
+        }
         if (g_devvt[16] == (void*)dev_reset) g_fail |= 32768;                       /* the device's Reset is hooked */
         mi[0] = 40;
         if (!g_win) {

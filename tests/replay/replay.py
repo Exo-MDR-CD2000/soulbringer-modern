@@ -2695,7 +2695,8 @@ def stock_lists():
     # switched off where they are read: setting -> (file, the text that does it)
     OFF_AT_READ = {('Textures', 'Interface'): ('texture_hd.inc', '&& !stock'), ('Textures', 'World'): ('texture_hd.inc', '&& !stock'),
                    ('Debug', 'TextureDxtTest'): ('texture_dxt.inc', 'g_cfgStock ? 0'),
-                   ('Display', 'Mode'): ('display/sbm_display.c', '"Stock", 0, ini) == 1) return;')}   # the display module does nothing under Stock
+                   ('Display', 'Mode'): ('display/sbm_display.c', '"Stock", 0, ini) == 1) return;'),   # the display module does nothing under Stock
+                   ('Display', 'Monitor'): ('display/sbm_display.c', '"Stock", 0, ini) == 1) return;')}   # read after that return (LAUNCHER_PLAN E5)
     # only matter while a feature Stock switches off is on
     FOLLOW = {('Interface', 'Hud'), ('Interface', 'DragGrabMargin'), ('Fonts', 'All'), ('FontFixes', 'MenuQTail'), ('Debug', 'FontPageScale'), ('Textures', 'CacheMB'), ('Textures', 'Compress'), ('Textures', 'DiskCache'), ('Textures', 'MaxSize'),
               ('Textures', 'ReserveMB'), ('Textures', 'PackDir'),
