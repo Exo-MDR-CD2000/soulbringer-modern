@@ -1,5 +1,7 @@
 # Soulbringer Modern launcher: plan
 
+**On hold since 2026-12-14** (user: "for just a bit", for the widescreen menu work, `docs/WIDESCREEN_MENUS_PLAN.md`). Phase 2 (settings tabs) is built; the faster build is not yet seen by the user. Resume with section 0e "Next steps": the user's look at the tabs, F1 rest, phase 3.
+
 Plan (2026-12-09, user's request; branch `launcher`; revised 2026-12-11 on branch `launcher-exe`, see section 0b; steps A and B1 done and D2 decided 2026-12-12, sections 0e and 0f). **Nothing built.** Build only when the user says so, one phase at a time; this file is a living plan: update the phase table (section 11) after every step or finding.
 
 ---
