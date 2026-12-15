@@ -34,7 +34,7 @@ Each menu background is six 256x256 A1R5G5B5 tiles in `data\` (`<name>*.b16`, wi
 
 ## 4. Where the work lives (private)
 
-`C:\Users\ExoJag\Documents\Soulbringer-new-test-files\Widescreen_Prototypes\` (the test folder), one `<Screen>_16x9_private\` folder per screen, one subfolder per version (a change makes a new version; earlier ones stay as they were); `README.txt` there is the index and marks the current version of each screen. The scripts (`make_*.py`, `screen_b16_tool.py`, `make_outpaint_source.py`) are next to their outputs. **Made from the game's own textures: not in the repo, not shipped** (section 7).
+`C:\Users\ExoJag\Documents\Soulbringer-new-test-files\Widescreen_Prototypes\` (the test folder), one `<Screen>_16x9_private\` folder per screen, one subfolder per version (a change makes a new version; earlier ones stay as they were); `README.txt` there is the index and marks the current version of each screen. The scripts (`make_*.py`, `screen_b16_tool.py`, `make_outpaint_source.py`) are next to their outputs. **Made from the game's own textures: not in the repo until the feature is built**; the finished art is to ship (section 7, Q1).
 
 ## 5. The spell book (worked example, 2026-12-14)
 
@@ -56,7 +56,7 @@ Phase 0 would be logging: per screen, which draw calls and click areas belong to
 
 ## 7. Open questions for the user
 
-- **Q1 Shipping the art.** The no-game-files rule has one exception, the widescreen HUD art. Menu art is the same kind (game texels rearranged); outpainted art is partly generated. Ship it, ship only a recipe (like the HUD's column map), or keep it private?
+- **Q1 Shipping the art. Decided (user, 2026-12-14): the actual texture files ship** (the menus' `.b16` pages, outpainted ones included), as for the widescreen HUD, whose art ships in `dist/hud/` (2026-12-06). Not a recipe built on the fly (which could not rebuild outpainted screens anyway). This is the second exception to the no-game-files rule; the art is committed only when the feature is built and the user says so.
 - **Q2 Outpainting.** Which tool, and whether its output may be shipped.
 - **Q3 Order.** Which screen first in the mod; the main menu is to be revisited first.
 - **Q4 Click areas.** Confirm in game which screens' panels are clickable and whether the bottom bar is clickable on menu screens.

@@ -3120,4 +3120,5 @@ Nothing built in the mod; the shipping question (the no-game-files rule's only e
 - **V14:** the slot grid (wide columns 150-361) moved with the list by 128 (the user circled it on V13's preview: it belongs with the list); the middle is centred and keeps the game's spacing.
 - **V15:** the game's own red art (not mirrored) right of the moved list, wide columns 674-895, ending at the panel (checked texel for texel against the game's picture); the left's mirrored art widened to 278 texels.
 - **V16:** the left holds one whole copy of the art (picture columns 418-639), flipped, so the sides mirror each other across the screen; fades to black 56 texels before the grid.
+- **Shipping (user, 2026-12-14):** the menus' finished `.b16` texture files will ship, as the widescreen HUD's art does (`dist/hud/`, since 2026-12-06), not a recipe built at load (plan Q1).
 - **Kept (user):** V10 (closest to the original) and V16 (middle centred). Both pictures, `mac_u` and `mac_d` (the lit/pressed one), are built and checked in every version. Not seen in game.
