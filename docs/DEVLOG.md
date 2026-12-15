@@ -3113,3 +3113,11 @@ F1 left: the 1080p monitor, the main monitor named, windowed and exclusive on a 
 - **Checks on every version:** pages = picture, alpha bit set, the game's picture unchanged, earlier versions unchanged (SHA-1).
 
 Nothing built in the mod; the shipping question (the no-game-files rule's only exception is the HUD art) is open (plan Q1).
+
+### Spell book: the middle centred (V11-V16)
+
+- **Seamless steps:** the band's pillars repeat every 64 texels but are 63-65 apart, so a copy of the band shifted by whole periods (V11) moves rail details by a texel. From V12 on the band stays as the game draws it and only the title box (rows 80-99) moves over it, its old place filled with plain plate from the band. V11 list +64, V12 +96 (title box over a pillar), V13 +128 (two orb slots, seamless).
+- **V14:** the slot grid (wide columns 150-361) moved with the list by 128 (the user circled it on V13's preview: it belongs with the list); the middle is centred and keeps the game's spacing.
+- **V15:** the game's own red art (not mirrored) right of the moved list, wide columns 674-895, ending at the panel (checked texel for texel against the game's picture); the left's mirrored art widened to 278 texels.
+- **V16:** the left holds one whole copy of the art (picture columns 418-639), flipped, so the sides mirror each other across the screen; fades to black 56 texels before the grid.
+- **Kept (user):** V10 (closest to the original) and V16 (middle centred). Both pictures, `mac_u` and `mac_d` (the lit/pressed one), are built and checked in every version. Not seen in game.

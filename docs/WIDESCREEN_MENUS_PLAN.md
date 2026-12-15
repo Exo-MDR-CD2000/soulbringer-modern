@@ -21,7 +21,7 @@ Each menu background is six 256x256 A1R5G5B5 tiles in `data\` (`<name>*.b16`, wi
 | Item description | `exa*.b16` | yes | ring strips; outpainting version with the old bar's gaps filled |
 | Trade | `trd*.b16` | yes | mirrored edges fading to black; outpainting version is the real deliverable; a split-layout idea (V2) |
 | Inventory | `inv*.b16` | yes | as trade; outpainting version with the old bar's gaps filled |
-| Spell book | `mac*.b16` | yes | panel moved out; filled from its own art, no outpainting needed (section 5) |
+| Spell book | `mac*.b16` | yes | panel moved out; filled from its own art, no outpainting needed; two kept: V10 (as the original) and V16 (middle centred) (section 5) |
 | Character | `ncof*.b16`, `ncon*.b16` | yes | outpainting only (too much detail); old bar's arcs rebuilt by copying the neighbouring trim |
 
 ## 3. The 16:9 layout used by the prototypes
@@ -40,7 +40,9 @@ Each menu background is six 256x256 A1R5G5B5 tiles in `data\` (`<name>*.b16`, wi
 
 - The orb band holds the game's **10** spell orbs (V1's 14 was wrong: a fixed number). The band's ends past them get **gold drums**: the HUD bar's own end block (`tpage74` columns 236-254, rows 16-79) beside its mirror image, set into plate cells copied from the band (V5, chosen over V6's twin tubes; V3 bars and V4 empty sockets rejected).
 - The **spell slot grid** on the left is also a fixed set: no extra cells (V7's copied grid was removed in V8).
-- The red art is **mirrored at the cut** (the lens the panel cut in half is completed) and the same mirrored art, cut to 128 texels and centred on the lens, fills the left strip (V10, current).
+- The red art is **mirrored at the cut** (the lens the panel cut in half is completed) and the same mirrored art, cut to 128 texels and centred on the lens, fills the left strip (V10, **kept: the layout closest to the original**).
+- **Two pictures:** the screen has `mac_u` and `mac_d` (red orbs, lit icons in the grid, the list's buttons and frame in orange); every version builds and checks both.
+- **Middle centred (V11-V16):** in V10 the middle (slot grid and list) sits left of the screen's centre. The band's pillars repeat every 64 texels (63-65 apart, not exactly), so the middle moves seamlessly only by whole orb slots. V11 moved the list one slot (64), V12 96 (title box over a pillar, not seamless), V13 two slots (128; from V12 on the band is left as the game draws it and only the title box moves over it, since shifting the band itself moves rail details by a texel). V14 moved the slot grid with the list by the same 128 texels (the user's note: the grid belongs with the list), so the middle is centred and keeps the game's spacing. V15 put the game's own red art, not mirrored, right of the moved list, ending at the panel (which cuts the lens as in the game), and widened the left art to the 278 texels left of the grid. **V16 (kept, 2026-12-14):** the left holds one whole copy of the art, flipped, so the two sides mirror each other across the screen (lens cut by the screen's edge, as by the panel on the right), fading to black 56 texels before the grid. Click areas in V16: grid and list +128 as well as the panel.
 - **Overlay check** (V10's `previews\overlay_*`): the original 4:3 screen centred over V10. The 10 orbs, the grid, the list rows and their buttons, the centre orb line up exactly. The right panel (arrows, six icon buttons, five bars, portrait frame) is drawn 128 texels further right, so its click areas must move by 128; the bottom bar's side orbs differ (only matters if the bar is clickable on this screen). The game's real click areas were not tested.
 
 ## 6. How the mod would draw them (design sketch, not started)
@@ -58,3 +60,4 @@ Phase 0 would be logging: per screen, which draw calls and click areas belong to
 - **Q2 Outpainting.** Which tool, and whether its output may be shipped.
 - **Q3 Order.** Which screen first in the mod; the main menu is to be revisited first.
 - **Q4 Click areas.** Confirm in game which screens' panels are clickable and whether the bottom bar is clickable on menu screens.
+- **Q5 Spell book layout.** V10 (as the original) or V16 (middle centred): both kept; V16 moves more click areas.
