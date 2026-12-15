@@ -34,7 +34,7 @@ Each menu background is six 256x256 A1R5G5B5 tiles in `data\` (`<name>*.b16`, wi
 
 ## 4. Where the work lives (private)
 
-`C:\Users\ExoJag\Documents\Soulbringer-new-test-files\Widescreen_Prototypes\` (the test folder), one `<Screen>_16x9_private\` folder per screen, one subfolder per version (a change makes a new version; earlier ones stay as they were); `README.txt` there is the index and marks the current version of each screen. The scripts (`make_*.py`, `screen_b16_tool.py`, `make_outpaint_source.py`) are next to their outputs. **Made from the game's own textures: not in the repo until the feature is built**; the finished art is to ship (section 7, Q1).
+`C:\Users\ExoJag\Documents\Soulbringer-new-test-files\Widescreen_Prototypes\` (the test folder), one `<Screen>_16x9_private\` folder per screen, one subfolder per version (a change makes a new version; earlier ones stay as they were); `README.txt` there is the index and marks the current version of each screen. The scripts (`make_*.py`, `screen_b16_tool.py`, `make_outpaint_source.py`) are next to their outputs. **Made from the game's own textures: not in the repo until the feature is built**; the finished art is to ship (section 8, Q1).
 
 ## 5. The spell book (worked example, 2026-12-14)
 
@@ -54,10 +54,18 @@ Each menu background is six 256x256 A1R5G5B5 tiles in `data\` (`<name>*.b16`, wi
 
 Phase 0 would be logging: per screen, which draw calls and click areas belong to a moved panel.
 
-## 7. Open questions for the user
+## 7. Outpainting workflow (ComfyUI + FLUX.1 Fill)
+
+- **Sources:** each outpainting folder has the picture with the area to paint transparent, the same on black, and a white-is-paint mask, at 4x (4084x2040). FLUX works best at about 1-2 megapixels, so either 2x canvases (2042x1020) or crops of about 1024-1536 px around each gap with plenty of the game's art as context; made from the 4x sources on request.
+- **Settings to start from:** load image + mask, `InpaintModelConditioning`, FLUX Fill model, guidance about 30 (Fill wants it high), 20-28 steps, denoise 1.0, mask grown and feathered a few px; a short style prompt (dark gothic fantasy game interface, ornate gold metal, deep red abstract art, painterly, 1990s PC game), nothing that invites text or figures.
+- **Local on the RTX 5080 (16 GB):** fp8 (about 12 GB) or GGUF Q8/Q6 weights, `t5xxl_fp8` text encoder; Blackwell needs a PyTorch build for CUDA 12.8+ (current ComfyUI portable).
+- **Back to `.b16`:** the game's own texels are pasted back over the result (the model must not change them), scaled to 1021x510, quantised to 5 bits per channel, written as pages with `screen_b16_tool.py` and the usual checks; a new version folder per result.
+- **First test screen:** trade (most to paint).
+
+## 8. Open questions for the user
 
 - **Q1 Shipping the art. Decided (user, 2026-12-14): the actual texture files ship** (the menus' `.b16` pages, outpainted ones included), as for the widescreen HUD, whose art ships in `dist/hud/` (2026-12-06). Not a recipe built on the fly (which could not rebuild outpainted screens anyway). This is the second exception to the no-game-files rule; the art is committed only when the feature is built and the user says so.
-- **Q2 Outpainting.** Which tool, and whether its output may be shipped.
+- **Q2 Outpainting. Tool chosen (user, 2026-12-14): ComfyUI** (the user has a Comfy subscription; a local install on the user's RTX 5080 is the alternative) **with FLUX.1 Fill.** Still open: the output licence (FLUX.1 Fill [dev] weights are under a non-commercial licence, check its terms for shipped outputs; FLUX.1 Fill [pro] through the API is cleared for commercial use) and the subscription's terms for uploaded game art and generated output. ComfyUI can be connected to Claude Code (the user's finding, to set up in a new session). Section 7 has the workflow.
 - **Q3 Order.** Which screen first in the mod; the main menu is to be revisited first.
 - **Q4 Click areas.** Confirm in game which screens' panels are clickable and whether the bottom bar is clickable on menu screens.
 - **Q5 Spell book layout.** V10 (as the original) or V16 (middle centred): both kept; V16 moves more click areas.
