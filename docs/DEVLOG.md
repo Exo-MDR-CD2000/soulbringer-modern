@@ -3136,3 +3136,5 @@ Art only, in the private `Widescreen_Prototypes\` folder; nothing built in the m
 - **Loading screen V2** (2026-12-16): the FLUX run (bright swirls, a hard edge) was not used; the trade screen's background fits at 1.06 x 1.12 scale. The user saw the seams: causes were a bright first column in the game's picture, a dark column and a straight line in the trade art, a brightness step, and dark shades cut to black by the 5-bit rounding; now at most 2 shades (of 255) between neighbouring columns at the edge, averaged over 30 rows.
 - **Accepted as they were** (user, 2026-12-16): main menu V2, load/save list V1, map V1, quest journal V1. **Spell book: V16** (middle centred) is the default, V10 kept.
 - **Lessons:** look for the same painting on another screen before outpainting; one good side serves both; do not name in a prompt a shape that is already in the input (FLUX paints it again).
+
+**Status check (2026-12-16):** the menu art is complete but not drawn by the mod; the launcher works but is not shipped. Corrected in the docs: 0.2.7 marked as released (2026-12-12), the launcher plan's phase 2 as built. The outstanding work is listed in CLAUDE.md item 29.

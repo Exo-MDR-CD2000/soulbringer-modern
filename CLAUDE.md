@@ -298,4 +298,10 @@ The ini is organised by area: `[Display]`, `[Interface]`, `[Text]` (one section 
     - **Every menu screen has its chosen 16:9 version** (user): main menu V2, options V1, loading screen V2, load/save list V1, map V1, quest journal V1, item description V2, trade V4, inventory V8, spell book V16 (V10 kept), character V1. All in the test folder's `Widescreen_Prototypes\` (index `README.txt`), as `.b16` pages, with previews and the scripts that make them. **Private: no art in the repo until the feature is built and the user says so.**
     - **Nothing built in the mod, nothing seen in game.** Next: how the mod draws the main menu's strips (plan section 6: patches per screen, suggested order). Build only when the user says so.
     - **Method** (plan section 7): first look for the same painting on another screen, line it up, mirror one side to the other; ComfyUI (FLUX.1 Fill, costs credits: ask before each run) only for small gaps. Check seams by the average brightness of neighbouring columns, and in an enlarged, brightened crop.
-    - **Launcher** still on hold (items 27 and 28).
+    - **Git:** branch `launcher-exe`, not merged into `main` (which is at release 0.2.7). Commit only when the user asks.
+    - **Launcher** still on hold (items 27 and 28); works, not in the zip. Its build in the test folder is `0b4dabdfd818`.
+    - **Outstanding (the user picks the order):**
+      1. *Widescreen menus in the mod:* investigate, then a short plan, then (on the user's yes) the main menu as the first test: side strips `fe_wide_top/bottom.b16` and rod patch `fe_wide_rod.b16`. It decides whether the approach works before the other ten screens.
+      2. *Launcher:* the user's look at the faster settings tabs; the F1 rest (1080p monitor, main monitor by name, windowed and exclusive on a second monitor); another PC (G1); then packaging (phase 3).
+      3. *Questions for the user:* menus Q3 (order) and Q4 (which panels and bars are clickable, needs the game); launcher Q7 (shortcut, GOG Galaxy/Steam steps), Q9 (after Play: close, minimise or come back), Q10 (Advanced).
+      4. *Later:* merge `launcher-exe` into `main` and the next release, with the menu art committed only on the user's word; README's "Menus at their original 4:3 shape" changes when the widescreen menus ship.

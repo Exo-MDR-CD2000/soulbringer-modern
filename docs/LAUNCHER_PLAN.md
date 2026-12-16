@@ -1,8 +1,8 @@
 # Soulbringer Modern launcher: plan
 
-**On hold since 2026-12-14** (user: "for just a bit", for the widescreen menu work, `docs/WIDESCREEN_MENUS_PLAN.md`). Phase 2 (settings tabs) is built; the faster build is not yet seen by the user. Resume with section 0e "Next steps": the user's look at the tabs, F1 rest, phase 3.
+**On hold since 2026-12-14** (user: "for just a bit", for the widescreen menu work, `docs/WIDESCREEN_MENUS_PLAN.md`; that art was finished 2026-12-16, whether the launcher or the menus' mod code comes next is the user's choice). Phase 2 (settings tabs) is built; the faster build is not yet seen by the user. Resume with section 0e "Next steps": the user's look at the tabs, F1 rest, phase 3.
 
-Plan (2026-12-09, user's request; branch `launcher`; revised 2026-12-11 on branch `launcher-exe`, see section 0b; steps A and B1 done and D2 decided 2026-12-12, sections 0e and 0f). **Nothing built.** Build only when the user says so, one phase at a time; this file is a living plan: update the phase table (section 11) after every step or finding.
+Plan (2026-12-09, user's request; branch `launcher`; revised 2026-12-11 on branch `launcher-exe`, see section 0b; steps A and B1 done and D2 decided 2026-12-12, sections 0e and 0f; the launcher itself built since 2026-12-12, not shipped). Build only when the user says so, one phase at a time; this file is a living plan: update the phase table (section 11) after every step or finding.
 
 ---
 
@@ -304,7 +304,7 @@ The user asked that the launcher not trigger malware detection. Nothing can guar
 |---|---|---|---|
 | 0 research | **in progress 2026-12-11; 2026-12-12: steps A and B1 done** (Play is replaced by `patch.dll`, which starts `..\SoulbringeVCnoeax.exe` in `..` and makes the game read `LauncherConfig.ini` instead of `devopt.ini`; record -> GUID -> DXWrapper adapter; D2 decided: the display module picks the monitor in all modes; section 0f: without the module) | D2 answered (user) | findings below in section 9 (Q2, Q3, Q4, Q6, partly answered); `[Debug] DeviceLog=1` (`src/device_log.inc`, shipped 0, recording only; writes `SoulbringerModern\logs\device_<pid>.log`) run on the user's PC 2026-12-11: the list counts, the device types and names, the block layout and the mode records decoded (section 0c); the `Device` 13/14 test showed no change of renderer device or monitor; still needed: where the game gets its device index (step 1), the file/registry trace (Q2), patch.dll's `DllMain` (Q3), and the second-monitor test (Q5) |
 | 1 minimal launcher | **started 2026-12-12** (step E: E1-E5 built; F1, the in-game test, next) | Q1 answered: `SoulbringerModern.exe`; Q11 (look) | the look is needed before the window is built (0b) |
-| 2 settings pages | not started | Q10 | revised 2026-12-11 (0b): start by extracting `sm_pages` into `src/settings_table.inc`; the menu's pages and order |
+| 2 settings pages | **built 2026-12-13**, made faster the same day; left: the user's look at the faster build; Advanced not built | Q10 | revised 2026-12-11 (0b): start by extracting `sm_pages` into `src/settings_table.inc`; the menu's pages and order |
 | 3 packaging and docs | not started | Q7 | |
 | 4 polish | not started | Q8, Q9 | |
 | 5 original launcher labels | not started | | optional |
