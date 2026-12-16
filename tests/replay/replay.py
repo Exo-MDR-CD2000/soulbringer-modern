@@ -2939,6 +2939,10 @@ def texture_log_test(cc):
     sec = shipped_ini().get('Textures', {})
     if sec.get('Interface') != '1' or sec.get('World') != '1' or sec.get('CacheMB') != '64' or sec.get('Compress') != '1' or sec.get('DiskCache') != '1' or sec.get('MaxSize') != '2048':
         errs.append(f'dist/SoulbringerModern.ini [Textures] not Interface=1, World=1, CacheMB=64, Compress=1, DiskCache=1, MaxSize=2048 (defaults since 2026-12-03): {sec}')
+    if sec.get('FullColor') != '0': errs.append(f'dist/SoulbringerModern.ini [Textures] FullColor is not 0 (experimental, off): {sec}')
+    main = open(os.path.join(ROOT, 'src', 'soulbringer_modern.c'), encoding='utf-8').read()
+    at = [main.find(x) for x in ('    fc_hook(idx, frame);', ') fpg_hook(idx, frame);', '    wm_hook(idx, a);', '    tl_hook(idx, frame);', '    en_hook(idx, a, caller);', '    wh_hook(idx, a);')]
+    if min(at) < 0 or at != sorted(at): errs.append('FullColor: fc_hook must run before every hook that copies a CreateTexture description')
     dbg = shipped_ini().get('Debug', {})
     for key in ('Log', 'FrameCapture', 'AutoCapture', 'FontDump', 'TextureLog', 'TextureDump', 'DisplayLog', 'DeviceLog'):   # user, 2026-12-03: shipped builds write no debug logs
         if dbg.get(key) != '0': errs.append(f'dist/SoulbringerModern.ini [Debug] {key} is not 0 (shipped builds write no debug logs): {dbg.get(key)}')
@@ -2987,7 +2991,7 @@ def stock_lists():
     """The Stock classification (stock_test): off in init(), off where read, follows a feature, recording only."""
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
-           ('Interface', 'WideMenus'): 'g_cfgWideMenus', ('Interface', 'CursorSize'): 'g_cfgCursor', ('Interface', 'MouseSpeed'): 'g_cfgMouseSpeed', ('Interface', 'MouseSpeedFollowsScreen'): 'g_cfgMouseFollow', ('Interface', 'CameraSpeed'): 'g_cfgCameraSpeed', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
+           ('Textures', 'FullColor'): 'g_cfgFullColor', ('Interface', 'WideMenus'): 'g_cfgWideMenus', ('Interface', 'CursorSize'): 'g_cfgCursor', ('Interface', 'MouseSpeed'): 'g_cfgMouseSpeed', ('Interface', 'MouseSpeedFollowsScreen'): 'g_cfgMouseFollow', ('Interface', 'CameraSpeed'): 'g_cfgCameraSpeed', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
            ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuTexels'): 'g_cfgMenuTexels', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Interface', 'MenuKey'): 'g_cfgMenuKey',
            ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',

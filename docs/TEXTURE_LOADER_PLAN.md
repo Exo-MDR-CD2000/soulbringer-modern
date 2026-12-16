@@ -560,6 +560,8 @@ Step **G0a** in 9.9 measures it.
 
 **HD cost under DXWrapper (run 3, session 12436, 9Ex off, `Compress=0`, 2026-12-02):** uncompressed 4× HD textures left **~838 MB free in play** (lowest 806, largest block 649 MB) against ~1,005 MB with DXT1: ~170 MB more for 109 slots, less than the ~380 MB the DDrawCompat-era numbers predicted (9.2). Uploads, though, took **~45 ms each** (789 in 35.8 s, almost all in the renderer's own conversion and `Load`), against ~3 ms each with DXT1 (1,748 in 5.6 s), where our writes replace the renderer's: **area changes paused ~3-4.5 s** instead of ~0.7 s. On a slower laptop CPU this is the bigger problem than memory: DXT1 is the faster path as well as the smaller one. Our own texture swaps (`th_*`) run before the wrapper and are unaffected.
 
+**Note (2026-12-16, DEVLOG "[Textures] FullColor"):** the game asks the renderer to make the copy it draws from in DXT1 for every texture whose description has flag `0x40`, which HD slots keep. So `Compress=0` was probably never uncompressed on screen, and much of its ~45 ms per upload was probably that compression (not measured with a pack). With `FullColor=1` the flag is gone: to be measured with `Compress=0` before using the figures above, expecting more memory and faster uploads.
+
 **What else the documentation and code offer:**
 
 | Feature | Helps? | Why |

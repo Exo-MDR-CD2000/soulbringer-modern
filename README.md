@@ -18,6 +18,7 @@ A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run we
 - **Mouse and camera speed** for large screens (the game's cursor crawls at 4K otherwise)
 - **EAX audio** through the bundled [DSOAL](https://github.com/kcat/dsoal)
 - **HD textures** *(in testing)* from a texture pack you add
+- **Full color textures** *(experimental, off)*: `[Textures] FullColor=1` shows the game's own textures without the compression it applies to them
 - Fixes for bugs in the game itself, such as the ferryman Allis's path at the start
 - Bundled **[DXWrapper](https://github.com/elishacloud/dxwrapper)**, set up for Soulbringer, which most PCs need to run the game
 
@@ -79,7 +80,7 @@ The textures are not included. With the [HD Textures pack](https://www.nexusmods
 - **No widescreen, menus stretched:** the launcher is probably on a `Dx6:` renderer; pick a `Dx7:` one (Install, step 4).
 - **Something looks wrong:** set `[Debug] Stock=1`, which turns every enhancement off. If that helps, turn the experimental settings (`[FontFixes]`, `[Fixes]`, `[Interface] DragScrollBar`) off one by one to find the cause; the ini says what each one does.
 - **Characters find their way oddly:** try `[Fixes] PathfindingFix=0`.
-- **Out of memory with HD textures:** raise `[Textures] ReserveMB`.
+- **Out of memory with HD textures:** raise `[Textures] ReserveMB`, and leave `FullColor=0`.
 - **Reporting a problem:** set `[Debug] Log=1`, play until it happens and attach the newest log from `SoulbringerModern\logs\`, then set it back to 0. The log has your PC's specs but no personal information (user and computer names are hidden).
 - Keep the save folders in `data\save\`; the game can't save without them.
 

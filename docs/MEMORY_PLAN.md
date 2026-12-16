@@ -11,6 +11,7 @@ Written 2026-12-06 (user's request). Status: **plan only. Nothing built, nothing
 - Two kinds of memory count here:
   - **Address space we reserve ourselves** (static buffers in our DLL, our own texture slots). We control all of it.
   - **Texture memory** (the renderer's surfaces, DXWrapper's `D3DPOOL_MANAGED` system-memory copy of each texture, video memory). Each texture we make costs **at least twice**: once in video memory, once as DXWrapper's managed copy in our 2 GB (TEXTURE_LOADER_PLAN 9.11).
+- `[Textures] FullColor=1` (experimental, off by default, 2026-12-16) adds **32 MB** (measured: 1273 -> 1305 MB committed after 122 uploads; ~580 MB free in play, largest block 388 MB).
 
 ## 2. What we use today (measured from the build, 2026-12-06)
 

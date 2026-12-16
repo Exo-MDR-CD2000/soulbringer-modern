@@ -108,7 +108,9 @@ SETTINGS
                  DiskCache (compressed textures kept on disk for fast loading),
                  MaxSize (largest HD texture: 2048, or 1024 for laptops),
                  PackDir (an HD pack in another folder), ReserveMB
-                 (memory always left free for the game)
+                 (memory always left free for the game); FullColor
+                 (experimental, works without a pack: 1 = the game's own
+                 textures in all their colors, about 32 MB more memory)
     [Sound]      EaxNotice = 5: with DSOAL in the game folder, show for
                  5 seconds whether EAX is on (seconds, 0 = never)
     [Fixes]      PathfindingFix = 1 (experimental): the ferryman Allis

@@ -220,12 +220,18 @@ Every setting can be left out: the game then uses the default shown here.
                           pixel grid.
 
 [Textures]  HD textures; they need an HD texture pack in HDTextures\
-            (see HDTextures\README.txt). Without a pack they do nothing.
+            (see HDTextures\README.txt). Without a pack they do nothing,
+            except FullColor.
   Interface = 1           HD menus, HUD and item pictures
   World = 1               HD world, characters and effects
   CacheMB = 64            memory for recently used HD textures
   Compress = 1            keep them compressed: far less memory, short
                           loading pauses. 0 = slightly sharper, long pauses.
+  FullColor = 0           EXPERIMENTAL, works without an HD pack: 1 = the
+                          game no longer compresses its textures, so
+                          shading in menus, the HUD and the world keeps all
+                          its colors (about 32 MB more memory). Set it back
+                          to 0 if the game runs out of memory
   DiskCache = 1           keep compressed textures in
                           SoulbringerModern\texture_cache (fast next time;
                           can be deleted at any time)

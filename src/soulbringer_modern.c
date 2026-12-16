@@ -117,6 +117,7 @@ static int     g_cfgHudCompass = 0;     /* [Fixes] HudCompass (experimental, off
 static int     g_cfgThumbOnTop = 1;     /* [Fixes] ScrollThumbOnTop (experimental): the description's scroll thumb drawn over the game's black cover (thumb_cover.inc) */
 static int     g_cfgDialogBoxes = 0;    /* [Fixes] DialogBoxes (experimental, off by default, as HudCompass): the quit/load dialog box unsmoothed, full texels (dialog_boxes.inc) */
 static int     g_cfgMenuTexels = 1;    /* [Fixes] MenuTexels (experimental): the menu screens' background tiles sample all their texels (hud_texels.inc) */
+static int     g_cfgFullColor = 0;    /* [Textures] FullColor (experimental): no DXT1 copies of the textures (texture_color.inc) */
 static int     g_cfgWideMenus = 1;     /* [Interface] WideMenus (experimental): full-screen menus in 16:9 where the art is there (wide_menus.inc) */
 static int     g_cfgHudTexels = 1;     /* [Fixes] HudTexels (experimental): HUD tiles sample all their texels (hud_texels.inc) */
 static int     g_cfgUiSpacing = 1;     /* [FontFixes] InterfaceSpacing (experimental): even gaps in the redrawn interface fonts 16xY/16xB/16xX (ui_font_spacing.inc) */
@@ -405,6 +406,7 @@ static void init(void) {
         g_cfgCameraSpeed = (int)GetPrivateProfileIntA("Interface", "CameraSpeed", 100, ini);
         g_cfgDragScroll = (int)GetPrivateProfileIntA("Interface", "DragScrollBar", 1, ini);   /* experimental, on */
         g_cfgDragMargin = (int)GetPrivateProfileIntA("Interface", "DragGrabMargin", 8, ini);  /* only with DragScrollBar */
+        g_cfgFullColor = (int)GetPrivateProfileIntA("Textures", "FullColor", 0, ini) == 1;   /* experimental, off */
         g_cfgWideMenus = (int)GetPrivateProfileIntA("Interface", "WideMenus", 1, ini);   /* experimental, on */
         GetPrivateProfileStringA("Interface", "Hud", "extended", t, sizeof t, ini);   /* default extended since 2026-12-08 (user) */
         cfg_hud_parse(t, &g_cfgHud, &g_cfgWideBar);   /* extended = right + the native 16:9 bar (falls back to right) */
@@ -481,6 +483,7 @@ static void init(void) {
             g_cfgWide = 0; g_cfgLayout = 0; g_cfgMaxAspect = 0; g_cfgCursor = 100;
             g_cfgMouseSpeed = 100; g_cfgMouseFollow = 0; g_cfgCameraSpeed = 100;   /* the cursor and camera move by the mouse counts, as shipped */
             g_cfgWideBar = 0;          /* the widescreen bar is drawn from a texture of our own */
+            g_cfgFullColor = 0;        /* the game's own compressed textures */
             g_cfgWideMenus = 0;        /* the menus' side strips too */
             g_cfgHudMouse = 0; g_cfgTextHook = 0; g_cfgFontPlaces = 0; g_cfgHideSpaceQuads = 0; g_cfgUiFont = 0; g_cfgNumFont = 0; g_cfgCredFont = 0; g_cfgMenuFont = 0; g_cfgNameFont = 0; g_cfgTipFont = 3; g_cfgJournalFont = 3;
             g_cfgEaxNotice = 0;        /* the EAX message is drawn from a texture of our own */
@@ -1769,6 +1772,7 @@ static int g_tdCur = -1;     /* decoded batch of the AddTri being called */
 #include "wide_hud_dll.inc"
 #include "wide_menus_dll.inc"  /* [Interface] WideMenus */
 #include "texture_log.inc"
+#include "texture_color.inc"  /* [Textures] FullColor */
 
 void __cdecl hook_pre(DWORD* frame) {
     int idx = (int)frame[0];
@@ -1778,7 +1782,7 @@ void __cdecl hook_pre(DWORD* frame) {
 
     if (!g_inited) init();
     frame[0] = (DWORD)g_fn[idx];
-    if (!g_cfgLog && !g_uiOn && !g_fpgK && !g_tlOn && !g_cfgDeviceLog && idx != IDX_Detect) return;   /* nothing to do: pure pass-through (Detect: device_list.inc) */
+    if (!g_cfgLog && !g_uiOn && !g_fpgK && !g_tlOn && !g_cfgDeviceLog && !g_cfgFullColor && idx != IDX_Detect) return;   /* nothing to do: pure pass-through (Detect: device_list.inc) */
     if (GetCurrentThreadId() != g_mainThread) return;   /* pass through untouched */
     if (idx == IDX_Detect && g_depth < MAXDEPTH) {      /* device_list.inc (always) and device_log.inc: Detect's results after the call */
         Frame* f = &g_stack[g_depth++];
@@ -1788,6 +1792,7 @@ void __cdecl hook_pre(DWORD* frame) {
         frame[1] = (DWORD)post_thunk;
         return;                                         /* Detect is a setup call: nothing else of ours applies */
     }
+    fc_hook(idx, frame);                                /* FullColor: first, so every slot made from this description follows */
     if (g_fpgK) {                                       /* HD font pages: redraws of the previous upload, argument swaps */
         fpg_tick();
         if (idx == IDX_CreateTexture || idx == IDX_OverWriteTexture) fpg_hook(idx, frame);

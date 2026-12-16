@@ -10,6 +10,7 @@
 #include "texture_log.inc"
 #include "texture_hd.inc"     /* the HD loader's plain-C part (th_*) */
 #include "texture_dxt.inc"    /* the DXT1 encoder (dx_*) */
+#include "texture_color.inc"  /* FullColor (fc_clear) */
 
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL: " __VA_ARGS__); printf("\n"); } } while (0)
@@ -217,6 +218,14 @@ int main(void) {
     for (i = 0; i < 65536; i++) buf[i] = (unsigned char)(i * 31 + 7);
     tl_hex(tl_fnv64(buf, sizeof buf), hex);
     printf("HASH64K %s\n", hex);
+    /* FullColor: only the compression flag goes; the caching bits (0x41, 0x42) and the rest stay */
+    {
+        unsigned d[16], o[16]; int k;
+        for (k = 0; k < 16; k++) d[k] = 0xFFFFFFFFu - (unsigned)k;
+        d[5] = 0x42; CHECK(fc_clear(d, o) == 1 && o[5] == 2 && d[5] == 0x42, "FullColor: flag cleared in the copy, %X", o[5]);
+        for (k = 0; k < 16; k++) CHECK(k == 5 || o[k] == d[k], "FullColor: dword %d changed", k);
+        d[5] = 1; CHECK(fc_clear(d, o) == 0 && o[5] == 1, "FullColor: nothing to clear");
+    }
     /* names: 16 hex digits + .raw, any case; lower case out */
     tl_hex(0x00b6b84ef25fc6c3ull, hex);
     CHECK(!strcmp(hex, "00b6b84ef25fc6c3"), "hex with a leading zero: %s", hex);

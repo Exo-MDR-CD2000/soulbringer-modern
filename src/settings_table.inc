@@ -280,6 +280,7 @@ static const SmRowDef sm_rows_textures[] = {
     SM_HEAD("Quality"),
     SM_CH("Textures", "MaxSize",    "Largest size", 1, 0, "1024|2048|4096"),
     SM_SW("Textures", "Compress",   "Compressed", 1, 0),
+    SM_SW("Textures", "FullColor",  "Full color textures", 0, SM_EXP),
     SM_HEAD("Memory and loading"),
     SM_SL("Textures", "CacheMB",    "Memory cache", 0, 1024,  64, 16, 'M', 0),
     SM_SW("Textures", "DiskCache",  "Disk cache", 1, 0),
