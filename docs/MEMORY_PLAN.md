@@ -46,6 +46,8 @@ Our texture slots:
 
 ### M1. Extended HUD texture: 1024 × 128 and free the buffers after upload (the first suggestion)
 
+> **Built and taken out again on 2026-12-16 (user: back to the 4 MB version); not in the mod. What was tried:** the renderer makes every surface square (`0x1000F800`), so 1024 × 128 would have become 1024 × 1024 again. Now **512 × 512 A1R5G5B5** (the art's own 16 bits), the bar in two halves (rows 0-79 and 96-175), fills at 192-223: **0.5 MB per copy instead of 4**. The pages and the picture are one heap block (0.9 MB) freed after the upload and built again after a texture reset: our DLL is 19.28 MB in memory instead of 23.66. In game it looked the same (DEVLOG 2026-12-16).
+
 - **Today:** slot `0xF3` is 1024 × 1024 A8R8G8B8 (4 MB per copy), of which the bar uses rows 0–79 and the fills rows 96–127. The finished picture `g_whPix` (4 MB) and the page buffers (384 KB) stay in our DLL for the whole session.
 - **Change:**
   1. Make the slot **1024 × 128** (512 KB per copy). If the renderer or a graphics card refuses non-square textures (D3D7 caps: `D3DPTEXTURECAPS_SQUAREONLY`, already logged by `GetCaps` in texture_log.inc), fall back to a **256 × 256 layout**: the bar cut into four 256-wide strips stacked, fills likewise, with the UVs in `wh_emit` mapped per strip.
@@ -115,7 +117,7 @@ Our texture slots:
 | # | Item | Saves (estimate) | Effort | Status |
 |---|---|---|---|---|
 | 1 | M8 measuring | — | small | not built |
-| 2 | M1 extended HUD texture | ~10 MB | small | not built |
+| 2 | M1 extended HUD texture | ~8-11 MB | small | built and reverted 2026-12-16 (user) |
 | 3 | M2 EAX notice | ~5–12 MB | small | not built |
 | 4 | M4 buffers only when on | most of 22.88 MB (defaults) | medium | not built |
 | 5 | M3 font pages | 5 MB + up to ~24 MB | medium | not built |

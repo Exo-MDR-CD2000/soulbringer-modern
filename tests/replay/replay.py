@@ -1399,6 +1399,58 @@ def hud_texels_test(exe):
     return 1 if errs else 0
 
 
+def menu_texels_test(exe):
+    """[Fixes] MenuTexels (hud_texels.inc, experimental): a menu frame at 4K (inventory, session 5100) with the six
+    background tiles as the game sets them (255 x 255 texels in 256 x 256 of space) and the red gauge fill. MT 1:
+    the tiles sample 256 x 256, so a texel of the bar is as large as one of the orbs and fills drawn over it, and
+    neighbouring tiles join without a gap; positions, the fill and the orb sprites unchanged. MT 0, or a gameplay
+    frame with HT 0: the game's coordinates."""
+    W, H = 3840, 2160
+    sx, sy = W / 640, H / 480
+    def c(x0, y0, x1, y1, u0, v0, u1, v1):
+        pts = ((x0, y0, u0, v0), (x1, y0, u1, v0), (x1, y1, u1, v1), (x0, y0, u0, v0), (x1, y1, u1, v1), (x0, y1, u0, v1))
+        return [f'{x * sx} {y * sy} 0.0001 0.99999 {u / 256} {v / 256}' for x, y, u, v in pts]
+    f = ['F']
+    for k, m in enumerate(('66', '67', '68', '69', '6A', '6B')):
+        x0 = (k % 3) * 213.333; y0 = (k // 3) * 240
+        f += [f'b 004B686A {m} 6'] + c(x0, y0, x0 + 213.333, y0 + 240, 0, 0, 255, 255)
+    f += ['b 004B686A 4D 6'] + c(162.667, 431.333, 286.5, 446.889, 0, 0, 146.9, 13.06)  # health fill
+    f += ['b 004A9195 6A 6'] + c(293.333, 420, 346.667, 480, 96, 192, 159, 255)         # centre orb
+    f += ['R', 'e']
+    game = ['F', 'b 004B686A 4A 6'] + c(0, 420, 213.333, 480, 0, 192, 255, 255) + ['R', 'e']
+    def run(mt, ht, frame, layout=1):
+        inp = [f'S {W} {H}', f'H {layout}', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', 'w 0', 'MO 0', f'HT {ht}', f'MT {mt}', 'UV 1'] + frame
+        out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+        blocks, i = [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); blocks.append([tuple(map(float, l.split())) for l in out[i + 1:i + 1 + n]]); i += n + 1
+            else:
+                i += 1
+        return blocks
+    def r(b, j): return (round(min(p[j] for p in b), 2), round(max(p[j] for p in b), 2))
+    errs = []
+    for layout in (1, 2):
+        on, off = run(1, 1, f, layout), run(0, 1, f, layout)
+        if len(on) != 8 or len(off) != 8:
+            errs.append(f'{len(on)} / {len(off)} buffers, expected 8'); continue
+        for k in range(6):
+            if r(on[k], 2) + r(on[k], 3) != (0, 256, 0, 256): errs.append(f'MT 1, tile {k + 1}: texels {r(on[k], 2) + r(on[k], 3)}')
+            if r(off[k], 2) + r(off[k], 3) != (0, 255, 0, 255): errs.append(f'MT 0, tile {k + 1}: texels {r(off[k], 2) + r(off[k], 3)}')
+        for k in (6, 7):
+            if on[k] != off[k]: errs.append(f'{("health fill", "centre orb")[k - 6]}: changed by MenuTexels')
+        if [[p[:2] for p in b] for b in on] != [[p[:2] for p in b] for b in off]: errs.append('something moved')
+        # one texel of the bar (tile 5) against one of the orb's space (53.333 units = 64 texels), in pixels
+        t = r(on[4], 0); o = r(on[7], 0)
+        if abs((t[1] - t[0]) / 256 - (o[1] - o[0]) / 64) > 0.001: errs.append('bar and orb texels differ in size')
+    if r(run(1, 0, game)[0], 2) != (0, 255): errs.append('gameplay tile changed by MenuTexels')
+    if r(run(0, 1, game)[0], 2) != (0, 256): errs.append('gameplay tile not left to HudTexels')
+    print(f"{'ok  ' if not errs else 'FAIL'} menu texels (MenuTexels=1): the six background tiles sample 256 x 256 (the game: 255 x 255), positions, "
+          f"gauge fill and orb sprite unchanged; gameplay tiles follow HudTexels only; 0 = the game's"
+          + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
+    return 1 if errs else 0
+
+
 def menu_orbs_test(exe):
     """[Fixes] MenuHudOrbs (menu_orbs.inc, experimental): the inventory screen as in session 18644 capture 17
     (4K): the six background tiles (the bottom three hold the bar), the three orb sprites drawn from the bottom
@@ -2692,7 +2744,7 @@ def stock_lists():
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Interface', 'CursorSize'): 'g_cfgCursor', ('Interface', 'MouseSpeed'): 'g_cfgMouseSpeed', ('Interface', 'MouseSpeedFollowsScreen'): 'g_cfgMouseFollow', ('Interface', 'CameraSpeed'): 'g_cfgCameraSpeed', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
-           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Interface', 'MenuKey'): 'g_cfgMenuKey',
+           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuTexels'): 'g_cfgMenuTexels', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Interface', 'MenuKey'): 'g_cfgMenuKey',
            ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
@@ -2865,7 +2917,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_orbs_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + menu_orbs_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

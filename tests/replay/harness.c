@@ -35,6 +35,7 @@
  *          MO <0|1>                    [Fixes] MenuHudOrbs: the bottom bar's orbs on menu screens unsmoothed (menu_orbs.inc; default 1)
  *          HC <0|1>                    [Fixes] HudCompass: the compass unsmoothed (hud_compass.inc; default 0, as in the DLL)
  *          DB <0|1>                    [Fixes] DialogBoxes: the quit/load dialog box unsmoothed (dialog_boxes.inc; default 0, as in the DLL)
+ *          MT <0|1>                  [Fixes] MenuTexels: menu background tiles sample all their texels (hud_texels.inc; default 1)
  *          HT <0|1>                  [Fixes] HudTexels: HUD tiles sample all their texels (hud_texels.inc; default 1)
  *          UV <0|1>                  B blocks print "x y u v" (u, v in texels of 256) instead of "x y"
  *          LT <0|1>                    [Fixes] LongText (text_buffer.inc; default 1, as in the DLL)
@@ -70,6 +71,7 @@ static int g_cfgTextSpacing = 1;   /* "TS <0|1>": [FontFixes] WideTextLines (tex
 static int g_cfgDragMargin = 8;    /* "DM <px>": [Interface] DragGrabMargin (scroll_drag.inc) */
 static int g_cfgDragScroll = 1;    /* "DG <0|1>": [Interface] DragScrollBar (scroll_drag.inc) */
 static int g_cfgDescSpacing = 1;   /* "DS <0|1>": [FontFixes] DescriptionSpacing (text_box.inc) */
+static int g_cfgMenuTexels = 1;    /* "MT <0|1>": [Fixes] MenuTexels (hud_texels.inc) */
 static int g_cfgHudTexels = 1;     /* "HT <0|1>": [Fixes] HudTexels (hud_texels.inc) */
 static int g_cfgHudCompass = 0;    /* "HC <0|1>": [Fixes] HudCompass (hud_compass.inc); 0 so the older tests see the game's compass */
 static int g_cfgDialogBoxes = 0;   /* "DB <0|1>": [Fixes] DialogBoxes (dialog_boxes.inc) */
@@ -281,6 +283,7 @@ int main(void) {
         else if (!strcmp(t, "HC")) { if (scanf("%d", &g_cfgHudCompass) != 1) return 1; }    /* [Fixes] HudCompass */
         else if (!strcmp(t, "DB")) { if (scanf("%d", &g_cfgDialogBoxes) != 1) return 1; }   /* [Fixes] DialogBoxes */
         else if (!strcmp(t, "TO")) { if (scanf("%d", &g_cfgThumbOnTop) != 1) return 1; }    /* [Fixes] ScrollThumbOnTop */
+        else if (!strcmp(t, "MT")) { if (scanf("%d", &g_cfgMenuTexels) != 1) return 1; }   /* [Fixes] MenuTexels */
         else if (!strcmp(t, "HT")) { if (scanf("%d", &g_cfgHudTexels) != 1) return 1; }   /* [Fixes] HudTexels */
         else if (!strcmp(t, "TS")) { if (scanf("%d", &g_cfgTextSpacing) != 1) return 1; }   /* [FontFixes] WideTextLines */
         else if (!strcmp(t, "DM")) { if (scanf("%d", &g_cfgDragMargin) != 1) return 1; }   /* [Interface] DragGrabMargin */

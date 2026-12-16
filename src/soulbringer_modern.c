@@ -116,6 +116,7 @@ static int     g_cfgTextBufferFlush = 1; /* [Fixes] LongText (experimental, 2026
 static int     g_cfgHudCompass = 0;     /* [Fixes] HudCompass (experimental, off by default: user 2026-12-07, the original look until all smoothing can go; docs/OPTIONS_SCREEN_SHARPNESS.md): the compass unsmoothed (hud_compass.inc) */
 static int     g_cfgThumbOnTop = 1;     /* [Fixes] ScrollThumbOnTop (experimental): the description's scroll thumb drawn over the game's black cover (thumb_cover.inc) */
 static int     g_cfgDialogBoxes = 0;    /* [Fixes] DialogBoxes (experimental, off by default, as HudCompass): the quit/load dialog box unsmoothed, full texels (dialog_boxes.inc) */
+static int     g_cfgMenuTexels = 1;    /* [Fixes] MenuTexels (experimental): the menu screens' background tiles sample all their texels (hud_texels.inc) */
 static int     g_cfgHudTexels = 1;     /* [Fixes] HudTexels (experimental): HUD tiles sample all their texels (hud_texels.inc) */
 static int     g_cfgUiSpacing = 1;     /* [FontFixes] InterfaceSpacing (experimental): even gaps in the redrawn interface fonts 16xY/16xB/16xX (ui_font_spacing.inc) */
 static int     g_cfgTextFontSpacing = 1; /* [FontFixes] NamesTooltipsSpacing (experimental): even gaps in the text fonts hbut/mgrn/mred, letter pairs spaced by their ink (text_font_spacing.inc) */
@@ -423,6 +424,7 @@ static void init(void) {
         g_cfgHideSpaceQuads = (int)GetPrivateProfileIntA("FontFixes", "HideSpaceQuads", 1, ini);   /* [FontFixes] since 2026-12-07 (before: [Fixes], from 2026-12-05 [Debug]; old places not read) */
         g_cfgHudOrbTops = (int)GetPrivateProfileIntA("Fixes", "HudOrbTops", 1, ini);   /* experimental, on */
         g_cfgHudTexels = (int)GetPrivateProfileIntA("Fixes", "HudTexels", 1, ini);     /* experimental, on */
+        g_cfgMenuTexels = (int)GetPrivateProfileIntA("Fixes", "MenuTexels", 1, ini);   /* experimental, on */
         g_cfgMenuHudOrbs = (int)GetPrivateProfileIntA("Fixes", "MenuHudOrbs", 1, ini); /* experimental, on */
         g_cfgHudCompass = (int)GetPrivateProfileIntA("Fixes", "HudCompass", 0, ini);   /* experimental, off */
         g_cfgTextBufferFlush = (int)GetPrivateProfileIntA("Fixes", "LongText", 1, ini);   /* experimental, on */
@@ -483,6 +485,7 @@ static void init(void) {
             g_cfgPathFix = 0;          /* GOG's pathfinding hooks are part of the game as shipped */
             g_cfgHudOrbTops = 0;       /* the orb tops as the game draws them */
             g_cfgHudTexels = 0;        /* the HUD tiles' texture coordinates as the game sets them */
+            g_cfgMenuTexels = 0;       /* the menu backgrounds' texture coordinates as the game sets them */
             g_cfgMenuHudOrbs = 0;      /* the menu screens' bar orbs as the game draws them */
             g_cfgHudCompass = 0;       /* the compass as the game draws it */
             g_cfgTextBufferFlush = 0;  /* the layout flushed only at the game's own RenderAllBuffers */

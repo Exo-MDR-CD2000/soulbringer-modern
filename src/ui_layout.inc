@@ -540,7 +540,7 @@ static void wh_shift(const UiBuf* b, float* e, int n, int cursor) {
 #include "text_box.inc"         /* [FontFixes] DescriptionSpacing (experimental): item descriptions wrapped at their width on screen, lines moved by the box's left edge */
 #include "scroll_drag.inc"      /* [Interface] DragScrollBar (experimental): the item description's scroll bar dragged with the mouse */
 #include "orb_tops.inc"         /* [Fixes] HudOrbTops (experimental): the orb tops drawn from the wide bar's art */
-#include "hud_texels.inc"       /* [Fixes] HudTexels (experimental): HUD tiles sample all their texels */
+#include "hud_texels.inc"       /* [Fixes] HudTexels, MenuTexels (experimental): HUD and menu tiles sample all their texels */
 #include "menu_orbs.inc"        /* [Fixes] MenuHudOrbs (experimental): the bar's orbs on menu screens unsmoothed */
 #include "hud_compass.inc"      /* [Fixes] HudCompass (experimental): the compass unsmoothed */
 #include "dialog_boxes.inc"     /* [Fixes] DialogBoxes (experimental): the quit/load dialog box unsmoothed */
@@ -815,7 +815,7 @@ static void ui_flush(void) {
             }
             w = bx - ax; h = by - ay;
             ot_fix_uv(&g_ui[i], e, ay, by);            /* orb_tops.inc: the orb tops 1:1 on the bar's texels (every layout) */
-            ht_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* hud_texels.inc: HUD tiles sample all their texels (every layout) */
+            ht_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* hud_texels.inc: HUD and menu tiles sample all their texels (every layout) */
             mo_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* menu_orbs.inc: the bar's orbs on menu screens */
             hc_fix(&g_ui[i], e, ay, by, menu);         /* hud_compass.inc: the compass */
             db_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* dialog_boxes.inc: the quit/load dialog box */

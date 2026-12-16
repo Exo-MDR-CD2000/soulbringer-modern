@@ -1,4 +1,4 @@
-/* hud_texels.inc - [Fixes] HudTexels (experimental, default on; every HUD layout).
+/* hud_texels.inc - [Fixes] HudTexels and MenuTexels (experimental, default on; every HUD layout).
  *
  * The game's HUD tiles (caller 4B686A: the action column, the bottom bar, the column's selector piece)
  * sample one texel too few in each direction: their texture coordinates stop at 255/256 of the last
@@ -17,17 +17,24 @@
  * page; texture coordinates are fractions, so this holds for HD packs too). Positions never change.
  * The gauge fills (their width follows the value) and anything else that does not fit are left alone.
  *
+ * MenuTexels (user, 2026-12-16): the same for menu frames. The six 256 x 256 background tiles of every
+ * full-screen menu sample 255 x 255 in 256 x 256 of space, so each is stretched by one texel. The bottom
+ * bar is part of that picture; the game draws the orbs and the gauge fills over it 1:1, so the bar sat up
+ * to a texel too low and to the right of them (session 5100, SBM_5100_002: 3-4 px down, 1-3 px right at 4K;
+ * under a pixel at the game's own 640 x 480). The tiles' last rows and columns hold real art that runs on
+ * into the next tile.
+ *
  * Self-contained so it can be removed: delete this file, its #include and the ht_fix call in
- * ui_layout.inc, and g_cfgHudTexels (soulbringer_modern.c: declared, read, Stock; tests/replay/harness.c).
+ * ui_layout.inc, and g_cfgHudTexels / g_cfgMenuTexels (soulbringer_modern.c: declared, read, Stock; tests/replay/harness.c).
  * Plain C (shared with tests/replay/harness.c).
  */
-static int g_htLogged;                /* Log=1: first use logged once */
+static int g_htLogged[2];             /* Log=1: first use logged once; [0] gameplay, [1] menu */
 
-/* one gameplay quad as the game drew it (game coordinates, before ui_place); returns 1 if changed */
+/* one quad as the game drew it (game coordinates, before ui_place); returns 1 if changed */
 static int ht_fix(const UiBuf* b, float* e, float ax, float bx, float ay, float by, int menu) {
     float u0 = 1e30f, u1 = -1e30f, v0 = 1e30f, v1 = -1e30f, sw, sh, tw, th;
     int k, fu, fv;
-    if (!g_cfgHudTexels || menu || b->caller != C_TILES) return 0;
+    if (b->caller != C_TILES || !(menu ? g_cfgMenuTexels : g_cfgHudTexels)) return 0;
     for (k = 0; k < 6; k++) {
         float u = e[k*8+6] * 256.0f, v = e[k*8+7] * 256.0f;
         if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v;
@@ -43,11 +50,12 @@ static int ht_fix(const UiBuf* b, float* e, float ax, float bx, float ay, float 
         if (fu && e[k*8+6] * 256.0f > u1 - 0.01f) e[k*8+6] = (u1 + 1.0f) / 256.0f;
         if (fv && e[k*8+7] * 256.0f > v1 - 0.01f) e[k*8+7] = (v1 + 1.0f) / 256.0f;
     }
-    if (g_cfgLog && !g_htLogged) {
+    if (g_cfgLog && !g_htLogged[menu != 0]) {
         char f[4][32];
-        LOG("hud texels: tile m=%X samples one more texel (HudTexels=1): %s x %s texels in %s x %s of space\r\n", b->mat,
+        LOG("%s texels: tile m=%X samples one more texel (%s=1): %s x %s texels in %s x %s of space\r\n",
+            menu ? "menu" : "hud", (unsigned)b->mat, menu ? "MenuTexels" : "HudTexels",
             ftoa(tw + (fu ? 1.0f : 0.0f), f[0]), ftoa(th + (fv ? 1.0f : 0.0f), f[1]), ftoa(sw, f[2]), ftoa(sh, f[3]));
-        g_htLogged = 1;
+        g_htLogged[menu != 0] = 1;
     }
     return 1;
 }

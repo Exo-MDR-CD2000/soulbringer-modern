@@ -7,6 +7,10 @@
  * Its texture slot WH_SLOT is made like the EAX notice's (eax_notice.inc): A8R8G8B8, during the game's
  * own texture creation (so the renderer gives it a cached copy), from the font pages' descriptor;
  * written once the cached copy exists (EndFrame), again after every DestroyAllTextures.
+ *
+ * The slot is made with every HUD layout, not only Hud=extended: the layout changes live, and the slot can
+ * only be made during the game's own texture creation. Started with Hud=center, a live change to extended
+ * found no slot and fell back to right (user, 2026-12-16, session 15124). Drawing is decided by wh_active().
  */
 static unsigned short g_whP74[65536], g_whP77[65536], g_whPB[65536];
 static DWORD g_whPix[WH_SIDE * WH_SIDE];
@@ -57,7 +61,7 @@ static __attribute__((noinline)) int wh_ready_pixels(void) {
 
 /* every renderer call (main thread), before it is forwarded */
 static void wh_hook(int idx, const DWORD* a) {
-    if (!g_cfgWideBar || !g_uiOn) return;
+    if (!g_uiOn || !g_cfgLayout || g_cfgStock) return;
     if (idx == IDX_CreateTexture && a[0] == 0x4E && !g_whHaveDesc && readable((const void*)a[1], 0x40)) {   /* the font page descriptor, as a template */
         int i; for (i = 0; i < 16; i++) g_whDesc[i] = ((const DWORD*)a[1])[i];
         g_whDesc[1] = g_whDesc[2] = WH_SIDE; g_whDesc[3] = 1; g_whDesc[4] = FPG_FORMAT_A8R8G8B8;
@@ -81,7 +85,7 @@ static void wh_hook(int idx, const DWORD* a) {
 static __attribute__((noinline)) void wh_frame(void) {
     const unsigned char* rec;
     typedef void (__cdecl *OverFn)(DWORD, DWORD, const void*);
-    if (!g_cfgWideBar || !g_whCreated || g_whFilled) return;
+    if (!g_whCreated || g_whFilled) return;
     rec = fp_slot(WH_SLOT);
     if (!rec || *(const int*)(rec + 0x60) < 0) return;                      /* no cached copy yet */
     ((OverFn)g_fn[IDX_OverWriteTexture])(WH_SLOT, 0, g_enZero);              /* the renderer's own upload first (transparent) */

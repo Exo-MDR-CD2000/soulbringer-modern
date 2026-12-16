@@ -3138,3 +3138,37 @@ Art only, in the private `Widescreen_Prototypes\` folder; nothing built in the m
 - **Lessons:** look for the same painting on another screen before outpainting; one good side serves both; do not name in a prompt a shape that is already in the input (FLUX paints it again).
 
 **Status check (2026-12-16):** the menu art is complete but not drawn by the mod; the launcher works but is not shipped. Corrected in the docs: 0.2.7 marked as released (2026-12-12), the launcher plan's phase 2 as built. The outstanding work is listed in CLAUDE.md item 29.
+
+## 2026-12-16: menu backgrounds one texel short; `[Fixes] MenuTexels` (user)
+
+- **User:** the in-game HUD looks fine, but on subscreens such as the inventory the bottom bar's texels are misaligned (screenshots `SBM_5100_001`-`005` extended, `SBM_10912_001`-`002` centred, 4K). To be fixed before the widescreen menus.
+- **Measured** against the centred gameplay bar (same place on screen): the centre orb, portrait orb and gauge fills are pixel-identical; the bar's pipes and gauge frames sit 3-4 px lower and 1-3 px further right on the menu. Same on inventory, character and spell book.
+- **Cause (the original game's):** `4B6800` (tiles) multiplies whole-number texture coordinates by 1/256, and the six background tiles are given 0..255, so each shows 255 x 255 texels in 256 x 256 of space. The bar is part of that picture; orbs and fills are drawn over it 1:1. Under a pixel at 640 x 480, about 4 px at 4K. `HudTexels` fixed the same for gameplay but skipped menus.
+- **Not the launcher's Texel Alignment:** `devopt.ini`'s third number is copied to `0x34FA13C` at `0x493A71` and nothing else in `SoulbringeVCnoeax.exe` refers to that address (static check; not tried in game; `SoulbringeVC.exe` and `patch.dll` not checked).
+- **The hidden texels are real art:** for nearly every join between tiles on all screens, texel 255 is closer to the next tile's texel 0 than 254 is (exceptions: two option-screen joins and one on trade, about equal). The far right column of load/save and map is the frame's dark outline.
+- **Fix:** `ht_fix` also runs in menu frames, under its own switch `MenuTexels` (default 1, live, Fixes page, off with Stock).
+- **Tests:** replay "menu texels"; ALL PASSED; launcher smoke ALL PASSED. Installed: `D3d7Lib.dll` `c186ffef52cd`. Not yet seen in game.
+- **Consequence:** the 16:9 menu art was made for the 765 x 510 picture; it needs realigning to 768 x 512 (WIDESCREEN_MENUS_PLAN section 3).
+
+## 2026-12-16: live change to `Hud=extended` fell back to right (user)
+
+- **User:** the menu bar lines up now (session 15124: `MenuTexels` **confirmed in game**), but the extended HUD shows as the right-side one.
+- **Cause (older, not `MenuTexels`):** the session started with `Hud=center` (left from the centred screenshots). `wh_hook`/`wh_frame` did nothing unless `g_cfgWideBar` was on, so slot `0xF3` was never made; it can only be made during the game's own texture creation. The live change (reloads 1, 6, 8) set `g_cfgWideBar=1`, `wh_active()` found no texture and the layout stayed `right`. The same early return also missed a `DestroyAllTextures` while another layout was on.
+- **Fix:** the slot is made and followed with every layout (not with `Layout=0` or Stock); `wh_active()` alone decides drawing. Cost: 4 MB of texture (and DXWrapper's copy) for players on other layouts; MEMORY_PLAN M1 would shrink it.
+- **Tests:** replay ALL PASSED (it does not cover the DLL's texture slots). Installed: `D3d7Lib.dll` `7c9c96f9eff1`. Not yet seen in game.
+
+## 2026-12-16: extended HUD texture 4 MB -> 0.5 MB (user)
+
+- **User:** the live HUD change works, but 4 MB more for it is way too much. (The session that followed, 21068, started in `extended` and switched from there; a start in another layout, the case that failed, is still to be tried.)
+- **Where it went:** slot `0xF3` was 1024 x 1024 A8R8G8B8 for 112 used rows of 16-bit art; our DLL also kept the finished picture (4 MB) and the pages (384 KB) as static memory in every layout.
+- **Change (MEMORY_PLAN M1):** 512 x 512 A1R5G5B5 (surface code 4), the bar in two halves drawn as two quads that meet at texel 512 (the screen centre); fills and orb tops read their new rows. `fpg_write_band` (from `fpg_write_rows`) writes 16- or 32-bit surfaces and reports success; if the write fails the layout is `right` instead of an invisible bar. Build memory is one heap block, freed after the upload. 1024 x 128 was not possible: the renderer makes surfaces square.
+- **Result:** texture 0.5 MB per copy instead of 4; the DLL 19.28 MB in memory instead of 23.66. Even with the slot made in every layout, less memory is used than before the live-change fix.
+- **Tests:** replay ALL PASSED (wide bar, orb tops and art checksums adapted). With `SBM_GAME_DIR` the three font tests fail the same way on the last commit (tools missing on this PC). Installed: `D3d7Lib.dll` `f97b00c67b57`. Not yet seen in game.
+
+## 2026-12-16: extended HUD texture back to 4 MB (user)
+
+- **User:** revert the compression to the 4 MB version. Reverted: the 512 x 512 A1R5G5B5 texture, the two bar halves, the freed work memory, and their tests. **Kept:** the slot is made with every HUD layout (the live switch to extended).
+- **Seen before the revert** (session 24028 against 5100, 4K): about 98% of the bar's pixels identical, no seam; the rest mostly the world behind the bar's edge, 0.4% small shade differences.
+- **The live-switch failure:** every earlier log that records a layout (87) started in `extended`; 10912 ended on `center`, so 15124 was the first start without the slot. The old gate (`!g_cfgWideBar`) is in HEAD. Starting in `center` and switching to `extended` is still to be tried in game.
+- **Tests:** replay ALL PASSED. Installed: `D3d7Lib.dll` `989c6c285b6d`; the 0.5 MB build is kept in the test folder as `D3d7Lib.dll.bak-2026-12-16-hud-half-mb` (`f97b00c67b57`).
+- **Confirmed in game (user, session 22572):** started in `center`, switched live through the layouts to `extended`: slot `F3` created and written at the start, bar drawn. The user keeps the 4 MB version: small next to the under 800 MB the game uses, and full 32-bit for the widescreen menu pictures to match.

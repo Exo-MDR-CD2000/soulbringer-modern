@@ -118,7 +118,8 @@ SETTINGS
                  HudOrbTops (experimental: 1 = the orb tops as sharp as
                  the rest of the bar and lined up with it); HudTexels
                  (experimental: 1 = the HUD pieces show all their pixels
-                 and line up with each other); MenuHudOrbs (experimental:
+                 and line up with each other); MenuTexels (experimental:
+                 1 = the same for the menu screens); MenuHudOrbs (experimental:
                  1 = the bar's orbs on the inventory and character screens
                  as sharp as the bar); HudCompass (experimental, off: 1 = the
                  compass as sharp as the bar); DialogBoxes (experimental, off:
