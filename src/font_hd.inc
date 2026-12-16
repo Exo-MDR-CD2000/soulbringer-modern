@@ -680,52 +680,55 @@ typedef long (WINAPI *d3d_load_t)(void* dev, void* dst, void* dstPoint, void* sr
 static int g_fpgQuiet;           /* 1: no line for a successful write (the settings menu writes on every key) */
 /* rows y0..y1-1 of px into the slot (the settings menu redraws only the strips that changed); the
    whole page when y0 = 0 and y1 = side */
-static __attribute__((noinline)) void fpg_write_rows(int slot, const DWORD* px, int side, int y0, int y1) {
+/* bpp 32 = A8R8G8B8, 16 = A1R5G5B5; returns 1 when the surface was written */
+static __attribute__((noinline)) int fpg_write_band(int slot, const void* px, int bpp, int side, int y0, int y1) {
     const unsigned char* o = (const unsigned char*)g_orig;
     const unsigned char* rec = fp_slot(slot);
     const unsigned char* obj = readable(o + 0x786CC, 4) ? *(const unsigned char* const*)(o + 0x786CC) : 0;
     void* surf = fp_surface(rec);
     unsigned char d[SD_SIZE];
     unsigned char* bits;
-    int y, pitch, ci;
+    int y, pitch, ci, row = side * bpp / 8;
     long hr;
-    if (!surf) { LOG("font redraw: slot %02X no surface\r\n", slot); return; }
+    if (!surf) { LOG("font redraw: slot %02X no surface\r\n", slot); return 0; }
     memset(d, 0, SD_SIZE); *(DWORD*)d = SD_SIZE;
-    if (((dds_lock_t)FP_VT(surf, DDS7_Lock))(surf, 0, d, DDLOCK_WAIT, 0) != 0) { LOG("font redraw: slot %02X lock failed\r\n", slot); return; }
+    if (((dds_lock_t)FP_VT(surf, DDS7_Lock))(surf, 0, d, DDLOCK_WAIT, 0) != 0) { LOG("font redraw: slot %02X lock failed\r\n", slot); return 0; }
     pitch = *(int*)(d + SD_PITCH); bits = *(unsigned char**)(d + SD_SURFACE);
-    if (*(DWORD*)(d + SD_WIDTH) != (DWORD)side || *(DWORD*)(d + SD_HEIGHT) != (DWORD)side || ((DWORD*)(d + SD_PF))[3] != 32 ||
-        ((DWORD*)(d + SD_PF))[7] != 0xFF000000u || ((DWORD*)(d + SD_PF))[4] != 0x00FF0000u || ((DWORD*)(d + SD_PF))[6] != 0x000000FFu ||
-        !bits || pitch < side * 4) {
-        LOG("font redraw: slot %02X surface is not %ux%u A8R8G8B8 - left alone\r\n", slot, side, side);
+    if (*(DWORD*)(d + SD_WIDTH) != (DWORD)side || *(DWORD*)(d + SD_HEIGHT) != (DWORD)side || ((DWORD*)(d + SD_PF))[3] != (DWORD)bpp ||
+        ((DWORD*)(d + SD_PF))[7] != (bpp == 16 ? 0x8000u : 0xFF000000u) || ((DWORD*)(d + SD_PF))[4] != (bpp == 16 ? 0x7C00u : 0x00FF0000u) ||
+        ((DWORD*)(d + SD_PF))[6] != (bpp == 16 ? 0x1Fu : 0xFFu) || !bits || pitch < row) {
+        LOG("font redraw: slot %02X surface is not %ux%u %s - left alone\r\n", slot, side, side, bpp == 16 ? "A1R5G5B5" : "A8R8G8B8");
         ((dds_unlock_t)FP_VT(surf, DDS7_Unlock))(surf, 0);
-        return;
+        return 0;
     }
     if (y0 < 0) y0 = 0;
     if (y1 > side) y1 = side;
-    for (y = y0; y < y1; y++) memcpy(bits + y * pitch, px + y * side, side * 4);
+    for (y = y0; y < y1; y++) memcpy(bits + y * pitch, (const unsigned char*)px + y * row, row);
     ((dds_unlock_t)FP_VT(surf, DDS7_Unlock))(surf, 0);
     /* refresh the video-memory copy, if the slot has one */
     ci = *(const int*)(rec + 0x60);
-    if (ci < 0) { if (!g_fpgQuiet) LOG("font redraw: slot %02X written (no cached copy yet)\r\n", slot); return; }
+    if (ci < 0) { if (!g_fpgQuiet) LOG("font redraw: slot %02X written (no cached copy yet)\r\n", slot); return 1; }
     {
         void* dev = readable(o + 0x21FC8, 4) ? *(void* const*)(o + 0x21FC8) : 0;
         const unsigned char* entry = obj && ci < 0x400 && readable(obj + 0x1F54 + 4 * ci, 4) ? *(const unsigned char* const*)(obj + 0x1F54 + 4 * ci) : 0;
         void* tex = entry && readable(entry + 0x3C, 4) ? *(void* const*)(entry + 0x3C) : 0;
         if (!dev || !readable(dev, 4) || !readable(*(void* const*)dev, 0xB0) || !tex || !readable(tex, 4)) {
             LOG("font redraw: slot %02X cached copy %d not found (device %08X, texture %08X) - screen keeps the old page\r\n", slot, ci, (DWORD)dev, (DWORD)tex);
-            return;
+            return 0;
         }
         if (y0 > 0 || y1 < side) {   /* only the band written: a source rectangle and the same place in the copy */
             long rc[4], pt[2];
             rc[0] = 0; rc[1] = y0; rc[2] = side; rc[3] = y1; pt[0] = 0; pt[1] = y0;
             hr = y1 > y0 ? ((d3d_load_t)(((void* const*)*(void* const*)dev)[0xAC / 4]))(dev, tex, pt, surf, rc, 0) : 0;
-            if (hr == 0) return;
+            if (hr == 0) return 1;
             LOG("font redraw: slot %02X rows %d-%d not refreshed (Load %08X), whole page\r\n", slot, y0, y1, (DWORD)hr);
         }
         hr = ((d3d_load_t)(((void* const*)*(void* const*)dev)[0xAC / 4]))(dev, tex, 0, surf, 0, 0);
         if (!g_fpgQuiet || hr) LOG("font redraw: slot %02X written, cached copy %d refreshed (Load %08X)\r\n", slot, ci, (DWORD)hr);
     }
+    return hr == 0;
 }
+static void fpg_write_rows(int slot, const DWORD* px, int side, int y0, int y1) { (void)fpg_write_band(slot, px, 32, side, y0, y1); }
 static void fpg_write_pixels(int slot, const DWORD* px, int side) { fpg_write_rows(slot, px, side, 0, side); }
 static void fpg_write_page(int slot) { fpg_write_pixels(slot, g_fpgPage, FPG_SIDE * g_fpgK); }
 

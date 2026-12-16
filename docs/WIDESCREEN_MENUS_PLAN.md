@@ -1,6 +1,6 @@
 # Widescreen menus: plan
 
-**Status (2026-12-16): the art is done, one chosen version for each of the 11 screens (section 2). Nothing built in the mod, no screen seen in game yet, no art committed. Next: drawing them in the mod (section 6).** The user's idea, set aside earlier as perhaps not feasible and taken up on 2026-12-14 while the launcher is on hold (LAUNCHER_PLAN). Build nothing in the mod until the user says so.
+**Status (2026-12-16): the art is done, one chosen version for each of the 11 screens (section 2). The main menu is built in the mod (`[Interface] WideMenus`, 2026-12-16) and seen in game; its art ships from `dist/menus/`; the other ten not yet.** The user's idea, set aside earlier as perhaps not feasible and taken up on 2026-12-14 while the launcher is on hold (LAUNCHER_PLAN). Build nothing in the mod until the user says so.
 
 ## 1. Goal
 
@@ -12,7 +12,7 @@ Each menu background is six 256x256 A1R5G5B5 tiles in `data\` (`<name>*.b16`, wi
 
 | Screen | Files | Bottom HUD bar | Chosen prototype |
 |---|---|---|---|
-| Main menu | `fe*.b16` | no | **V2 accepted (2026-12-16):** rebuilt from its own art (handle bars extended) |
+| Main menu | `fe*.b16` | no | **V2 accepted (2026-12-16):** rebuilt from its own art (handle bars extended); **V3 (2026-12-16) = V2 realigned to 768x512**, the one built, its preview approved by the user |
 | Options | `opt*.b16` | no | **V1 accepted (2026-12-14):** rebuilt from its own art |
 | Loading screen | `load1-6.b16` | no | **V2 current (2026-12-16):** real art in both strips, made by hand from the trade screen's background (section 7), `.b16` pages; one small patch in the middle picture needed |
 | Load/save list | `ls*.b16` | no | **V1 accepted (2026-12-16):** frame moved out, the gaps filled with the screen's own background mirrored; `.b16` strip and patch pages |
@@ -59,7 +59,7 @@ Phase 0 would be logging: per screen, which draw calls and click areas belong to
 
 | Screen | Patches |
 |---|---|
-| Main menu | the old rod ends: columns 0-31 and 733-764, rows 234-277 (page `fe_wide_rod.b16`) |
+| Main menu | the old rod ends: V3: columns 0-31 and 736-767, rows 234-278 (page `fe_wide_rod.b16`) |
 | Loading screen | columns 0-2, rows 106-389 |
 | Load/save list | the old frame's sides: columns 0-89 and 675-764 (pages `ls_patch_*.b16`) |
 | Item description | columns 29-100, rows 426-446; columns 586-764, rows 118-446 |
@@ -67,6 +67,13 @@ Phase 0 would be logging: per screen, which draw calls and click areas belong to
 | Inventory | columns 27-100 and 665-738, rows 426-446; columns 0-5, rows 243-262 |
 | Character | column 0, rows 1-445; columns 1-199 and 561-764, rows 424-448 |
 | Map, quest journal, spell book | moved panels (pages `map_patch_*`, `qst_patch_*`, `mac_patch_*`): see each prototype's README |
+
+**Main menu, built 2026-12-16 (`src/wide_menus.inc`, `src/wide_menus_dll.inc`; art read from `SoulbringerModern\menus\`, shipped from `dist/menus/`):**
+- **Recognise it by its picture:** every menu uses the same slots `0x66`-`0x6B`, so the six-tile check alone cannot tell the screens apart. The upload into `0x66` (`OverWriteTexture`) can be hashed: `fetlu.b16` is unique among all `.b16` files. This works for the later screens too, except where `u` and `d` share a tile (options, load list, item description, trade, quest journal): hash another tile or treat both states as one.
+- **Art:** one 512x512 A1R5G5B5 slot (0.5 MB) holds the three pages; made at the game's texture creation, as slot `0xF3`. One such slot (`0xF4`) can serve all menus if it is rewritten when the screen changes.
+- **Drawing:** left and right strip and the two rod patches as extra quads in the background tiles' bucket after the tiles (as `menu_orbs.inc`), so text, dialogs and the cursor stay on top. Only with `MenuTexels=1`, `Layout=1`, not `Stock`, and a screen (after `MaxAspect`) at least 16:9; wider: strips end at 16:9; narrower (16:10): the strips are cut at the screen edge.
+- **Nothing moves:** the buttons, text and copyright line keep their places, so no click areas change. The cursor may go into the strips (`wm_mouse`, `wm_cursor`), where there is nothing to click, and the game's fade to black covers them (`wm_fade`); both since the first look in game (DEVLOG).
+- **Still to see in game:** the quit dialog and the credits from the main menu, fades, and the jump back to black bars on screens not done yet.
 
 **Suggested order** (not yet decided by the user, Q3): main menu first (nothing clickable moves, quick to check); then options, loading screen and load/save list (no bottom bar); then trade, inventory, character and item description (bottom bar and patches); last map, quest journal and spell book (moved panels, so click areas).
 
@@ -90,7 +97,7 @@ Phase 0 would be logging: per screen, which draw calls and click areas belong to
 
 ## 8. Open questions for the user
 
-- **Q1 Shipping the art. Decided (user, 2026-12-14): the actual texture files ship** (the menus' `.b16` pages, outpainted ones included), as for the widescreen HUD, whose art ships in `dist/hud/` (2026-12-06). Not a recipe built on the fly (which could not rebuild outpainted screens anyway). This is the second exception to the no-game-files rule; the art is committed only when the feature is built and the user says so.
+- **Q1 Shipping the art. Decided (user, 2026-12-14): the actual texture files ship** (the menus' `.b16` pages, outpainted ones included), as for the widescreen HUD, whose art ships in `dist/hud/` (2026-12-06). Not a recipe built on the fly (which could not rebuild outpainted screens anyway). This is the second exception to the no-game-files rule; the art is committed only when the feature is built and the user says so. **Confirmed 2026-12-16** (asked again for memory's sake): building the art while the game runs would save no memory, since the finished picture needs the same 0.5 MB texture either way and one such texture serves every menu. All 43 chosen pages are 5.4 MB on disk, about 0.9 MB in the zip. Each screen's pages go into `dist/menus/` when that screen is built; `make_release.sh` packs the whole folder. **If the art ever has to leave the mod** (user, 2026-12-16): host it elsewhere, for example on Nexus Mods, and players copy it into `SoulbringerModern\menus` themselves; without it the menus stay 4:3, so no code changes.
 - **Q2 Outpainting. Tool chosen (user, 2026-12-14): ComfyUI** (the user has a Comfy subscription; a local install on the user's RTX 5080 is the alternative) **with FLUX.1 Fill.** **Terms checked 2026-12-14.** *FLUX [dev] Non-Commercial License v2.0* (covers FLUX.1 Fill [dev]; https://bfl.ai/legal/non-commercial-license-terms): outputs may be used for any purpose, commercial included, except training a competing model; running the model itself must be non-commercial (hobby projects count, as long as no direct or indirect payment arises from its use); outputs need a review before distribution and an AI disclosure where the law requires one. *Comfy's terms* (https://www.comfy.org/terms-of-service): the customer keeps all rights in input and output, and neither is used to train generative models (limited workflow metadata is collected); uploads must not infringe third-party rights, which the user was told about for the game's art and chose to go ahead. FLUX Fill [pro] is a separate paid model, documented through Comfy Router; not needed for now. Section 7 has the workflow.
 - **Q3 Order.** Which screen first in the mod; suggestion in section 6 (main menu).
 - **Q4 Click areas.** Confirm in game which screens' panels are clickable and whether the bottom bar is clickable on menu screens.

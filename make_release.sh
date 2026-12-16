@@ -9,6 +9,7 @@
 #   HDTextures/README.txt          HD textures: extract an HD texture pack into this folder
 #   SoulbringerModern/textures_interface.txt  HD textures: the hashes of the menu/HUD textures ([Textures] Interface)
 #   SoulbringerModern/hud/          the extended HUD's bar art ([Interface] Hud=extended): tpage_wide_A/B.b16, tpage77_wide.b16, README.txt
+#   SoulbringerModern/menus/        the widescreen menus' art ([Interface] WideMenus): every page in dist/menus, README.txt
 #   SoulbringerModern/fonts/        Cardo-Bold.ttf, Montserrat-ExtraBold.ttf, SoulbringerUncial-Regular.ttf (Eagle Lake, lining figures), MedievalSharp-Regular.ttf, SoulbringerText-Regular.ttf (names, tooltips, journal), SoulbringerCredits-Regular.ttf (credits, GAME OVER), with their OFL texts (HD fonts)
 #   SoulbringerModern/dsoal/        DSOAL dsound.dll + OpenAL Soft dsoal-aldrv.dll (EAX, third_party/dsoal), licences, README.md;
 #                                   install.bat copies the two DLLs into the game folder
@@ -27,6 +28,9 @@ cp dist/textures_interface.txt "$OUT/SoulbringerModern/"   # HD textures: which 
 mkdir -p "$OUT/SoulbringerModern/hud"
 cp dist/hud/tpage_wide_A.b16 dist/hud/tpage_wide_B.b16 dist/hud/tpage77_wide.b16 "$OUT/SoulbringerModern/hud/"   # the extended HUD's bar (user, 2026-12-06: the art ships with the mod)
 sed 's/\r*$/\r/' dist/hud/README.txt > "$OUT/SoulbringerModern/hud/README.txt"   # CRLF, like README.txt
+mkdir -p "$OUT/SoulbringerModern/menus"
+cp dist/menus/*.b16 "$OUT/SoulbringerModern/menus/"   # the widescreen menus (user, 2026-12-14 and 2026-12-16: the art ships with the mod)
+sed 's/\r*$/\r/' dist/menus/README.txt > "$OUT/SoulbringerModern/menus/README.txt"   # CRLF, like README.txt
 mkdir -p "$OUT/SoulbringerModern/fonts"
 cp dist/fonts/Cardo-Bold.ttf dist/fonts/Cardo-OFL.txt dist/fonts/Montserrat-ExtraBold.ttf dist/fonts/Montserrat-OFL.txt \
    dist/fonts/SoulbringerUncial-Regular.ttf dist/fonts/SoulbringerUncial-OFL.txt dist/fonts/MedievalSharp-Regular.ttf dist/fonts/MedievalSharp-OFL.txt dist/fonts/SoulbringerText-Regular.ttf dist/fonts/SoulbringerText-OFL.txt dist/fonts/SoulbringerCredits-Regular.ttf dist/fonts/SoulbringerCredits-OFL.txt "$OUT/SoulbringerModern/fonts/"   # HD fonts (SIL OFL: licence travels with the font)

@@ -3172,3 +3172,37 @@ Art only, in the private `Widescreen_Prototypes\` folder; nothing built in the m
 - **The live-switch failure:** every earlier log that records a layout (87) started in `extended`; 10912 ended on `center`, so 15124 was the first start without the slot. The old gate (`!g_cfgWideBar`) is in HEAD. Starting in `center` and switching to `extended` is still to be tried in game.
 - **Tests:** replay ALL PASSED. Installed: `D3d7Lib.dll` `989c6c285b6d`; the 0.5 MB build is kept in the test folder as `D3d7Lib.dll.bak-2026-12-16-hud-half-mb` (`f97b00c67b57`).
 - **Confirmed in game (user, session 22572):** started in `center`, switched live through the layouts to `extended`: slot `F3` created and written at the start, bar drawn. The user keeps the 4 MB version: small next to the under 800 MB the game uses, and full 32-bit for the widescreen menu pictures to match.
+
+## 2026-12-16: widescreen main menu built (`[Interface] WideMenus`)
+
+- **User:** V3 looks right (its first mock-up had a step at the right edge: pasted on a screenshot from before `MenuTexels`; the art itself joins); build it.
+- **Built:** `src/wide_menus.inc` (plain C) and `wide_menus_dll.inc`. The uploads into slots `0x66`-`0x6B` are checked (FNV over the page, `fetlu.b16` = `D465D2B9`) to know the main menu; after all six tiles, two strips and two patches are drawn in the tiles' bucket from slot `0xF4` (512 x 512 A1R5G5B5, 0.5 MB, build memory freed). Places come from the first tile as `ui_place` left it, so they follow the layout; cut at `MaxAspect` and at 16:10.
+- **Off (4:3 as before):** `WideMenus=0`, art missing, `MenuTexels=0`, `Layout=0`, `Stock=1`, any other menu. Live; Interface page of the settings menu.
+- **`fpg_write_band`** (16- and 32-bit surfaces) is back in `font_hd.inc`, used by this slot only; the HUD bar's stays 32-bit.
+- **Tests:** replay ALL PASSED (new "wide menus", mutation caught), launcher smoke ALL PASSED. Installed: `D3d7Lib.dll` `4f025b97f04c` (before: `989c6c285b6d`, backup `.bak-2026-12-16-before-widemenus`), the V3 pages in the test folder's `SoulbringerModern\menus\`. The launcher there is still the older build.
+- **To see in game:** the seams, quit dialog, credits, fades, the switch to 4:3 screens, alt-tab; the cursor stays within the 4:3 area in menus.
+
+## 2026-12-16: widescreen main menu in game: fade and cursor freed from 4:3 (user)
+
+- **User (session 15512, three screenshots):** the menu still behaves as if bound to 4:3; does the 4:3 setting need a revamp too?
+- **Seen:** the strips and patches draw (**first time in game**). Two things were still squeezed: the cursor stopped at the old picture's edges (001, 002), and after Quit, Yes the middle went black with the strips still lit (003).
+- **Cause:** with `Layout=1` every menu quad is moved into the 4:3 area: also the game's fade, one full-screen quad (caller `0x428253`, material 4D, in its own pass), and the cursor, whose game range 0..W is the 4:3 picture.
+- **Fix (`wide_menus.inc`, only while one of our screens shows):** `wm_fade` leaves the fade quad full screen; `wm_mouse` keeps the real mouse x over the whole visible width, gives the game the matching point of the picture (its screen edge while over a strip) and `wm_cursor` draws the sprite there. Sideways the cursor now moves one pixel per count as up and down (on 4:3 menus 0.75).
+- **`Layout` is not changed:** it keeps the picture's proportions (0 = stretched), which the 16:9 menus need too.
+- **Tests:** replay ALL PASSED (fade, mouse into both strips and back, other menus untouched; three mutations caught), launcher smoke ALL PASSED. Installed: `D3d7Lib.dll` `27d6a261ca4d` (before: `4f025b97f04c`). Fade and cursor not yet seen in game.
+- **For later screens:** tooltips at the cursor still use the 4:3 mapping; clicks at the game's screen edge while the mouse is over a strip.
+
+## 2026-12-16: widescreen main menu: thin dark line at the old 4:3 edges (user)
+
+- **User (sessions 2920, 9828):** a thin black line where the 4:3 picture ended.
+- **Measured (SBM_2920_001, every column against the art):** no gap; two columns, one pixel wide, show the wrong texel: x 3360 (right strip) the left strip's last column (texel 127 for 128), x 480 in the handle-bar patch texel 255 for 256 (black). At 4K both quads start exactly on a pixel centre, which is also a texel border, and it rounds down into the neighbouring part of our texture.
+- **Fix:** our quads sample 1/32 texel further in (`WM_NUDGE`); places unchanged. The test now checks the texel of every pixel column (4K, 16:10, 21:9) and that no quad starts on a border; without the nudge it fails.
+- Replay ALL PASSED. Installed: `D3d7Lib.dll` `87108073e9fb` (before: `27d6a261ca4d`). **Confirmed in game (user): the line is gone.**
+- **For later art pages:** pieces of one texture that lie side by side need this.
+
+## 2026-12-16: the widescreen menu art goes into the releases (user)
+
+- **User:** include the new art in the releases; had we found it better for memory to assemble it in real time, or to bundle it? **Answer: bundle** (decided 2026-12-14, plan Q1). In game both need the same 0.5 MB texture; assembling would add code and could not rebuild the outpainted parts.
+- `dist/menus/`: the main menu's three pages (Prototype V3, same bytes) and a README; `make_release.sh` packs every page there into `SoulbringerModern\menus\`. Other screens' pages follow as each is built.
+- **Sizes:** main menu 384 KB, about 20 KB zipped; all 43 chosen pages 5.4 MB, about 0.9 MB zipped.
+- Test: the pages the DLL loads are in `dist/menus`, whole and opaque, and packed.

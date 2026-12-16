@@ -292,11 +292,12 @@ static int ui_hud_mouse_active(void) {
     return g_cfgHudMouse && g_uiOn && mode == 0;
 }
 
+static void wm_mouse(int* st, int oldx);   /* wide_menus.inc */
 /* st: the DIMOUSESTATE the game just read (lX, lY, lZ, buttons); old: the game
    cursor before it adds lX, lY. Rewrites lX, lY so the game ends up where it should. */
 static void ui_hud_mouse(int* st, int oldx, int oldy) {
     int W = *EXE_SCREEN_W, H = *EXE_SCREEN_H, cx, cy, part; float gx;
-    if (!ui_hud_mouse_active() || W * 3 <= H * 4 + 1) { g_hmHave = 0; g_hmDX = g_hmDY = 0; return; }
+    if (!ui_hud_mouse_active() || W * 3 <= H * 4 + 1) { g_hmHave = 0; g_hmDX = g_hmDY = 0; wm_mouse(st, oldx); return; }
     if (!g_hmHave || oldx != g_hmCX || oldy != g_hmCY) {    /* start, or the game moved its cursor itself */
         g_hmRX = oldx; g_hmRY = oldy;
     }
@@ -541,6 +542,7 @@ static void wh_shift(const UiBuf* b, float* e, int n, int cursor) {
 #include "scroll_drag.inc"      /* [Interface] DragScrollBar (experimental): the item description's scroll bar dragged with the mouse */
 #include "orb_tops.inc"         /* [Fixes] HudOrbTops (experimental): the orb tops drawn from the wide bar's art */
 #include "hud_texels.inc"       /* [Fixes] HudTexels, MenuTexels (experimental): HUD and menu tiles sample all their texels */
+#include "wide_menus.inc"       /* [Interface] WideMenus (experimental): full-screen menus in 16:9 */
 #include "menu_orbs.inc"        /* [Fixes] MenuHudOrbs (experimental): the bar's orbs on menu screens unsmoothed */
 #include "hud_compass.inc"      /* [Fixes] HudCompass (experimental): the compass unsmoothed */
 #include "dialog_boxes.inc"     /* [Fixes] DialogBoxes (experimental): the quit/load dialog box unsmoothed */
@@ -821,6 +823,7 @@ static void ui_flush(void) {
             db_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* dialog_boxes.inc: the quit/load dialog box */
             tc_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* thumb_cover.inc: the black cover in the scroll track */
             if (wide && wh_take(&g_ui[i], e, ax, bx, ay, by)) { ui_note(&g_ui[i], 'W', 'S'); g_dMoved++; continue; }   /* drawn again by wh_emit */
+            if (menu && wm_fade(c, n, ax, bx, ay, by)) { ui_note(&g_ui[i], '-', 'S'); continue; }   /* wide_menus.inc: the fade covers the strips too */
             cursor = c == C_SPRITE && n == 6 && w > 31.5f && w < 32.5f && h > 31.5f && h < 32.5f;
             rigid  = c == C_TEXT || cursor || (c == C_SPRITE && n == 6 && w - h < 1.0f && h - w < 1.0f);
             if (cursor) { g_curGX = ax; g_curGY = ay; g_curSeen = 1; }
@@ -874,6 +877,8 @@ static void ui_flush(void) {
                 }
                 if (wide && how == 2) wh_shift(&g_ui[i], e, 6, cursor);   /* on the widescreen bar */
                 if (wide && how == 2 && ot_take(&g_ui[i], e)) { ui_note(&g_ui[i], 'W', 'O'); g_dMoved++; continue; }   /* orb_tops.inc */
+                if (menu && cursor) wm_cursor(e);          /* wide_menus.inc: at the real mouse, also over the strips */
+                if (menu) wm_note(&g_ui[i], e);             /* wide_menus.inc: the background tiles, as placed */
                 if (menu && mo_keep(e, &g_ui[i])) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }   /* menu_orbs.inc */
                 if (hc_keep(e, &g_ui[i])) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }           /* hud_compass.inc */
                 if (db_keep(e, &g_ui[i])) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }           /* dialog_boxes.inc */
@@ -888,6 +893,7 @@ static void ui_flush(void) {
         }
     }
     if (wide) wh_emit();                           /* the widescreen bar and its fills, after the flush's quads */
+    wm_emit();                                     /* 16:9 menus (wide_menus.inc): strips and patches, over the background tiles only */
     ot_emit();                                     /* the orb tops (orb_tops.inc), in the bar's bucket */
     mo_emit();                                     /* the bar's orbs on menu screens (menu_orbs.inc), in the background's bucket */
     hc_emit();                                     /* the compass (hud_compass.inc), after the orb tops: drawn over them */
@@ -1034,6 +1040,7 @@ static void ui_frame_start(void) {
         for (t = 0; t < g_nftip; t++) for (k = 0; k < TIPF; k++) g_ptip[t][k] = g_ftip[t][k];
         g_nptip = g_nftip; g_nftip = 0; g_ntip = 0;
     }
+    wm_frame_start();                              /* wide_menus.inc */
     g_barsDone = 0;
     g_sigFrame++;
     g_nsig = 0;

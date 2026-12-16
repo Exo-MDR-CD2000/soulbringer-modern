@@ -117,6 +117,7 @@ static int     g_cfgHudCompass = 0;     /* [Fixes] HudCompass (experimental, off
 static int     g_cfgThumbOnTop = 1;     /* [Fixes] ScrollThumbOnTop (experimental): the description's scroll thumb drawn over the game's black cover (thumb_cover.inc) */
 static int     g_cfgDialogBoxes = 0;    /* [Fixes] DialogBoxes (experimental, off by default, as HudCompass): the quit/load dialog box unsmoothed, full texels (dialog_boxes.inc) */
 static int     g_cfgMenuTexels = 1;    /* [Fixes] MenuTexels (experimental): the menu screens' background tiles sample all their texels (hud_texels.inc) */
+static int     g_cfgWideMenus = 1;     /* [Interface] WideMenus (experimental): full-screen menus in 16:9 where the art is there (wide_menus.inc) */
 static int     g_cfgHudTexels = 1;     /* [Fixes] HudTexels (experimental): HUD tiles sample all their texels (hud_texels.inc) */
 static int     g_cfgUiSpacing = 1;     /* [FontFixes] InterfaceSpacing (experimental): even gaps in the redrawn interface fonts 16xY/16xB/16xX (ui_font_spacing.inc) */
 static int     g_cfgTextFontSpacing = 1; /* [FontFixes] NamesTooltipsSpacing (experimental): even gaps in the text fonts hbut/mgrn/mred, letter pairs spaced by their ink (text_font_spacing.inc) */
@@ -404,6 +405,7 @@ static void init(void) {
         g_cfgCameraSpeed = (int)GetPrivateProfileIntA("Interface", "CameraSpeed", 100, ini);
         g_cfgDragScroll = (int)GetPrivateProfileIntA("Interface", "DragScrollBar", 1, ini);   /* experimental, on */
         g_cfgDragMargin = (int)GetPrivateProfileIntA("Interface", "DragGrabMargin", 8, ini);  /* only with DragScrollBar */
+        g_cfgWideMenus = (int)GetPrivateProfileIntA("Interface", "WideMenus", 1, ini);   /* experimental, on */
         GetPrivateProfileStringA("Interface", "Hud", "extended", t, sizeof t, ini);   /* default extended since 2026-12-08 (user) */
         cfg_hud_parse(t, &g_cfgHud, &g_cfgWideBar);   /* extended = right + the native 16:9 bar (falls back to right) */
         g_cfgLog  = (int)GetPrivateProfileIntA("Debug", "Log", 0, ini);
@@ -479,6 +481,7 @@ static void init(void) {
             g_cfgWide = 0; g_cfgLayout = 0; g_cfgMaxAspect = 0; g_cfgCursor = 100;
             g_cfgMouseSpeed = 100; g_cfgMouseFollow = 0; g_cfgCameraSpeed = 100;   /* the cursor and camera move by the mouse counts, as shipped */
             g_cfgWideBar = 0;          /* the widescreen bar is drawn from a texture of our own */
+            g_cfgWideMenus = 0;        /* the menus' side strips too */
             g_cfgHudMouse = 0; g_cfgTextHook = 0; g_cfgFontPlaces = 0; g_cfgHideSpaceQuads = 0; g_cfgUiFont = 0; g_cfgNumFont = 0; g_cfgCredFont = 0; g_cfgMenuFont = 0; g_cfgNameFont = 0; g_cfgTipFont = 3; g_cfgJournalFont = 3;
             g_cfgEaxNotice = 0;        /* the EAX message is drawn from a texture of our own */
             g_cfgMenuKey = 0;          /* the settings menu: drawn over the game, it writes the ini */
@@ -1764,6 +1767,7 @@ static int g_tdCur = -1;     /* decoded batch of the AddTri being called */
 #include "eax_notice.inc"
 #include "settings_menu.inc"   /* the in-game settings menu ([Interface] MenuKey, LAUNCHER_PLAN 12.5): EN_SLOT, g_enPix */
 #include "wide_hud_dll.inc"
+#include "wide_menus_dll.inc"  /* [Interface] WideMenus */
 #include "texture_log.inc"
 
 void __cdecl hook_pre(DWORD* frame) {
@@ -1788,12 +1792,13 @@ void __cdecl hook_pre(DWORD* frame) {
         fpg_tick();
         if (idx == IDX_CreateTexture || idx == IDX_OverWriteTexture) fpg_hook(idx, frame);
     }
+    wm_hook(idx, a);                                    /* widescreen menus: which screen is uploaded (the game's own pixels), texture of its own */
     tl_hook(idx, frame);                                /* HD textures phase 0: measuring and dump (font slots and 0xF0 left alone) */
 
     en_hook(idx, a, caller);                            /* EAX notice: texture of its own, state of the game's EAX */
     if (idx == IDX_EndFrame) { en_frame(); sm_frame(); }   /* the settings menu after the EAX message: drawn over it */
     wh_hook(idx, a);                                    /* widescreen bar: texture of its own */
-    if (idx == IDX_EndFrame) wh_frame();
+    if (idx == IDX_EndFrame) { wh_frame(); wm_frame(); }
     process_pending();
     if (idx == IDX_Initialise && readable((const void*)a[0], 0x2C)) tbf_size(*(const DWORD*)(a[0] + 0x28));   /* text_buffer.inc: vertices per renderer buffer */
     if (idx == IDX_AddTri && (g_uiOn || g_cfgLog)) tbf_before(caller, a[0], a[1], a[2]);   /* text_buffer.inc: flush the layout before the renderer draws a full buffer early */

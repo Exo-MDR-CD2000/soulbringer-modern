@@ -72,6 +72,7 @@ static int g_cfgDragMargin = 8;    /* "DM <px>": [Interface] DragGrabMargin (scr
 static int g_cfgDragScroll = 1;    /* "DG <0|1>": [Interface] DragScrollBar (scroll_drag.inc) */
 static int g_cfgDescSpacing = 1;   /* "DS <0|1>": [FontFixes] DescriptionSpacing (text_box.inc) */
 static int g_cfgMenuTexels = 1;    /* "MT <0|1>": [Fixes] MenuTexels (hud_texels.inc) */
+static int g_cfgWideMenus = 1;     /* "WM <cfg> <texture ready> <slot of the main menu's top left tile, hex>": [Interface] WideMenus (wide_menus.inc) */
 static int g_cfgHudTexels = 1;     /* "HT <0|1>": [Fixes] HudTexels (hud_texels.inc) */
 static int g_cfgHudCompass = 0;    /* "HC <0|1>": [Fixes] HudCompass (hud_compass.inc); 0 so the older tests see the game's compass */
 static int g_cfgDialogBoxes = 0;   /* "DB <0|1>": [Fixes] DialogBoxes (dialog_boxes.inc) */
@@ -284,6 +285,8 @@ int main(void) {
         else if (!strcmp(t, "DB")) { if (scanf("%d", &g_cfgDialogBoxes) != 1) return 1; }   /* [Fixes] DialogBoxes */
         else if (!strcmp(t, "TO")) { if (scanf("%d", &g_cfgThumbOnTop) != 1) return 1; }    /* [Fixes] ScrollThumbOnTop */
         else if (!strcmp(t, "MT")) { if (scanf("%d", &g_cfgMenuTexels) != 1) return 1; }   /* [Fixes] MenuTexels */
+        else if (!strcmp(t, "WM")) { unsigned sl; int k; if (scanf("%d %d %x", &g_cfgWideMenus, &g_wmReady, &sl) != 3) return 1;
+                                     for (k = 0; k < WM_TILES; k++) g_wmScreen[k] = sl == (unsigned)(WM_TILE0 + k) ? WM_MAIN : 0; }
         else if (!strcmp(t, "HT")) { if (scanf("%d", &g_cfgHudTexels) != 1) return 1; }   /* [Fixes] HudTexels */
         else if (!strcmp(t, "TS")) { if (scanf("%d", &g_cfgTextSpacing) != 1) return 1; }   /* [FontFixes] WideTextLines */
         else if (!strcmp(t, "DM")) { if (scanf("%d", &g_cfgDragMargin) != 1) return 1; }   /* [Interface] DragGrabMargin */

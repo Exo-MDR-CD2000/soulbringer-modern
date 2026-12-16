@@ -14,7 +14,7 @@ Files:
 Changes take effect the next time the game starts. Exception: while the
 game runs, SoulbringerModern.ini is checked once a second, and these
 change at once when you save it: [Display] MaxAspect, [Interface] Hud,
-CursorSize, MouseSpeed, MouseSpeedFollowsScreen, CameraSpeed, DragScrollBar,
+WideMenus, CursorSize, MouseSpeed, MouseSpeedFollowsScreen, CameraSpeed, DragScrollBar,
 DragGrabMargin, [FontFixes] HideSpaceQuads,
 WideTextLines, DescriptionSpacing, and the [Fixes] switches except
 PathfindingFix (only if the feature they belong to was on at start), and
@@ -104,6 +104,12 @@ Every setting can be left out: the game then uses the default shown here.
                           far left, longer gauges; narrower screens get
                           right),
                           center, stretched (the original).
+  WideMenus = 1           EXPERIMENTAL: full-screen menus fill a 16:9
+                          screen instead of standing between black bars.
+                          So far the main menu. Needs Layout = 1,
+                          MenuTexels = 1 and the pictures in
+                          SoulbringerModern\menus; without them, or with
+                          0, the menus stay 4:3.
   CursorSize = 100        mouse cursor size in percent (50-600); 100 = the
                           game's own cursor (the default).
                           Suggested: 4K 200, 1440p 150, 1080p 100-125.

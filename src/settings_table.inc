@@ -231,6 +231,7 @@ static const SmRowDef sm_rows_graphics[] = {
 static const SmRowDef sm_rows_interface[] = {
     SM_HEAD("Screens"),
     SM_SW("Interface", "Layout",         "Menus at 4:3", 1, 0),
+    SM_SW("Interface", "WideMenus",      "Widescreen menus", 1, SM_EXP),
     SM_CH("Interface", "Hud",            "HUD layout", 2, SM_EXP, "split=Split|right=Right|extended=Extended|center=Center|stretched=Stretched"),
     SM_CH("Display", "MaxAspect",      "Widest shape", 0, 0, "0=No limit|16:9|16:10|21:9|32:9"),
     SM_HEAD("Mouse"),
