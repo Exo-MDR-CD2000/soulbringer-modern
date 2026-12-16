@@ -5,10 +5,12 @@
  * strips of 128 texels each from a texture of our own (WM_SLOT), and patches cover what the picture shows
  * only because it ended there. Nothing of the game's moves: buttons, texts and click areas stay.
  *
- * Built so far: the main menu (the strips, and two patches over the old ends of the handle bar).
+ * Built so far (wm_screen): the main menu (the strips, and two patches over the old ends of the handle bar) and
+ * the options screen (strips only; from the main menu and in the game).
  *
  * Every menu uses the same texture slots (0x66-0x6B), so a screen is recognised by the picture the game
- * uploads into them (wm_upload: checksum of the top left tile), not by its tiles' places.
+ * uploads into them (wm_upload: checksum of the top left tile), not by its tiles' places. The one texture holds one
+ * screen's art at a time (g_wmArt); the DLL part rewrites it as the game uploads another screen.
  *
  * Two things the 4:3 layout does to every menu are undone while such a screen shows (user, session 15512):
  *   - the game fades out with one black quad over the whole screen (C_FADE, "Quit the game?" Yes). Squeezed
@@ -28,25 +30,40 @@
 #define WM_STRIP    128           /* a strip's width: left = texture columns 0-127, right = 128-255; rows = the picture's */
 #define WM_TILE0    0x66
 #define WM_TILES    6
-#define WM_MAIN     1             /* screens: 0 = not one of ours */
-#define WM_MAIN_FNV 0xD465D2B9u   /* data\fetlu.b16, the main menu's top left tile (no other .b16 starts like it) */
 
 typedef struct { short u, v, w, h, x, y; } WmPatch;      /* texture texel u,v, size, picture texel x,y */
 static const WmPatch wm_main_patch[] = { { 256, 0, 32, 45, 0, 234 }, { 288, 0, 32, 45, 736, 234 } };   /* the handle bar's old ends */
 
-static int   g_wmReady;           /* the texture is written (DLL) */
+/* Our screens, numbered from 1 (0 = not one of ours). fnv: the 256 x 256 words of the top left tile; no other .b16 in
+   data has the same picture, except where noted. page: the art, dist/menus (files and places in the texture). */
+typedef struct { const char* name; DWORD fnv; const WmPatch* patch; int patches; struct { const char* file; short x, y; } page[4]; } WmScreen;
+#define WM_MAIN     1
+#define WM_OPTIONS  2
+#define WM_SCREENS  2
+static const WmScreen wm_screen[WM_SCREENS + 1] = {
+    { 0, 0, 0, 0, { { 0, 0, 0 } } },
+    { "main menu", 0xD465D2B9u, wm_main_patch, 2, { { "fe_wide_top.b16", 0, 0 }, { "fe_wide_bottom.b16", 0, 256 }, { "fe_wide_rod.b16", 256, 0 } } },   /* fetlu */
+    { "options", 0x6770F9D2u, 0, 0, { { "opt_wide_top.b16", 0, 0 }, { "opt_wide_bottom.b16", 0, 256 } } },   /* opttlu = opttld: both states have the same edges */
+};
+
+static int   g_wmReady;           /* the texture can be drawn (DLL) */
+static int   g_wmArt;             /* the screen whose art it holds (DLL) */
 static int   g_wmScreen[WM_TILES];/* per slot 0x66-0x6B: the screen whose top left tile it holds */
+static int   g_wmWant;            /* a screen of ours was drawn while the texture held another one's art: for the DLL to write */
 static int   g_wmSeen;            /* tiles of one of our screens drawn so far in this pass */
 static float g_wmV[48];           /* the top left tile as placed: rhw, colour for our quads */
 static float g_wmL, g_wmT, g_wmY, g_wmTY;   /* the picture's left edge, texel width, top, texel height (px) */
 static DWORD g_wmB, g_wmA3;
-static int   g_wmLogged;
+static int   g_wmLogged;          /* bit per screen */
 static int   g_wmDrawn, g_wmOn;   /* one of our screens drawn in this frame; in the last one */
 
 /* the game uploads a 256 x 256 16-bit picture into a menu tile slot */
 static void wm_upload(unsigned slot, const unsigned short* px) {
+    DWORD h; int i, s = 0;
     if (slot < WM_TILE0 || slot >= WM_TILE0 + WM_TILES) return;
-    g_wmScreen[slot - WM_TILE0] = px && wh_fnv_page(px, 65536) == WM_MAIN_FNV ? WM_MAIN : 0;
+    h = px ? wh_fnv_page(px, 65536) : 0;
+    for (i = 1; px && i <= WM_SCREENS; i++) if (h == wm_screen[i].fnv) s = i;
+    g_wmScreen[slot - WM_TILE0] = s;
 }
 
 /* a menu frame's quad after ui_place: the background tiles are counted, the first one remembered */
@@ -56,6 +73,7 @@ static void wm_note(const UiBuf* b, const float* e) {
     if (b->caller != C_TILES || b->n != 6 || b->mat < WM_TILE0 || b->mat >= WM_TILE0 + WM_TILES) return;
     if (g_wmSeen) { g_wmSeen++; return; }
     if (!g_cfgWideMenus || !g_wmReady || !g_cfgMenuTexels || !g_cfgLayout || !g_wmScreen[b->mat - WM_TILE0]) return;
+    if (g_wmScreen[b->mat - WM_TILE0] != g_wmArt) { g_wmWant = g_wmScreen[b->mat - WM_TILE0]; return; }   /* normally written at its upload */
     for (k = 0; k < 6; k++) {
         float x = e[k*8], y = e[k*8+1];
         if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
@@ -130,19 +148,20 @@ static void wm_cursor(float* e) {
 
 /* after the pass's own quads, before our other ones: once all six tiles are in */
 static void wm_emit(void) {
-    unsigned i;
     if (g_wmSeen >= WM_TILES) {
+        const WmScreen* s = &wm_screen[g_wmArt];
+        int i;
         g_wmDrawn = 1;
         wm_quad(-(float)WM_STRIP, 0.0f, 0.0f, 512.0f, 0.0f, 0.0f);
         wm_quad(768.0f, 768.0f + WM_STRIP, 0.0f, 512.0f, (float)WM_STRIP, 0.0f);
-        for (i = 0; i < sizeof wm_main_patch / sizeof wm_main_patch[0]; i++) {
-            const WmPatch* p = &wm_main_patch[i];
+        for (i = 0; i < s->patches; i++) {
+            const WmPatch* p = &s->patch[i];
             wm_quad(p->x, (float)(p->x + p->w), p->y, (float)(p->y + p->h), p->u, p->v);
         }
-        if (g_cfgLog && !g_wmLogged) {
+        if (g_cfgLog && !(g_wmLogged & (1 << g_wmArt))) {
             char f[3][32];
-            LOG("wide menus: main menu drawn in 16:9: picture from x %s, %s px per texel, visible to x %s\r\n", ftoa(g_wmL, f[0]), ftoa(g_wmT, f[1]), ftoa(g_capR, f[2]));
-            g_wmLogged = 1;
+            LOG("wide menus: %s drawn in 16:9: picture from x %s, %s px per texel, visible to x %s\r\n", s->name, ftoa(g_wmL, f[0]), ftoa(g_wmT, f[1]), ftoa(g_capR, f[2]));
+            g_wmLogged |= 1 << g_wmArt;
         }
     }
     g_wmSeen = 0;

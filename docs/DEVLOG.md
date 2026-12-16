@@ -3206,3 +3206,10 @@ Art only, in the private `Widescreen_Prototypes\` folder; nothing built in the m
 - `dist/menus/`: the main menu's three pages (Prototype V3, same bytes) and a README; `make_release.sh` packs every page there into `SoulbringerModern\menus\`. Other screens' pages follow as each is built.
 - **Sizes:** main menu 384 KB, about 20 KB zipped; all 43 chosen pages 5.4 MB, about 0.9 MB zipped.
 - Test: the pages the DLL loads are in `dist/menus`, whole and opaque, and packed.
+
+## 2026-12-16: widescreen options screen (user: "Build options")
+
+- **Art:** Prototype V2 = V1 realigned to 768x512; rings' centre measured (384, 256); both states (`u`, `d`) share one pair of strips. Seam steps 46.9 left, 73.1 right, like the neighbouring columns'. Pages in `dist/menus/`.
+- **Mod:** `wide_menus.inc` now has a list of screens (`wm_screen`: checksum of the top left tile, pages, patches). Options = `6770F9D2`, the same picture in `opttlu` and `opttld` and in no other `.b16`. The 0.5 MB slot `F4` holds one screen's art and is rewritten (`wm_put`) when the game uploads another of our screens, before that screen is drawn; a screen shown again without an upload is written at the end of its first frame (`g_wmWant`). Another screen's art is never drawn. A missing page now leaves only its own screen at 4:3.
+- **Both ways in:** from the main menu and during a game use the same tiles by `docs/OPTIONS_SCREEN_SHARPNESS.md`, so both should be wide.
+- **Tests:** replay ALL PASSED (options strips, wrong art never drawn, fade, art complete), launcher smoke ALL PASSED. The rewriting itself runs in the DLL only: to be checked in game. Installed: `D3d7Lib.dll` `4d6dc96c66c7` (before: `87108073e9fb`). **Confirmed in game (user): right from the main menu and during a game.**

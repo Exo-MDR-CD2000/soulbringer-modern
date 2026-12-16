@@ -286,7 +286,9 @@ int main(void) {
         else if (!strcmp(t, "TO")) { if (scanf("%d", &g_cfgThumbOnTop) != 1) return 1; }    /* [Fixes] ScrollThumbOnTop */
         else if (!strcmp(t, "MT")) { if (scanf("%d", &g_cfgMenuTexels) != 1) return 1; }   /* [Fixes] MenuTexels */
         else if (!strcmp(t, "WM")) { unsigned sl; int k; if (scanf("%d %d %x", &g_cfgWideMenus, &g_wmReady, &sl) != 3) return 1;
-                                     for (k = 0; k < WM_TILES; k++) g_wmScreen[k] = sl == (unsigned)(WM_TILE0 + k) ? WM_MAIN : 0; }
+                                     for (k = 0; k < WM_TILES; k++) g_wmScreen[k] = sl == (unsigned)(WM_TILE0 + k) ? WM_MAIN : 0; g_wmArt = WM_MAIN; }
+        else if (!strcmp(t, "WA")) { int k, s; if (scanf("%d %d", &s, &g_wmArt) != 2) return 1;   /* "WA <screen in the slot WM named> <screen whose art is written>" */
+                                     for (k = 0; k < WM_TILES; k++) if (g_wmScreen[k]) g_wmScreen[k] = s; }
         else if (!strcmp(t, "HT")) { if (scanf("%d", &g_cfgHudTexels) != 1) return 1; }   /* [Fixes] HudTexels */
         else if (!strcmp(t, "TS")) { if (scanf("%d", &g_cfgTextSpacing) != 1) return 1; }   /* [FontFixes] WideTextLines */
         else if (!strcmp(t, "DM")) { if (scanf("%d", &g_cfgDragMargin) != 1) return 1; }   /* [Interface] DragGrabMargin */

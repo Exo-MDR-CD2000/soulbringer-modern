@@ -1497,6 +1497,11 @@ def wide_menus_test(exe):
     check('21:9, MaxAspect 16:9', run(3440, 1440, cap=16 / 9)[0], 3440, 1440, 128)
     two, _ = run(3840, 2160, frame=menu(3840, 2160) * 2)
     if len(two) != 8: errs.append(f'two frames: {len(two)} quads, expected 8')
+    # the options screen: the same strips, no patches; another screen's art is never drawn beside it
+    opt = run(3840, 2160, wm='1 1 66\nWA 2 2')[0]
+    if len(opt) != 2 or opt != on[:2]: errs.append(f'options: {opt}, expected the two strips where the main menu has them')
+    for wa in ('2 1', '1 2', '2 0', '0 1'):
+        if run(3840, 2160, wm=f'1 1 66\nWA {wa}')[0]: errs.append(f'screen and art {wa}: drawn, expected the 4:3 menu')
     off, ogame = run(3840, 2160, wm='0 1 66')
     if game != ogame: errs.append("the game's own quads changed")
     for what, got in (('WM 0', off), ('texture not written', run(3840, 2160, wm='1 0 66')[0]), ('another menu', run(3840, 2160, wm='1 1 0')[0]),
@@ -1513,7 +1518,7 @@ def wide_menus_test(exe):
         return blocks[n] if len(blocks) > n else None
     W, H = 3840, 2160
     fade = menu(W, H)[:-2] + ['R', 'b 00428253 4D 6'] + c(W, H, 0, 0, 640, 480) + ['R', 'e']
-    for wm, want in (('1 1 66', (0, 3840)), ('1 1 0', (480, 3360)), ('0 1 66', (480, 3360))):
+    for wm, want in (('1 1 66', (0, 3840)), ('1 1 0', (480, 3360)), ('0 1 66', (480, 3360)), ('1 1 66\nWA 2 2', (0, 3840))):
         g = xr(run(W, H, wm=wm, frame=fade)[1], 6)
         if not g or not near(g, want, 0.1): errs.append(f'fade quad with WM {wm}: x {g}, expected {want}')
     # the mouse: from the middle into both strips and back; the game's cursor follows the picture and waits at its edges,
@@ -1533,11 +1538,9 @@ def wide_menus_test(exe):
         if abs(x - gx) > 1 or abs(at - real) > 1.5: errs.append(f'mouse {moves}: game cursor {x}, drawn at {at:.1f}; expected {gx} and {real}')
     x, at = mouse([-1700], wm='1 1 0')
     if x != 220: errs.append(f'mouse on another menu: game cursor {x}, expected 220 (untouched)')
-    for a in ("fe_wide_top.b16", "fe_wide_bottom.b16", "fe_wide_rod.b16", "SoulbringerModern\\\\menus"):
-        if a not in open(os.path.join(ROOT, 'src', 'wide_menus_dll.inc'), encoding='utf-8').read(): errs.append(f'wide_menus_dll.inc: {a} missing')
     # the art that ships (dist/menus): every page the DLL asks for is there, whole, opaque where it is drawn, and packed
     import re
-    want = set(re.findall(r'"(\w+\.b16)"', open(os.path.join(ROOT, 'src', 'wide_menus_dll.inc'), encoding='utf-8').read()))
+    want = set(re.findall(r'"(\w+\.b16)"', open(os.path.join(ROOT, 'src', 'wide_menus.inc'), encoding='utf-8').read()))
     d = os.path.join(ROOT, 'dist', 'menus')
     have = {f for f in os.listdir(d) if f.endswith('.b16')} if os.path.isdir(d) else set()
     if want != have: errs.append(f'dist/menus has {sorted(have)}, the DLL loads {sorted(want)}')
@@ -1549,7 +1552,7 @@ def wide_menus_test(exe):
     if 'cp dist/menus/*.b16' not in open(os.path.join(ROOT, 'make_release.sh'), encoding='utf-8').read(): errs.append('make_release.sh does not pack dist/menus')
     main_c = open(os.path.join(ROOT, 'src', 'soulbringer_modern.c'), encoding='utf-8').read()
     if not 0 < main_c.find('    wm_hook(idx, a);') < main_c.find('    tl_hook(idx, frame);'): errs.append('wm_hook must see the upload before HD textures change it')
-    print(f"{'ok  ' if not errs else 'FAIL'} wide menus (WideMenus=1): main menu with two 128-texel strips and the two handle-bar patches from slot F4 on the picture's texel grid "
+    print(f"{'ok  ' if not errs else 'FAIL'} wide menus (WideMenus=1): main menu with two 128-texel strips and the two handle-bar patches, options screen with the strips, from slot F4 on the picture's texel grid "
           f"(4K, every HUD layout, 21:9, cut at 16:10), the game's quads unchanged; the fade and the mouse reach over the strips; the art in dist/menus whole and packed; 4:3 as before with 0, no art, another menu, MenuTexels=0, Layout=0, at 4:3"
           + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
     return 1 if errs else 0

@@ -1,6 +1,6 @@
 # Widescreen menus: plan
 
-**Status (2026-12-16): the art is done, one chosen version for each of the 11 screens (section 2). The main menu is built in the mod (`[Interface] WideMenus`, 2026-12-16) and seen in game; its art ships from `dist/menus/`; the other ten not yet.** The user's idea, set aside earlier as perhaps not feasible and taken up on 2026-12-14 while the launcher is on hold (LAUNCHER_PLAN). Build nothing in the mod until the user says so.
+**Status (2026-12-16): the art is done, one chosen version for each of the 11 screens (section 2). The main menu is built in the mod (`[Interface] WideMenus`, 2026-12-16) and seen in game; its art ships from `dist/menus/`; the options screen is built too (same day) and seen in game; the other nine not yet.** The user's idea, set aside earlier as perhaps not feasible and taken up on 2026-12-14 while the launcher is on hold (LAUNCHER_PLAN). Build nothing in the mod until the user says so.
 
 ## 1. Goal
 
@@ -13,7 +13,7 @@ Each menu background is six 256x256 A1R5G5B5 tiles in `data\` (`<name>*.b16`, wi
 | Screen | Files | Bottom HUD bar | Chosen prototype |
 |---|---|---|---|
 | Main menu | `fe*.b16` | no | **V2 accepted (2026-12-16):** rebuilt from its own art (handle bars extended); **V3 (2026-12-16) = V2 realigned to 768x512**, the one built, its preview approved by the user |
-| Options | `opt*.b16` | no | **V1 accepted (2026-12-14):** rebuilt from its own art |
+| Options | `opt*.b16` | no | **V1 accepted (2026-12-14):** rebuilt from its own art; **V2 (2026-12-16) = V1 realigned to 768x512**, the one built |
 | Loading screen | `load1-6.b16` | no | **V2 current (2026-12-16):** real art in both strips, made by hand from the trade screen's background (section 7), `.b16` pages; one small patch in the middle picture needed |
 | Load/save list | `ls*.b16` | no | **V1 accepted (2026-12-16):** frame moved out, the gaps filled with the screen's own background mirrored; `.b16` strip and patch pages |
 | Map | `map*.b16` | yes | **V1 accepted (2026-12-16):** frame moved out |
@@ -74,6 +74,8 @@ Phase 0 would be logging: per screen, which draw calls and click areas belong to
 - **Drawing:** left and right strip and the two rod patches as extra quads in the background tiles' bucket after the tiles (as `menu_orbs.inc`), so text, dialogs and the cursor stay on top. Only with `MenuTexels=1`, `Layout=1`, not `Stock`, and a screen (after `MaxAspect`) at least 16:9; wider: strips end at 16:9; narrower (16:10): the strips are cut at the screen edge.
 - **Nothing moves:** the buttons, text and copyright line keep their places, so no click areas change. The cursor may go into the strips (`wm_mouse`, `wm_cursor`), where there is nothing to click, and the game's fade to black covers them (`wm_fade`); both since the first look in game (DEVLOG).
 - **Still to see in game:** the quit dialog and the credits from the main menu, fades, and the jump back to black bars on screens not done yet.
+
+**Options screen, built 2026-12-16:** strips only, no patches; one pair of pages for both states (`opttlu` and `opttld` are the same file, checksum `6770F9D2`). `wm_screen` in `wide_menus.inc` lists the screens (checksum, pages, patches): **a screen without moved panels now needs only a line there and its pages in `dist/menus/`**. The slot holds one screen's art; `wm_put` rewrites it inside the game's own upload of the top left tile, before the screen is drawn.
 
 **Suggested order** (not yet decided by the user, Q3): main menu first (nothing clickable moves, quick to check); then options, loading screen and load/save list (no bottom bar); then trade, inventory, character and item description (bottom bar and patches); last map, quest journal and spell book (moved panels, so click areas).
 
