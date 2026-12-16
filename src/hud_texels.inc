@@ -23,8 +23,11 @@
  * to a texel too low and to the right of them (session 5100, SBM_5100_002: 3-4 px down, 1-3 px right at 4K;
  * under a pixel at the game's own 640 x 480). The tiles' last rows and columns hold real art that runs on
  * into the next tile.
+ * The loading screen's six lights (progress) are placed for the stretched picture: with the fix their sockets
+ * moved up and left. lt_fix puts them in the middle again (measured in session 5988, SBM_5988_001: the lights
+ * 0.7 texels too far right, the middle pair also 1.15 too low, the others' height right).
  *
- * Self-contained so it can be removed: delete this file, its #include and the ht_fix call in
+ * Self-contained so it can be removed: delete this file, its #include and the ht_fix and lt_fix calls in
  * ui_layout.inc, and g_cfgHudTexels / g_cfgMenuTexels (soulbringer_modern.c: declared, read, Stock; tests/replay/harness.c).
  * Plain C (shared with tests/replay/harness.c).
  */
@@ -58,4 +61,14 @@ static int ht_fix(const UiBuf* b, float* e, float ax, float bx, float ay, float 
         g_htLogged[menu != 0] = 1;
     }
     return 1;
+}
+
+/* a light of the loading screen (the only use of this caller, 0x424080 from 0x423B9B), as the game drew it */
+#define C_LIGHT 0x004240DD
+static void lt_fix(const UiBuf* b, float* e, float ay, float by, int menu) {
+    float dx = -0.7f * g_sx * (640.0f / 768.0f), dy = 0.0f, m = (ay + by) * 0.5f / g_s;
+    int k;
+    if (b->caller != C_LIGHT || b->n != 6 || !menu || !g_cfgMenuTexels) return;
+    if (m > 200.0f && m < 280.0f) dy = -1.15f * g_s * (60.0f / 64.0f);      /* the middle pair */
+    for (k = 0; k < 6; k++) { e[k*8] += dx; e[k*8+1] += dy; }
 }

@@ -106,10 +106,10 @@ Every setting can be left out: the game then uses the default shown here.
                           center, stretched (the original).
   WideMenus = 1           EXPERIMENTAL: full-screen menus fill a 16:9
                           screen instead of standing between black bars.
-                          So far the main menu, the options and the
-                          load/save list (that one only on 16:9 and
-                          wider). Needs
-                          Layout = 1, MenuTexels = 1 and the pictures in
+                          So far the main menu, the options, the loading
+                          screen and the load/save list (that one only
+                          on 16:9 and wider). Needs Layout = 1,
+                          MenuTexels = 1 and the pictures in
                           SoulbringerModern\menus; without them, or with
                           0, the menus stay 4:3.
   CursorSize = 100        mouse cursor size in percent (50-600); 100 = the

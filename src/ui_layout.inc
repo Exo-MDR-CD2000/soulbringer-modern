@@ -818,6 +818,7 @@ static void ui_flush(void) {
             w = bx - ax; h = by - ay;
             ot_fix_uv(&g_ui[i], e, ay, by);            /* orb_tops.inc: the orb tops 1:1 on the bar's texels (every layout) */
             ht_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* hud_texels.inc: HUD and menu tiles sample all their texels (every layout) */
+            lt_fix(&g_ui[i], e, ay, by, menu);         /* hud_texels.inc: the loading screen's lights in their sockets */
             mo_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* menu_orbs.inc: the bar's orbs on menu screens */
             hc_fix(&g_ui[i], e, ay, by, menu);         /* hud_compass.inc: the compass */
             db_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* dialog_boxes.inc: the quit/load dialog box */

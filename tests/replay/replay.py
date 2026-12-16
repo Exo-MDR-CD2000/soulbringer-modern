@@ -1443,10 +1443,23 @@ def menu_texels_test(exe):
         # one texel of the bar (tile 5) against one of the orb's space (53.333 units = 64 texels), in pixels
         t = r(on[4], 0); o = r(on[7], 0)
         if abs((t[1] - t[0]) / 256 - (o[1] - o[0]) / 64) > 0.001: errs.append('bar and orb texels differ in size')
+    # the loading screen's lights (caller 4240DD, quads as in session 5988): centred in their sockets with MT 1, the game's places with MT 0.
+    # sockets: middle in picture texels; the visible disc sits (2.75, 2.28) px right of and below its quad's middle at 4K
+    f2 = f[:1 + 6 * 7] + [l for x, y in ((445, 392.344), (3330, 392.344), (250, 1038.5), (3525, 1038.5), (445, 1687.5), (3330, 1687.5))
+                        for l in ['b 004240DD 4D 6'] + c(x / sx, y / sy, (x + 100) / sx, y / sy + 18.75, 0, 0, 255, 255)] + ['R', 'e']
+    on, off, socket = run(1, 1, f2), run(0, 1, f2), ((99, 103.5), (676, 103.5), (60, 255.5), (715, 255.5), (99, 410.5), (676, 410.5))
+    if len(on) != 12 or len(off) != 12: errs.append(f'lights: {len(on)} / {len(off)} buffers, expected 12')
+    else:
+        for k, (u, v) in enumerate(socket):
+            (x0, x1), (y0, y1) = r(on[6 + k], 0), r(on[6 + k], 1); (a0, a1), (b0, b1) = r(off[6 + k], 0), r(off[6 + k], 1)
+            dx, dy = (x0 + x1) / 2 + 2.75 - 480 - u * 3.75, (y0 + y1) / 2 + 2.28 - v * 2160 / 512
+            if abs(dx) > 0.6 or abs(dy) > 0.6: errs.append(f'light {k + 1}: {dx:+.2f}, {dy:+.2f} px off its socket')
+            if abs(a0 - x0 - 2.625) > 0.03 or abs(b0 - y0 - (4.85 if k in (2, 3) else 0)) > 0.03: errs.append(f'light {k + 1}: moved by {x0 - a0:.2f}, {y0 - b0:.2f}')
+            if abs((x1 - x0) - (a1 - a0)) > 0.02 or abs((y1 - y0) - (b1 - b0)) > 0.02: errs.append(f'light {k + 1}: size changed')
     if r(run(1, 0, game)[0], 2) != (0, 255): errs.append('gameplay tile changed by MenuTexels')
     if r(run(0, 1, game)[0], 2) != (0, 256): errs.append('gameplay tile not left to HudTexels')
     print(f"{'ok  ' if not errs else 'FAIL'} menu texels (MenuTexels=1): the six background tiles sample 256 x 256 (the game: 255 x 255), positions, "
-          f"gauge fill and orb sprite unchanged; gameplay tiles follow HudTexels only; 0 = the game's"
+          f"gauge fill and orb sprite unchanged, the loading screen's lights in the middle of their sockets; gameplay tiles follow HudTexels only; 0 = the game's"
           + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
     return 1 if errs else 0
 
@@ -1510,9 +1523,16 @@ def wide_menus_test(exe):
             lo, hi = max(L + a * t, 0), min(L + b * t, W)
             if not near(q[1], (lo, hi, 0, 512 * ty, u0 / 512 + (lo - L - a * t) / t / 512, u1 / 512 - (L + b * t - hi) / t / 512, 0, 1), 0.1) or not near(q[1][4:6], (u0 / 512 + (lo - L - a * t) / t / 512, u1 / 512 - (L + b * t - hi) / t / 512), 0.0003):
                 errs.append(f'load/save {W}x{H}: {q}, expected texels {a}-{b}')
+    # the loading screen: the strips and four patches of 4 texels over the picture's bright edge columns, meeting at row 256
+    for W, H in ((3840, 2160), (1920, 1080), (3440, 1440), (1920, 1200)):
+        g = run(W, H, wm='1 1 66\nWA 4 4')[0]; t, ty, L = H / 576, H / 512, W / 2 - 384 * H / 576
+        if len(g) != 6 or [q[0] for q in g] != ['F4'] * 6: errs.append(f'loading {W}x{H}: {len(g)} quads, expected 6'); continue
+        if g[:2] != run(W, H)[0][:2]: errs.append(f'loading {W}x{H}: strips not where the main menu has them')
+        for q, (u, x, y, v) in zip(g[2:], ((256, 0, 106, 150), (260, 764, 106, 150), (264, 0, 256, 136), (268, 764, 256, 136))):
+            if not near(q[1][:4], (L + x * t, L + (x + 4) * t, y * ty, (y + v) * ty), 0.1) or not near(q[1][4:], (u / 512, (u + 4) / 512, 0, v / 512), 0.0002): errs.append(f'loading {W}x{H}: patch {q}, expected texels {x}, {y}')
     for W, H, cap in ((1920, 1200, 0), (3440, 1440, 1.6), (1600, 1200, 0)):
         if ls(W, H, cap): errs.append(f'load/save {W}x{H} cap {cap}: drawn, the frame would be cut off')
-    for wa in ('2 1', '1 2', '2 0', '0 1', '3 1', '2 3'):
+    for wa in ('2 1', '1 2', '2 0', '0 1', '3 1', '2 3', '4 3', '1 4'):
         if run(3840, 2160, wm=f'1 1 66\nWA {wa}')[0]: errs.append(f'screen and art {wa}: drawn, expected the 4:3 menu')
     off, ogame = run(3840, 2160, wm='0 1 66')
     if game != ogame: errs.append("the game's own quads changed")
@@ -1564,7 +1584,7 @@ def wide_menus_test(exe):
     if 'cp dist/menus/*.b16' not in open(os.path.join(ROOT, 'make_release.sh'), encoding='utf-8').read(): errs.append('make_release.sh does not pack dist/menus')
     main_c = open(os.path.join(ROOT, 'src', 'soulbringer_modern.c'), encoding='utf-8').read()
     if not 0 < main_c.find('    wm_hook(idx, a);') < main_c.find('    tl_hook(idx, frame);'): errs.append('wm_hook must see the upload before HD textures change it')
-    print(f"{'ok  ' if not errs else 'FAIL'} wide menus (WideMenus=1): main menu with two 128-texel strips and the two handle-bar patches, options screen with the strips, load/save list with its frame moved out (16:9 and wider only), from slot F4 on the picture's texel grid "
+    print(f"{'ok  ' if not errs else 'FAIL'} wide menus (WideMenus=1): main menu with two 128-texel strips and the two handle-bar patches, options screen with the strips, load/save list with its frame moved out (16:9 and wider only), loading screen with strips and edge patches, from slot F4 on the picture's texel grid "
           f"(4K, every HUD layout, 21:9, cut at 16:10), the game's quads unchanged; the fade and the mouse reach over the strips; the art in dist/menus whole and packed; 4:3 as before with 0, no art, another menu, MenuTexels=0, Layout=0, at 4:3"
           + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
     return 1 if errs else 0

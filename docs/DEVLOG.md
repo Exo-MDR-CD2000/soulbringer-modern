@@ -3219,3 +3219,17 @@ Art only, in the private `Widescreen_Prototypes\` folder; nothing built in the m
 - **Art:** Prototype V2 = V1 realigned to 768x512 (rows from 255 on one lower; the sides mirror exactly, x to 767 - x). Background steps at the joins 2.0-2.2, as beside them; the picture between the patches unchanged.
 - **Mod:** third line in `wm_screen`: checksum `49D5F26F` (`lstlu` = `lstld`, no other `.b16`), two strips and two patches of 90 x 512 texels over the old frame's sides, all in the same 0.5 MB slot. New `frame` flag: 4:3 where the strips do not fit whole (16:10, a narrower `MaxAspect`).
 - **Tests:** replay ALL PASSED (places and texels at 4K, 1080p, 1366x768, 21:9 with and without a 16:9 cap; not drawn at 16:10 and 4:3), launcher smoke ALL PASSED. Installed: `D3d7Lib.dll` `ab77c8ca3aad` (before: `4d6dc96c66c7`). **Confirmed in game (user): right when loading and when saving.**
+
+## 2026-12-16: widescreen loading screen (user: "Build loading")
+
+- **How the game loads it (static, `0x629540`):** `load1`-`load6` into slots `0x66`-`0x6B`, drawn like every menu (six `C_TILES` quads), so it is known by its checksum too (`06D78253`, no other `.b16`).
+- **Art:** Prototype V3 = V2 realigned to 768x512. The full picture nearly mirrors, but not exactly (the right edge differs by up to 4 of 255 around the middle), so the right strip's 24 columns beside the picture are adjusted; its newly visible last column has the same bright line as column 0, so both edges are patched. Steps at the joins (30-row averages): at most 2.0 left, 2.1 right.
+- **Mod:** fourth line in `wm_screen`, two strips and four patches of 4 texels; same 0.5 MB slot.
+- **Tests:** replay ALL PASSED (4K, 1080p, 21:9, 16:10), launcher smoke ALL PASSED. Installed: `D3d7Lib.dll` `111dc24909a7` (before: `ab77c8ca3aad`). **Checked in game** (session 5988, `SBM_5988_001`, taken by the user, who found the screen too fast to judge by eye): every pixel column measured at both joins shows the right texel, no seam or line; the six lamps (the progress display) sit in their sockets, the place name is centred. Loading a save only; a new game and an area change not looked at.
+- **All screens without the bottom HUD bar are now built.**
+
+## 2026-12-16: loading screen's lights centred (user: "Are the progress lights correctly centered", "Centre them")
+
+- **Measured (session 5988, `SBM_5988_001`, 4K):** all lights 0.6-0.7 texels (2-3 px) right of their sockets' middle, the middle pair also about 1.15 texels (5 px) low. Cause: `MenuTexels` moved the sockets up and left; the game places the lights for the stretched picture. Not the widescreen art.
+- **Fix:** `lt_fix` (`hud_texels.inc`), on with `MenuTexels=1`, also in 4:3: lights (caller `0x4240DD`, function `0x424080`, called only from `0x423B9B`) moved by -0.7 texels, the middle pair up by 1.15.
+- **Tests:** six lights within 0.6 px of their sockets' middle at 4K, sizes kept, the game's places with `MenuTexels=0`; replay and launcher smoke ALL PASSED. Installed: `D3d7Lib.dll` `48422218ee26` (before: `111dc24909a7`). **Checked in game** (session 23648, `SBM_23648_004`): the four lit lights 0-0.4 px from their sockets' middle; middle right and bottom right not lit in the shots (same shifts, covered by the test).
