@@ -83,7 +83,7 @@ SETTINGS
                  name such as DISPLAY2)
     [Interface]  Layout (1 = menus at 4:3 with black bars, HUD re-placed),
                  Hud (split | right | extended | center | stretched),
-                 WideMenus (experimental: 1 = main menu, options in 16:9),
+                 WideMenus (experimental: 1 = some menus in 16:9),
                  CursorSize, MouseSpeed (percent; 200 suits 4K), CameraSpeed
     [Text]       Size = size of all text in percent (default 100, the
                  game's own; raise it for your screen: 200 suits 4K), and

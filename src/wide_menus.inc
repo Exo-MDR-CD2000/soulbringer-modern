@@ -6,7 +6,8 @@
  * only because it ended there. Nothing of the game's moves: buttons, texts and click areas stay.
  *
  * Built so far (wm_screen): the main menu (the strips, and two patches over the old ends of the handle bar) and
- * the options screen (strips only; from the main menu and in the game).
+ * the options screen (strips only; from the main menu and in the game), the load/save list (its gold frame moves
+ * out to the screen's edges: the strips hold the frame's sides, two patches cover the old ones).
  *
  * Every menu uses the same texture slots (0x66-0x6B), so a screen is recognised by the picture the game
  * uploads into them (wm_upload: checksum of the top left tile), not by its tiles' places. The one texture holds one
@@ -21,7 +22,7 @@
  *
  * Drawn after the six tiles, in their bucket, so the game's texts, dialogs and cursor stay on top. A screen
  * wider than 16:9 (or than MaxAspect allows) keeps black beyond the strips; on a narrower one (16:10) the
- * strips are cut at the screen's edge. Without the art, with MenuTexels=0, Layout=0 or Stock=1: 4:3 as before.
+ * strips are cut at the screen's edge, and a screen with a frame stays 4:3 (its sides would be cut off). Without the art, with MenuTexels=0, Layout=0 or Stock=1: 4:3 as before.
  *
  * Plain C, shared with tests/replay/harness.c; the DLL part (files, texture slot) is wide_menus_dll.inc.
  */
@@ -33,17 +34,21 @@
 
 typedef struct { short u, v, w, h, x, y; } WmPatch;      /* texture texel u,v, size, picture texel x,y */
 static const WmPatch wm_main_patch[] = { { 256, 0, 32, 45, 0, 234 }, { 288, 0, 32, 45, 736, 234 } };   /* the handle bar's old ends */
+static const WmPatch wm_ls_patch[]   = { { 256, 0, 90, 512, 0, 0 }, { 346, 0, 90, 512, 678, 0 } };       /* the old frame's sides */
 
 /* Our screens, numbered from 1 (0 = not one of ours). fnv: the 256 x 256 words of the top left tile; no other .b16 in
-   data has the same picture, except where noted. page: the art, dist/menus (files and places in the texture). */
-typedef struct { const char* name; DWORD fnv; const WmPatch* patch; int patches; struct { const char* file; short x, y; } page[4]; } WmScreen;
+   data has the same picture, except where noted. page: the art, dist/menus (files and places in the texture).
+   frame: only with both strips whole. */
+typedef struct { const char* name; DWORD fnv; const WmPatch* patch; int patches, frame; struct { const char* file; short x, y; } page[4]; } WmScreen;
 #define WM_MAIN     1
 #define WM_OPTIONS  2
-#define WM_SCREENS  2
+#define WM_LOADSAVE 3
+#define WM_SCREENS  3
 static const WmScreen wm_screen[WM_SCREENS + 1] = {
-    { 0, 0, 0, 0, { { 0, 0, 0 } } },
-    { "main menu", 0xD465D2B9u, wm_main_patch, 2, { { "fe_wide_top.b16", 0, 0 }, { "fe_wide_bottom.b16", 0, 256 }, { "fe_wide_rod.b16", 256, 0 } } },   /* fetlu */
-    { "options", 0x6770F9D2u, 0, 0, { { "opt_wide_top.b16", 0, 0 }, { "opt_wide_bottom.b16", 0, 256 } } },   /* opttlu = opttld: both states have the same edges */
+    { 0, 0, 0, 0, 0, { { 0, 0, 0 } } },
+    { "main menu", 0xD465D2B9u, wm_main_patch, 2, 0, { { "fe_wide_top.b16", 0, 0 }, { "fe_wide_bottom.b16", 0, 256 }, { "fe_wide_rod.b16", 256, 0 } } },   /* fetlu */
+    { "options", 0x6770F9D2u, 0, 0, 0, { { "opt_wide_top.b16", 0, 0 }, { "opt_wide_bottom.b16", 0, 256 } } },   /* opttlu = opttld: both states have the same edges */
+    { "load/save list", 0x49D5F26Fu, wm_ls_patch, 2, 1, { { "ls_wide_top.b16", 0, 0 }, { "ls_wide_bottom.b16", 0, 256 }, { "ls_patch_top.b16", 256, 0 }, { "ls_patch_bottom.b16", 256, 256 } } },   /* lstlu = lstld */
 };
 
 static int   g_wmReady;           /* the texture can be drawn (DLL) */
@@ -79,6 +84,7 @@ static void wm_note(const UiBuf* b, const float* e) {
         if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
     }
     if (y0 > 1.0f || x1 - x0 < 1.0f || y1 - y0 < 1.0f) return;
+    if (wm_screen[g_wmArt].frame && (x0 - g_capL) * 256.0f / (x1 - x0) < WM_STRIP - 0.5f) return;   /* narrower than 16:9 */
     for (k = 0; k < 48; k++) ((DWORD*)g_wmV)[k] = ((const DWORD*)e)[k];   /* as words: the colour is a NaN as a float */
     g_wmL = x0; g_wmT = (x1 - x0) / 256.0f; g_wmY = y0; g_wmTY = (y1 - y0) / 256.0f;
     g_wmB = b->bucket; g_wmA3 = b->a3; g_wmSeen = 1;

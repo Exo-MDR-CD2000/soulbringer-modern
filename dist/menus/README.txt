@@ -3,8 +3,8 @@ Soulbringer Modern - widescreen menu art
 
 These files are the extra parts of the 16:9 menus ([Interface] WideMenus=1 in
 SoulbringerModern.ini). The game's own menu picture stays in the middle; the
-mod draws these beside it and over it. So far: the main menu
-and the options screen.
+mod draws these beside it and over it. So far: the main menu,
+the options screen and the load/save list.
 
   fe_wide_top.b16     the two side strips, upper half (columns 0-127 = left
                       strip, 128-255 = right strip)
@@ -13,10 +13,16 @@ and the options screen.
                       the old ends of the handle bar
   opt_wide_top.b16    the options screen's side strips, upper half
   opt_wide_bottom.b16 the options screen's side strips, lower half
+  ls_wide_top.b16     the load/save list's side strips, upper half: its gold
+                      frame, moved out to the screen's edges
+  ls_wide_bottom.b16  the load/save list's side strips, lower half
+  ls_patch_top.b16    over the old frame's sides in the game's picture, upper
+                      half (columns 0-89 = left, 90-179 = right)
+  ls_patch_bottom.b16 the same, lower half
 
 Each file is a 256 x 256 page of 16-bit A1R5G5B5 pixels, the game's own
 texture format (.b16). The art was made by the Soulbringer Modern author from
-the game's original menu textures (data\fe*.b16, data\opt*.b16). The game's own files are not
+the game's original menu textures (data\fe*.b16, data\opt*.b16, data\ls*.b16). The game's own files are not
 changed.
 
 The art may be edited: Soulbringer Modern loads whatever these files hold. If

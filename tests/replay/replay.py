@@ -1500,7 +1500,19 @@ def wide_menus_test(exe):
     # the options screen: the same strips, no patches; another screen's art is never drawn beside it
     opt = run(3840, 2160, wm='1 1 66\nWA 2 2')[0]
     if len(opt) != 2 or opt != on[:2]: errs.append(f'options: {opt}, expected the two strips where the main menu has them')
-    for wa in ('2 1', '1 2', '2 0', '0 1'):
+    # the load/save list: the strips and two 90-texel patches over the old frame's sides; 4:3 where the strips do not fit whole
+    def ls(W, H, cap=0): return run(W, H, wm='1 1 66\nWA 3 3', cap=cap)[0]
+    for W, H, cap in ((3840, 2160, 0), (1920, 1080, 0), (3440, 1440, 0), (3440, 1440, 16 / 9), (1366, 768, 0)):
+        g = ls(W, H, cap); t, L = H / 576, W / 2 - 384 * H / 576; ty = H / 512
+        want = [(-128, 0, 0, 128), (768, 896, 128, 256), (0, 90, 256, 346), (678, 768, 346, 436)]
+        if len(g) != 4: errs.append(f'load/save {W}x{H} cap {cap}: {len(g)} quads, expected 4'); continue
+        for q, (a, b, u0, u1) in zip(g, want):
+            lo, hi = max(L + a * t, 0), min(L + b * t, W)
+            if not near(q[1], (lo, hi, 0, 512 * ty, u0 / 512 + (lo - L - a * t) / t / 512, u1 / 512 - (L + b * t - hi) / t / 512, 0, 1), 0.1) or not near(q[1][4:6], (u0 / 512 + (lo - L - a * t) / t / 512, u1 / 512 - (L + b * t - hi) / t / 512), 0.0003):
+                errs.append(f'load/save {W}x{H}: {q}, expected texels {a}-{b}')
+    for W, H, cap in ((1920, 1200, 0), (3440, 1440, 1.6), (1600, 1200, 0)):
+        if ls(W, H, cap): errs.append(f'load/save {W}x{H} cap {cap}: drawn, the frame would be cut off')
+    for wa in ('2 1', '1 2', '2 0', '0 1', '3 1', '2 3'):
         if run(3840, 2160, wm=f'1 1 66\nWA {wa}')[0]: errs.append(f'screen and art {wa}: drawn, expected the 4:3 menu')
     off, ogame = run(3840, 2160, wm='0 1 66')
     if game != ogame: errs.append("the game's own quads changed")
@@ -1547,12 +1559,12 @@ def wide_menus_test(exe):
     for f in sorted(want & have):
         b = open(os.path.join(d, f), 'rb').read()
         if len(b) != 131072: errs.append(f'dist/menus/{f}: {len(b)} bytes, not one page'); continue
-        cols, rows = (64, 45) if f == 'fe_wide_rod.b16' else (256, 256)
+        cols, rows = (64, 45) if f == 'fe_wide_rod.b16' else (180, 256) if f.startswith('ls_patch') else (256, 256)
         if any(not b[(y * 256 + x) * 2 + 1] & 0x80 for y in range(rows) for x in range(cols)): errs.append(f'dist/menus/{f}: see-through texels')
     if 'cp dist/menus/*.b16' not in open(os.path.join(ROOT, 'make_release.sh'), encoding='utf-8').read(): errs.append('make_release.sh does not pack dist/menus')
     main_c = open(os.path.join(ROOT, 'src', 'soulbringer_modern.c'), encoding='utf-8').read()
     if not 0 < main_c.find('    wm_hook(idx, a);') < main_c.find('    tl_hook(idx, frame);'): errs.append('wm_hook must see the upload before HD textures change it')
-    print(f"{'ok  ' if not errs else 'FAIL'} wide menus (WideMenus=1): main menu with two 128-texel strips and the two handle-bar patches, options screen with the strips, from slot F4 on the picture's texel grid "
+    print(f"{'ok  ' if not errs else 'FAIL'} wide menus (WideMenus=1): main menu with two 128-texel strips and the two handle-bar patches, options screen with the strips, load/save list with its frame moved out (16:9 and wider only), from slot F4 on the picture's texel grid "
           f"(4K, every HUD layout, 21:9, cut at 16:10), the game's quads unchanged; the fade and the mouse reach over the strips; the art in dist/menus whole and packed; 4:3 as before with 0, no art, another menu, MenuTexels=0, Layout=0, at 4:3"
           + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
     return 1 if errs else 0

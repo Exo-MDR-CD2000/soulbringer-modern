@@ -3213,3 +3213,9 @@ Art only, in the private `Widescreen_Prototypes\` folder; nothing built in the m
 - **Mod:** `wide_menus.inc` now has a list of screens (`wm_screen`: checksum of the top left tile, pages, patches). Options = `6770F9D2`, the same picture in `opttlu` and `opttld` and in no other `.b16`. The 0.5 MB slot `F4` holds one screen's art and is rewritten (`wm_put`) when the game uploads another of our screens, before that screen is drawn; a screen shown again without an upload is written at the end of its first frame (`g_wmWant`). Another screen's art is never drawn. A missing page now leaves only its own screen at 4:3.
 - **Both ways in:** from the main menu and during a game use the same tiles by `docs/OPTIONS_SCREEN_SHARPNESS.md`, so both should be wide.
 - **Tests:** replay ALL PASSED (options strips, wrong art never drawn, fade, art complete), launcher smoke ALL PASSED. The rewriting itself runs in the DLL only: to be checked in game. Installed: `D3d7Lib.dll` `4d6dc96c66c7` (before: `87108073e9fb`). **Confirmed in game (user): right from the main menu and during a game.**
+
+## 2026-12-16: widescreen load/save list (user: "let's do the save/load menu next")
+
+- **Art:** Prototype V2 = V1 realigned to 768x512 (rows from 255 on one lower; the sides mirror exactly, x to 767 - x). Background steps at the joins 2.0-2.2, as beside them; the picture between the patches unchanged.
+- **Mod:** third line in `wm_screen`: checksum `49D5F26F` (`lstlu` = `lstld`, no other `.b16`), two strips and two patches of 90 x 512 texels over the old frame's sides, all in the same 0.5 MB slot. New `frame` flag: 4:3 where the strips do not fit whole (16:10, a narrower `MaxAspect`).
+- **Tests:** replay ALL PASSED (places and texels at 4K, 1080p, 1366x768, 21:9 with and without a 16:9 cap; not drawn at 16:10 and 4:3), launcher smoke ALL PASSED. Installed: `D3d7Lib.dll` `ab77c8ca3aad` (before: `4d6dc96c66c7`). **Confirmed in game (user): right when loading and when saving.**
