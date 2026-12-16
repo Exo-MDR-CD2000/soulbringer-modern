@@ -3123,3 +3123,16 @@ Nothing built in the mod; the shipping question (the no-game-files rule's only e
 - **Shipping (user, 2026-12-14):** the menus' finished `.b16` texture files will ship, as the widescreen HUD's art does (`dist/hud/`, since 2026-12-06), not a recipe built at load (plan Q1).
 - **Kept (user):** V10 (closest to the original) and V16 (middle centred).
 - **Outpainting tool (user, 2026-12-14):** ComfyUI (Comfy subscription; local on the user's RTX 5080 as the alternative) with FLUX.1 Fill; work at about 1-2 MP (2x canvases or crops), guidance about 30; output licence ([dev] non-commercial weights vs [pro] API) and the subscription's terms still to check. ComfyUI can be connected to Claude Code: to be set up in a new session. Workflow in the plan, section 7. Both pictures, `mac_u` and `mac_d` (the lit/pressed one), are built and checked in every version. Not seen in game.
+
+## 2026-12-16 — Widescreen menu art done for all 11 screens (work of 2026-12-14 to 12-16)
+
+Art only, in the private `Widescreen_Prototypes\` folder; nothing built in the mod, nothing seen in game. Details and the patches each screen needs: `docs/WIDESCREEN_MENUS_PLAN.md`, sections 2, 6 and 7.
+
+- **ComfyUI connected** (2026-12-14): Comfy's cloud MCP server, FLUX.1 Fill [dev]; licence and terms checked (plan Q2).
+- **Inventory V8** (accepted 2026-12-15): its background painting repeats every 494 columns, so the strips are mostly the game's own art, FLUX for what the interface covers everywhere; the right strip mirrored to the left; states `u` and `d`.
+- **Character V1** (accepted 2026-12-15): one FLUX run for the left side with the inventory's carvings as anchors, cleaned up by hand, mirrored; both states.
+- **Trade V4** (accepted 2026-12-15): the background mirrors left-right and top-bottom and repeats every 385 columns; one FLUX run for the rest; the gold ring's outer part and oval cutout redrawn by hand; both states.
+- **Item description V2** (2026-12-15): no FLUX. The emblem behind the panels is the options screen's, so its rings come from the 16:9 options screen; the corner bone figure is half a jaw, mirrored at the picture's edge (user: keep the jaws); the game's lighter lower right rings matched to the left (user's note); both states.
+- **Loading screen V2** (2026-12-16): the FLUX run (bright swirls, a hard edge) was not used; the trade screen's background fits at 1.06 x 1.12 scale. The user saw the seams: causes were a bright first column in the game's picture, a dark column and a straight line in the trade art, a brightness step, and dark shades cut to black by the 5-bit rounding; now at most 2 shades (of 255) between neighbouring columns at the edge, averaged over 30 rows.
+- **Accepted as they were** (user, 2026-12-16): main menu V2, load/save list V1, map V1, quest journal V1. **Spell book: V16** (middle centred) is the default, V10 kept.
+- **Lessons:** look for the same painting on another screen before outpainting; one good side serves both; do not name in a prompt a shape that is already in the input (FLUX paints it again).
