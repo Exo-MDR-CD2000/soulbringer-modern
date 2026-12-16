@@ -292,15 +292,20 @@ static int ui_hud_mouse_active(void) {
     return g_cfgHudMouse && g_uiOn && mode == 0;
 }
 
-static void wm_mouse(int* st, int oldx);   /* wide_menus.inc */
+static void wm_mouse(int* st, int oldx, int oldy);   /* wide_menus.inc */
+static int  wm_bar(void);
+static float wm_bar_fwd(float X);
+static int  g_hmLeft, g_wmLeft;    /* gameplay / a menu with the extended bar was the last to place the cursor (the other one starts from there) */
+static int  g_wmRX, g_wmCX;
 /* st: the DIMOUSESTATE the game just read (lX, lY, lZ, buttons); old: the game
    cursor before it adds lX, lY. Rewrites lX, lY so the game ends up where it should. */
 static void ui_hud_mouse(int* st, int oldx, int oldy) {
     int W = *EXE_SCREEN_W, H = *EXE_SCREEN_H, cx, cy, part; float gx;
-    if (!ui_hud_mouse_active() || W * 3 <= H * 4 + 1) { g_hmHave = 0; g_hmDX = g_hmDY = 0; wm_mouse(st, oldx); return; }
+    if (!ui_hud_mouse_active() || W * 3 <= H * 4 + 1) { g_hmHave = 0; g_hmDX = g_hmDY = 0; wm_mouse(st, oldx, oldy); return; }
     if (!g_hmHave || oldx != g_hmCX || oldy != g_hmCY) {    /* start, or the game moved its cursor itself */
-        g_hmRX = oldx; g_hmRY = oldy;
+        g_hmRX = !g_hmHave && g_wmLeft && oldx == g_wmCX ? g_wmRX : oldx; g_hmRY = oldy;
     }
+    g_wmLeft = 0; g_hmLeft = 1;
     if ((((unsigned char*)st)[13] & 0x80) && *EXE_RDRAG && !g_hmPark) {   /* right-drag camera: game holds its cursor */
         g_hmCX = oldx; g_hmCY = oldy; g_hmHave = 1;
         return;
@@ -415,6 +420,7 @@ static void ui_models(int menu, int col, int bar) {
             dx = ui_map(how, cx) - cx;
             if (how == 2 && !menu && cy / g_s >= 405.0f && wh_active())  /* a model on the widescreen bar (item in an orb) */
                 dx = wh_fwd(cx + dx) - cx;
+            if (how == 1 && menu && cy / g_s >= 420.0f && wm_bar()) dx = wm_bar_fwd(cx + dx) - cx;   /* the same on a 16:9 menu's */
             if (f > 0.999f || f < 0.25f) f = 1.0f;                       /* not narrowed (or nonsense): move only */
             for (k = 0; k < g_ui[i].n; k++) {
                 float* v = g_ui[i].v + k * 8;
@@ -439,6 +445,20 @@ static int g_whState = -1;                                   /* last logged stat
 
 static void wh_collapse(float* e) { int k; for (k = 1; k < 6; k++) { e[k*8] = e[0]; e[k*8+1] = e[1]; } }
 
+static int wh_is_fill(const UiBuf* b, float ax, float bx, float ay, float by) {   /* a gauge fill, as the game drew it */
+    float c0 = ax / g_sx, c1 = bx / g_sx, y0 = ay / g_s, y1 = by / g_s;
+    return b->caller == C_TILES && b->n == 6 && ((y0 > 430.3f && y0 < 432.3f) || (y0 > 454.8f && y0 < 456.8f)) && y1 - y0 > 14.5f && y1 - y0 < 16.6f &&
+           ((c0 > 161.2f && c0 < 164.2f) || (c0 > 353.7f && c0 < 356.7f)) && c1 > c0;
+}
+static void wh_keep_fill(const UiBuf* b, float* e) {
+    int k;
+    if (g_whNFill < WH_MAXFILL) {
+        for (k = 0; k < 48; k++) ((DWORD*)g_whFillV[g_whNFill])[k] = ((const DWORD*)e)[k];
+        g_whFillB[g_whNFill] = b->bucket; g_whFillA3[g_whNFill] = b->a3; g_whNFill++;
+    }
+    wh_collapse(e);
+}
+
 /* a quad of the game's bar (a tile or a gauge fill)? Then keep a copy, collapse it and return 1 */
 static int wh_take(const UiBuf* b, float* e, float ax, float bx, float ay, float by) {
     float c0 = ax / g_sx, c1 = bx / g_sx, y0 = ay / g_s, y1 = by / g_s;
@@ -449,15 +469,7 @@ static int wh_take(const UiBuf* b, float* e, float ax, float bx, float ay, float
         wh_collapse(e);
         return 1;
     }
-    if (((y0 > 430.3f && y0 < 432.3f) || (y0 > 454.8f && y0 < 456.8f)) && y1 - y0 > 14.5f && y1 - y0 < 16.6f &&
-        ((c0 > 161.2f && c0 < 164.2f) || (c0 > 353.7f && c0 < 356.7f)) && c1 > c0) {   /* a gauge fill */
-        if (g_whNFill < WH_MAXFILL) {
-            for (k = 0; k < 48; k++) ((DWORD*)g_whFillV[g_whNFill])[k] = ((const DWORD*)e)[k];
-            g_whFillB[g_whNFill] = b->bucket; g_whFillA3[g_whNFill] = b->a3; g_whNFill++;
-        }
-        wh_collapse(e);
-        return 1;
-    }
+    if (wh_is_fill(b, ax, bx, ay, by)) { wh_keep_fill(b, e); return 1; }
     return 0;
 }
 
@@ -709,6 +721,7 @@ static void ui_flush(void) {
                     tp = g_tip[slot];
                     float sc = g_cfgText / 100.0f, anx = g_tipAX, any_ = g_tipAY;
                     int corner = 0, centred = 0, pass;
+                    float barTip = 0.0f;
                     /* one line: 46 px (18 px text + 2 x 14), plus the text's growth when the
                        game draws it larger itself (g_gts, TextHook) */
                     int oneLine = by - ay > 40.0f && by - ay < 52.0f + 20.0f * (g_gts - 1.0f);
@@ -747,6 +760,8 @@ static void ui_flush(void) {
                         float c = atCursor ? anx + 16.0f : ax;       /* follow the cursor as it is moved */
                         tp[4] = g_cfgLayout ? map_center(c) - c : g_capped ? map_capfit(c) - c : 0.0f;
                         tp[5] = 0;
+                        if (g_tipAHave && (corner || centred) && (barTip = wm_tip_off()) != 0.0f)   /* wide_menus.inc: over the extended bar */
+                            tp[4] = map_center(anx + 16.0f) - (anx + 16.0f) + barTip;
                     } else { tp[4] = atCursor ? g_hmDX : 0.0f; tp[5] = atCursor ? g_hmDY : 0.0f; }   /* fixed boxes stay put */
                     if (offMsg && g_cfgLayout && g_uiOn) tp[4] = g_W * 0.5f - (ax + bx) * 0.5f;     /* re-centred (see offMsg) */
                     if (conv && !atCursor && g_convSide != 3 && bx / g_sx > 440.0f && bx / g_sx < 480.0f && by / g_s < 200.0f)
@@ -772,10 +787,11 @@ static void ui_flush(void) {
                             else tp[10] = y0 + up >= 0.0f ? up : down;
                         }
                     }
-                    if (tp[8] != 1.0f || tp[10] != 0.0f) {     /* keep the box on screen (menus: in the menu area) */
+                    if (tp[8] != 1.0f || tp[10] != 0.0f || barTip != 0.0f) {     /* keep the box on screen (menus: in the menu area) */
                         float x0 = ax, y0 = ay, x1 = bx, y1 = by;
                         float L = menu ? (g_cfgLayout ? map_center(0.0f) : g_capL) : 0.0f;
                         float R = menu ? (g_cfgLayout ? map_center(g_W) : g_capR) : g_W;
+                        if (barTip != 0.0f) { L = g_capL; R = g_capR; }
                         tip_apply(tp, &x0, &y0); tip_apply(tp, &x1, &y1);
                         if (x1 > R) tp[9] += R - x1; else if (x0 < L) tp[9] += L - x0;
                         if (y1 > g_H) tp[10] += g_H - y1; else if (y0 < 0) tp[10] += -y0;
@@ -796,6 +812,7 @@ static void ui_flush(void) {
         if (n % 6) {                               /* not quads: whole buffer is one element */
             int how = ui_place(v, n, 1, 0, menu, col, bar);
             if (wide && how == 2) wh_shift(&g_ui[i], v, n, 0);
+            if (menu) wm_bar_shift(c, v, n);
             ui_note(&g_ui[i], how_char(how, menu), 'G');
             continue;
         }
@@ -824,6 +841,7 @@ static void ui_flush(void) {
             db_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* dialog_boxes.inc: the quit/load dialog box */
             tc_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* thumb_cover.inc: the black cover in the scroll track */
             if (wide && wh_take(&g_ui[i], e, ax, bx, ay, by)) { ui_note(&g_ui[i], 'W', 'S'); g_dMoved++; continue; }   /* drawn again by wh_emit */
+            if (menu && wm_take_fill(&g_ui[i], e, ax, bx, ay, by)) { ui_note(&g_ui[i], 'W', 'S'); g_dMoved++; continue; }   /* wide_menus.inc: drawn again over the extended bar */
             if (menu && wm_fade(c, n, ax, bx, ay, by)) { ui_note(&g_ui[i], '-', 'S'); continue; }   /* wide_menus.inc: the fade covers the strips too */
             cursor = c == C_SPRITE && n == 6 && w > 31.5f && w < 32.5f && h > 31.5f && h < 32.5f;
             rigid  = c == C_TEXT || cursor || (c == C_SPRITE && n == 6 && w - h < 1.0f && h - w < 1.0f);
@@ -878,6 +896,7 @@ static void ui_flush(void) {
                 }
                 if (wide && how == 2) wh_shift(&g_ui[i], e, 6, cursor);   /* on the widescreen bar */
                 if (wide && how == 2 && ot_take(&g_ui[i], e)) { ui_note(&g_ui[i], 'W', 'O'); g_dMoved++; continue; }   /* orb_tops.inc */
+                if (menu && !cursor) wm_bar_shift(c, e, 6); /* wide_menus.inc: on the extended bar */
                 if (menu && cursor) wm_cursor(e);          /* wide_menus.inc: at the real mouse, also over the strips */
                 if (menu) wm_note(&g_ui[i], e);             /* wide_menus.inc: the background tiles, as placed */
                 if (menu && mo_keep(e, &g_ui[i])) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }   /* menu_orbs.inc */

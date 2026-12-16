@@ -3233,3 +3233,13 @@ Art only, in the private `Widescreen_Prototypes\` folder; nothing built in the m
 - **Measured (session 5988, `SBM_5988_001`, 4K):** all lights 0.6-0.7 texels (2-3 px) right of their sockets' middle, the middle pair also about 1.15 texels (5 px) low. Cause: `MenuTexels` moved the sockets up and left; the game places the lights for the stretched picture. Not the widescreen art.
 - **Fix:** `lt_fix` (`hud_texels.inc`), on with `MenuTexels=1`, also in 4:3: lights (caller `0x4240DD`, function `0x424080`, called only from `0x423B9B`) moved by -0.7 texels, the middle pair up by 1.15.
 - **Tests:** six lights within 0.6 px of their sockets' middle at 4K, sizes kept, the game's places with `MenuTexels=0`; replay and launcher smoke ALL PASSED. Installed: `D3d7Lib.dll` `48422218ee26` (before: `111dc24909a7`). **Checked in game** (session 23648, `SBM_23648_004`): the four lit lights 0-0.4 px from their sockets' middle; middle right and bottom right not lit in the shots (same shifts, covered by the test).
+
+## 2026-12-16: widescreen inventory (user: "Inventory")
+
+- **First screen with the bottom bar.** The bar is clickable there (log 24028: tooltips "Back", "Hit Points"), so drawing, tooltips and mouse all follow the extended bar's map, as in gameplay.
+- **Art:** Prototype V9 = V8 realigned to 768x512, state `u`. Compared texel by texel: the orbs in `invb*u` and `invb*d` equal the extended bar's, so the game's orb sprites are left out.
+- **Mod:** `WM_BAR` in `wide_menus.inc` (`wm_bar_shift`, `wm_fills`, `wm_mouse`, `wm_tip_off`). Bar and fills come from one texture, so the order is certain. 4:3 below 16:9. The compass stays smoothed there, even with `HudCompass=1`.
+- **Cursor:** stays at the same spot when the screen opens from gameplay or closes (before, menus moved it).
+- **Tests:** new `wide_inventory_test` (8 deliberate errors all caught); replay and launcher smoke ALL PASSED. Installed: `D3d7Lib.dll` `376ee5e1fc69` (before: `48422218ee26`).
+- **Checked in game** (session 16088, `SBM_16088_001`, 4K) against V9's picture: in 18 regions (strips, joins, patches, bar) no shift fits better than 0 px (tried up to 3 px each way). Fills 774-1767 px across (expected 772.5-1766), compass as in gameplay. "Back" works and the cursor stays put.
+- **Open, not from this build:** colours on screen are reduced to at most 4 per 4x4 texel block, evenly spaced (the pattern of DXT1), on the game's own tiles as well as ours (99-100% of the blocks with more colours in the art). Our slot is A1R5G5B5 when written, so it happens later: renderer copy, DXWrapper or driver, not examined. Gameplay screenshots since at least 2026-12-11 look the same.

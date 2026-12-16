@@ -70,6 +70,7 @@ static int mo_fix(const UiBuf* b, float* e, float ax, float bx, float ay, float 
 static int mo_keep(float* e, const UiBuf* b) {
     int k;
     if (!g_moLast || g_moN >= MO_MAX) return 0;
+    if (wm_bar()) { wh_collapse(e); g_moLast = 0; return 1; }   /* a 16:9 menu's extended bar has the same orbs, sharp (wide_menus.inc) */
     for (k = 0; k < 48; k++) ((DWORD*)g_moV[g_moN])[k] = ((const DWORD*)e)[k];   /* as words: the colour is a NaN as a float */
     g_moM[g_moN] = b->mat; g_moN++;
     if (g_cfgLog && !g_moLogged) { LOG("menu orbs: drawn in the background's bucket %u, unsmoothed like the bar (MenuHudOrbs=1)\r\n", (unsigned)g_moB); g_moLogged = 1; }

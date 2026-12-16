@@ -8,7 +8,8 @@
  * Built so far (wm_screen): the main menu (the strips, and two patches over the old ends of the handle bar) and
  * the options screen (strips only; from the main menu and in the game), the load/save list (its gold frame moves
  * out to the screen's edges: the strips hold the frame's sides, two patches cover the old ones), the loading
- * screen (strips, and thin patches over a bright line down the picture's first and last columns).
+ * screen (strips, and thin patches over a bright line down the picture's first and last columns), the inventory
+ * (strips, and the extended HUD bar of wide_hud.inc over the picture's own 4:3 bar).
  *
  * Every menu uses the same texture slots (0x66-0x6B), so a screen is recognised by the picture the game
  * uploads into them (wm_upload: checksum of the top left tile), not by its tiles' places. The one texture holds one
@@ -38,21 +39,29 @@ static const WmPatch wm_main_patch[] = { { 256, 0, 32, 45, 0, 234 }, { 288, 0, 3
 static const WmPatch wm_ls_patch[]   = { { 256, 0, 90, 512, 0, 0 }, { 346, 0, 90, 512, 678, 0 } };       /* the old frame's sides */
 static const WmPatch wm_load_patch[] = { { 256, 0, 4, 150, 0, 106 }, { 260, 0, 4, 150, 764, 106 }, { 264, 0, 4, 136, 0, 256 }, { 268, 0, 4, 136, 764, 256 } };   /* the bright edge columns, upper and lower half */
 
+static const WmPatch wm_inv_patch[]  = { { 256, 0, 256, 80, 0, 432 }, { 256, 80, 256, 80, 256, 432 }, { 256, 160, 256, 80, 512, 432 },   /* the extended bar between the strips */
+    { 256, 240, 74, 5, 27, 427 }, { 330, 240, 74, 5, 667, 427 },                   /* the old bar's two bumps above it */
+    { 404, 240, 6, 11, 0, 243 }, { 410, 240, 6, 10, 0, 254 } };                    /* the fifth left dash's end */
+
 /* Our screens, numbered from 1 (0 = not one of ours). fnv: the 256 x 256 words of the top left tile; no other .b16 in
    data has the same picture, except where noted. page: the art, dist/menus (files and places in the texture).
-   frame: only with both strips whole. */
+   frame: 1 = only with both strips whole; WM_BAR = that too, and its picture holds the extended HUD bar (wm_bar). */
 typedef struct { const char* name; DWORD fnv; const WmPatch* patch; int patches, frame; struct { const char* file; short x, y; } page[4]; } WmScreen;
 #define WM_MAIN     1
 #define WM_OPTIONS  2
 #define WM_LOADSAVE 3
 #define WM_LOADING  4
-#define WM_SCREENS  4
+#define WM_INVENTORY 5
+#define WM_SCREENS  5
+#define WM_BAR      2
+#define WM_FILLS "..\\hud\\tpage77_wide.b16"   /* the extended bar's gauge fills (wide_hud.inc), behind it in the texture */
 static const WmScreen wm_screen[WM_SCREENS + 1] = {
     { 0, 0, 0, 0, 0, { { 0, 0, 0 } } },
     { "main menu", 0xD465D2B9u, wm_main_patch, 2, 0, { { "fe_wide_top.b16", 0, 0 }, { "fe_wide_bottom.b16", 0, 256 }, { "fe_wide_rod.b16", 256, 0 } } },   /* fetlu */
     { "options", 0x6770F9D2u, 0, 0, 0, { { "opt_wide_top.b16", 0, 0 }, { "opt_wide_bottom.b16", 0, 256 } } },   /* opttlu = opttld: both states have the same edges */
     { "load/save list", 0x49D5F26Fu, wm_ls_patch, 2, 1, { { "ls_wide_top.b16", 0, 0 }, { "ls_wide_bottom.b16", 0, 256 }, { "ls_patch_top.b16", 256, 0 }, { "ls_patch_bottom.b16", 256, 256 } } },   /* lstlu = lstld */
     { "loading screen", 0x06D78253u, wm_load_patch, 4, 0, { { "load_wide_top.b16", 0, 0 }, { "load_wide_bottom.b16", 0, 256 }, { "load_wide_edge.b16", 256, 0 } } },   /* load1 */
+    { "inventory", 0xC6742A76u, wm_inv_patch, 7, WM_BAR, { { "inv_wide_top.b16", 0, 0 }, { "inv_wide_bottom.b16", 0, 256 }, { "inv_wide_bar.b16", 256, 0 }, { WM_FILLS, 256, 256 } } },   /* invtlu */
 };
 
 static int   g_wmReady;           /* the texture can be drawn (DLL) */
@@ -122,6 +131,77 @@ static void wm_quad(float x0, float x1, float y0, float y1, float u, float v) {
     ui_draw_quad(g_wmB, WM_SLOT, g_wmA3, v6);
 }
 
+/* ---- the extended HUD bar on a menu screen (WM_BAR). The game's own bar is the picture's rows 432-511, its 768
+   columns the bar map's (wide_hud.inc), and ours reaches over both strips (its texel n at picture column n - 128).
+   What the game draws on its bar (compass, orbs, gauge fills, an item), the tooltips there and the mouse follow the
+   same map as in gameplay. Our art is the bar already, orbs included, pixel for pixel; the fills are drawn again
+   from the same texture, so they are always over it. */
+#define WM_BAR_Y 420.0f           /* canvas y: the bar's body; its big orbs' tops reach up to 405 */
+static float g_wmBT, g_wmBL;      /* px per texel, the picture's left edge */
+static int wm_bar(void) {         /* such a screen is in the menu tiles and is drawn wide; needs ui_geom() */
+    if (!g_cfgWideMenus || !g_wmReady || !g_cfgMenuTexels || !g_cfgLayout || !g_uiOn || !g_wmArt) return 0;
+    if (wm_screen[g_wmArt].frame != WM_BAR || g_wmScreen[0] != g_wmArt) return 0;
+    g_wmBT = 640.0f * g_s / 768.0f; g_wmBL = map_center(0.0f);
+    return g_wmBL - g_capL >= (WM_STRIP - 0.5f) * g_wmBT;
+}
+static float wm_bar_fwd(float X) { return g_wmBL + (wh_o2n((X - g_wmBL) / g_wmBT) - WM_STRIP) * g_wmBT; }
+static float wm_bar_inv(float X) { return g_wmBL + wh_n2o((X - g_wmBL) / g_wmBT + WM_STRIP) * g_wmBT; }
+static int wm_over_bar(float X, float Y) {        /* is our bar drawn at this screen point? */
+    float n, y = Y / g_s;
+    if (!wm_bar()) return 0;
+    n = (X - g_wmBL) / g_wmBT + WM_STRIP;
+    return n >= 0.0f && n <= 1024.0f && (y >= WM_BAR_Y || (y >= 405.0f && ((n > 33.0f && n < 95.0f) || (n > 929.0f && n < 991.0f))));
+}
+/* an element as ui_place put it: along the longer bar */
+static void wm_bar_shift(DWORD caller, float* e, int n) {
+    float x0 = 1e30f, x1 = -1e30f, y0 = 1e30f, y1 = -1e30f, dx;
+    int k;
+    if (caller == C_TILES || !wm_bar()) return;
+    for (k = 0; k < n; k++) {
+        float x = e[k*8], y = e[k*8+1];
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    if ((y0 + y1) * 0.5f < WM_BAR_Y * g_s || x1 - x0 >= 700.0f * g_wmBT) return;
+    dx = wm_bar_fwd((x0 + x1) * 0.5f) - (x0 + x1) * 0.5f;
+    for (k = 0; k < n; k++) e[k*8] += dx;
+}
+/* the gauge fills of this pass (kept by wm_take_fill as the game drew them) */
+static int wm_take_fill(const UiBuf* b, float* e, float ax, float bx, float ay, float by) {
+    if (!wh_is_fill(b, ax, bx, ay, by) || !wm_bar()) return 0;
+    wh_keep_fill(b, e);
+    return 1;
+}
+static void wm_fills(void) {
+    float v6[48];
+    int f, k, part;
+    for (f = 0; f < g_whNFill; f++) {
+        const float* g = g_whFillV[f];
+        float x0 = 1e30f, x1 = -1e30f, u0 = 1e30f, u1 = -1e30f, xm, frac, len, n0;
+        for (k = 0; k < 6; k++) {
+            if (g[k*8] < x0) x0 = g[k*8]; if (g[k*8] > x1) x1 = g[k*8];
+            if (g[k*8+6] < u0) u0 = g[k*8+6]; if (g[k*8+6] > u1) u1 = g[k*8+6];
+        }
+        xm = (x0 + x1) * 0.5f;
+        frac = (u1 - u0) * 256.0f / WH_GAME_FILL_W;
+        if (frac < 0.0f) frac = 0.0f; if (frac > 1.0f) frac = 1.0f;
+        len = WH_FILL_W * frac;
+        n0 = wh_o2n(x0 / g_sx * (768.0f / 640.0f)) - WM_STRIP;
+        for (part = 0; part < 2; part++) {           /* the page holds texels 0-255 in the game's rows, the last 9 34 rows below */
+            float a = part ? 256.0f : 0.0f, z = part || len < 256.0f ? len : 256.0f;
+            if (z - a < 0.01f) break;
+            for (k = 0; k < 48; k++) ((DWORD*)v6)[k] = ((const DWORD*)g)[k];
+            for (k = 0; k < 6; k++) {
+                float x = g[k*8] > xm ? z : a;
+                v6[k*8]   = g_wmBL + (n0 + x) * g_wmBT;
+                v6[k*8+6] = (256.0f + x - a + WM_NUDGE) / WM_SIDE;
+                v6[k*8+7] = (256.0f + g[k*8+7] * 256.0f + (part ? 34.0f : 0.0f) + WM_NUDGE) / WM_SIDE;
+            }
+            ui_draw_quad(g_whFillB[f], WM_SLOT, g_whFillA3[f], v6);
+        }
+    }
+    g_whNFill = 0;
+}
+
 /* new frame */
 static void wm_frame_start(void) { g_wmOn = g_wmDrawn; g_wmDrawn = 0; }
 static int wm_showing(void) { return g_wmDrawn || g_wmOn; }
@@ -133,26 +213,42 @@ static int wm_fade(DWORD caller, int n, float ax, float bx, float ay, float by) 
 }
 
 /* the mouse (from ui_hud_mouse, menus): st = the movement the game just read, which it adds to oldx.
-   Up and down stay the game's own. */
+   Up and down stay the game's own. Over the extended bar the game gets the point where its own bar has that part.
+   Such a screen's bar is where gameplay's is, so the cursor stays where it is when the screen opens or closes. */
 static int g_wmMHave, g_wmRX, g_wmCX;   /* the real x; the game's x we last produced */
-static void wm_mouse(int* st, int oldx) {
+static void wm_mouse(int* st, int oldx, int oldy) {
     int cx, lo, hi;
-    if (!wm_showing() || !g_uiOn || !g_cfgWideMenus) { g_wmMHave = 0; return; }
+    if (!wm_showing() || !g_uiOn || !g_cfgWideMenus) {
+        g_wmMHave = 0;
+        if (g_hmLeft && oldx == g_hmCX) {        /* between gameplay and the screen's first frame: carried on */
+            g_hmRX += st[0]; g_hmCX = oldx + st[0];
+            if (g_hmCX < 0) g_hmCX = 0; if (g_hmCX > *EXE_SCREEN_W - 1) g_hmCX = *EXE_SCREEN_W - 1;
+        }
+        return;
+    }
     ui_geom();
-    if (!g_wmMHave || oldx != g_wmCX) g_wmRX = (int)(map_center((float)oldx) + 0.5f);   /* start, or the game moved its cursor itself */
+    if (!g_wmMHave || oldx != g_wmCX)            /* start, or the game moved its cursor itself */
+        g_wmRX = g_hmLeft && oldx == g_hmCX && wm_bar() ? g_hmRX : (int)(map_center((float)oldx) + 0.5f);
+    g_hmLeft = 0;
     g_wmRX += st[0];
     lo = (int)(g_capL + 0.5f); hi = (int)(g_capR - 0.5f);
     if (g_wmRX < lo) g_wmRX = lo; if (g_wmRX > hi) g_wmRX = hi;
-    {   float x = ui_unmap(1, (float)g_wmRX); cx = x <= 0.0f ? 0 : (int)(x + 0.5f); }
+    {   float y = (float)(oldy + st[1]), X = (float)g_wmRX, x;
+        if (y > g_H - 1.0f) y = g_H - 1.0f;
+        x = ui_unmap(1, wm_over_bar(X, y) ? wm_bar_inv(X) : X); cx = x <= 0.0f ? 0 : (int)(x + 0.5f); }
     if (cx > (int)g_W - 1) cx = (int)g_W - 1;
     st[0] = cx - oldx;
-    g_wmCX = cx; g_wmMHave = 1;
+    g_wmCX = cx; g_wmMHave = 1; g_wmLeft = wm_bar();
 }
+/* how far the mouse is from where the 4:3 picture's mapping has the game's cursor (px) */
+static float wm_mouse_off(void) { return g_wmMHave && wm_showing() ? (float)g_wmRX - (map_center((float)g_wmCX + 14.0f) - 14.0f) : 0.0f; }
+/* ... and a tooltip at the cursor, over a screen with the bar */
+static float wm_tip_off(void) { return g_wmMHave && wm_showing() && wm_bar() ? wm_mouse_off() : 0.0f; }
 /* the cursor sprite (32 x 32, as ui_place moved it by its centre, 14 px right of the game's point): to the real mouse */
 static void wm_cursor(float* e) {
     float d; int k;
-    if (!g_wmMHave || !wm_showing()) return;
-    d = (float)g_wmRX - (map_center((float)g_wmCX + 14.0f) - 14.0f);
+    d = wm_mouse_off();
+    if (d == 0.0f) return;
     for (k = 0; k < 6; k++) e[k*8] += d;
 }
 
@@ -174,5 +270,6 @@ static void wm_emit(void) {
             g_wmLogged |= 1 << g_wmArt;
         }
     }
+    wm_fills();
     g_wmSeen = 0;
 }

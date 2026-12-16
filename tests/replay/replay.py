@@ -1590,6 +1590,111 @@ def wide_menus_test(exe):
     return 1 if errs else 0
 
 
+def wide_inventory_test(exe):
+    """[Interface] WideMenus, the inventory (wide_menus.inc, WM_BAR): its picture holds the 4:3 HUD bar, ours the extended
+    one. The strips, seven patches and the gauge fills are drawn from slot F4, the fills last; the compass and an item on
+    the bar move along it, the orbs (the same art as our bar's) are left out, everything above the bar stays. The mouse
+    over each button of our bar gives the game the place of its own button (tests/data/hud_buttons.txt), and the cursor
+    stays where it is when the screen opens from gameplay and closes. Narrower than 16:9, or without the art: 4:3."""
+    KO = (0, 173, 195, 342, 426, 573, 594, 768); KN = (0, 173, 206, 471, 553, 818, 850, 1024)
+    def o2n(o):
+        for i in range(1, 8):
+            if o <= KO[i]: return KN[i - 1] + (o - KO[i - 1]) * (KN[i] - KN[i - 1]) / (KO[i] - KO[i - 1])
+        return o + 256
+    errs = []
+    def near(a, b, t): return len(a) == len(b) and all(abs(x - y) <= t for x, y in zip(a, b))
+    def screen(W, H, hp=147, mana=147):
+        def c(x0, y0, x1, y1, u0, v0, u1, v1):
+            pts = ((x0, y0, u0, v0), (x1, y0, u1, v0), (x1, y1, u1, v1), (x0, y0, u0, v0), (x1, y1, u1, v1), (x0, y1, u0, v1))
+            return [f'{x * W / 640} {y * H / 480} 0.0001 0.99999 {u / 256} {v / 256}' for x, y, u, v in pts]
+        f = ['F']
+        for k, m in enumerate(('66', '67', '68', '69', '6A', '6B')):
+            x0 = (k % 3) * 213.3333; y0 = (k // 3) * 240
+            f += [f'b 004B686A {m} 6'] + c(x0, y0, x0 + 213.3333, y0 + 240, 0, 0, 255, 255)
+        for y, w, v in ((431.333, hp, 0), (455.778, mana, 17)): f += ['b 004B686A 4D 6'] + c(162.667, y, 162.667 + w * 0.842, y + 15.556, 0, v, w, v + 13.06)
+        f += ['b 004A9195 69 6'] + c(93.167, 420, 143.167, 480, 112, 192, 171, 255)       # inventory orb
+        f += ['b 004A9195 6A 6'] + c(293.333, 420, 346.667, 480, 96, 192, 159, 255)       # centre orb
+        f += ['b 004A9195 65 6'] + c(496.667, 420, 550, 480, 84, 192, 147, 255)           # portrait orb, pressed (another page)
+        f += ['b 004A9195 59 6'] + c(36.833, 420.5, 70, 464.722, 12, 12, 51, 51)          # compass
+        f += ['b 004A9195 52 6'] + c(570, 430, 600, 460, 0, 0, 40, 40)                    # an item on the right orb
+        f += ['b 004A9195 52 6'] + c(150, 340, 230, 400, 0, 0, 40, 40)                    # something above the bar
+        return f
+    def run(W, H, f, pre=(), wm='1 1 66\nWA 5 5', cap=0, hud=2, mo=1):
+        inp = [f'S {W} {H}', f'H {hud}', f'A {cap}', 'L 1', 'T 100', 'Q 0 1 1', 'w 1', f'MO {mo}', 'HC 1', 'MT 1', f'WM {wm}'] + list(pre) + f + ['R', 'e']
+        out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+        blocks, i = [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                k = int(out[i].split()[1]); xs = [float(l.split()[0]) for l in out[i + 1:i + 1 + k]]; blocks.append((min(xs), max(xs))); i += k
+            i += 1
+        return [(l.split()[1], [float(x) for x in l.split()[2:]]) for l in out if l.startswith('HQ ')], blocks, out
+    PATCH = ((256, 0, 256, 80, 0, 432), (256, 80, 256, 80, 256, 432), (256, 160, 256, 80, 512, 432), (256, 240, 74, 5, 27, 427),
+             (330, 240, 74, 5, 667, 427), (404, 240, 6, 11, 0, 243), (410, 240, 6, 10, 0, 254))
+    for W, H, cap, hud in ((3840, 2160, 0, 2), (3840, 2160, 0, 0), (1920, 1080, 0, 2), (3440, 1440, 0, 2), (3440, 1440, 16 / 9, 2)):
+        what = f'{W}x{H} cap {cap:.2f} HUD {hud}'; t, ty, L = H / 576, H / 512, W / 2 - 384 * H / 576
+        q, b, _ = run(W, H, screen(W, H), cap=cap, hud=hud)
+        if [x[0] for x in q] != ['F4'] * 13: errs.append(f'{what}: drawn by us {[x[0] for x in q]}, expected 2 strips, 7 patches and 2 x 2 fill pieces (F4)'); continue
+        for g, (u, v, w, h, x, y) in zip(q[2:9], PATCH):
+            if not near(g[1][:4], (L + x * t, L + (x + w) * t, y * ty, (y + h) * ty), 0.1) or not near(g[1][4:], (u / 512, (u + w) / 512, v / 512, (v + h) / 512), 0.0002): errs.append(f'{what}: patch {g}, expected texels {x}, {y}')
+        for k, (y, v) in enumerate(((431.333, 0), (455.778, 17))):
+            for g, (a, z, r) in zip(q[9 + 2 * k:], ((0, 256, 0), (256, 265, 34))):
+                x = L + (206.2 - 128) * t
+                if not near(g[1][:4], (x + a * t, x + z * t, y * H / 480, (y + 15.556) * H / 480), 0.8 * t) or not near(g[1][4:], (0.5, (256 + z - a) / 512, (256 + v + r) / 512, (269.06 + v + r) / 512), 0.001): errs.append(f'{what}: fill {g}')
+        for k, nm in ((6, 'health fill'), (7, 'mana fill'), (8, 'inventory orb'), (9, 'centre orb'), (10, 'portrait orb')):
+            if b[k][1] - b[k][0] > 0.01: errs.append(f'{what}: the {nm} is still drawn by the game at {b[k]}')
+        for k, x0, x1, nm in ((11, 36.833, 70, 'compass'), (12, 570, 600, 'item on the right orb')):
+            m = L + (o2n((x0 + x1) * 0.6) - 128) * t; w = (b[k][1] - b[k][0])
+            if abs((b[k][0] + b[k][1]) / 2 - m) > 0.6 or w < 20 * t: errs.append(f'{what}: {nm} at {b[k]}, expected centre {m:.1f}')
+        if not near(b[13], (L + 180 * t, L + 276 * t), 13 * t) or abs(sum(b[13]) / 2 - (L + 228 * t)) > 0.6: errs.append(f'{what}: moved above the bar: {b[13]}')
+    q = run(3840, 2160, screen(3840, 2160, 60, 0.0))[0]                  # 60 of 147: one piece, 108 texels; empty: none
+    if len(q) != 10 or abs((q[9][1][1] - q[9][1][0]) / 3.75 - 265 * 60 / 147) > 0.1: errs.append(f'short fill: {q[9:]}')
+    for what, kw in (('16:10', dict(W=1920, H=1200)), ('4:3', dict(W=1600, H=1200)), ('21:9 capped at 16:10', dict(W=3440, H=1440, cap=1.6)), ('WM 0', dict(W=3840, H=2160, wm='0 1 66\nWA 5 5')),
+                     ('no art', dict(W=3840, H=2160, wm='1 1 66\nWA 5 0'))):
+        q, b, _ = run(f=screen(kw['W'], kw['H']), **kw)
+        t, L = kw['H'] / 576, kw['W'] / 2 - 384 * kw['H'] / 576
+        if any(x[0] == 'F4' for x in q): errs.append(f'{what}: drawn, expected the 4:3 menu')
+        if b[6][1] - b[6][0] < 140 * t or abs(b[6][0] - L - 195.2 * t) > 1: errs.append(f'{what}: health fill at {b[6]}, expected as in the 4:3 menu')
+    # the mouse: over each bar button, half way between its ends
+    W, H = 3840, 2160
+    def mouse(start, steps, frames=None):
+        fr = []
+        for dx, dy in steps: fr += screen(W, H) + ['R', 'e', f'D {dx} {dy} 0 0']
+        return [l for l in run(W, H, screen(W, H), pre=[f'C {start[0]} {start[1]}'] + fr)[2] if l.startswith('D ')]
+    for l in open(os.path.join(ROOT, 'tests', 'data', 'hud_buttons.txt'), encoding='utf-8'):
+        p = l.split('#')[0].split()
+        if len(p) != 5 or float(p[2]) < 405: continue
+        x0, y0, x1, y1 = map(float, p[1:])
+        for f in (0.1, 0.5, 0.9):
+            cx, cy = x0 + (x1 - x0) * f, min((y0 + y1) / 2, 470); real = round(o2n(cx * 1.2) * 3.75)
+            g = mouse((1920, 900), [(0, 0), (real - 1920, round(cy * 4.5) - 900)])[-1].split()
+            if abs(int(g[1]) - cx * 6) > 4 or abs(int(g[2]) - cy * 4.5) > 1: errs.append(f'mouse over {p[0]} ({f}): the game gets {g[1]}, {g[2]}, expected {cx * 6:.0f}, {cy * 4.5:.0f}')
+    g = mouse((1920, 900), [(0, 0), (-400, 900 * 0)])[-1].split()
+    if abs(int(g[1]) - (1520 - 480) / 0.75) > 1: errs.append(f'mouse above the bar: the game gets {g[1]}')
+    # a tooltip over the bar: beside the real mouse, as far from it as the game put it, and never off the screen
+    def tip(real, cy, wide):
+        d = run(W, H, screen(W, H), pre=['C 1920 900'] + screen(W, H) + ['R', 'e', 'D 0 0 0 0'] + screen(W, H) + ['R', 'e', f'D {real - 1920} {cy - 900} 0 0'])[2]
+        x = int([l for l in d if l.startswith('D ')][-1].split()[1])
+        def r(x0, y0, w, h): return [f'{a} {b} 0.0001 0.99999 0 0' for a, b in ((x0, y0), (x0 + w, y0), (x0 + w, y0 + h), (x0, y0), (x0 + w, y0 + h), (x0, y0 + h))]
+        f = screen(W, H) + ['b 004A9195 52 6'] + r(x - 2, cy - 2, 32, 32) + ['b 00456ABD 4D 6'] + r(x - 17, cy - 38, wide, 46)
+        b = run(W, H, f, pre=['C 1920 900'] + screen(W, H) + ['R', 'e', 'D 0 0 0 0'] + screen(W, H) + ['R', 'e', f'D {real - 1920} {cy - 900} 0 0'])[1]
+        return b[-2], b[-1]
+    for real, want in ((525, 525 - 17), (1300, 1300 - 17), (3300, 3300 - 17), (3700, 3840 - 300)):
+        cur, box = tip(real, 2020, 300)
+        if abs(cur[0] - real + 2) > 1.5 or abs(box[0] - want) > 2.5 or abs(box[1] - box[0] - 300) > 0.6: errs.append(f'tooltip with the mouse at {real}: cursor {cur}, box {box}, expected from {want}')
+    # opening and closing with the mouse on the inventory orb (our bar is where gameplay's extended one is)
+    game = ['F', 'b 004B686A 4A 6'] + [f'{x * 6} {y * 4.5} 0.0001 0.99999 {u} {v}' for x, y, u, v in ((0, 420, 0, .6875), (213.333, 420, 1, .6875), (213.333, 480, 1, .9375), (0, 420, 0, .6875), (213.333, 480, 1, .9375), (0, 480, 0, .9375))] + ['R', 'e']
+    seq = game + ['D 0 0 0 0'] + game + ['D 0 0 0 0'] + screen(W, H) + ['R', 'e', 'D 0 0 0 0'] + screen(W, H) + ['R', 'e', 'D 30 0 0 0'] + screen(W, H) + ['R', 'e', 'D 0 0 0 0'] + game + ['D 0 0 0 0'] + game + ['D 0 0 0 0']
+    d = [l.split() for l in run(W, H, screen(W, H), pre=['C 525 2000'] + seq)[2] if l.startswith('D ')]
+    if len(d) == 7:
+        if abs(int(d[3][1]) - 555 / 3.75 / 1.2 * 6) > 6: errs.append(f'opened with the mouse at 525, moved by 30: the game gets {d[3][1]}, expected {555 / 3.75 / 1.2 * 6:.0f}')
+        if abs(int(d[6][3]) - 555) > 2: errs.append(f'closed with the mouse at 555: gameplay has it at {d[6][3]}')
+    else: errs.append(f'{len(d)} mouse lines, expected 7')
+    print(f"{'ok  ' if not errs else 'FAIL'} wide inventory (WideMenus=1): strips, the extended bar with its gauge fills, compass and item moved along it, the game's orbs left out (same art), nothing moved above it; "
+          f"the mouse over every bar button reaches the game's own, tooltips beside it, the cursor stays put when the screen opens and closes; 4:3 at 16:10 and below, with 0 and without the art"
+          + ('' if not errs else ':\n       ' + '\n       '.join(errs[:14])))
+    return 1 if errs else 0
+
+
 def menu_orbs_test(exe):
     """[Fixes] MenuHudOrbs (menu_orbs.inc, experimental): the inventory screen as in session 18644 capture 17
     (4K): the six background tiles (the bottom three hold the bar), the three orb sprites drawn from the bottom
@@ -3056,7 +3161,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + menu_orbs_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

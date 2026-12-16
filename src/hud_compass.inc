@@ -43,6 +43,7 @@ static void hc_fix(const UiBuf* b, const float* e, float ay, float by, int menu)
         g_hcB = b->bucket; g_hcA3 = b->a3; g_hcTile = 1;
         return;
     }
+    if (menu && wm_bar()) return;                                      /* under the extended bar of a 16:9 menu (wide_menus.inc): left smoothed */
     if (b->caller != C_SPRITE || b->n != 6 || b->mat != HC_MAT || g_hcHave || !g_hcTile) return;
     if (!(ay / g_s > 420.0f && ay / g_s < 421.0f && by / g_s > 464.2f && by / g_s < 465.2f)) return;   /* at rest */
     for (k = 0; k < 6; k++) {

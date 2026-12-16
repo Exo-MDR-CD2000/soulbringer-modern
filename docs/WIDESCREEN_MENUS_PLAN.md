@@ -1,6 +1,6 @@
 # Widescreen menus: plan
 
-**Status (2026-12-16): the art is done, one chosen version for each of the 11 screens (section 2). The main menu is built in the mod (`[Interface] WideMenus`, 2026-12-16) and seen in game; its art ships from `dist/menus/`; the options screen is built too (same day) and seen in game, and so is the load/save list (same day); so is the loading screen (same day, checked on a screenshot); the other seven, all with the bottom HUD bar, not yet.** The user's idea, set aside earlier as perhaps not feasible and taken up on 2026-12-14 while the launcher is on hold (LAUNCHER_PLAN). Build nothing in the mod until the user says so.
+**Status (2026-12-16): the art is done, one chosen version for each of the 11 screens (section 2). The main menu is built in the mod (`[Interface] WideMenus`, 2026-12-16) and seen in game; its art ships from `dist/menus/`; the options screen is built too (same day) and seen in game, and so is the load/save list (same day); so is the loading screen (same day, checked on a screenshot); the inventory, the first with the bottom HUD bar, is built (same day, checked on a screenshot); the other six, all with that bar, not yet.** The user's idea, set aside earlier as perhaps not feasible and taken up on 2026-12-14 while the launcher is on hold (LAUNCHER_PLAN). Build nothing in the mod until the user says so.
 
 ## 1. Goal
 
@@ -20,7 +20,7 @@ Each menu background is six 256x256 A1R5G5B5 tiles in `data\` (`<name>*.b16`, wi
 | Quest journal | `qst*.b16` | yes | **V1 accepted (2026-12-16):** book moved out, parchment fill |
 | Item description | `exa*.b16` | yes | **V2 current (2026-12-15, states `u` and `d`):** real art in both strips, made by hand without outpainting (section 7), `.b16` pages, the same strips for both states; two patches in the middle picture needed |
 | Trade | `trd*.b16` | yes | **V4 current (accepted 2026-12-15, states `u` and `d`):** real art in both strips (section 7), `.b16` pages, the same strips for both states; three patches in the middle picture needed. V1 (mirrored edges fading to black) and V2 (a split-layout idea) are older |
-| Inventory | `inv*.b16` | yes | **V8 current (2026-12-15, states `u` and `d`):** real art in both strips (section 7), `.b16` pages, the same strips for both states; two patches in the middle picture needed |
+| Inventory | `inv*.b16` | yes | **V8 current (2026-12-15, states `u` and `d`):** real art in both strips (section 7), `.b16` pages, the same strips for both states; two patches in the middle picture needed; **V9 (2026-12-16) = V8 realigned to 768x512**, state `u`, the one built |
 | Spell book | `mac*.b16` | yes | panel moved out; filled from its own art, no outpainting needed; **V16 (middle centred) is the default (user, 2026-12-16)**; V10 (as the original) is kept (section 5) |
 | Character | `ncof*.b16`, `ncon*.b16` | yes | **V1 current (accepted 2026-12-15, both states):** real art in both strips (section 7), `.b16` pages, the same strips for both states; patches in the middle picture needed |
 
@@ -80,6 +80,12 @@ Phase 0 would be logging: per screen, which draw calls and click areas belong to
 **Load/save list, built 2026-12-16 (the user's choice of order):** four pages; the patches over picture columns 0-89 and 678-767, all rows. Nothing clickable sits there (the slot bars start at column 97). `WmScreen.frame`: a screen whose frame moves out is drawn wide only where both strips fit whole, else 4:3 (16:10 would cut the frame off). Both states share `lstlu`/`lstld` (`49D5F26F`).
 
 **Loading screen, built 2026-12-16:** the game loads `load1`-`load6` into the same slots `0x66`-`0x6B` (code at `0x629540`); `load1` = `06D78253`. Four patches of 4 texels cover the bright line in columns 0 and 767 (rows 106-391); the second one only shows since `MenuTexels`.
+
+**Inventory, built 2026-12-16 (the first with the bottom bar):** `invtlu` = `C6742A76`. The bar is part of our art (`inv_wide_bar.b16`, rows 432-511), drawn as three patches. `WmScreen.frame = WM_BAR` marks such a screen; then, with the bar map of `wide_hud.inc`:
+- what the game draws below canvas y 420 (compass, orbs, an item) moves along the bar (`wm_bar_shift`, `ui_models`); the three orbs are left out, their art equals our bar's;
+- the gauge fills are drawn again, longer, from the same texture as the bar (`tpage77_wide.b16` of `dist/hud` in its last quarter), so they are always over it;
+- the mouse over our bar gives the game the point of its own bar (`wm_mouse`; the bar is clickable on this screen: "Back", "Hit Points"), tooltips follow, and the cursor stays where it is when the screen opens or closes.
+**The remaining screens with this bar need only their art, their line and their patches**, plus their own moved panels (map, journal, spell book). Only state `u` is needed where the game uses `d` as a source of parts.
 
 **Suggested order** (not yet decided by the user, Q3): main menu first (nothing clickable moves, quick to check); then options, loading screen and load/save list (no bottom bar); then trade, inventory, character and item description (bottom bar and patches); last map, quest journal and spell book (moved panels, so click areas).
 
