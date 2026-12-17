@@ -46,7 +46,7 @@ Each menu background is six 256x256 A1R5G5B5 tiles in `data\` (`<name>*.b16`, wi
 - **Middle centred (V11-V16):** in V10 the middle (slot grid and list) sits left of the screen's centre. The band's pillars repeat every 64 texels (63-65 apart, not exactly), so the middle moves seamlessly only by whole orb slots. V11 moved the list one slot (64), V12 96 (title box over a pillar, not seamless), V13 two slots (128; from V12 on the band is left as the game draws it and only the title box moves over it, since shifting the band itself moves rail details by a texel). V14 moved the slot grid with the list by the same 128 texels (the user's note: the grid belongs with the list), so the middle is centred and keeps the game's spacing. V15 put the game's own red art, not mirrored, right of the moved list, ending at the panel (which cuts the lens as in the game), and widened the left art to the 278 texels left of the grid. **V16 (kept, 2026-12-14):** the left holds one whole copy of the art, flipped, so the two sides mirror each other across the screen (lens cut by the screen's edge, as by the panel on the right), fading to black 56 texels before the grid. Click areas in V16: grid and list +128 as well as the panel.
 - **Overlay check** (V10's `previews\overlay_*`): the original 4:3 screen centred over V10. The 10 orbs, the grid, the list rows and their buttons, the centre orb line up exactly. The right panel (arrows, six icon buttons, five bars, portrait frame) is drawn 128 texels further right, so its click areas must move by 128; the bottom bar's side orbs differ (only matters if the bar is clickable on this screen). The game's real click areas were not tested.
 
-## 6. How the mod would draw them (design sketch, not started)
+## 6. How the mod draws them (8 of 11 built; the list below was the first sketch)
 
 1. Recognise the screen by its six tiles (already done for pillarboxing).
 2. Draw the game's picture at the 16:9 position and our extra pages (side strips, moved-panel patch) in own texture slots, like the extended HUD bar.
@@ -94,7 +94,22 @@ Phase 0 would be logging: per screen, which draw calls and click areas belong to
 
 **The remaining screens with this bar need only their art, their line and their patches**, plus their own moved panels (map, journal, spell book). Only state `u` is needed where the game uses `d` as a source of parts.
 
-**Suggested order** (not yet decided by the user, Q3): main menu first (nothing clickable moves, quick to check); then options, loading screen and load/save list (no bottom bar); then trade, inventory, character and item description (bottom bar and patches); last map, quest journal and spell book (moved panels, so click areas).
+**The three screens left** (from the prototypes' READMEs and the code, 2026-12-16; not checked in game):
+
+| | Map | Quest journal | Spell book |
+|---|---|---|---|
+| Art | V1 | V1 | V16 (V10 kept) |
+| Pictures | one state | `u` and `d`, different at the edges (bookmark, tabs, scroll marks) | `u` and `d` (red orbs, lit icons) |
+| Top left tile (checksum) | `maptlu` `3230C3BD` | `qsttlu` `281A8896`, `qsttld` `A0ECD061` | `mactlu` `A7F8E798`, `mactld` `9B26BA6A` |
+| What moves 128 texels out (765-wide columns) | both frame sides, 0-89 and 675-764 | spine side 0-95, cover and tabs 664-764 | right panel; slot grid and list also move 128 right |
+| What stays | the map itself, drawn by the game | the text page | the 10 orbs |
+| To find out | anything clickable on the frame; how the game clips the map | the tabs and the bookmark (clickable?); which of the two pictures is the background | click areas, sprites and text of panel, grid and list; art pages for two states |
+
+- **Room in the texture:** the right half of our 512x512 texture is taken by the bar (240 rows) and the fills (`WM_FILL_ROWS`, 72), leaving about 256x200 texels. Two full-height side patches (map 180x432, journal 197x432 per state) do not fit; the map's are mostly black, so small black patches could do, the journal's parchment needs another layout or a larger texture.
+- **Nothing in the mod yet moves menu elements with a panel.** The bar does it for what sits on the bar (`wm_bar_shift`, `ui_models`, `wm_mouse`); a panel would need the same idea with its own area.
+- **Suggested next: the map** (one picture, black gaps, probably least to move); then the journal; the spell book last (most moved areas).
+
+**Order followed** (Q3, decided screen by screen by the user); the first suggestion was: main menu first (nothing clickable moves, quick to check); then options, loading screen and load/save list (no bottom bar); then trade, inventory, character and item description (bottom bar and patches); last map, quest journal and spell book (moved panels, so click areas).
 
 ## 7. Outpainting workflow (ComfyUI + FLUX.1 Fill)
 
@@ -118,6 +133,6 @@ Phase 0 would be logging: per screen, which draw calls and click areas belong to
 
 - **Q1 Shipping the art. Decided (user, 2026-12-14): the actual texture files ship** (the menus' `.b16` pages, outpainted ones included), as for the widescreen HUD, whose art ships in `dist/hud/` (2026-12-06). Not a recipe built on the fly (which could not rebuild outpainted screens anyway). This is the second exception to the no-game-files rule; the art is committed only when the feature is built and the user says so. **Confirmed 2026-12-16** (asked again for memory's sake): building the art while the game runs would save no memory, since the finished picture needs the same 0.5 MB texture either way and one such texture serves every menu. All 43 chosen pages are 5.4 MB on disk, about 0.9 MB in the zip. Each screen's pages go into `dist/menus/` when that screen is built; `make_release.sh` packs the whole folder. **If the art ever has to leave the mod** (user, 2026-12-16): host it elsewhere, for example on Nexus Mods, and players copy it into `SoulbringerModern\menus` themselves; without it the menus stay 4:3, so no code changes.
 - **Q2 Outpainting. Tool chosen (user, 2026-12-14): ComfyUI** (the user has a Comfy subscription; a local install on the user's RTX 5080 is the alternative) **with FLUX.1 Fill.** **Terms checked 2026-12-14.** *FLUX [dev] Non-Commercial License v2.0* (covers FLUX.1 Fill [dev]; https://bfl.ai/legal/non-commercial-license-terms): outputs may be used for any purpose, commercial included, except training a competing model; running the model itself must be non-commercial (hobby projects count, as long as no direct or indirect payment arises from its use); outputs need a review before distribution and an AI disclosure where the law requires one. *Comfy's terms* (https://www.comfy.org/terms-of-service): the customer keeps all rights in input and output, and neither is used to train generative models (limited workflow metadata is collected); uploads must not infringe third-party rights, which the user was told about for the game's art and chose to go ahead. FLUX Fill [pro] is a separate paid model, documented through Comfy Router; not needed for now. Section 7 has the workflow.
-- **Q3 Order.** Which screen first in the mod; suggestion in section 6 (main menu).
-- **Q4 Click areas.** Confirm in game which screens' panels are clickable and whether the bottom bar is clickable on menu screens.
+- **Q3 Order.** Decided by the user screen by screen; three left (section 6).
+- **Q4 Click areas.** The bottom bar is clickable (inventory, 2026-12-16). Open: what is clickable on the side panels of map, journal and spell book.
 - **Q5 Spell book layout. Decided (user, 2026-12-16): V16** (middle centred); V10 (as the original) is kept. V16 moves more click areas.
