@@ -73,6 +73,7 @@ static int g_cfgTextSpacing = 1;   /* "TS <0|1>": [FontFixes] WideTextLines (tex
 static int g_cfgDragMargin = 8;    /* "DM <px>": [Interface] DragGrabMargin (scroll_drag.inc) */
 static int g_cfgDragScroll = 1;    /* "DG <0|1>": [Interface] DragScrollBar (scroll_drag.inc) */
 static int g_cfgDescSpacing = 1;   /* "DS <0|1>": [FontFixes] DescriptionSpacing (text_box.inc) */
+static int g_cfgJournalSpacing = 1;   /* "JS <0|1>": [FontFixes] JournalSpacing (journal_text.inc) */
 static int g_cfgMenuTexels = 1;    /* "MT <0|1>": [Fixes] MenuTexels (hud_texels.inc) */
 static int g_cfgWideMenus = 1;     /* "WM <cfg> <texture ready> <slot of the main menu's top left tile, hex>": [Interface] WideMenus (wide_menus.inc) */
 static int g_cfgHudTexels = 1;     /* "HT <0|1>": [Fixes] HudTexels (hud_texels.inc) */
@@ -314,6 +315,9 @@ int main(void) {
         else if (!strcmp(t, "BW")) {   /* BW <l> <r> <margin> <game width>: the width the patched line breakers wrap at */
             int l, r, m, w; if (scanf("%d %d %d %d", &l, &r, &m, &w) != 4) return 1; printf("BW %d\n", bx_wrap_width(l, r, m, w));
         }
+        else if (!strcmp(t, "JS")) { if (scanf("%d", &g_cfgJournalSpacing) != 1) return 1; }   /* [FontFixes] JournalSpacing */
+        else if (!strcmp(t, "JK")) { if (scanf("%d", &g_jrKind) != 1) return 1; }   /* the following TG glyphs are journal text of this kind (JR_*) */
+        else if (!strcmp(t, "JW")) { int k, w; if (scanf("%d %d", &k, &w) != 2) return 1; printf("JW %d\n", jr_wrap_width(k, w)); }   /* the width a text of kind k and width w is laid out at again */
         else if (!strcmp(t, "TG")) {
             /* TG <obj hex> <l> <t> <r> <b> <align> <x> <y> <h> <word>: one glyph as the add-glyph hook notes it
                (text_spacing.inc ts_note); its text object's rectangle, alignment and string (one word), the

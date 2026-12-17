@@ -552,6 +552,7 @@ static void wh_shift(const UiBuf* b, float* e, int n, int cursor) {
     }
 }
 
+#include "journal_text.inc"     /* [FontFixes] JournalSpacing (experimental): journal text wrapped at its page's width, the game's letter pitch kept */
 #include "text_spacing.inc"     /* [FontFixes] WideTextLines (experimental): one-line text keeps the game's letter pitch */
 #include "text_box.inc"         /* [FontFixes] DescriptionSpacing (experimental): item descriptions wrapped at their width on screen, lines moved by the box's left edge */
 #include "scroll_drag.inc"      /* [Interface] DragScrollBar (experimental): the item description's scroll bar dragged with the mouse */

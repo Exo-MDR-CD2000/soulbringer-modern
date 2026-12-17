@@ -100,6 +100,9 @@ static const FpSite fp_site[] = {
     { 0x635CB8, 0x213ACF4, 1, 1 }, { 0x67F3CB, 0x213ACF4, 2, 1 },
     /* second hbut object 0x213F3DC (loaded at 0x67FB12) */
     { 0x43D315, 0x213F3DC, 1, 0 }, { 0x6360AC, 0x213F3DC, 1, 1 }, { 0x670B26, 0x213F3DC, 1, 1 },
+    /* journal font phil (0x1E4B06C): the heading, "Journal" over the quest list and an entry's title (the
+       shared pool's entry 0, 0x1E4AF64); the rows (0x64E7F9) and the entry (0x64D35A) keep the original */
+    { 0x64E292, 0x1E4B06C, 1, 0 },
     /* names mgrn (0x213ACF0) and messages mred (0x213ACF8), in 0x555140 */
     { 0x556C6D, 0x213ACF0, 1, 0 }, { 0x556BAA, 0x213ACF8, 1, 0 },
 
@@ -317,37 +320,47 @@ static const TsKey ts_key[] = {
                                                        points, in the menu font (session 24376, 2026-12-09): places
                                                        of another kind than the item's; ts_groups sizes each place
                                                        against its own font's kind (fp_site_kind) */
-    /* 8 */ { "Text", "Journal", 6, 0, -1, "the journal's quest titles and entries", { 0 } },
-    /* 9 */ { "Text", "Map", 6, -1, 3, "map title, item descriptions and the trade window",
+    /* 8 */ { "Text", "Journal", 6, 0, -1, "the journal: the quest list and the entries (its headings are 1.5 times as large: JournalTitles)", { 0 } },
+    /* 9 */ { "Text", "JournalTitles", 8, -1, 0, "the journal's headings: \"Journal\" and the title over an entry",
+              { 0x64E292 } },
+    /* 10 */ { "Text", "Map", 6, -1, 3, "map title, item descriptions and the trade window",
               { 0x443D38, 0x67B4E9, 0x4291A8, 0x670798,
                 0x43580B,                           /* trade: Exit, gold, encumbrance. Pool texts: back from an item's
                                                        description they keep 443D38's font, so both must have one
                                                        size (session 7560, 2026-12-16: 100 % first, then 300 %) */
                 0x424765, 0x42478B, 0x4247B1,       /* trade: Buy Item / Sell Item by state */
                 0x648250, 0x63F1E2 } },             /* trade: prices "G 15", stack counts "X 6" */
-    /* 10 */ { "Text", "Credits", 6, 6, -1, "credits and GAME OVER", { 0 } },
-    /* 11 */ { "Text", "Game", 0, -1, -1, "everything below", { 0 } },
-    /* 12 */ { "Text", "Conversations", 11, -1, 2, "conversations: what the character says (beside the portrait) and your choices (top left)",
+    /* 11 */ { "Text", "Credits", 6, 6, -1, "credits and GAME OVER", { 0 } },
+    /* 12 */ { "Text", "Game", 0, -1, -1, "everything below", { 0 } },
+    /* 13 */ { "Text", "Conversations", 12, -1, 2, "conversations: what the character says (beside the portrait) and your choices (top left)",
               { 0x6800EF, 0x68017B } },
-    /* 13 */ { "Text", "HudLabels", 11, -1, 3, "HUD column move labels (normal, selected, unavailable) and COMBO",
+    /* 14 */ { "Text", "HudLabels", 12, -1, 3, "HUD column move labels (normal, selected, unavailable) and COMBO",
               { 0x41E939, 0x41E9D0, 0x68A418, 0x41E960, 0x41E9A8, 0x41EA06 } },
-    /* 14 */ { "Text", "Names", 11, -1, 4, "names of characters under the cursor",
+    /* 15 */ { "Text", "Names", 12, -1, 4, "names of characters under the cursor",
               { 0x556C6D } },
-    /* 15 */ { "Text", "Messages", 11, 4, 4, "messages (\"Gained object\", \"Empty.\", \"Locked.\", \"You died!\")",
+    /* 16 */ { "Text", "Messages", 12, 4, 4, "messages (\"Gained object\", \"Empty.\", \"Locked.\", \"You died!\")",
               { 0x556BAA } },
-    /* 16 */ { "Text", "PlaceNames", 11, -1, 1, "place names (\"The Eastern River\", \"Madrigal Inn\")",
+    /* 17 */ { "Text", "PlaceNames", 12, -1, 1, "place names (\"The Eastern River\", \"Madrigal Inn\")",
               { 0x6721CF } },
-    /* 17 */ { "Text", "CombatNumbers", 11, 5, -1, "damage numbers in a fight", { 0 } },
+    /* 18 */ { "Text", "CombatNumbers", 12, 5, -1, "damage numbers in a fight", { 0 } },
 };
+#define TS_JTITLES     9           /* JournalTitles unset: 1.5 times Journal (user, 2026-12-16); the same in settings_table.inc (sm_eff) */
+#define TS_JTITLES_PCT 150
 #define TS_N ((int)(sizeof ts_key / sizeof ts_key[0]))
-static int g_tsVal[TS_N];          /* as read from the ini: <= 0 = unset */
+#include "text_presets.inc"
+typedef char ts_presets_fit[TS_N == TP_SIZES ? 1 : -1];   /* a size added to ts_key: add its column there too */
+static int g_tsPreset = TP_CUSTOM;   /* [Text] Preset */
+static int g_tsVal[TS_N];          /* the preset's, or (Custom) as read from the ini: <= 0 = unset */
 static int g_tsSet[TS_N];          /* places given the item's size by ts_groups (0 = it follows its kind) */
 
 static int ts_clamp(int v) { return v < FP_PCT_MIN ? FP_PCT_MIN : v > FP_PCT_MAX ? FP_PCT_MAX : v; }
 /* the size of setting i: its own value, else its parent's, ...; 100 (the game's own size) if nothing is set */
 static int ts_pct(int i) {
-    for (; i >= 0; i = ts_key[i].parent) if (g_tsVal[i] > 0) return ts_clamp(g_tsVal[i]);
-    return 100;
+    int own = i;
+    for (; i >= 0; i = ts_key[i].parent) if (g_tsVal[i] > 0) break;
+    if (i == own && i >= 0) return ts_clamp(g_tsVal[i]);
+    i = i >= 0 ? ts_clamp(g_tsVal[i]) : 100;
+    return own == TS_JTITLES ? ts_clamp(i * TS_JTITLES_PCT / 100) : i;   /* headings: larger than the text they follow */
 }
 /* the size of every font kind (kindPct[TS_KINDS]); a kind without a setting gets Size */
 static void ts_kinds(int* kindPct) {
@@ -369,6 +382,7 @@ static int fp_site_kind(DWORD site, int pk) {
     int i;
     for (i = 0; i < FP_NSITE; i++) if (fp_site[i].site == site)
         switch (fp_site[i].global) {
+        case 0x1E4B06C: return 0;                                     /* phil: Journal */
         case 0x213F3D8: case 0x1E78684: return 2;                     /* magc: Menu */
         case 0x35565DC: case 0x213F3E0: case 0x213F3E4: return 3;     /* 16xy/16xb/16xx: Interface */
         case 0x213ACF4: case 0x213F3DC: return 1;                     /* hbut: Tooltip */

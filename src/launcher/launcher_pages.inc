@@ -52,24 +52,16 @@ static int lp_fi(int file) { return file == SM_DXW; }
 static int lp_row_h(const LpRow *r) { return r->kind == 'h' ? S(44) : S(36); }
 static LpPage *lp_of(HWND w) { int p; for (p = 0; p < SM_NPAGES; p++) if (g_pg[p].wnd && g_pg[p].wnd == w) return &g_pg[p]; return 0; }
 
-/* the [Text] size a row stands for (sm_eff over the page's values) */
-static int lp_eff(const LpPage *g, int i) {
-    int k = i;
-    while (k >= 0) {
-        int v = g->val[k];
-        if (v > 0) return v < SM_MIN ? SM_MIN : v > SM_MAX ? SM_MAX : v;
-        k = g->r[k].par;
-    }
-    return 100;
-}
+/* a row's value in use: its own, or a [Text] size's under the preset chosen */
+static int lp_now(const LpPage *g, int i) { return g->r[i].kind == 't' ? lp_text_val(g->val, i) : g->val[i]; }
 static void lp_show_value(LpPage *g, int i) {
     char o[48];
-    int e;
+    int e, v = lp_now(g, i);
     if (!g->show[i]) return;
-    e = g->r[i].kind == 't' && g->val[i] <= 0 ? lp_eff(g, i) : 0;
-    if (g->shV[i] == g->val[i] && g->shE[i] == e) return;
-    g->shV[i] = g->val[i]; g->shE[i] = e;
-    lp_show(&g->r[i], g->val[i], e, o);
+    e = g->r[i].kind == 't' && v <= 0 ? lp_text_eff(g->val, i) : 0;
+    if (g->shV[i] == v && g->shE[i] == e) return;
+    g->shV[i] = v; g->shE[i] = e;
+    lp_show(&g->r[i], v, e, o);
     SetWindowTextA(g->show[i], o);
 }
 
@@ -113,7 +105,7 @@ static void lp_layout(LpPage *g) {
         else {
             SetWindowPos(g->lab[i], 0, lx + ind, y + S(7), cx - lx - ind - S(8), S(22), 0x14);
             if (r->kind == 's' || r->kind == 't') {
-                SetWindowPos(g->ctl[i], 0, cx, y + S(3), cw - vw - S(8), S(30), 0x14);
+                SetWindowPos(g->ctl[i], 0, cx, y + S(8), cw - vw - S(8), S(27), 0x14);
                 SetWindowPos(g->show[i], 0, cx + cw - vw, y + S(7), vw, S(22), 0x14);
             } else if (r->kind == 'w') SetWindowPos(g->ctl[i], 0, cx, y + S(5), S(120), S(26), 0x14);
             else SetWindowPos(g->ctl[i], 0, cx, y + S(3), cw < S(240) ? cw : S(240), S(300), 0x14);
@@ -170,7 +162,7 @@ static void lp_build(int p, const RECT *at) {
             SendMessageA(g->ctl[i], 0x406 /*TBM_SETRANGE*/, 0, (LPARAM)(m << 16));
             SendMessageA(g->ctl[i], 0x417 /*TBM_SETLINESIZE*/, 0, 1);
             SendMessageA(g->ctl[i], 0x415 /*TBM_SETPAGESIZE*/, 0, r->kind == 't' ? 5 : (m / 10 > 1 ? m / 10 : 1));
-            SendMessageA(g->ctl[i], 0x405 /*TBM_SETPOS*/, 1, lp_spos(r, g->val[i]));
+            SendMessageA(g->ctl[i], 0x405 /*TBM_SETPOS*/, 1, lp_spos(r, lp_now(g, i)));   /* (the presets' row is read first) */
             g->show[i] = lp_child(pw, "STATIC", "", 0x80, id + 2);
         } else if (r->kind == 'w') {
             g->ctl[i] = lp_child(pw, "BUTTON", "On", 0x10000 | 0x3 /*BS_AUTOCHECKBOX*/, id + 1);
@@ -275,13 +267,24 @@ static void lp_describe(int i) {
     SetWindowTextA(item(IDC_SDESC), txt);
 }
 
-/* the focused control's row: described, and scrolled into view */
+/* a drop-down list of the page is open */
+static int lp_dropped(const LpPage *g) {
+    int i;
+    for (i = 0; i < g->n; i++) if (g->r[i].kind == 'c' && SendMessageA(g->ctl[i], 0x157 /*CB_GETDROPPEDSTATE*/, 0, 0)) return 1;
+    return 0;
+}
+
+/* the focused control's row: described, and scrolled into view once, when the focus comes to it (Tab, a click)
+ * or a key moves its slider; the page then scrolls freely (2026-12-16: every tick pulled it back) */
+static HWND g_lpSeen;
 static void lp_follow_focus(void) {
     LpPage *g = g_cur >= 0 ? &g_pg[g_cur] : 0;
     int i = lp_row_of(g, GetFocus()), y, k;
     RECT c;
-    if (i < 0) return;
+    if (i < 0) { g_lpSeen = 0; return; }
     lp_describe(i);
+    if (g->ctl[i] == g_lpSeen || lp_dropped(g)) return;
+    g_lpSeen = g->ctl[i];
     for (y = S(8), k = 0; k < i; k++) y += lp_row_h(&g->r[k]);
     GetClientRect(g->wnd, &c);
     if (y - S(44) < g->scroll) lp_scroll_to(g, y - S(44));      /* its heading too, when it has one */
@@ -290,12 +293,25 @@ static void lp_follow_focus(void) {
 
 static void lp_changed(LpPage *g, int i, int v) {
     int k;
-    if (i < 0 || i >= g->n || v == g->val[i]) return;
+    if (i < 0 || i >= g->n || v == lp_now(g, i)) return;
+    if (g->r[i].kind == 't' && lp_text_unpreset(g->val, g->dirty)) SendMessageA(g->ctl[LP_PRESET], 0x14E /*CB_SETCURSEL*/, TP_CUSTOM, 0);
     g->val[i] = v;
     g->dirty[i] = 1; g_dirty = 1; g_quiet = 0;
+    if (i == LP_PRESET && g->n > LP_SIZE0 && g->r[LP_SIZE0].kind == 't')   /* a preset: every slider where it puts it */
+        for (k = LP_SIZE0; k < g->n; k++) { SendMessageA(g->ctl[k], 0x405 /*TBM_SETPOS*/, 1, lp_spos(&g->r[k], lp_now(g, k))); lp_show_value(g, k); }
     if (g->r[i].kind == 't') { for (k = 0; k < g->n; k++) lp_show_value(g, k); }   /* the sizes that follow it */
     else lp_show_value(g, i);
     if (g->r[i].kind == 'c' && g_cur >= 0 && g == &g_pg[g_cur]) { g_lpFocus = -2; lp_describe(i); }   /* the chosen option's line */
+}
+
+/* the mouse wheel anywhere over the window scrolls the shown page; it never changes a slider or a closed
+ * drop-down list (2026-12-16: Windows gives the wheel to the control under the pointer). 0 = an open list's own */
+static int lp_wheel(int delta) {
+    LpPage *g = g_cur >= 0 ? &g_pg[g_cur] : 0;
+    if (!g || !g->wnd) return 1;
+    if (lp_dropped(g)) return 0;
+    lp_scroll_to(g, g->scroll - delta * S(36) * 3 / 120);      /* three rows a notch */
+    return 1;
 }
 
 static LRESULT CALLBACK lp_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
@@ -316,12 +332,11 @@ static LRESULT CALLBACK lp_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         else if (code == 6) s = 0; else if (code == 7) s = g->h;
         lp_scroll_to(g, s);
         return 0; }
-    case 0x20A: /* WM_MOUSEWHEEL: three rows a notch */
-        if (g) lp_scroll_to(g, g->scroll - (short)(wp >> 16) * S(36) * 3 / 120);
-        return 0;
     case 0x114: { /* WM_HSCROLL from a slider: shown at once, written once it rests */
         int i = lp_row_of(g, (HWND)lp);
         if (i >= 0) {
+            int code = (int)(wp & 0xFFFF);
+            if (code <= 3 || code == 6 || code == 7) g_lpSeen = 0;      /* moved by a key: back in view */
             lp_changed(g, i, lp_sval(&g->r[i], (int)SendMessageA((HWND)lp, 0x400 /*TBM_GETPOS*/, 0, 0)));
             lp_describe(i);
         }

@@ -492,11 +492,21 @@ static void set_fonts(void) {
 
 static void show(int id, int on) { ShowWindow(item(id), on ? 5 : 0); }
 
-static void place(int id, int x, int y, int w, int h) { SetWindowPos(item(id), 0, x, y, w, h, 0x14 /*NOZORDER|NOACTIVATE*/); }
+/* A control that moved or changed size is drawn anew (SWP_NOCOPYBITS): Windows otherwise copies its old pixels,
+ * which a neighbour moved just before may already cover (2026-12-16: Play's edge left on Close, About's text
+ * garbled). The page list keeps its pixels: it never moves, and its rows hang from the top. */
+static void place(int id, int x, int y, int w, int h) {
+    static RECT at[128];
+    RECT *r = &at[id & 127];
+    UINT f = 0x14 /*NOZORDER|NOACTIVATE*/;
+    if (id != IDC_NAV && (r->left != x || r->top != y || r->right != w || r->bottom != h)) f |= 0x100;
+    r->left = x; r->top = y; r->right = w; r->bottom = h;
+    SetWindowPos(item(id), 0, x, y, w, h, f);
+}
 
 static void layout(void) {
     RECT c;
-    int top, cx, lx, vx, vw, y, cw, ch, bar, play = g_page == 0, about = g_page == g_ntabs + 1, sets = !play && !about;
+    int top, cx, lx, vx, vw, mw, y, cw, ch, bar, play = g_page == 0, about = g_page == g_ntabs + 1, sets = !play && !about;
     static const int playIds[] = { IDC_HSCREEN, IDC_LMON, IDC_MON, IDC_DMON, IDC_LRES, IDC_RES, IDC_DRES, IDC_LMODE,
                                    IDC_BORDERLESS, IDC_WINDOWED, IDC_EXCLUSIVE, IDC_MODENOTE, IDC_HCHECKS, IDC_CHECKS };
     unsigned i;
@@ -519,10 +529,11 @@ static void layout(void) {
     place(IDC_DRES, lx, y + S(22), S(225), S(20));
     place(IDC_RES, vx, y, vw, S(300));                           y += S(52);
     place(IDC_LMODE, lx, y + S(3), S(220), S(22));
-    place(IDC_BORDERLESS, vx, y, S(130), S(28));
-    place(IDC_WINDOWED, vx + S(140), y, S(130), S(28));
-    place(IDC_EXCLUSIVE, vx + S(280), y, S(130), S(28));         y += S(32);
-    place(IDC_MODENOTE, vx, y, vw, S(22));                       y += S(40);
+    mw = vw / 3 < S(140) ? vw / 3 : S(140);       /* closer together in a narrow window */
+    place(IDC_BORDERLESS, vx, y, mw - S(4), S(28));
+    place(IDC_WINDOWED, vx + mw, y, mw - S(4), S(28));
+    place(IDC_EXCLUSIVE, vx + 2 * mw, y, mw - S(4), S(28));         y += S(32);
+    place(IDC_MODENOTE, vx, y, vw, S(40));                       y += S(40);
     place(IDC_HCHECKS, lx, y, cw - lx - S(24), S(30));           y += S(38);
     place(IDC_CHECKS, lx, y, cw - lx - S(24), ch - bar - y - S(8));
     place(IDC_ABOUT, lx, top + S(16), cw - lx - S(24), ch - bar - top - S(24));
@@ -778,8 +789,9 @@ static LRESULT CALLBACK wnd_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         g_wnd = w;
         create_controls();
         return 0;
-    case 0x5: /* WM_SIZE */
+    case 0x5: /* WM_SIZE (the bar and its buttons drawn at once, they follow the corner being dragged) */
         layout();
+        UpdateWindow(w); UpdateWindow(item(IDOK_PLAY)); UpdateWindow(item(IDCANCEL_CLOSE));
         return 0;
     case 0x24: { /* WM_GETMINMAXINFO */
         MINMAXINFO *mm = (MINMAXINFO*)lp;
@@ -955,6 +967,8 @@ static int run(void) {
     UpdateWindow(g_wnd);
     SetFocus(item(IsWindowEnabled(item(IDOK_PLAY)) ? IDOK_PLAY : IDCANCEL_CLOSE));
     while (GetMessageA(&m, 0, 0, 0) > 0) {
+        if (m.message == 0x20A /*WM_MOUSEWHEEL*/ && !SendMessageA(item(IDC_MON), 0x157 /*CB_GETDROPPEDSTATE*/, 0, 0)
+            && !SendMessageA(item(IDC_RES), 0x157, 0, 0) && lp_wheel((short)(m.wParam >> 16))) continue;
         if (IsDialogMessageA(g_wnd, &m)) continue;
         TranslateMessage(&m);
         DispatchMessageA(&m);

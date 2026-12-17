@@ -33,6 +33,7 @@ static const LsInt ls_ints[] = {
     { "FontFixes", "HideSpaceQuads",         1,  0,   1, &g_cfgHideSpaceQuads,  LS_UI    },
     { "FontFixes", "WideTextLines",          1,  0,   1, &g_cfgTextSpacing,     LS_UI    },
     { "FontFixes", "DescriptionSpacing",     1,  0,   1, &g_cfgDescSpacing,     LS_WRAP  },
+    { "FontFixes", "JournalSpacing",         1,  0,   1, &g_cfgJournalSpacing,  LS_UI    },
     { "Fixes",     "HudOrbTops",             1,  0,   1, &g_cfgHudOrbTops,      LS_UI    },
     { "Fixes",     "HudTexels",              1,  0,   1, &g_cfgHudTexels,       LS_UI    },
     { "Fixes",     "MenuTexels",             1,  0,   1, &g_cfgMenuTexels,      LS_UI    },
@@ -87,7 +88,7 @@ typedef int  (*LsReadInt)(const char* sec, const char* key, int def);
 typedef void (*LsReadStr)(const char* sec, const char* key, const char* def, char* out, int cap);
 /* [Text] sizes (phase M1, LAUNCHER_PLAN 12.4): the DLL's tx_live (soulbringer_modern.c) re-reads them and
    scales the loaded fonts again; returns the sizes applied now and adds the waiting ones to g_lsLater */
-static int (*ls_text_hook)(LsReadInt ri);
+static int (*ls_text_hook)(LsReadInt ri, LsReadStr rs);
 
 static int ls_clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 static int g_lsLater;   /* changes seen in the last ls_apply that wait for the next start (live settings whose part is missing) */
@@ -100,7 +101,7 @@ static int ls_apply(LsReadInt ri, LsReadStr rs) {
     volatile float asp;   /* stored, not kept in an x87 register: else 16:10 never compared equal (session 13004: "1.600 -> 1.600" every reload) */
     g_lsLater = 0;
     if (g_cfgStock) return 0;
-    if (ls_text_hook) n += ls_text_hook(ri);
+    if (ls_text_hook) n += ls_text_hook(ri, rs);
     for (i = 0; i < LS_N; i++) {
         const LsInt* s = &ls_ints[i];
         int v = ls_clamp(ri(s->sec, s->key, s->def), s->lo, s->hi);

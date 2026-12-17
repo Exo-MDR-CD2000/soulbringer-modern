@@ -17,7 +17,7 @@ Each menu background is six 256x256 A1R5G5B5 tiles in `data\` (`<name>*.b16`, wi
 | Loading screen | `load1-6.b16` | no | **V2 current (2026-12-16):** real art in both strips, made by hand from the trade screen's background (section 7), `.b16` pages; **V3 (2026-12-16) = V2 realigned to 768x512**, the one built, with thin patches on both edges of the middle picture |
 | Load/save list | `ls*.b16` | no | **V1 accepted (2026-12-16):** frame moved out, the gaps filled with the screen's own background mirrored; `.b16` strip and patch pages; **V2 (2026-12-16) = V1 realigned to 768x512**, the one built |
 | Map | `map*.b16` | yes | **V1 accepted (2026-12-16):** frame moved out |
-| Quest journal | `qst*.b16` | yes | **V1 accepted (2026-12-16):** book moved out, parchment fill |
+| Quest journal | `qst*.b16` | yes | **V1 accepted (2026-12-16):** book moved out, parchment fill; **V3 chosen (2026-12-17):** on the full 768x512 picture, the page's frame (the text box) widened by two 41-texel rail repeats a side, 164 texels (32 %) wider; the whole picture changes, so no side-strip pages (V2, 246 texels wider, kept) |
 | Item description | `exa*.b16` | yes | **V2 current (2026-12-15, states `u` and `d`):** real art in both strips, made by hand without outpainting (section 7), `.b16` pages, the same strips for both states; two patches in the middle picture needed |
 | Trade | `trd*.b16` | yes | **V4 current (accepted 2026-12-15, states `u` and `d`):** real art in both strips (section 7), `.b16` pages, the same strips for both states; three patches in the middle picture needed. V1 (mirrored edges fading to black) and V2 (a split-layout idea) are older |
 | Inventory | `inv*.b16` | yes | **V8 current (2026-12-15, states `u` and `d`):** real art in both strips (section 7), `.b16` pages, the same strips for both states; two patches in the middle picture needed; **V9 (2026-12-16) = V8 realigned to 768x512**, state `u`, the one built |
@@ -98,7 +98,7 @@ Phase 0 would be logging: per screen, which draw calls and click areas belong to
 
 | | Map | Quest journal | Spell book |
 |---|---|---|---|
-| Art | V1 | V1 | V16 (V10 kept) |
+| Art | V1 | V3 (wider text box, 2026-12-17; the whole 1024x512 picture is new, not strips and patches) | V16 (V10 kept) |
 | Pictures | one state | `u` and `d`, different at the edges (bookmark, tabs, scroll marks) | `u` and `d` (red orbs, lit icons) |
 | Top left tile (checksum) | `maptlu` `3230C3BD` | `qsttlu` `281A8896`, `qsttld` `A0ECD061` | `mactlu` `A7F8E798`, `mactld` `9B26BA6A` |
 | What moves 128 texels out (765-wide columns) | both frame sides, 0-89 and 675-764 | spine side 0-95, cover and tabs 664-764 | right panel; slot grid and list also move 128 right |

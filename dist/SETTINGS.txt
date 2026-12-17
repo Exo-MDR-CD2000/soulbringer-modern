@@ -16,7 +16,7 @@ game runs, SoulbringerModern.ini is checked once a second, and these
 change at once when you save it: [Display] MaxAspect, [Interface] Hud,
 WideMenus, CursorSize, MouseSpeed, MouseSpeedFollowsScreen, CameraSpeed, DragScrollBar,
 DragGrabMargin, [FontFixes] HideSpaceQuads,
-WideTextLines, DescriptionSpacing, and the [Fixes] switches except
+WideTextLines, DescriptionSpacing, JournalSpacing, and the [Fixes] switches except
 PathfindingFix (only if the feature they belong to was on at start), and
 the [Text] sizes (only if a size other than 100 was set at start; text
 already on screen keeps its line breaks until the game lays it out again).
@@ -143,7 +143,8 @@ Every setting can be left out: the game then uses the default shown here.
                           Enter = switch / next choice, Delete = follow,
                           Backspace = undo, Esc = close; mouse: point
                           at a row, click tabs, arrows, Off/On and the
-                          close button, drag a slider's knob). Changes are saved
+                          close button, drag a slider's knob, scroll a
+                          long page with the wheel or its scroll bar). Changes are saved
                           to SoulbringerModern.ini at once; "next start"
                           ones apply when the game starts again. Each
                           setting's description comes from the comments
@@ -153,15 +154,23 @@ Every setting can be left out: the game then uses the default shown here.
 [Text]  sizes in percent of the game's own (50-600): 100 = the game's
         original text size, 200 = twice as large; 0 = follow the level
         above (an item follows its category, a category follows Size)
-  Size = 100              all text (default 100, the game's own size;
-                          raise it for your screen). Suggested: 4K 200,
-                          1440p 150, 1080p 100-125.
+  Preset = Custom         ready-made sizes for every kind of text:
+                          Original (as released), FHD (1920x1080),
+                          QHD (2560x1440), UHD (3840x2160, 4K).
+                          Custom = your own sizes, the settings below; a
+                          preset leaves them as they are. Changing a size
+                          in the F10 menu while a preset is on copies the
+                          preset's sizes below and sets Custom.
+  Size = 100              the base size: everything without a size of its
+                          own (100 = the game's own size)
   Tooltips = 0            tooltips next to the cursor, in the game and on
                           the inventory and character screens
   Menus = 0               all menus, then MainMenu (quit and load dialogs),
                           SaveList, Options (fixed rows: raise a little at
                           a time)
-  Screens = 0             all screens, then Character, Journal, Map (item
+  Screens = 0             all screens, then Character, Journal,
+                          JournalTitles (the journal's headings;
+                          0 = 1.5 times Journal), Map (item
                           descriptions and the trade window too), Credits
   Game = 0                all in-game text, then Conversations, HudLabels,
                           Names, Messages, PlaceNames, CombatNumbers
@@ -185,10 +194,12 @@ Every setting can be left out: the game then uses the default shown here.
                           move names, the character screen's names) keeps
                           the game's letter spacing on wide screens; before,
                           its letters crowded together and could overlap.
-                          Wrapped text (journal) is unchanged for now.
   DescriptionSpacing = 1  on screens wider than 4:3, item descriptions
                           wrap to their box on screen, so their letters no
                           longer crowd (a few more lines to scroll).
+  JournalSpacing = 1      on screens wider than 4:3, journal entries wrap
+                          to the journal's page, so their letters no longer
+                          crowd.
   EvenLetterHeights = 1   at text sizes that are not a whole multiple (250),
                           every letter enlarged by the same amount on one
                           baseline (the C, E and B in "CUT" and

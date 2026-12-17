@@ -129,6 +129,7 @@ static int     g_cfgMenuOverhang = 1;  /* [FontFixes] MenuSpacing (experimental)
 static int     g_cfgDragMargin = 8;    /* [Interface] DragGrabMargin: px above/below the thumb that still grab it, at 1080p (scroll_drag.inc) */
 static int     g_cfgDragScroll = 1;    /* [Interface] DragScrollBar (experimental): the item description's scroll bar dragged with the mouse (scroll_drag.inc) */
 static int     g_cfgDescSpacing = 1;   /* [FontFixes] DescriptionSpacing (experimental): item descriptions wrapped at the box's width on screen, lines moved by its left edge (text_box.inc, text_box_hook.inc) */
+static int     g_cfgJournalSpacing = 1;   /* [FontFixes] JournalSpacing (experimental): journal text wrapped at its page's width on screen, the game's letter spacing kept (journal_text.inc) */
 static int     g_cfgTextSpacing = 1;   /* [FontFixes] WideTextLines (experimental): one-line text moved as one line, the game's letter pitch kept (text_spacing.inc) */
 static int     g_cfgHudOrbTops = 1;     /* [Fixes] HudOrbTops (experimental): the orb tops 1:1 on the bar's texels; with Hud=extended from the wide bar's art (orb_tops.inc) */
 static int     g_cfgHideSpaceQuads = 1; /* [FontFixes] HideSpaceQuads: collapse the game's space quads (material-0 text, 1 px lines; docs/TEXT_SPACE_LINES.md) */
@@ -285,7 +286,7 @@ static void apply_widescreen(void) {
 }
 
 static void tx_install(void);
-static int tx_live(int (*ri)(const char* sec, const char* key, int def));   /* [Text] sizes changed while the game runs (live_settings.inc) */
+static int tx_live(int (*ri)(const char* sec, const char* key, int def), void (*rs)(const char* sec, const char* key, const char* def, char* out, int cap));   /* [Text] sizes changed while the game runs (live_settings.inc) */
 static void tx_uninstall(void);
 
 #include "ai_fix.inc"     /* [Fixes] PathfindingFix: GOG's pathfinding hooks in ai.dll undone (experimental) */
@@ -440,6 +441,7 @@ static void init(void) {
         g_cfgThumbOnTop = (int)GetPrivateProfileIntA("Fixes", "ScrollThumbOnTop", 1, ini); /* experimental, on */
         g_cfgTextSpacing = (int)GetPrivateProfileIntA("FontFixes", "WideTextLines", 1, ini); /* experimental, on */
         g_cfgDescSpacing = (int)GetPrivateProfileIntA("FontFixes", "DescriptionSpacing", 1, ini); /* experimental, on */
+        g_cfgJournalSpacing = (int)GetPrivateProfileIntA("FontFixes", "JournalSpacing", 1, ini) != 0; /* experimental, on */
         g_cfgMenuOverhang = (int)GetPrivateProfileIntA("FontFixes", "MenuSpacing", 1, ini); /* experimental, on */
         g_cfgUiSpacing = (int)GetPrivateProfileIntA("FontFixes", "InterfaceSpacing", 1, ini); /* experimental, on */
         g_cfgTextBaseline = (int)GetPrivateProfileIntA("FontFixes", "EvenLetterHeights", 1, ini); /* experimental, on */
@@ -506,6 +508,7 @@ static void init(void) {
             g_cfgTextSpacing = 0;      /* text letters each moved by their own centre, as the layout did before */
             g_cfgDragScroll = 0;       /* the description's scroll bar moves by the game's clicks only */
             g_cfgDescSpacing = 0;      /* item descriptions wrapped at the game's width, letters moved by their own centre */
+            g_cfgJournalSpacing = 0;   /* journal text wrapped at the game's width, letters moved by their own centre */
             g_cfgMenuOverhang = 0;     /* (the menu font is the game's under Stock anyway) */
             g_cfgUiSpacing = 0;        /* (so is the interface font) */
             g_cfgTextBaseline = 0;     /* glyph boxes rounded one by one, as the text hook did before */
@@ -795,7 +798,7 @@ static void fp_redirect_off(void) {
 }
 
 /* Text sizes from the ini, read once at load (before the log is open; fp_config_log logs them):
-   1. every [Text] setting (ts_key in font_places.inc),
+   1. [Text] Preset (text_presets.inc) or, when it is Custom, every [Text] setting (ts_key in font_places.inc),
       percent, 0 / missing = its parent's; the font kinds' sizes go to g_cfgTextKind;
    2. with places (the text hook is in): the items whose size differs from their places' kind
       give those places that size (ts_groups);
@@ -803,8 +806,10 @@ static void fp_redirect_off(void) {
       ("copy@4471BB" -> 4471BB=150; load sites too), applied after the items. Not in the shipped ini. */
 static int g_fpOverrides;
 static int fp_config(const char* ini, int places) {
-    int g, i;
-    for (g = 0; g < TS_N; g++) g_tsVal[g] = (int)GetPrivateProfileIntA(ts_key[g].section, ts_key[g].key, 0, ini);
+    int g, i; char t[32];
+    GetPrivateProfileStringA("Text", "Preset", "Custom", t, sizeof t, ini);
+    g_tsPreset = tp_find(t);
+    for (g = 0; g < TS_N; g++) g_tsVal[g] = tp_size(g_tsPreset, g, (int)GetPrivateProfileIntA(ts_key[g].section, ts_key[g].key, 0, ini));
     ts_kinds(g_cfgTextKind);
     if (!places) return 0;
     ts_groups(g_cfgTextKind);
@@ -814,10 +819,12 @@ static int fp_config(const char* ini, int places) {
         v = (int)GetPrivateProfileIntA("PlaceTextScale", key, 0, ini);
         if (v > 0) { fp_set_pct(a, v); g_fpOverrides++; }
     }
+    if (g_tsPreset != TP_CUSTOM && !fp_max_pct()) return 100;   /* a preset (Original too): the font copies on, so another preset applies live */
     return fp_max_pct();
 }
 static void fp_config_log(void) {
     char line[900]; int g, i, n = 0, cnt = 0, measSet = 0, magcSet = 0;
+    LOG("text sizes: [Text] Preset=%s\r\n", tp_name[g_tsPreset]);
     for (g = 0; g < TS_N; g++)
         if (g_tsSet[g] && n < (int)sizeof line - 48) { n += wsprintfA(line + n, " %s/%s=%d", ts_key[g].section, ts_key[g].key, ts_pct(g)); cnt++; }
     line[n] = 0;
@@ -1068,6 +1075,18 @@ static void pl_glyph(DWORD font, DWORD obj, int code, int x, int y, int x1) {
 #include "device_log.inc"       /* [Debug] DeviceLog: Detect's arguments and results (phase 0 of the launcher plan; recording only) */
 #include "device_list.inc"      /* the renderer's devices and modes for SoulbringerModern.exe (devices.txt; launcher plan E2) */
 static void ts_note(DWORD obj, int l, int t, int r, int b, int align, const char* str, int x, int y, int h);   /* text_spacing.inc */
+/* [FontFixes] JournalSpacing (journal_text.inc): what a text object is in the journal, 0 = not the journal's */
+static int g_jrKind, g_jrFits;
+static int jr_wrap_width(int kind, int w);
+static int jr_kind(DWORD obj, DWORD font) {
+    static int site = -2; DWORD phil;
+    if (!readable((const void*)0x1E4B06C, 4) || !(phil = *(const DWORD*)0x1E4B06C) || !font) return 0;
+    if (site == -2) for (site = FP_NSITE - 1; site >= 0 && fp_site[site].site != 0x64E292; site--) ;
+    if (font != phil && (site < 0 || font != g_fpCopy[site].obj)) return 0;
+    if (readable((const void*)0x1E48410, 4) && obj == *(const DWORD*)0x1E48410) return 3;      /* JR_ENTRY */
+    if (readable((const void*)0x1E4AF64, 4) && obj == *(const DWORD*)0x1E4AF64) return 2;      /* JR_TITLE */
+    return font == phil;                                                                       /* JR_ROW */
+}
 /* text_spacing.inc ([FontFixes] WideTextLines and its log): the glyph's text object, its text rectangle (+0x2C..+0x38),
    alignment (+0x1C0) and string, with the glyph's unclipped top-left corner and height; dy = rows its top
    was moved by [FontFixes] EvenLetterHeights (text_baseline.inc tb_glyph) */
@@ -1078,6 +1097,7 @@ static void ts_glyph(DWORD ebp, int dy) {
     {   const unsigned short* u = readable((const void*)*(const DWORD*)obj, 2) ? (const unsigned short*)*(const DWORD*)obj : 0;
         for (; u && i < 40 && readable(u + i, 2) && u[i]; i++) str[i] = u[i] >= 32 && u[i] < 127 && u[i] != '"' ? (char)u[i] : '?'; }
     str[i] = 0;
+    g_jrKind = readable((const void*)(obj + 0x208), 4) ? jr_kind(obj, *(const DWORD*)(obj + 0x208)) : 0;
     ts_note(obj, *(const int*)(obj + 0x2C), *(const int*)(obj + 0x30), *(const int*)(obj + 0x34), *(const int*)(obj + 0x38),
             *(const int*)(obj + 0x1C0), str, *(int*)(ebp + 0xC), *(int*)(ebp - 0x3C) + dy, *(int*)(ebp - 0x48) - *(int*)(ebp - 0x3C));
 }
@@ -1086,7 +1106,7 @@ void __cdecl tx_glyph(DWORD ret, unsigned char* blk, int mat, DWORD ebp) {
     g_txFix++;
     g_txFixed += tx_fix_block(blk, mat, *(int*)(ebp + 0xC), *(int*)(ebp - 0x3C), *(int*)(ebp - 0x4C), *(int*)(ebp - 0x48));
     {   int dy = g_cfgTextBaseline ? tb_glyph(blk, mat, ebp) : 0;   /* after the texel rewrite, before anything reads the corners */
-        if (g_cfgLog || g_cfgTextSpacing) ts_glyph(ebp, dy);      /* noted where tb_glyph put the glyph's top */
+        if (g_cfgLog || g_cfgTextSpacing || g_cfgJournalSpacing) ts_glyph(ebp, dy);      /* noted where tb_glyph put the glyph's top */
         if (g_cfgLog) tbx_glyph(ebp);                            /* text_box_log.inc: the description box's glyphs */
     }
     /* 0x433714: [ebp+8] character code (u16), [ebp+0xC] pen x, [ebp+0x10] pen y, [ebp-0x20] font, [ebp-0x4C] right edge */
@@ -1154,6 +1174,19 @@ void __cdecl tx_after_fit(unsigned char* text) {
             LOG("autofit: text %08X \"%s\" (%s at %d%%) box %dx%d -> %dx%d (one line)\r\n", (DWORD)text, str, tx_name(font), pct, bw, bh, nw, nh);
         }
         g_afFixed++;
+    }
+    /* [FontFixes] JournalSpacing: an entry or title wider than the journal's page on screen, laid out again at the page's width */
+    {   int jw = jr_wrap_width(jr_kind((DWORD)text, (DWORD)font), *(int*)(text + 0x24) - *(int*)(text + 0x1C)), ow = 0, oh;
+        if (jw > 0 && (oh = tx_lay_game(text, jw, &ow)) > 0 && ow > 0 && ow <= jw) {
+            typedef void (__thiscall *Fn)(void*);
+            if (g_cfgLog && g_jrFits < 200)
+                LOG("journal text: text %08X box %dx%d -> %dx%d (page %d px wide)\r\n", (DWORD)text,
+                    *(int*)(text + 0x24) - *(int*)(text + 0x1C), *(int*)(text + 0x28) - *(int*)(text + 0x20), ow, oh, jw);
+            *(int*)(text + 0x1C) = 0; *(int*)(text + 0x20) = 0; *(int*)(text + 0x24) = ow; *(int*)(text + 0x28) = oh;
+            ((Fn)TX_BOXPOS)(text);
+            ((Fn)TX_BOXDONE)(text);
+            g_jrFits++;
+        }
     }
     g_afBusy = 0;
     if (readable(text, 0x20C)) tx_fit_note(text, font, pct);
@@ -1295,6 +1328,16 @@ static int g_txMaxKind(void) {
     for (f = 0; f < 16; f++) if (g_txPctFile[f] > m) m = g_txPctFile[f];
     return m;
 }
+/* the save list's date limit for the largest text size now (at start, and when the sizes change live); 0 = not the game's bytes */
+static int tx_date_apply(int* lim) {
+    unsigned char* p = (unsigned char*)TX_DATEMAX; DWORD old;
+    *lim = tx_date_limit(fp_max_pct() > g_txMaxKind() ? fp_max_pct() : g_txMaxKind());
+    if (!readable(p, 8) || p[0] != 0xC7 || p[1] != 0x44 || p[2] != 0x24 || p[3] != 0x0C || !VirtualProtect(p + 4, 4, 0x40, &old)) return 0;
+    *(int*)(p + 4) = *lim;
+    VirtualProtect(p + 4, 4, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), p, 8);
+    return 1;
+}
 static void tx_install(void) {
     int i;
     if (!g_cfgTextHook) return;
@@ -1303,7 +1346,7 @@ static void tx_install(void) {
         for (f = 0; f < 16; f++) { g_txPctFile[f] = g_cfgTextKind[g_fontKind[f]]; if (g_txPctFile[f] != 100) any = 1; }
         if (g_cfgFontPlaces) { for (f = 0; f < FP_NSITE; f++) if (g_fpPct[f] && g_fpPct[f] != 100) any = 1;
                                for (f = 0; f < FP_NLOAD; f++) if (g_fpLoadPct[f] && g_fpLoadPct[f] != 100) any = 1; }
-        if (!any) { LOG("text hook: every text scale is 100%%, nothing to do\r\n"); return; }
+        if (!any && g_tsPreset == TP_CUSTOM) { LOG("text hook: every text scale is 100%%, nothing to do\r\n"); return; }
     }
     if (!tx_check(TX_ADD_GLYPH, tx_origAdd, 6, 6, 0xE9, "add glyph 0x626480")) return;
     if (!tx_check(TX_SPACING, tx_origSp, 5, 9, 0xE9, "spacing setter 0x691F50")) return;
@@ -1344,12 +1387,8 @@ static void tx_install(void) {
         LOG("text hook: copyright line kept at the bottom right of the main menu\r\n");
     }
     /* save list: the date's "..." limit grows with the text */
-    {   unsigned char* p = (unsigned char*)TX_DATEMAX; DWORD old;
-        int lim = tx_date_limit(fp_max_pct() > g_txMaxKind() ? fp_max_pct() : g_txMaxKind());
-        if (readable(p, 8) && p[0] == 0xC7 && p[1] == 0x44 && p[2] == 0x24 && p[3] == 0x0C && VirtualProtect(p + 4, 4, 0x40, &old)) {
-            *(int*)(p + 4) = lim;
-            VirtualProtect(p + 4, 4, old, &old);
-            FlushInstructionCache(GetCurrentProcess(), p, 8);
+    {   int lim;
+        if (tx_date_apply(&lim)) {
             g_dateIn = 1;
             LOG("text hook: save-list date cut at %d px instead of 200\r\n", lim);
         } else LOG("text hook: save-list date limit: bytes did not match at %08X - not changed\r\n", TX_DATEMAX);
@@ -1373,11 +1412,15 @@ static void tx_install(void) {
    open journal page, a description) keeps its line breaks until the game lays it out again.
    Waits for the next start when the text hook is not in (every size was 100 at start), and an item's
    own size when the font copies are off (every item followed its kind at start). */
-static int tx_live(int (*ri)(const char* sec, const char* key, int def)) {
-    int old[TS_N], g, i, f, changed = 0, later = 0, fonts = 0, k;
-    DWORD seen[128]; int nseen = 0;
+static int tx_live(int (*ri)(const char* sec, const char* key, int def), void (*rs)(const char* sec, const char* key, const char* def, char* out, int cap)) {
+    int old[TS_N], g, p, i, f, changed = 0, later = 0, fonts = 0, k;
+    DWORD seen[128]; int nseen = 0; char t[32];
     for (g = 0; g < TS_N; g++) old[g] = ts_pct(g);
-    for (g = 0; g < TS_N; g++) g_tsVal[g] = ri(ts_key[g].section, ts_key[g].key, 0);
+    rs("Text", "Preset", "Custom", t, sizeof t);
+    p = tp_find(t);
+    if (p != g_tsPreset) LOG("settings: [Text] Preset %s -> %s\r\n", tp_name[g_tsPreset], tp_name[p]);
+    g_tsPreset = p;
+    for (g = 0; g < TS_N; g++) g_tsVal[g] = tp_size(p, g, ri(ts_key[g].section, ts_key[g].key, 0));
     for (g = 0; g < TS_N; g++) if (ts_pct(g) != old[g]) {
         changed++;
         LOG("settings: [Text] %s %d -> %d%s\r\n", ts_key[g].key, old[g], ts_pct(g), g_txIn >= 3 ? " (live)" : " applies at the next start (every text size was 100 at start: the text hook is not in)");
@@ -1442,6 +1485,7 @@ static int tx_live(int (*ri)(const char* sec, const char* key, int def)) {
         fonts++;
     }
     g_gts = (g_cfgFontPlaces ? fp_tip_pct(g_cfgTextKind[1]) : g_cfgTextKind[1]) / 100.0f;
+    if (g_dateIn) tx_date_apply(&i);
     i = g_afIn ? tx_refit() : 0;
     if (i) LOG("settings: %d text box(es) the game sized at the old size emptied: the game sizes them again\r\n", i);
     k = g_fpgK ? g_fpgK * 100 : 0;

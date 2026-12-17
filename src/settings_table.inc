@@ -10,9 +10,15 @@
 #define SM_MAX   600
 
 /* the size a row stands for: its own value if set, else its parent's, ...; 100 if none (ts_pct) */
+#define ST_JTITLES     9         /* JournalTitles unset: 1.5 times Journal (as TS_JTITLES, font_places.inc; tests/menu checks the row) */
+#define ST_JTITLES_PCT 150
+#include "text_presets.inc"      /* [Text] Preset: the ready-made sets (ST_PRESET's options) */
 static int sm_eff(const int* val, const signed char* par, int i) {
-    for (; i >= 0; i = par[i]) if (val[i] > 0) return val[i] < SM_MIN ? SM_MIN : val[i] > SM_MAX ? SM_MAX : val[i];
-    return 100;
+    int own = i, v;
+    for (; i >= 0; i = par[i]) if (val[i] > 0) break;
+    v = i < 0 ? 100 : val[i] < SM_MIN ? SM_MIN : val[i] > SM_MAX ? SM_MAX : val[i];
+    if (own == ST_JTITLES && i != own) { v = v * ST_JTITLES_PCT / 100; if (v > SM_MAX) v = SM_MAX; }
+    return v;
 }
 /* depth of row i in the tree (0 = Size) */
 static int sm_depth(const signed char* par, int i) {
@@ -248,6 +254,7 @@ static const SmRowDef sm_rows_fontfixes[] = {
     SM_HEAD("All fonts"),
     SM_SW("FontFixes", "WideTextLines",        "Wide text lines", 1, SM_EXP),
     SM_SW("FontFixes", "DescriptionSpacing",   "Description spacing", 1, SM_EXP),
+    SM_SW("FontFixes", "JournalSpacing",       "Journal spacing", 1, SM_EXP),
     SM_SW("FontFixes", "EvenLetterHeights",    "Even letter heights", 1, SM_EXP),
     SM_SW("FontFixes", "HideSpaceQuads",       "Hide space lines", 1, 0),
     SM_HEAD("Menu font"),
@@ -334,9 +341,19 @@ static const SmPage sm_pages[] = {
 typedef struct { const char* key; signed char parent; } StText;
 static const StText st_text[] = {
     { "Size", -1 }, { "Tooltips", 0 }, { "Menus", 0 }, { "MainMenu", 2 }, { "SaveList", 2 }, { "Options", 2 },
-    { "Screens", 0 }, { "Character", 6 }, { "Journal", 6 }, { "Map", 6 }, { "Credits", 6 }, { "Game", 0 },
-    { "Conversations", 11 }, { "HudLabels", 11 }, { "Names", 11 }, { "Messages", 11 }, { "PlaceNames", 11 },
-    { "CombatNumbers", 11 },
+    { "Screens", 0 }, { "Character", 6 }, { "Journal", 6 }, { "JournalTitles", 8 }, { "Map", 6 }, { "Credits", 6 }, { "Game", 0 },
+    { "Conversations", 12 }, { "HudLabels", 12 }, { "Names", 12 }, { "Messages", 12 }, { "PlaceNames", 12 },
+    { "CombatNumbers", 12 },
 };
 #define ST_NTEXT ((int)(sizeof st_text / sizeof st_text[0]))
+/* the Text page's row over them: the presets (options in tp_name's order: tests/menu) */
+#define SM_CHD(sec, key, l, def, fl, opts, desc) { sec, key, l, 'c', 0, 0, def, 1, 0, fl, opts, 0, desc }
+static const SmRowDef st_preset_row = SM_CHD("Text", "Preset", "Presets", 4, 0, "Original|FHD|QHD|UHD|Custom",
+    /* its own description: an ini from before the presets has none */
+    "Preset: ready-made sizes for every kind of text.\n"
+    "  Original = every kind of text at the game's own size, as released.\n"
+    "  FHD = every kind of text sized for a 1920 x 1080 screen. Your own sizes stay under Custom.\n"
+    "  QHD = every kind of text sized for a 2560 x 1440 screen. Your own sizes stay under Custom.\n"
+    "  UHD = every kind of text sized for a 3840 x 2160 screen. Your own sizes stay under Custom.\n"
+    "  Custom = your own sizes, set in the groups. Base size is for text that has no size of its own.");
 

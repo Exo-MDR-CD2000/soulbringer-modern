@@ -888,7 +888,7 @@ def place_groups_tests(exe):
     sites = [int(a, 16) for a in re.findall(r'\{ 0x([0-9A-F]+), 0x[0-9A-F]+, \d, \d \}', src)]
     loads = [int(a, 16) for a in re.findall(r'^\s+0x([0-9A-F]+),\s*$', src[src.index('fp_load[] = {'):src.index('#define FP_NLOAD')], re.M)]
     site_kind = {}
-    gk = {'35565DC': 3, '213F3E0': 3, '213F3E4': 3, '213F3D8': 2, '1E78684': 2, '213ACF4': 1, '213F3DC': 1, '213ACF0': 4, '213ACF8': 4}
+    gk = {'1E4B06C': 0, '35565DC': 3, '213F3E0': 3, '213F3E4': 3, '213F3D8': 2, '1E78684': 2, '213ACF4': 1, '213F3DC': 1, '213ACF0': 4, '213ACF8': 4}
     for a, g in re.findall(r'\{ 0x([0-9A-F]+), 0x([0-9A-F]+), \d, \d \}', src):
         site_kind[int(a, 16)] = gk.get(g, -1)
     site_kind[0x6721CF] = 1                      # the place-name load site loads hbut
@@ -920,7 +920,9 @@ def place_groups_tests(exe):
         want = '100' if (sec, key) == ('Text', 'Size') else '0'   # the game's own size (user, 2026-12-05)
         if ini.get(sec, {}).get(key) != want:
             errs.append(f'shipped ini: [{sec}] {key}={ini.get(sec, {}).get(key)} (expected {want})')
-    known = {key.lower() for sec, key, *_ in T if sec == 'Text'}
+    if ini.get('Text', {}).get('Preset') != 'Custom':
+        errs.append(f"shipped ini: [Text] Preset={ini.get('Text', {}).get('Preset')} (expected Custom)")
+    known = {key.lower() for sec, key, *_ in T if sec == 'Text'} | {'preset'}   # text_presets.inc (2026-12-16)
     extra = [k for k in ini.get('Text', {}) if k.lower() not in known]
     if extra:
         errs.append(f'shipped ini: [Text] keys the DLL does not read: {extra} (Labels was removed 2026-12-07)')
@@ -938,12 +940,11 @@ def place_groups_tests(exe):
     def resolve(vals):
         """separate implementation: kinds, every setting's size, the place sizes ts_groups gives"""
         def pct(i):
-            while i >= 0:
-                v = vals.get(names[i], 0)
-                if v > 0:
-                    return max(50, min(600, v))
+            own = i
+            while i >= 0 and vals.get(names[i], 0) <= 0:
                 i = T[i][2]
-            return 100                                   # nothing set: the game's own size (ts_pct)
+            v = max(50, min(600, vals[names[i]])) if i >= 0 else 100   # nothing set: the game's own size (ts_pct)
+            return min(600, v * 3 // 2) if names[own] == 'Text/JournalTitles' and i != own else v   # headings: 1.5 times the text they follow
         kp = [pct(0)] * 7
         for i, r in enumerate(T):
             if r[3] >= 0:
@@ -986,11 +987,11 @@ def place_groups_tests(exe):
             e.append(f'{tag}: {im[2]} settings in the DLL, {len(T)} parsed')
         return e, ig, ik, it, size, im
 
-    # nothing set: every kind at 100 (the game's own size), no place needs its own copy
+    # nothing set: every kind at 100 (the game's own size); only the journal's headings (150) need their own copy
     e, _, ik, _, size, im = compare({}, 'empty')
     errs += e
-    if ik != [100] * 7 or any(size.values()) or im[0] != 0:
-        errs.append(f'empty ini: kinds {ik}, max place size {im[0]} (expected all 100, no copies)')
+    if ik != [100] * 7 or {a: v for a, v in size.items() if v} != {0x64E292: 150} or im[0] != 150:
+        errs.append(f'empty ini: kinds {ik}, max place size {im[0]} (expected all 100, only the journal headings 150)')
     # a worked case, also checked by hand
     case = {'Text/Size': 150, 'Text/Menus': 250, 'Text/Options': 120, 'Text/Screens': 175,
             'Text/HudLabels': 300, 'Text/PlaceNames': 300, 'Text/Tooltips': 0, 'Text.Foo/Bar': 200}
@@ -2322,6 +2323,61 @@ def text_spacing_log_test(exe):
     return 1 if errs else 0
 
 
+def journal_text_test(exe):
+    """[FontFixes] JournalSpacing (journal_text.inc, 2026-12-16; session 12352 at 4K, journal at 300 %).
+    JW: the entry's 2565 px box and a long title are laid out again at the page's width (2300 x 0.75 = 1725),
+    a row, a narrow title, 4:3 and JournalSpacing=0 are not. Frame: an entry of two lines (rect 700, moved by
+    its left edge 700 -> 1005), a title and a row wider than a third of the screen (by their centre), a row
+    wider than the page and ordinary wrapped text (as before: each glyph by its centre)."""
+    W, H = 3840, 2160
+    def tile(x0, y0, x1, y1):
+        return [f'{x} {y} 0.0001 0.99999 0 0' for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y0), (x1, y1), (x0, y1))]
+    def quad(x, y, w=18, h=25):
+        return [f'{a} {b} 0 1 0.5 0.5' for a, b in ((x, y), (x + w, y), (x + w, y + h), (x, y), (x + w, y + h), (x, y + h))]
+    def line(x, y, n): return [(x + 20 * k, y) for k in range(n)]
+    m = lambda x: 480 + 0.75 * x
+    # (kind, rect l..r, glyphs, anchor or None = as before)
+    objs = [(3, 700, 2420, line(700, 548, 86) + line(700, 602, 30), 700),
+            (2, 1099, 2699, line(1099, 316, 80), 1899),
+            (1, 1212, 2612, line(1212, 396, 70), 1912),
+            (1, 912, 2912, line(912, 481, 100), None),
+            (0, 900, 1300, line(900, 800, 20) + line(900, 850, 9), None)]
+    def run(js, ts, body):
+        inp = [f'S {W} {H}', 'H 1', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', 'w 0', 'G 0', f'TS {ts}', f'JS {js}'] + body
+        return subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout
+    frame = ['F']
+    for k, mat in enumerate(('66', '67', '68', '69', '6A', '6B')):
+        x0 = (k % 3) * W / 3; y0 = (k // 3) * H / 2
+        frame += [f'b 004B686A {mat} 6'] + tile(x0, y0, x0 + W / 3, y0 + H / 2)
+    allg = []
+    for i, (kind, l, r, g, a) in enumerate(objs):
+        t, b = min(y for _, y in g), max(y for _, y in g) + 25
+        frame += [f'JK {kind}'] + [f'TG {0x2000000 + i * 0x1000:X} {l} {t} {r} {b} 0 {x} {y} 25 word{i}' for x, y in g]
+        allg += [(x, y, a, kind) for x, y in g]
+    frame += [f'b 0042B0BC 50 {6 * len(allg)}'] + sum((quad(x, y) for x, y, *_ in allg), []) + ['R', 'e']
+    def lefts(out):
+        out, res, i = out.split('\n'), [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); vs = [float(l.split()[0]) for l in out[i + 1:i + 1 + n]]; i += n + 1
+                if n == 6 * len(allg): res = [min(vs[q:q + 6]) for q in range(0, n, 6)]
+            else: i += 1
+        return res
+    errs = []
+    for js, w, h, kind, box, want in ((1, W, H, 3, 2565, 1725), (1, W, H, 2, 2385, 1725), (1, W, H, 2, 800, 0), (1, W, H, 1, 2565, 0),
+                                      (1, W, H, 0, 2565, 0), (0, W, H, 3, 2565, 0), (1, 1440, 1080, 3, 1200, 0), (1, 1920, 1080, 3, 1282, 862)):
+        got = run(js, 1, [f'S {w} {h}', f'JW {kind} {box}']).split()
+        if got[:2] != ['JW', str(want)]: errs.append(f'JournalSpacing={js} {w}x{h} kind {kind}, box {box}: {got[:2]}, expected {want}')
+    for js, ts in ((1, 1), (1, 0), (0, 1), (0, 0)):
+        got = lefts(run(js, ts, frame))
+        want = [x + m(a) - a if js and a is not None else m(x + 9) - 9 for x, y, a, kind in allg]
+        if len(got) != len(want) or any(abs(p - q) > 0.02 for p, q in zip(got, want)):
+            errs.append(f'JournalSpacing={js}, WideTextLines={ts}: first differences {[(k, round(p, 2), round(q, 2)) for k, (p, q) in enumerate(zip(got, want)) if abs(p - q) > 0.02][:4]} ({len(got)} glyphs)')
+    print(f"{'ok  ' if not errs else 'FAIL'} journal text (JournalSpacing): entry and long title laid out at the page's 1725 px at 4K 16:9; entry moved by its left edge, "
+          f"titles and rows by their centre, at the game's letter pitch; a row wider than the page, other wrapped text and JournalSpacing=0 as before")
+    for e in errs: print('     ' + e)
+    return 1 if errs else 0
+
 def player_portrait_tests(exe):
     """The player's own portrait (user, 2026-11-30: still stretched in the opening cutscene), numbers
     from session 7332 capture 9 (4K): letterbox bands, the portrait on the LEFT (0x4A9195 m=6E,
@@ -2832,14 +2888,16 @@ def settings_menu_test(cc):
     exe = os.path.join(tempfile.gettempdir(), 'sbm_test_settings_menu' + ('.exe' if os.name == 'nt' else ''))
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(ROOT, 'tests', 'menu', 'test_settings_menu.c'), '-I' + os.path.join(ROOT, 'src')])
     r = subprocess.run([exe, os.path.join(ROOT, 'dist', 'SoulbringerModern.ini')], capture_output=True, text=True)   # the shipped ini: every row has a description (C2)
-    ok = r.returncode == 0 and 'SETTINGS MENU PASSED' in r.stdout and len(ts_table()) <= 18   # the text sizes fit the 18 rows in view (C3: SM_VIS, checked in the unit test)
+    ok = r.returncode == 0 and 'SETTINGS MENU PASSED' in r.stdout and len(ts_table()) <= 32   # SM_ROWS: more than the 18 in view scroll (the scroll bar, 2026-12-16)
     main = open(os.path.join(ROOT, 'src', 'soulbringer_modern.c'), encoding='utf-8').read()
     di = open(os.path.join(ROOT, 'src', 'dinput_mouse.inc'), encoding='utf-8').read()
     wiring = ('#include "settings_menu.inc"' in main and 'sm_frame();' in main and '"MenuKey"' in main and 'g_cfgMenuKey = 0;' in main
               and 'sm_keyboard_state(d, cb, data)' in di and 'sm_keyboard_data(d, cbo, rg, n)' in di
               # C4 mouse: the placed cursor handed to the menu, the wheel hidden from the game in both DirectInput paths
               and '#define UI_CURSOR_HOOK sm_cursor' in main and 'UI_CURSOR_HOOK(e,' in open(os.path.join(ROOT, 'src', 'ui_layout.inc'), encoding='utf-8').read()
-              and 'g_smWheel += ((int*)data)[2]; ((int*)data)[2] = 0;' in di and 'o[0] == 8) g_smWheel' in di)
+              and 'g_smWheel += ((int*)data)[2]; ((int*)data)[2] = 0;' in di and 'o[0] == 8) g_smWheel' in di
+              # the scroll bar: drawn, the wheel used, the keys keep the selected row in view
+              and '    sm_bar();' in open(os.path.join(ROOT, 'src', 'settings_menu.inc'), encoding='utf-8').read() and 'sm_scroll(g_smTop - 3 * k)' in open(os.path.join(ROOT, 'src', 'settings_menu.inc'), encoding='utf-8').read())
     # the page table (M2c): every row is a key of the shipped ini, with its default there (a choice: its default
     # option's value); a row the DLL applies live (live_settings.inc) has its range and default; the others are
     # "next start" rows (C1: ls_is_live decides, nothing in the table); every live setting outside [Debug] has a row
@@ -2868,6 +2926,15 @@ def settings_menu_test(cc):
         de = int(m.group(3))
         rows.append(('choice', m.group(1), m.group(2), 0, len(opts) - 1, opts[de] if de < len(opts) else '?'))
     bad, nlive = [], 0
+    # the presets (2026-12-16): read at the start and live, everything in under one (the text hook, the font copies) so the
+    # next applies live too; drawn, and used by the keys and the mouse
+    smi = open(os.path.join(ROOT, 'src', 'settings_menu.inc'), encoding='utf-8').read()
+    for part, where in (('g_tsVal[g] = tp_size(g_tsPreset, g, (int)GetPrivateProfileIntA(', main), ('g_tsVal[g] = tp_size(p, g, ri(', main),
+                        ('if (g_tsPreset != TP_CUSTOM && !fp_max_pct()) return 100;', main), ('if (!any && g_tsPreset == TP_CUSTOM) {', main),
+                        ('if (g_dateIn) tx_date_apply(&i);', main), ('ls_text_hook(ri, rs)', ls),
+                        ('if (g_smText) sm_draw_text();', smi), ('if (g_smText && i < TS_N) sm_unpreset();', smi), ('if (i == ST_PRESET) sm_preset_vals();', smi),
+                        ('sm_set(ST_PRESET, idx);', smi), ('sm_tnext(g_smSel, dir, sm_custom())', smi), ('hit = sm_text_hit(', smi)):
+        if part not in where: bad.append(f'text presets: "{part}" is missing')
     for kind, sec, key, lo, hi, de in rows:
         if (sec, key) not in keys: bad.append(f'[{sec}] {key} not in the shipped ini')
         elif keys[(sec, key)].lower() != de.lower(): bad.append(f'[{sec}] {key} default {de}, shipped {keys[(sec, key)]}')
@@ -3098,7 +3165,7 @@ def stock_lists():
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Textures', 'FullColor'): 'g_cfgFullColor', ('Interface', 'WideMenus'): 'g_cfgWideMenus', ('Interface', 'CursorSize'): 'g_cfgCursor', ('Interface', 'MouseSpeed'): 'g_cfgMouseSpeed', ('Interface', 'MouseSpeedFollowsScreen'): 'g_cfgMouseFollow', ('Interface', 'CameraSpeed'): 'g_cfgCameraSpeed', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
-           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuTexels'): 'g_cfgMenuTexels', ('Fixes', 'MenuButtons'): 'g_cfgMenuButtons', ('Fixes', 'ItemNumbers'): 'g_cfgItemNumbers', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Interface', 'MenuKey'): 'g_cfgMenuKey',
+           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('FontFixes', 'JournalSpacing'): 'g_cfgJournalSpacing', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuTexels'): 'g_cfgMenuTexels', ('Fixes', 'MenuButtons'): 'g_cfgMenuButtons', ('Fixes', 'ItemNumbers'): 'g_cfgItemNumbers', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Interface', 'MenuKey'): 'g_cfgMenuKey',
            ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
@@ -3108,7 +3175,7 @@ def stock_lists():
                    ('Display', 'Mode'): ('display/sbm_display.c', '"Stock", 0, ini) == 1) return;'),   # the display module does nothing under Stock
                    ('Display', 'Monitor'): ('display/sbm_display.c', '"Stock", 0, ini) == 1) return;')}   # read after that return (LAUNCHER_PLAN E5)
     # only matter while a feature Stock switches off is on
-    FOLLOW = {('Interface', 'Hud'), ('Interface', 'DragGrabMargin'), ('Fonts', 'All'), ('FontFixes', 'MenuQTail'), ('Debug', 'FontPageScale'), ('Textures', 'CacheMB'), ('Textures', 'Compress'), ('Textures', 'DiskCache'), ('Textures', 'MaxSize'),
+    FOLLOW = {('Interface', 'Hud'), ('Interface', 'DragGrabMargin'), ('Text', 'Preset'), ('Fonts', 'All'), ('FontFixes', 'MenuQTail'), ('Debug', 'FontPageScale'), ('Textures', 'CacheMB'), ('Textures', 'Compress'), ('Textures', 'DiskCache'), ('Textures', 'MaxSize'),
               ('Textures', 'ReserveMB'), ('Textures', 'PackDir'),
               ('Launcher', 'Device'), ('Launcher', 'GraphicsMode')}   # [Launcher]: GOG's LauncherConfig.ini, read only in windowed mode (2c)
     # record or measure only: nothing on screen changes
@@ -3271,7 +3338,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + menu_buttons_test(exe) + item_numbers_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + menu_buttons_test(exe) + item_numbers_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + journal_text_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

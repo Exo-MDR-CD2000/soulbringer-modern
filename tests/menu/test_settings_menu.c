@@ -2,6 +2,7 @@
    shows, steps, depth in the tree, held-key repeat. Run by tests/replay/replay.py. */
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 typedef unsigned long DWORD;
 #define SM_TEST
 #include "settings_menu.inc"
@@ -10,6 +11,8 @@ static int fails;
 static float tw_linear(int em, void* c) { (void)c; return em * 10.0f; }   /* a label 10 em wide */
 static float tw_sub(const char* s, int n, void* c) { (void)s; (void)c; return n * 10.0f; }   /* 10 px a letter */
 #define CHECK(c, ...) do { if (!(c)) { fails++; printf("FAIL line %d: ", __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
+
+static void tp_fill(int* val, int p) { int i; for (i = 0; i < TP_SIZES; i++) val[i] = tp_size(p, i, 0); }
 
 int main(int argc, char** argv) {
     /* Size <- Menus <- MainMenu, Size <- Game <- Tooltips */
@@ -114,7 +117,7 @@ int main(int argc, char** argv) {
         CHECK(sm_fit_em(44, 29, 10, tw_linear, 0) == 29, "never below the floor");
         CHECK(SM_SX0 - SM_LGAP - 156 >= 500, "room for labels at full size (%d)", SM_SX0 - SM_LGAP - 156);
     }
-    /* C3 layout: 88 % of 2160, 18 rows in view, every page fits them (no scrolling before C4), the info
+    /* C3 layout: 88 % of 2160, 18 rows in view, every table page fits them (the Text page scrolls), the info
        area under the rows, prompts above the bottom rail */
     {
         int i;
@@ -136,19 +139,107 @@ int main(int argc, char** argv) {
         CHECK(sm_knob_val(SM_SX0 - 500, 50, 600, 10, SM_SX0, SM_SX1, cw, kw) == 50 && sm_knob_val(SM_SX1 + 500, 50, 600, 10, SM_SX0, SM_SX1, cw, kw) == 600, "past the ends: clamped");
         knob[1] = knob[4] = sm_knob_xr(300, 50, 600, SM_SX0, SM_SX1, cw, kw); knob[0] = knob[2] = knob[3] = 0;
         rowy = SM_TOP + SM_RH / 2;
-        CHECK(sm_hit(-5, 500, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_OUT, "left of the panel: outside");
-        CHECK(sm_hit(500, SM_H + 1, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_OUT, "below: outside");
-        CHECK(sm_hit(SM_PW - 128, SM_BY + 42, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_CLOSE, "the close button");
-        h = sm_hit(550, SM_BY + SM_BARH + 40, SM_PW, SM_H, tabs, 2, 1, 1, 0, 5, kind, knob, &idx);
+        CHECK(sm_hit(-5, 500, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, 0, &idx) == SMH_OUT, "left of the panel: outside");
+        CHECK(sm_hit(500, SM_H + 1, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, 0, &idx) == SMH_OUT, "below: outside");
+        CHECK(sm_hit(SM_PW - 128, SM_BY + 42, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, 0, &idx) == SMH_CLOSE, "the close button");
+        h = sm_hit(550, SM_BY + SM_BARH + 40, SM_PW, SM_H, tabs, 2, 1, 1, 0, 5, kind, knob, 0, &idx);
         CHECK(h == SMH_TAB && idx == 2, "the second tab in view, pages from 1 (%d %d)", h, idx);
-        CHECK(sm_hit(120, SM_BY + SM_BARH + 40, SM_PW, SM_H, tabs, 2, 1, 1, 0, 5, kind, knob, &idx) == SMH_PREV, "the left prompt when shown");
-        CHECK(sm_hit(120, SM_BY + SM_BARH + 40, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_IN, "... and nothing when not");
-        CHECK(sm_hit(300, rowy, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_IN && idx == 0, "a heading: no row");
-        CHECK(sm_hit(knob[1] + 5, rowy + SM_RH, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_KNOB && idx == 1, "a slider's knob");
-        CHECK(sm_hit(knob[1] + 150, rowy + SM_RH, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_ROW, "the rail away from the knob: only the row (no jump)");
-        CHECK(sm_hit(SM_SX0 + 20, rowy + 2 * SM_RH, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_LEFT && sm_hit(SM_SX1 - 20, rowy + 2 * SM_RH, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_RIGHT, "a choice's arrows");
-        CHECK(sm_hit(SM_SX0 + 50, rowy + 3 * SM_RH, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_OFF && sm_hit(SM_SX0 + 170, rowy + 3 * SM_RH, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_ON && idx == 3, "a switch's halves");
-        CHECK(sm_hit(300, rowy + 5 * SM_RH, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, &idx) == SMH_IN, "under the last row: the panel");
+        CHECK(sm_hit(120, SM_BY + SM_BARH + 40, SM_PW, SM_H, tabs, 2, 1, 1, 0, 5, kind, knob, 0, &idx) == SMH_PREV, "the left prompt when shown");
+        CHECK(sm_hit(120, SM_BY + SM_BARH + 40, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, 0, &idx) == SMH_IN, "... and nothing when not");
+        CHECK(sm_hit(300, rowy, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, 0, &idx) == SMH_IN && idx == 0, "a heading: no row");
+        CHECK(sm_hit(knob[1] + 5, rowy + SM_RH, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, 0, &idx) == SMH_KNOB && idx == 1, "a slider's knob");
+        CHECK(sm_hit(knob[1] + 150, rowy + SM_RH, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, 0, &idx) == SMH_ROW, "the rail away from the knob: only the row (no jump)");
+        CHECK(sm_hit(SM_SX0 + 20, rowy + 2 * SM_RH, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, 0, &idx) == SMH_LEFT && sm_hit(SM_SX1 - 20, rowy + 2 * SM_RH, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, 0, &idx) == SMH_RIGHT, "a choice's arrows");
+        CHECK(sm_hit(SM_SX0 + 50, rowy + 3 * SM_RH, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, 0, &idx) == SMH_OFF && sm_hit(SM_SX0 + 170, rowy + 3 * SM_RH, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, 0, &idx) == SMH_ON && idx == 3, "a switch's halves");
+        CHECK(sm_hit(300, rowy + 5 * SM_RH, SM_PW, SM_H, tabs, 2, 0, 0, 0, 5, kind, knob, 0, &idx) == SMH_IN, "under the last row: the panel");
+    }
+    /* the scroll bar (2026-12-16): a page with more rows than the 18 in view */
+    {
+        char kind[40]; float knob[40], tabs[2] = { 300, 500 }; int i, idx, n, ok = 1, x = SM_SBX + 20, rx = 300;
+        for (i = 0; i < 40; i++) { kind[i] = 's'; knob[i] = 900; }
+        CHECK(sm_top_max(18) == 0 && sm_top_max(19) == 1 && sm_top_clamp(-3, 30) == 0 && sm_top_clamp(99, 30) == 12, "first row kept in the list");
+        CHECK(sm_top_for(0, kind, 19, 17) == 0 && sm_top_for(0, kind, 19, 18) == 1 && sm_top_for(1, kind, 19, 0) == 0 && sm_top_for(5, kind, 30, 10) == 5, "the selected row in view");
+        kind[0] = 'h'; CHECK(sm_top_for(3, kind, 30, 1) == 0, "... with its heading"); kind[0] = 's';
+        for (n = 19; n <= SM_ROWS; n++) for (i = 0; i <= sm_top_max(n); i++) {
+            if (sm_sb_row(sm_sb_y(i, n), n) != i) ok = 0;
+            if (sm_sb_y(i, n) < SM_TOP || sm_sb_y(i, n) + sm_sb_len(n) > SM_TOP + SM_SBLEN + 0.5f) ok = 0;
+        }
+        CHECK(ok, "thumb place -> first row -> place, always on the track");
+        CHECK(sm_sb_row(-500, 30) == 0 && sm_sb_row(9999, 30) == 12, "dragged past the ends");
+#define SB_HIT(X, Y, N, T) sm_hit(X, Y, SM_PW, SM_H, tabs, 1, 0, 0, 0, N, kind, knob, T, &idx)
+        CHECK(SB_HIT(x, SM_TOP + 10, 19, 0) == SMH_THUMB && SB_HIT(x, SM_TOP + SM_SBLEN - 5, 19, 0) == SMH_PGDN && SB_HIT(x, SM_TOP + 5, 19, 1) == SMH_PGUP, "thumb and track");
+        CHECK(SB_HIT(x, SM_TOP + 10, 18, 0) == SMH_ROW, "no bar on a page that fits");
+        CHECK(SB_HIT(rx, SM_TOP + 10, 19, 1) == SMH_ROW && idx == 1 && SB_HIT(rx, SM_TOP + 17 * SM_RH + 10, 19, 1) == SMH_ROW && idx == 18, "rows under the pointer after scrolling (%d)", idx);
+        CHECK(SM_SBX + SM_SBW <= SM_PW - 80 && SM_SBX >= SM_SBLANE && SM_SBLANE >= SM_PW - 110 - SM_SBIN, "the bar between the numbers and the frame");
+        CHECK(SM_PW - 110 - SM_SBIN <= SM_SBX - 50, "numbers clear of the bar");
+        {   int val[ST_NTEXT] = { 0 }; signed char par[ST_NTEXT];
+            for (i = 0; i < ST_NTEXT; i++) par[i] = st_text[i].parent;
+            CHECK(!strcmp(st_text[ST_JTITLES].key, "JournalTitles") && sm_eff(val, par, ST_JTITLES) == 150 && sm_eff(val, par, 8) == 100, "journal titles 1.5 times the text");
+            val[8] = 300; CHECK(sm_eff(val, par, ST_JTITLES) == 450, "... of Journal's own size");
+            val[8] = 500; CHECK(sm_eff(val, par, ST_JTITLES) == SM_MAX, "... at most 600");
+            val[ST_JTITLES] = 200; CHECK(sm_eff(val, par, ST_JTITLES) == 200, "... or their own");
+        }
+        CHECK(SM_SB_X + SM_SB_W < SM_WHITE_X && SM_SB_Y >= SM_ART_Y + SM_SL_H && SM_SB_Y + SM_SB_H <= SM_TXT_Y && SM_SB_X >= SM_QU_W, "its art overlaps no other");
+    }
+    /* the Text page (2026-12-16): groups at the left, the presets */
+    {
+        static const char* const first[5] = { "Preset", "Tooltips", "Menus", "Screens", "Game" };
+        static const int rows[5] = { 2, 1, 4, 6, 7 };
+        int seen[ST_NTEXT + 1] = { 0 }, g, k, i, n, idx, c, lo, hi, val[ST_NTEXT] = { 0 }; signed char par[ST_NTEXT];
+        float knob[ST_NTEXT + 1], y;
+        CHECK(ST_PRESET < SM_ROWS && ST_NTEXT == TP_SIZES, "room for the sizes and the presets");
+        CHECK(sm_tgrps() == 5, "five groups (%d)", sm_tgrps());
+        for (g = 0; g < 5; g++) {
+            for (k = 0; (i = sm_tgrp_row(g, k, 1)) >= 0; k++) {
+                seen[i]++;
+                if (!k) CHECK(!strcmp(i == ST_PRESET ? st_preset_row.key : st_text[i].key, first[g]), "group %d's heading", g);
+                CHECK(sm_tgrp(i) == g, "row %d in group %d", i, g);
+                CHECK(sm_trow_y(g, k) + 44 <= SM_INFO_Y - 20, "group %d row %d over the info area", g, k);
+                CHECK(!k || sm_trow_y(g, k) - sm_trow_y(g, k - 1) >= 88, "group %d rows apart", g);
+            }
+            CHECK(k == rows[g], "group %d: %d rows", g, k);
+        }
+        for (i = 0, n = 0; i <= ST_NTEXT; i++) n += seen[i] == 1;
+        CHECK(n == ST_NTEXT + 1, "every size in one group, once");
+        CHECK(sm_tgrp_row(0, 1, 0) < 0 && sm_tgrp_row(0, 1, 1) == 0, "the base size with Custom only");
+        for (c = 0; c < 2; c++) {            /* Down goes through all of them and comes round; Up is its way back */
+            i = ST_PRESET; n = 0;
+            do { k = sm_tnext(i, 1, c); CHECK(sm_tnext(k, -1, c) == i, "up from %d", k); CHECK(c || k, "no base size under a preset"); i = k; n++; } while (i != ST_PRESET && n < 99);
+            CHECK(n == ST_NTEXT + c, "down through every row (%d)", n);
+        }
+        /* the pointer: a group, a button, a row, a knob, the gaps between */
+        for (i = 0; i <= ST_NTEXT; i++) knob[i] = 1000;
+        CHECK(sm_text_hit(200, SM_GY + 3 * SM_GP + 20, 0, 1, knob, &idx) == SMH_GROUP && idx == 3, "a group");
+        CHECK(sm_text_hit(200, SM_GY + SM_GH + 4, 0, 1, knob, &idx) == SMH_IN && sm_text_hit(200, SM_GY + 5 * SM_GP + 20, 0, 1, knob, &idx) == SMH_IN, "between groups and under them");
+        for (i = 0; i < TP_N; i++) CHECK(sm_text_hit(SM_TLX + i * SM_CARDP + 5, SM_CARDY + 5, 0, 0, knob, &idx) == SMH_CARD && idx == i, "preset button %d", i);
+        CHECK(sm_text_hit(SM_TLX + SM_CARDW + 5, SM_CARDY + 5, 0, 0, knob, &idx) == SMH_IN, "between buttons");
+        CHECK(sm_text_hit(SM_TLX + 5, SM_CARDY + 5, 3, 0, knob, &idx) != SMH_CARD, "no buttons in another group");
+        CHECK(SM_TLX + (TP_N - 1) * SM_CARDP + SM_CARDW == SM_PW - 110, "the buttons end where the numbers do");
+        y = sm_trow_y(3, 2);
+        CHECK(sm_text_hit(500, y, 3, 0, knob, &idx) == SMH_ROW && idx == 8 && sm_text_hit(1005, y, 3, 0, knob, &idx) == SMH_KNOB && idx == 8, "Journal: the third row of Screens (%d)", idx);
+        y = sm_trow_y(0, 1);
+        CHECK(sm_text_hit(500, y, 0, 1, knob, &idx) == SMH_ROW && idx == 0 && sm_text_hit(500, y, 0, 0, knob, &idx) == SMH_IN, "the base size's row");
+        CHECK(sm_text_hit(500, SM_INFO_Y + 5, 4, 1, knob, &idx) == SMH_IN, "the info area is none of it");
+        /* the presets */
+        for (i = 0; i < TP_N; i++) {
+            char v[24], d[40];
+            CHECK(sm_opt(st_preset_row.opts, i, v, sizeof v, d, sizeof d) && !strcmp(v, tp_name[i]) && tp_find(v) == i, "option %d is %s", i, tp_name[i]);
+            { char o[200]; sm_desc_text(st_preset_row.desc, st_preset_row.key, v, d, o, sizeof o); CHECK(!strncmp(o, d, strlen(d)) && strlen(o) > 30 && strlen(o) < 190, "%s: its own description (%s)", v, o); }
+        }
+        CHECK(sm_opt_count(st_preset_row.opts) == TP_N && st_preset_row.def == TP_CUSTOM, "five, Custom the default");
+        CHECK(tp_find(" uhd ") == TP_UHD && tp_find("") == TP_CUSTOM && tp_find("4K") == TP_CUSTOM && tp_find("UHDX") == TP_CUSTOM && tp_find("UH") == TP_CUSTOM, "a preset's name; anything else is Custom");
+        for (i = 0; i < ST_NTEXT; i++) par[i] = st_text[i].parent;
+#define EFF(p, i) (memset(val, 0, sizeof val), tp_fill(val, p), sm_eff(val, par, i))
+        CHECK(EFF(TP_UHD, 1) == 300 && EFF(TP_UHD, 3) == 330 && EFF(TP_UHD, 7) == 270 && EFF(TP_UHD, 8) == 300 && EFF(TP_UHD, ST_JTITLES) == 450 && EFF(TP_UHD, 17) == 330 && EFF(TP_UHD, 18) == 400, "UHD: the user's sizes at 4K");
+        for (i = 0; i < ST_NTEXT; i++) {
+            int u = EFF(TP_UHD, i), q = EFF(TP_QHD, i), f = EFF(TP_FHD, i);
+            CHECK(abs(q * 3 - u * 2) <= 15 && abs(f * 2 - u) <= 10, "%s: the same share of the screen (%d %d %d)", st_text[i].key, f, q, u);
+            CHECK(EFF(TP_ORIGINAL, i) == 100, "%s: the game's size", st_text[i].key);
+        }
+        CHECK(tp_size(TP_CUSTOM, 3, 170) == 170 && tp_size(TP_UHD, 3, 170) == 330 && tp_size(TP_UHD, 1, 170) == 0, "Custom: the ini's own");
+        EFF(TP_UHD, 0);
+        sm_trange(val, par, 3, &lo, &hi); CHECK(lo == 270 && hi == 450, "Screens %d - %d", lo, hi);
+        sm_trange(val, par, 1, &lo, &hi); CHECK(lo == 300 && hi == 300, "Tooltips %d - %d", lo, hi);
     }
     /* the info area's description from the ini comments (C2) */
     {

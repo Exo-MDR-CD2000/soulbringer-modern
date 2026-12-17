@@ -62,7 +62,8 @@ Or edit **`SoulbringerModern.ini`** in the game folder; every option is explaine
 | `[Interface] CursorSize` | `100` | cursor size in percent (suggested 200 at 4K) |
 | `[Interface] MouseSpeed` | `100` | mouse speed in percent (suggested 200 at 4K); `MouseSpeedFollowsScreen=1` scales it with the screen height |
 | `[Interface] CameraSpeed` | `100` | how fast the camera turns with the right button held, in percent |
-| `[Text] Size` | `100` | text size in percent (suggested 200 at 4K, 150 at 1440p) |
+| `[Text] Preset` | `Custom` | every text size for your screen at once: `FHD` (1080p), `QHD` (1440p), `UHD` (4K), `Original`; `Custom` = your own sizes |
+| `[Text] Size` | `100` | with `Custom`: text size in percent |
 | `[Fonts] All` | `Sharp` | `Original` = the game's own letters |
 
 ### DXWrapper

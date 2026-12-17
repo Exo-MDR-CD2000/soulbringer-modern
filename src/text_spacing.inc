@@ -41,6 +41,7 @@ typedef struct {
     DWORD obj; int l, t, r, b, align; char str[44];
     float ymin, ymax, hmax;            /* from the notes: glyph tops (spaces left out), tallest glyph */
     int line;                          /* this flush's line test: 0 not yet made, 1 one line, 2 wrapped */
+    int kind;                          /* journal text: JR_* (journal_text.inc), 0 = other text */
     int anch;                          /* this flush's anchor: 0 not yet chosen, 'c' centre, 'l' left, 'r' right edge */
     int n, how, moved;                 /* log: quads matched in this flush, the mapping, quads moved */
     float gx0, gx1, y0;                /* log: the game's quads, x extent, top */
@@ -77,7 +78,7 @@ static void ts_note(DWORD obj, int l, int t, int r, int b, int align, const char
         if (g_tsNO >= TS_MAXO) { g_tsFull = 1; return; }
         i = g_tsNO++; o = &g_tsO[i];
         o->obj = obj; o->l = l; o->t = t; o->r = r; o->b = b; o->align = align; o->n = 0; o->moved = 0;
-        o->ymin = 1e30f; o->ymax = -1e30f; o->hmax = 0; o->line = 0; o->anch = 0;
+        o->ymin = 1e30f; o->ymax = -1e30f; o->hmax = 0; o->line = 0; o->anch = 0; o->kind = g_jrKind;
         { int c = 0; if (str) for (; c < 43 && str[c]; c++) o->str[c] = str[c]; o->str[c] = 0; }
     }
     o = &g_tsO[i];
@@ -125,13 +126,16 @@ static int ts_one_line(TsObj* o) {
 }
 /* a one-line paragraph: wider than a third of the screen (labels are at most about an eighth) */
 static int ts_long(const TsObj* o) { return (float)(o->r - o->l) * 3.0f > g_W; }
-static int ts_movable(TsObj* o) { return ts_one_line(o) && !ts_long(o); }
+/* a journal text inside its page moves as one block, wrapped or long too ([FontFixes] JournalSpacing) */
+static int ts_journal(const TsObj* o) { return jr_block(o->kind, o->r - o->l); }
+static int ts_movable(TsObj* o) { return ts_journal(o) || (ts_one_line(o) && !ts_long(o)); }
 /* the anchor: the rect's left (right) edge when another text object of this frame shares it (a list
    lined up on that edge), else its centre; chosen once per flush */
 static int ts_anchor_kind(TsObj* o) {
     int i;
     if (o->anch) return o->anch;
     o->anch = 'c';
+    if (ts_journal(o)) return o->anch = o->kind == JR_ENTRY ? 'l' : 'c';
     for (i = 0; i < g_tsNO; i++) {
         const TsObj* q = &g_tsO[i];
         if (q == o) continue;
@@ -149,9 +153,10 @@ static float ts_anchor(TsObj* o) {
    one-line text, move it with its line (the game's pitch kept) and return 1; else 0 (ui_place as before) */
 static int ts_place(float* e, float ax, float ay, int how) {
     int g, k; TsObj* o; float A, dx;
-    if (!g_cfgTextSpacing || how < 1 || how > 3) return 0;
+    if ((!g_cfgTextSpacing && !g_cfgJournalSpacing) || how < 1 || how > 3) return 0;
     if ((g = tsp_find(ax, ay)) < 0) return 0;
     o = &g_tsO[g_tsG[g].o];
+    if (!g_cfgTextSpacing && !ts_journal(o)) return 0;
     if (!ts_movable(o)) return 0;
     A = ts_anchor(o); dx = ui_map(how, A) - A;
     for (k = 0; k < 6; k++) e[k*8] += dx;
@@ -201,9 +206,9 @@ static void ts_report(int capturing) {
             o->how == 1 ? "menu" : o->how == 2 ? "HUD" : "capped", ts_one_line(o) ? "one line" : "wrapped", o->n,
             ftoa(o->y0, f[0]), ftoa(o->gx0, f[1]), ftoa(o->gx1, f[2]), ftoa(o->tx0, f[3]), ftoa(o->tx1, f[4]),
             ftoa((ui_map(o->how, 1000.0f) - ui_map(o->how, 0.0f)) / 1000.0f, f[5]), ftoa(o->fx0, f[6]), ftoa(o->fx1, f[7]),
-            ts_anchor_kind(o) == 'l' ? "left edge (a list)" : ts_anchor_kind(o) == 'r' ? "right edge (a list)" : "centre",
+            ts_journal(o) && o->kind == JR_ENTRY ? "left edge (the journal's page)" : ts_anchor_kind(o) == 'l' ? "left edge (a list)" : ts_anchor_kind(o) == 'r' ? "right edge (a list)" : "centre",
             ftoa(ts_anchor(o), f[8]), ftoa(ui_map(o->how, ts_anchor(o)), f[9]),
-            o->moved ? "moved as one line (WideTextLines=1)" : !ts_one_line(o) ? "kept: wrapped text" : ts_long(o) ? "kept: one long line (a paragraph)"
+            o->moved && ts_journal(o) ? "moved as one block (JournalSpacing=1)" : o->moved ? "moved as one line (WideTextLines=1)" : !ts_one_line(o) ? "kept: wrapped text" : ts_long(o) ? "kept: one long line (a paragraph)"
             : !g_cfgTextSpacing ? "kept: WideTextLines=0" : "kept");
         o->n = 0; o->moved = 0;
     }

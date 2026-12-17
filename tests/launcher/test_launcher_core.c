@@ -165,12 +165,24 @@ int main(int argc, char **argv) {
             if (lp_is_text_page(p)) text = p;
         }
         CHECK(tabs == 7, "7 settings tabs (all but About), got %d", tabs);
-        CHECK(text >= 0 && lp_rows(text, rw, LP_MAXROWS) == ST_NTEXT && rw[3].depth == 2 && rw[0].depth == 0, "Text page: the sizes as a tree");
+        CHECK(text >= 0 && lp_rows(text, rw, LP_MAXROWS) == ST_NTEXT + LP_SIZE0 && rw[4].depth == 2 && rw[1].depth == 0 && rw[4].par == 3, "Text page: the sizes as a tree");
         CHECK(lp_tval(lp_tpos(0)) == 0 && lp_tval(lp_tpos(50)) == 50 && lp_tval(lp_tpos(600)) == 600 && lp_tval(lp_tpos(155)) == 160 && lp_tpos(600) == LP_TPOS_MAX, "text slider positions");
-        lp_show(&rw[0], 0, 150, o); CHECK(!strcmp(o, "follows (150 %)"), "follows: %s", o);
-        lp_show(&rw[0], 200, 200, o); CHECK(!strcmp(o, "200 %"), "size: %s", o);
-        lp_label(&rw[0], o, sizeof o); CHECK(!strcmp(o, "All text"), "Size label: %s", o);
-        lp_label(&rw[3], o, sizeof o); CHECK(!strcmp(o, "Main menu"), "MainMenu label: %s", o);
+        CHECK(rw[LP_PRESET].kind == 'c' && rw[LP_PRESET].hi == TP_CUSTOM && !strcmp(rw[LP_PRESET].key, "Preset"), "the presets over the sizes");
+        lp_show(&rw[1], 0, 150, o); CHECK(!strcmp(o, "follows (150 %)"), "follows: %s", o);
+        lp_show(&rw[1], 200, 200, o); CHECK(!strcmp(o, "200 %"), "size: %s", o);
+        lp_label(&rw[1], o, sizeof o); CHECK(!strcmp(o, "Base size"), "Size label: %s", o);
+        lp_label(&rw[4], o, sizeof o); CHECK(!strcmp(o, "Main menu"), "MainMenu label: %s", o);
+        {   /* the presets: shown instead of the player's sizes, which stay; a size moved makes them the player's own */
+            int val[LP_SIZE0 + ST_NTEXT] = { 0 }; char dirty[LP_SIZE0 + ST_NTEXT] = { 0 }; int k, nd = 0;
+            val[LP_PRESET] = TP_CUSTOM; val[LP_SIZE0] = 120; val[LP_SIZE0 + 8] = 250;
+            CHECK(lp_text_eff(val, LP_SIZE0 + 8) == 250 && lp_text_eff(val, LP_SIZE0 + 10) == 120 && lp_text_eff(val, LP_SIZE0 + ST_JTITLES) == 375, "Custom: the player's sizes");
+            CHECK(!lp_text_unpreset(val, dirty) && !dirty[LP_PRESET], "Custom: nothing to take over");
+            val[LP_PRESET] = TP_UHD;
+            CHECK(lp_text_eff(val, LP_SIZE0 + 8) == 300 && lp_text_eff(val, LP_SIZE0 + 3) == 330 && lp_text_eff(val, LP_SIZE0 + ST_JTITLES) == 450 && val[LP_SIZE0 + 8] == 250, "UHD shown, the player's sizes kept");
+            CHECK(lp_text_unpreset(val, dirty) && val[LP_PRESET] == TP_CUSTOM && val[LP_SIZE0] == 300 && val[LP_SIZE0 + 8] == 0 && val[LP_SIZE0 + 3] == 330, "taken over");
+            for (k = 0; k < LP_SIZE0 + ST_NTEXT; k++) nd += dirty[k];
+            CHECK(dirty[LP_PRESET] && dirty[LP_SIZE0 + 8] && nd == 7, "the changed rows to be written: %d", nd);
+        }
         {   LpRow g = { "Interface", "DragGrabMargin", "Grab margin", 0, 0, 's', 0, 'p', 0, 0, 40, 8, 2, -1, 0 };
             lp_show(&g, 8, 0, o); CHECK(!strcmp(o, "8 px"), "px: %s", o);
             CHECK(lp_spos_max(&g) == 20 && lp_sval(&g, lp_spos(&g, 8)) == 8 && lp_sval(&g, 20) == 40, "slider positions");
