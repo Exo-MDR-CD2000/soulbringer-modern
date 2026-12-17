@@ -37,6 +37,7 @@ static const LsInt ls_ints[] = {
     { "Fixes",     "HudTexels",              1,  0,   1, &g_cfgHudTexels,       LS_UI    },
     { "Fixes",     "MenuTexels",             1,  0,   1, &g_cfgMenuTexels,      LS_UI    },
     { "Fixes",     "MenuHudOrbs",            1,  0,   1, &g_cfgMenuHudOrbs,     LS_UI    },
+    { "Fixes",     "MenuButtons",            1,  0,   1, &g_cfgMenuButtons,     LS_UI    },
     { "Fixes",     "HudCompass",             0,  0,   1, &g_cfgHudCompass,      LS_UI    },
     { "Fixes",     "LongText",               1,  0,   1, &g_cfgTextBufferFlush, LS_UI    },
     { "Fixes",     "DialogBoxes",            0,  0,   1, &g_cfgDialogBoxes,     LS_UI    },

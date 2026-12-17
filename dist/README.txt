@@ -124,7 +124,9 @@ SETTINGS
                  and line up with each other); MenuTexels (experimental:
                  1 = the same for the menu screens); MenuHudOrbs (experimental:
                  1 = the bar's orbs on the inventory and character screens
-                 as sharp as the bar); HudCompass (experimental, off: 1 = the
+                 as sharp as the bar); MenuButtons (experimental: 1 = the
+                 character screen's - and + centred in their sockets);
+                 HudCompass (experimental, off: 1 = the
                  compass as sharp as the bar); DialogBoxes (experimental, off:
                  1 = the quit/load box as sharp as the screen behind it)
     [Debug]      Log (developer log in SoulbringerModern\logs, leave at 0;

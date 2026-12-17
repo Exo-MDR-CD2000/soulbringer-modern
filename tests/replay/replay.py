@@ -1591,7 +1591,7 @@ def wide_menus_test(exe):
 
 
 def wide_inventory_test(exe):
-    """[Interface] WideMenus, the inventory (wide_menus.inc, WM_BAR): its picture holds the 4:3 HUD bar, ours the extended
+    """[Interface] WideMenus, the inventory and the character screen (wide_menus.inc, WM_BAR; the same rules, their own patches): its picture holds the 4:3 HUD bar, ours the extended
     one. The strips, seven patches and the gauge fills are drawn from slot F4, the fills last; the compass and an item on
     the bar move along it, the orbs (the same art as our bar's) are left out, everything above the bar stays. The mouse
     over each button of our bar gives the game the place of its own button (tests/data/hud_buttons.txt), and the cursor
@@ -1630,9 +1630,10 @@ def wide_inventory_test(exe):
         return [(l.split()[1], [float(x) for x in l.split()[2:]]) for l in out if l.startswith('HQ ')], blocks, out
     PATCH = ((256, 0, 256, 80, 0, 432), (256, 80, 256, 80, 256, 432), (256, 160, 256, 80, 512, 432), (256, 240, 74, 5, 27, 427),
              (330, 240, 74, 5, 667, 427), (404, 240, 6, 11, 0, 243), (410, 240, 6, 10, 0, 254))
-    for W, H, cap, hud in ((3840, 2160, 0, 2), (3840, 2160, 0, 0), (1920, 1080, 0, 2), (3440, 1440, 0, 2), (3440, 1440, 16 / 9, 2)):
-        what = f'{W}x{H} cap {cap:.2f} HUD {hud}'; t, ty, L = H / 576, H / 512, W / 2 - 384 * H / 576
-        q, b, _ = run(W, H, screen(W, H), cap=cap, hud=hud)
+    CHAR = PATCH[:3] + ((256, 240, 210, 7, 0, 425), (256, 248, 210, 7, 558, 425), (128, 0, 1, 432, 0, 0), (128, 0, 1, 432, 767, 0))
+    for wa, PATCH, W, H, cap, hud in [(wa, p) + x for wa, p in ((5, PATCH), (6, CHAR)) for x in ((3840, 2160, 0, 2), (3840, 2160, 0, 0), (1920, 1080, 0, 2), (3440, 1440, 0, 2), (3440, 1440, 16 / 9, 2))]:
+        what = f'screen {wa}, {W}x{H} cap {cap:.2f} HUD {hud}'; t, ty, L = H / 576, H / 512, W / 2 - 384 * H / 576
+        q, b, _ = run(W, H, screen(W, H), cap=cap, hud=hud, wm=f'1 1 66\nWA {wa} {wa}')
         if [x[0] for x in q] != ['F4'] * 13: errs.append(f'{what}: drawn by us {[x[0] for x in q]}, expected 2 strips, 7 patches and 2 x 2 fill pieces (F4)'); continue
         for g, (u, v, w, h, x, y) in zip(q[2:9], PATCH):
             if not near(g[1][:4], (L + x * t, L + (x + w) * t, y * ty, (y + h) * ty), 0.1) or not near(g[1][4:], (u / 512, (u + w) / 512, v / 512, (v + h) / 512), 0.0002): errs.append(f'{what}: patch {g}, expected texels {x}, {y}')
@@ -1649,7 +1650,7 @@ def wide_inventory_test(exe):
     q = run(3840, 2160, screen(3840, 2160, 60, 0.0))[0]                  # 60 of 147: one piece, 108 texels; empty: none
     if len(q) != 10 or abs((q[9][1][1] - q[9][1][0]) / 3.75 - 265 * 60 / 147) > 0.1: errs.append(f'short fill: {q[9:]}')
     for what, kw in (('16:10', dict(W=1920, H=1200)), ('4:3', dict(W=1600, H=1200)), ('21:9 capped at 16:10', dict(W=3440, H=1440, cap=1.6)), ('WM 0', dict(W=3840, H=2160, wm='0 1 66\nWA 5 5')),
-                     ('no art', dict(W=3840, H=2160, wm='1 1 66\nWA 5 0'))):
+                     ('no art', dict(W=3840, H=2160, wm='1 1 66\nWA 5 0')), ('character screen, 16:10', dict(W=1920, H=1200, wm='1 1 66\nWA 6 6')), ('character screen, the inventory\'s art', dict(W=3840, H=2160, wm='1 1 66\nWA 6 5'))):
         q, b, _ = run(f=screen(kw['W'], kw['H']), **kw)
         t, L = kw['H'] / 576, kw['W'] / 2 - 384 * kw['H'] / 576
         if any(x[0] == 'F4' for x in q): errs.append(f'{what}: drawn, expected the 4:3 menu')
@@ -1689,7 +1690,7 @@ def wide_inventory_test(exe):
         if abs(int(d[3][1]) - 555 / 3.75 / 1.2 * 6) > 6: errs.append(f'opened with the mouse at 525, moved by 30: the game gets {d[3][1]}, expected {555 / 3.75 / 1.2 * 6:.0f}')
         if abs(int(d[6][3]) - 555) > 2: errs.append(f'closed with the mouse at 555: gameplay has it at {d[6][3]}')
     else: errs.append(f'{len(d)} mouse lines, expected 7')
-    print(f"{'ok  ' if not errs else 'FAIL'} wide inventory (WideMenus=1): strips, the extended bar with its gauge fills, compass and item moved along it, the game's orbs left out (same art), nothing moved above it; "
+    print(f"{'ok  ' if not errs else 'FAIL'} wide inventory and character screen (WideMenus=1): strips, the extended bar with its gauge fills, compass and item moved along it, the game's orbs left out (same art), nothing moved above it; "
           f"the mouse over every bar button reaches the game's own, tooltips beside it, the cursor stays put when the screen opens and closes; 4:3 at 16:10 and below, with 0 and without the art"
           + ('' if not errs else ':\n       ' + '\n       '.join(errs[:14])))
     return 1 if errs else 0
@@ -1763,6 +1764,51 @@ def menu_orbs_test(exe):
     print(f"{'ok  ' if not errs else 'FAIL'} menu orbs (MenuHudOrbs=1): inventory screen's three bar orbs drawn again in the background's bucket "
           f"where the game placed them, full texels (59 x 63 -> 60 x 64, 63 x 63 -> 64 x 64), also pressed (button held, page 63); tiles, fill, compass unchanged; gameplay untouched; 0 = the game's"
           + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
+    return 1 if errs else 0
+
+
+def menu_buttons_test(exe):
+    """[Fixes] MenuButtons (menu_buttons.inc, experimental): the character screen's ten buttons as the game places them
+    (whole pixels, one texel short: rows 37-51 over canvas y 34.67-48.67), white and gold (pressed). With BT 1 each is
+    taken out and drawn again over its whole 18 x 16 socket, one texel to one; BT 0, a 4:3 screen (no layout work there), MenuTexels 0, another height, other
+    texels, another place and gameplay: untouched."""
+    SOCK = (31, 107, 184, 260, 337, 413, 490, 566, 643, 719)
+    errs = []
+    def run(W, H, mb=1, mt=1, wm='0 1 66', dy=0, du=0, dx=0, tiles=True, gold=-1, swap=False):
+        def c(x0, y0, x1, y1, u0, v0, u1, v1):
+            pts = ((x0, y0, u0, v0), (x1, y0, u1, v0), (x1, y1, u1, v1), (x0, y0, u0, v0), (x1, y1, u1, v1), (x0, y1, u0, v1))
+            return [f'{x} {y} 0.0001 0.99999 {u / 256} {v / 256}' for x, y, u, v in pts]
+        f = ['F']
+        if tiles:
+            for k, m in enumerate(('66', '67', '68', '69', '6A', '6B')):
+                x0 = (k % 3) * W / 3; y0 = (k // 3) * H / 2
+                f += [f'b 004B686A {m} 6'] + c(x0, y0, x0 + W / 3, y0 + H / 2, 0, 0, 255, 255)
+        for i, s in enumerate(SOCK):
+            u = ((130, 206) if i == gold else (31, 107))[(i & 1) ^ swap] + du   # as logged in session 9292
+            x0 = int((s - (1 if i & 1 else 0) + dx) * W / 768); y0 = int((37 + dy) * H / 512)
+            f += ['b 004A9195 63 6'] + c(x0, y0, int(x0 + 17.4 * W / 768), int((52 + dy) * H / 512), u, 37, u + 17, 51)
+        inp = [f'S {W} {H}', 'H 2', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', 'w 0', f'BT {mb}', f'MT {mt}', f'WM {wm}', 'UV 1'] + f + ['R', 'e']
+        out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+        w, i = [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); xs = [float(l.split()[0]) for l in out[i + 1:i + 1 + n]]; w.append(max(xs) - min(xs)); i += n
+            i += 1
+        return [(l.split()[1], [float(x) for x in l.split()[2:]]) for l in out if l.startswith('HQ ') and l.split()[1] == '63'], w[-10:]
+    for W, H, wm in ((3840, 2160, '0 1 66'), (3840, 2160, '1 1 66\nWA 6 6'), (1920, 1080, '0 1 66'), (3440, 1440, '0 1 66'), (1920, 1200, '0 1 66')):
+        q, w = run(W, H, wm=wm, gold=3); t, ty = H / 576, H / 512; L = W / 2 - 384 * t
+        if len(q) != 10 or max(w) > 0.01: errs.append(f'{W}x{H}: {len(q)} drawn by us, the game still draws widths {w}'); continue
+        for i, (_, g) in enumerate(q):
+            u = ((132, 208) if i == 3 else (31, 107))[i & 1]
+            want = (L + SOCK[i] * t, L + (SOCK[i] + 18) * t, 37 * ty, 53 * ty)
+            if any(abs(a - b) > 0.1 for a, b in zip(g[:4], want)): errs.append(f'{W}x{H} button {i}: at {g[:4]}, expected {want}')
+            if any(not 0.01 < a * 256 - b < 0.06 for a, b in zip(g[4:], (u, u + 18, 37, 53))): errs.append(f'{W}x{H} button {i}: texels {[a * 256 for a in g[4:]]}')
+    for what, kw in (('BT 0', dict(mb=0)), ('MenuTexels 0', dict(mt=0)), ('another height', dict(dy=6)), ('other texels', dict(du=40)), ('another place', dict(dx=30)), ('no menu', dict(tiles=False)), ('- in the place of +', dict(swap=True))):
+        q, w = run(3840, 2160, **kw)
+        if q or min(w) < 40: errs.append(f'{what}: {len(q)} drawn by us, widths {w}; expected the game\'s')
+    if run(1600, 1200)[0]: errs.append('1600x1200: drawn by us')
+    print(f"{'ok  ' if not errs else 'FAIL'} menu buttons (MenuButtons=1): the character screen's ten - and + (white and gold) drawn over their whole sockets, texel for texel, with the 4:3 and the 16:9 menu, 1080p to 4K, 16:10 and 21:9; "
+          f"0, MenuTexels=0, other sprites and gameplay untouched" + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
     return 1 if errs else 0
 
 
@@ -2992,7 +3038,7 @@ def stock_lists():
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Textures', 'FullColor'): 'g_cfgFullColor', ('Interface', 'WideMenus'): 'g_cfgWideMenus', ('Interface', 'CursorSize'): 'g_cfgCursor', ('Interface', 'MouseSpeed'): 'g_cfgMouseSpeed', ('Interface', 'MouseSpeedFollowsScreen'): 'g_cfgMouseFollow', ('Interface', 'CameraSpeed'): 'g_cfgCameraSpeed', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
-           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuTexels'): 'g_cfgMenuTexels', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Interface', 'MenuKey'): 'g_cfgMenuKey',
+           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuTexels'): 'g_cfgMenuTexels', ('Fixes', 'MenuButtons'): 'g_cfgMenuButtons', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Interface', 'MenuKey'): 'g_cfgMenuKey',
            ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
@@ -3165,7 +3211,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + menu_buttons_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

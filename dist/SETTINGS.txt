@@ -107,8 +107,9 @@ Every setting can be left out: the game then uses the default shown here.
   WideMenus = 1           EXPERIMENTAL: full-screen menus fill a 16:9
                           screen instead of standing between black bars.
                           So far the main menu, the options, the loading
-                          screen, the load/save list and the inventory
-                          (those two only on 16:9 and wider). Needs Layout = 1,
+                          screen, the load/save list, the inventory and the
+                          character screen (those three only on 16:9 and
+                          wider). Needs Layout = 1,
                           MenuTexels = 1 and the pictures in
                           SoulbringerModern\menus; without them, or with
                           0, the menus stay 4:3.
@@ -290,6 +291,12 @@ Every setting can be left out: the game then uses the default shown here.
                           game smooths them: blurry next to it), showing all
                           of their pixels, also while the mouse button is
                           held on one. 0 = as the game draws them.
+  MenuButtons = 1         EXPERIMENTAL: the - and + buttons on the
+                          character screen are centred in their sockets
+                          (the game draws them a little too low, the +
+                          also too far left) and as sharp as the screen
+                          around them. Needs MenuTexels = 1. 0 = as the
+                          game draws them.
   HudCompass = 0          EXPERIMENTAL, off by default: the compass at the bottom left of
                           the HUD is drawn as sharp as the bar (the game
                           smooths it: blurry next to it), in the game and

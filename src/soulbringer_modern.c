@@ -111,6 +111,7 @@ static int     g_cfgTipFont;    /* [Fonts] Tooltips: tooltip font hbut: 1 Soulbr
 static int     g_cfgCredFont;   /* [Fonts] Credits: 1 = cred (credits, GAME OVER) from the bundled Soulbringer Credits, 0 = the game's */
 static int     g_cfgNumFont;    /* [Fonts] Numbers: 1 = combat numbers numr/numg redrawn (Montserrat ExtraBold), 0 = the game's digits */
 static int     g_cfgUiFont;     /* [Fonts] Interface: 1 = interface fonts 16xY/16xB/16xX redrawn (Montserrat ExtraBold), 0 = the game's pixel font */
+static int     g_cfgMenuButtons = 1;    /* [Fixes] MenuButtons (experimental): the character screen's - and + centred in their sockets (menu_buttons.inc) */
 static int     g_cfgMenuHudOrbs = 1;    /* [Fixes] MenuHudOrbs (experimental): the bottom bar's orbs on menu screens unsmoothed (menu_orbs.inc) */
 static int     g_cfgTextBufferFlush = 1; /* [Fixes] LongText (experimental, 2026-12-07): the layout flushed before the renderer draws a full vertex buffer early, so long text (item descriptions at 4K) is placed whole (text_buffer.inc) */
 static int     g_cfgHudCompass = 0;     /* [Fixes] HudCompass (experimental, off by default: user 2026-12-07, the original look until all smoothing can go; docs/OPTIONS_SCREEN_SHARPNESS.md): the compass unsmoothed (hud_compass.inc) */
@@ -429,6 +430,7 @@ static void init(void) {
         g_cfgHudOrbTops = (int)GetPrivateProfileIntA("Fixes", "HudOrbTops", 1, ini);   /* experimental, on */
         g_cfgHudTexels = (int)GetPrivateProfileIntA("Fixes", "HudTexels", 1, ini);     /* experimental, on */
         g_cfgMenuTexels = (int)GetPrivateProfileIntA("Fixes", "MenuTexels", 1, ini);   /* experimental, on */
+        g_cfgMenuButtons = (int)GetPrivateProfileIntA("Fixes", "MenuButtons", 1, ini); /* experimental, on */
         g_cfgMenuHudOrbs = (int)GetPrivateProfileIntA("Fixes", "MenuHudOrbs", 1, ini); /* experimental, on */
         g_cfgHudCompass = (int)GetPrivateProfileIntA("Fixes", "HudCompass", 0, ini);   /* experimental, off */
         g_cfgTextBufferFlush = (int)GetPrivateProfileIntA("Fixes", "LongText", 1, ini);   /* experimental, on */
@@ -492,6 +494,7 @@ static void init(void) {
             g_cfgHudOrbTops = 0;       /* the orb tops as the game draws them */
             g_cfgHudTexels = 0;        /* the HUD tiles' texture coordinates as the game sets them */
             g_cfgMenuTexels = 0;       /* the menu backgrounds' texture coordinates as the game sets them */
+            g_cfgMenuButtons = 0;      /* the character screen's - and + where the game draws them */
             g_cfgMenuHudOrbs = 0;      /* the menu screens' bar orbs as the game draws them */
             g_cfgHudCompass = 0;       /* the compass as the game draws it */
             g_cfgTextBufferFlush = 0;  /* the layout flushed only at the game's own RenderAllBuffers */

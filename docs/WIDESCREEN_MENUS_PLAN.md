@@ -1,6 +1,6 @@
 # Widescreen menus: plan
 
-**Status (2026-12-16): the art is done, one chosen version for each of the 11 screens (section 2). The main menu is built in the mod (`[Interface] WideMenus`, 2026-12-16) and seen in game; its art ships from `dist/menus/`; the options screen is built too (same day) and seen in game, and so is the load/save list (same day); so is the loading screen (same day, checked on a screenshot); the inventory, the first with the bottom HUD bar, is built (same day, checked on a screenshot); the other six, all with that bar, not yet.** The user's idea, set aside earlier as perhaps not feasible and taken up on 2026-12-14 while the launcher is on hold (LAUNCHER_PLAN). Build nothing in the mod until the user says so.
+**Status (2026-12-16): the art is done, one chosen version for each of the 11 screens (section 2). The main menu is built in the mod (`[Interface] WideMenus`, 2026-12-16) and seen in game; its art ships from `dist/menus/`; the options screen is built too (same day) and seen in game, and so is the load/save list (same day); so is the loading screen (same day, checked on a screenshot); the inventory, the first with the bottom HUD bar, is built (same day, checked on a screenshot); the character screen too (same day, checked on a screenshot); the other five, all with that bar, not yet.** The user's idea, set aside earlier as perhaps not feasible and taken up on 2026-12-14 while the launcher is on hold (LAUNCHER_PLAN). Build nothing in the mod until the user says so.
 
 ## 1. Goal
 
@@ -85,6 +85,9 @@ Phase 0 would be logging: per screen, which draw calls and click areas belong to
 - what the game draws below canvas y 420 (compass, orbs, an item) moves along the bar (`wm_bar_shift`, `ui_models`); the three orbs are left out, their art equals our bar's;
 - the gauge fills are drawn again, longer, from the same texture as the bar (`tpage77_wide.b16` of `dist/hud` in its last quarter), so they are always over it;
 - the mouse over our bar gives the game the point of its own bar (`wm_mouse`; the bar is clickable on this screen: "Back", "Hit Points"), tooltips follow, and the cursor stays where it is when the screen opens or closes.
+
+**Character screen, built 2026-12-16:** the same rules as the inventory. There are two pictures, `ncof` (the background, also with points to spend) and `ncon` (where the -/+ button sprites come from): `ncontl` = `A66A7744`, `ncoftl` = `D14C8D94`; they differ only in the picture's own -/+ buttons, so `WmScreen.fnv2` names the second and both use the same three pages (`char_wide_*.b16`, Prototype V2 = V1 realigned to 768x512). Patches besides the bar: the trim in rows 425-431 (columns 0-209 and 558-767) and the dim edge columns 0 and 767, taken from the right strip's first column.
+
 **The remaining screens with this bar need only their art, their line and their patches**, plus their own moved panels (map, journal, spell book). Only state `u` is needed where the game uses `d` as a source of parts.
 
 **Suggested order** (not yet decided by the user, Q3): main menu first (nothing clickable moves, quick to check); then options, loading screen and load/save list (no bottom bar); then trade, inventory, character and item description (bottom bar and patches); last map, quest journal and spell book (moved panels, so click areas).

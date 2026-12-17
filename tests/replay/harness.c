@@ -32,6 +32,7 @@
  *          N <0|1>                     text hook: skip the texel rewrite (mutation check)
  *          w <0|1>                     Hud=extended's bar (g_cfgWideBar; with Hud=right = 2), its texture taken as ready (wide_hud.inc)
  *          OT <0|1>                    [Fixes] HudOrbTops: the orb tops 1:1 on the bar's texels, with Hud=extended from the wide bar's art (orb_tops.inc; default 1)
+ *          BT <0|1>                    [Fixes] MenuButtons: the character screen's - and + in their sockets (menu_buttons.inc; default 1)
  *          MO <0|1>                    [Fixes] MenuHudOrbs: the bottom bar's orbs on menu screens unsmoothed (menu_orbs.inc; default 1)
  *          HC <0|1>                    [Fixes] HudCompass: the compass unsmoothed (hud_compass.inc; default 0, as in the DLL)
  *          DB <0|1>                    [Fixes] DialogBoxes: the quit/load dialog box unsmoothed (dialog_boxes.inc; default 0, as in the DLL)
@@ -80,6 +81,7 @@ static int g_cfgThumbOnTop = 1;    /* "TO <0|1>": [Fixes] ScrollThumbOnTop (thum
 static int g_cfgTextBufferFlush = 1;   /* "LT <0|1>": [Fixes] LongText (text_buffer.inc) */
 static int g_tbfNoGuard = 0;           /* "TN 1": its guard off (mutation check) */
 #define TBF_NO_GUARD g_tbfNoGuard
+static int g_cfgMenuButtons = 1;   /* "BT <0|1>": [Fixes] MenuButtons (menu_buttons.inc) */
 static int g_cfgMenuHudOrbs = 1;   /* "MO <0|1>": [Fixes] MenuHudOrbs (menu_orbs.inc) */    /* "OT <0|1>": [Fixes] HudOrbTops (orb_tops.inc) */
 static int g_harnessLive = 0;    /* "V 1": tooltips take the game cursor (C) as anchor, as the DLL does */
 #define UI_LIVE_CURSOR g_harnessLive
@@ -280,6 +282,7 @@ int main(void) {
             printf("LV %d %d %d\n", u, d1, d2);
         }
         else if (!strcmp(t, "OT")) { if (scanf("%d", &g_cfgHudOrbTops) != 1) return 1; }   /* [Fixes] HudOrbTops */
+        else if (!strcmp(t, "BT")) { if (scanf("%d", &g_cfgMenuButtons) != 1) return 1; }   /* [Fixes] MenuButtons */
         else if (!strcmp(t, "MO")) { if (scanf("%d", &g_cfgMenuHudOrbs) != 1) return 1; }   /* [Fixes] MenuHudOrbs */
         else if (!strcmp(t, "HC")) { if (scanf("%d", &g_cfgHudCompass) != 1) return 1; }    /* [Fixes] HudCompass */
         else if (!strcmp(t, "DB")) { if (scanf("%d", &g_cfgDialogBoxes) != 1) return 1; }   /* [Fixes] DialogBoxes */

@@ -9,7 +9,8 @@
  * the options screen (strips only; from the main menu and in the game), the load/save list (its gold frame moves
  * out to the screen's edges: the strips hold the frame's sides, two patches cover the old ones), the loading
  * screen (strips, and thin patches over a bright line down the picture's first and last columns), the inventory
- * (strips, and the extended HUD bar of wide_hud.inc over the picture's own 4:3 bar).
+ * (strips, and the extended HUD bar of wide_hud.inc over the picture's own 4:3 bar), the character screen (the same;
+ * ncof is the background, ncon holds its -/+ button sprites; both are recognised, they differ only inside).
  *
  * Every menu uses the same texture slots (0x66-0x6B), so a screen is recognised by the picture the game
  * uploads into them (wm_upload: checksum of the top left tile), not by its tiles' places. The one texture holds one
@@ -42,17 +43,21 @@ static const WmPatch wm_load_patch[] = { { 256, 0, 4, 150, 0, 106 }, { 260, 0, 4
 static const WmPatch wm_inv_patch[]  = { { 256, 0, 256, 80, 0, 432 }, { 256, 80, 256, 80, 256, 432 }, { 256, 160, 256, 80, 512, 432 },   /* the extended bar between the strips */
     { 256, 240, 74, 5, 27, 427 }, { 330, 240, 74, 5, 667, 427 },                   /* the old bar's two bumps above it */
     { 404, 240, 6, 11, 0, 243 }, { 410, 240, 6, 10, 0, 254 } };                    /* the fifth left dash's end */
+static const WmPatch wm_char_patch[] = { { 256, 0, 256, 80, 0, 432 }, { 256, 80, 256, 80, 256, 432 }, { 256, 160, 256, 80, 512, 432 },   /* the extended bar */
+    { 256, 240, 210, 7, 0, 425 }, { 256, 248, 210, 7, 558, 425 },                  /* the trim above the old bar's two bumps */
+    { 128, 0, 1, 432, 0, 0 }, { 128, 0, 1, 432, 767, 0 } };                        /* the dim edge columns: the right strip's first column (the picture is mirrored) */
 
 /* Our screens, numbered from 1 (0 = not one of ours). fnv: the 256 x 256 words of the top left tile; no other .b16 in
-   data has the same picture, except where noted. page: the art, dist/menus (files and places in the texture).
+   data has the same picture, except where noted. fnv2: a second picture of the same screen (0 = none). page: the art, dist/menus (files and places in the texture).
    frame: 1 = only with both strips whole; WM_BAR = that too, and its picture holds the extended HUD bar (wm_bar). */
-typedef struct { const char* name; DWORD fnv; const WmPatch* patch; int patches, frame; struct { const char* file; short x, y; } page[4]; } WmScreen;
+typedef struct { const char* name; DWORD fnv; const WmPatch* patch; int patches, frame; struct { const char* file; short x, y; } page[4]; DWORD fnv2; } WmScreen;
 #define WM_MAIN     1
 #define WM_OPTIONS  2
 #define WM_LOADSAVE 3
 #define WM_LOADING  4
 #define WM_INVENTORY 5
-#define WM_SCREENS  5
+#define WM_CHARACTER 6
+#define WM_SCREENS  6
 #define WM_BAR      2
 #define WM_FILLS "..\\hud\\tpage77_wide.b16"   /* the extended bar's gauge fills (wide_hud.inc), behind it in the texture */
 static const WmScreen wm_screen[WM_SCREENS + 1] = {
@@ -62,6 +67,7 @@ static const WmScreen wm_screen[WM_SCREENS + 1] = {
     { "load/save list", 0x49D5F26Fu, wm_ls_patch, 2, 1, { { "ls_wide_top.b16", 0, 0 }, { "ls_wide_bottom.b16", 0, 256 }, { "ls_patch_top.b16", 256, 0 }, { "ls_patch_bottom.b16", 256, 256 } } },   /* lstlu = lstld */
     { "loading screen", 0x06D78253u, wm_load_patch, 4, 0, { { "load_wide_top.b16", 0, 0 }, { "load_wide_bottom.b16", 0, 256 }, { "load_wide_edge.b16", 256, 0 } } },   /* load1 */
     { "inventory", 0xC6742A76u, wm_inv_patch, 7, WM_BAR, { { "inv_wide_top.b16", 0, 0 }, { "inv_wide_bottom.b16", 0, 256 }, { "inv_wide_bar.b16", 256, 0 }, { WM_FILLS, 256, 256 } } },   /* invtlu */
+    { "character screen", 0xA66A7744u, wm_char_patch, 7, WM_BAR, { { "char_wide_top.b16", 0, 0 }, { "char_wide_bottom.b16", 0, 256 }, { "char_wide_bar.b16", 256, 0 }, { WM_FILLS, 256, 256 } }, 0xD14C8D94u },   /* ncontl, ncoftl */
 };
 
 static int   g_wmReady;           /* the texture can be drawn (DLL) */
@@ -80,7 +86,7 @@ static void wm_upload(unsigned slot, const unsigned short* px) {
     DWORD h; int i, s = 0;
     if (slot < WM_TILE0 || slot >= WM_TILE0 + WM_TILES) return;
     h = px ? wh_fnv_page(px, 65536) : 0;
-    for (i = 1; px && i <= WM_SCREENS; i++) if (h == wm_screen[i].fnv) s = i;
+    for (i = 1; px && i <= WM_SCREENS; i++) if (h == wm_screen[i].fnv || (wm_screen[i].fnv2 && h == wm_screen[i].fnv2)) s = i;
     g_wmScreen[slot - WM_TILE0] = s;
 }
 

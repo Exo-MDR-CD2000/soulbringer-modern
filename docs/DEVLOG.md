@@ -3252,3 +3252,22 @@ Art only, in the private `Widescreen_Prototypes\` folder; nothing built in the m
 - **Tests:** flag and order of the hooks; replay and launcher smoke ALL PASSED. Installed: `D3d7Lib.dll` `951ca2af986b` (before: `376ee5e1fc69`), `FullColor=1` in the test folder.
 - **Checked in game** (session 12352, 13 screenshots, 4K): 113 textures; inventory against the art: blocks reduced to 4 colors 99% -> 0%, exact texels 51% -> 99% (left strip), 58% -> 98% (middle), 47% -> 88% (bar, with a tooltip over it). Confirms the cause. The art's own 15-bit dither shows a little more on the gold pipes. Uploads are also much faster without the compression: 122 at start-up 520 -> 103 ms, loading an area 144 in 673 ms -> 158 in 98 ms.
 - **Decision (user):** stays off by default until a full playthrough with it on shows no out-of-memory problem (user, 2026-12-16).
+
+## 2026-12-16: widescreen character screen (user: "Character")
+
+- **Art:** Prototype V2 (full picture), private: V1 realigned to 768x512, the extended bar from `dist/hud`. Pages `char_wide_top`, `_bottom`, `_bar` in `dist/menus/`.
+- **Two pictures:** `ncontl` `A66A7744` and `ncoftl` `D14C8D94` (see the correction below). They differ only inside (columns 31-738, rows 39-408), so one set of pages serves both; `WmScreen.fnv2` holds the second checksum.
+- **Patches:** the bar (3), V1's trim above it (rows 425-431, 2), and columns 0 and 767, dim edge columns (2, read from the right strip's first column: the picture is mirrored).
+- **Bar:** same rules as the inventory (`WM_BAR`). The game's bar there has the same backpack and portrait orbs as ours (0 texels differ). The stat texts are above the bar and do not move.
+- **Tests:** `wide_inventory_test` runs both screens (5 deliberate errors all caught); replay and launcher smoke ALL PASSED. The checksums are computed from the game's files, not by the replay. Installed: `D3d7Lib.dll` `7b882afad7b3` (before: `951ca2af986b`).
+- **Checked in game** (session 14232, `SBM_14232_001`, 4K, 2 points to spend) against V2's picture: strips, joins, middle and bar sit at 0 px (99.0-100% equal pixels outside texts and needle); the -/+ buttons are pixel for pixel those of the 4:3 screenshot `SBM_12352_003`, and they work (user). One pixel row (y 1814, at 429.985 texels) shows the next texel row in our pieces but not in the game's tiles: the small offset that keeps us off texel borders; not visible.
+- **Correction:** `ncon` is not a second version of the screen. With points to spend the background is `ncof`, and the buttons are sprites over it; `ncon` holds their pictures (white in the first panel, gold, probably the pressed ones, in the fifth). `fnv2` stays as a harmless precaution.
+- **The -/+ buttons are slightly off in their sockets** (user asked; measured at 4K on all ten, the same in 4:3, so the original game's): each sprite covers the socket one texel short, like the bar's orbs. Signs 2.5 px too low, the lowest row of the socket (4.6 px) uncovered; the + also 1.7-2.4 px too far left, the - within 0.3 px. Fixed the same day, next entry.
+
+## 2026-12-16: character screen's buttons centred; `[Fixes] MenuButtons` (user: "center the buttons and make it an optionable fix as a setting")
+
+- **Cause:** each button is a sprite cut from `ncon` (14 rows of texels, 37-51, stretched over 15 rows of space; seen from the screenshot, 4.5 px per row instead of 4.22), at whole pixels, one texel short of its 18 x 16 socket.
+- **Built:** `src/menu_buttons.inc` (`mb_fix`, `mb_keep`, `mb_emit`, after the orbs' pattern): such a sprite (height, place and texels must all fit) is drawn again over its whole socket, texel for texel, in the background's bucket, so also unsmoothed. Default 1, live, off with Stock, settings menu's Fixes page. Needs `MenuTexels=1`. Clicks unchanged. 4:3 screens: nothing, as with every layout fix.
+- **The game's texels** (log of session 9292): - 31-48, + 107-124, pressed - 130-147, pressed + 206-224, rows 37-51; white from page 60, gold from page 62. With `Log=1` the DLL logs each kind it takes ("menu buttons: ..."), and the first sprite at that height that fits none.
+- **Tests:** replay "menu buttons" (6 of 8 deliberate errors caught; the other two each remove one of two guards that cover the same case), live settings, launcher smoke: ALL PASSED. Installed: `D3d7Lib.dll` `945c2c6402ce`.
+- **Checked in game** (session 9292, `SBM_9292_001`-`004`, 4K): all ten at 0 px from their sockets; a pressed - and a pressed + (gold) too. User: "the buttons look centered now".
