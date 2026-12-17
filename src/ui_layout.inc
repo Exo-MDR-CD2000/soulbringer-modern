@@ -717,7 +717,9 @@ static void ui_flush(void) {
                     float x = v[j*8], y = v[j*8+1];
                     if (x < ax) ax = x; if (x > bx) bx = x; if (y < ay) ay = y; if (y > by) by = y;
                 }
-                if (ax < 0) continue;                  /* off-screen helper quad */
+                /* off-screen helper quad; but a tooltip box at the cursor that the game let run past the left edge
+                   (the cursor at the far left of a 16:9 menu, 2026-12-17: box and text came apart) is a tooltip */
+                if (ax < 0 && !(menu && wm_bar() && bx > 0 && g_tipAHave && ax - g_tipAX > -30.0f && ax - g_tipAX < 30.0f)) continue;
                 {
                     int slot = g_ntip, t2;               /* same box already listed (copied from the last frame)? update it */
                     float* tp;
@@ -879,7 +881,7 @@ static void ui_flush(void) {
                     for (k4 = 0; k4 < 6; k4++) { if (e[k4*8+6] < tu) tu = e[k4*8+6]; if (e[k4*8+7] < tv) tv = e[k4*8+7]; }
                     font = tx_glyph_font((int)g_ui[i].mat, (int)(tu * 256.0f + 0.25f), (int)(tv * 256.0f + 0.25f));   /* texel / 256, with or without a half-texel offset */
                 }
-                tip = (c == C_HOVER && ax >= 0) ? in_tip((ax + bx) * 0.5f, (ay + by) * 0.5f, -1)
+                tip = (c == C_HOVER && (ax >= 0 || (menu && bx > 0 && wm_bar()))) ? in_tip((ax + bx) * 0.5f, (ay + by) * 0.5f, -1)
                     : c == C_TEXT ? in_tip((ax + bx) * 0.5f, (ay + by) * 0.5f, font) : -1;
                 if (tip >= 0) {
                     int k2; const float* tp = g_tip[tip];
@@ -903,6 +905,7 @@ static void ui_flush(void) {
                 if (wide && how == 2) wh_shift(&g_ui[i], e, 6, cursor);   /* on the widescreen bar */
                 if (wide && how == 2 && ot_take(&g_ui[i], e)) { ui_note(&g_ui[i], 'W', 'O'); g_dMoved++; continue; }   /* orb_tops.inc */
                 if (menu && !cursor) wm_bar_shift(c, e, 6); /* wide_menus.inc: on the extended bar */
+                if (menu && !cursor && c != C_TEXT) wm_page_shift(e, 6);   /* wide_menus.inc: with its part of the 16:9 journal's page */
                 if (menu && c == C_TEXT) in_text(e);        /* item_numbers.inc: in front of the item it meets */
                 if (menu && cursor) wm_cursor(e);          /* wide_menus.inc: at the real mouse, also over the strips */
                 if (menu) wm_note(&g_ui[i], e);             /* wide_menus.inc: the background tiles, as placed */

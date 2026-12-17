@@ -35,13 +35,15 @@ static float jr_slope(void) {
     if (!g_cfgLayout) return g_capped ? (g_capR - g_capL) / g_W : 1.0f;
     return g_s / g_sx;
 }
-/* the page's width on screen: the game's 460/768 of the width, as the page is drawn; 0 = nothing to do */
+static int wm_journal(void);       /* wide_menus.inc: the quest journal is drawn 16:9, its page's frame 164 texels wider */
+static float wm_page_dx(float X);  /* ... how far the part of its page at screen x X is moved (text_spacing.inc) */
+/* the page's width on screen: the game's 460/768 of the width, as the page is drawn (+164 texels in the wide journal); 0 = nothing to do */
 static int jr_page(void) {
     float s;
     if (!g_cfgJournalSpacing) return 0;
     s = jr_slope();
     if (s >= 0.999f) return 0;
-    return (int)(g_W * (460.0f / 768.0f) * s);
+    return (int)(g_W * ((wm_journal() ? 460.0f + 164.0f : 460.0f) / 768.0f) * s);
 }
 /* the width to lay this text out at again, 0 = its box is fine (w = the game's box) */
 static int jr_wrap_width(int kind, int w) {

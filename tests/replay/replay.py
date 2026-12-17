@@ -1597,6 +1597,88 @@ def wide_menus_test(exe):
     return 1 if errs else 0
 
 
+def wide_journal_test(exe):
+    """[Interface] WideMenus, the quest journal (wide_menus.inc, Prototype V3 chosen 2026-12-17): the book's edges 128
+    texels out, the page's frame 82 texels out each side. The game's own tiles are drawn again in four moved pieces
+    (cut at the tiles' edges, from the slots it drew them from), our four stretches and the bar from slot F4. A sprite on
+    the page moves with its piece, text and the background stay; the entry's text is wrapped 164 texels wider and moved
+    with its piece by its left edge; the mouse gives the game the point where its own picture has that part.
+    4:3, WideMenus=0, Layout=0, MenuTexels=0 and another screen: none of this."""
+    W, H = 3840, 2160
+    def c(x0, y0, x1, y1, u0=0, v0=0, u1=255, v1=255):
+        pts = ((x0, y0, u0, v0), (x1, y0, u1, v0), (x1, y1, u1, v1), (x0, y0, u0, v0), (x1, y1, u1, v1), (x0, y1, u0, v1))
+        return [f'{x * W / 640} {y * H / 480} 0.0001 0.99999 {u / 256} {v / 256}' for x, y, u, v in pts]
+    def tiles():
+        f = ['F']
+        for k, m in enumerate(('66', '67', '68', '69', '6A', '6B')):
+            x0 = (k % 3) * 213.3333; y0 = (k // 3) * 240
+            f += [f'b 004B686A {m} 6'] + c(x0, y0, x0 + 213.3333, y0 + 240)
+        return f
+    def run(f, wm='1 1 66\nWA 9 9', S=(W, H), mt=1, layout=1, pre=()):
+        inp = [f'S {S[0]} {S[1]}', 'H 2', 'A 0', f'L {layout}', 'T 100', 'Q 0 1 1', 'w 1', 'MT ' + str(mt), f'WM {wm}'] + list(pre) + f + ['R', 'e']
+        out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+        blocks, i = [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                k = int(out[i].split()[1]); xs = [float(l.split()[0]) for l in out[i + 1:i + 1 + k]]; blocks.append((min(xs), max(xs))); i += k
+            i += 1
+        return [(l.split()[1], [float(x) for x in l.split()[2:]]) for l in out if l.startswith('HQ ')], blocks, out
+    def near(a, b, t): return len(a) == len(b) and all(abs(x - y) <= t for x, y in zip(a, b))
+    errs = []
+    t, ty = H / 576, H / 512; L = W / 2 - 384 * t
+    # (slot, picture x0..x1 where drawn, rows, texels u0..u1, v0..v1 of a 256 page) then (F4, x0..x1, rows, texture texels of 512)
+    want = [('66', -128, -32, 0, 256, 0, 96, 0, 256), ('69', -128, -32, 256, 432, 0, 96, 0, 176),
+            ('66', 14, 167, 0, 256, 96, 249, 0, 256), ('69', 14, 167, 256, 432, 96, 249, 0, 176),
+            ('68', 631, 748, 0, 256, 37, 154, 0, 256), ('6B', 631, 748, 256, 432, 37, 154, 0, 176),
+            ('68', 794, 896, 0, 256, 154, 256, 0, 256), ('6B', 794, 896, 256, 432, 154, 256, 0, 176),
+            ('F4', -32, 14, 0, 432, 0, 46, 0, 432), ('F4', 167, 249, 0, 432, 46, 128, 0, 432),
+            ('F4', 549, 631, 0, 432, 128, 210, 0, 432), ('F4', 748, 794, 0, 432, 210, 256, 0, 432),
+            ('F4', -128, 128, 432, 512, 0, 256, 432, 512), ('F4', 128, 384, 432, 512, 256, 512, 0, 80),
+            ('F4', 384, 640, 432, 512, 256, 512, 80, 160), ('F4', 640, 896, 432, 512, 256, 512, 160, 240)]
+    sprite = ['b 004A9195 52 6'] + c(600 * 640 / 768, 200, 610 * 640 / 768, 220)        # a mark on the page, picture column 600
+    q, b, _ = run(tiles() + sprite)
+    if [x[0] for x in q] != [w[0] for w in want]: errs.append(f'4K: drawn {[x[0] for x in q]}, expected {[w[0] for w in want]}')
+    else:
+        for g, (m, x0, x1, y0, y1, u0, u1, v0, v1) in zip(q, want):
+            side = 512 if m == 'F4' else 256
+            if not near(g[1][:4], (L + x0 * t, L + x1 * t, y0 * ty, y1 * ty), 0.1) or not near(g[1][4:], (u0 / side, u1 / side, v0 / side, v1 / side), 0.0003):
+                errs.append(f'4K: {m} at picture {x0}-{x1}, rows {y0}-{y1}: got {g[1]}')
+    if len(b) < 7 or not near(b[6], (L + (600 + 82) * t, L + (610 + 82) * t), 0.2): errs.append(f'the page sprite at {b[6] if len(b) > 6 else None}, expected 82 texels right of picture column 600')
+    if len(b) < 6 or not near(b[0], (L, L + 256 * t), 0.2): errs.append(f'the game\'s top left tile moved: {b[0] if b else None}')
+    # the art that ships for it
+    for f in ('qst_wide_top.b16', 'qst_wide_bottom.b16', 'qst_wide_bar.b16'):
+        p = os.path.join(ROOT, 'dist', 'menus', f)
+        if not os.path.isfile(p) or os.path.getsize(p) != 131072: errs.append(f'dist/menus/{f} missing or not one page')
+    # not with 4:3, WideMenus 0, another screen, MenuTexels 0, Layout 0
+    for what, kw in (('4:3', dict(S=(1600, 1200))), ('WM 0', dict(wm='0 1 66\nWA 9 9')), ('another screen', dict(wm='1 1 66\nWA 5 5')),
+                     ('MenuTexels 0', dict(mt=0)), ('Layout 0', dict(layout=0)), ('art not written', dict(wm='1 1 66\nWA 9 0'))):
+        q2, b2, _ = run(tiles() + sprite, **kw)
+        if any(x[0] in ('66', '67', '68', '69', '6A', '6B') for x in q2): errs.append(f'{what}: the game\'s tiles drawn again')
+        sw = kw.get('S', (W, H)); tt = sw[1] / 576; LL = sw[0] / 2 - 384 * tt
+        if len(b2) > 6 and 'S' not in kw and kw.get('layout', 1) and abs(b2[6][0] - (LL + 600 * tt)) > 0.2: errs.append(f'{what}: the page sprite moved to {b2[6]}')
+    # the entry wrapped wider: 460 + 164 texels at the page's slope 0.75 (the 4:3 journal: 1725)
+    for wm, w in (('1 1 66\nWA 9 9', 2340), ('0 1 66\nWA 9 9', 1725), ('1 1 66\nWA 5 5', 1725)):
+        got = run([f'JW 3 2565'], wm=wm, pre=['JS 1'])[2]
+        got = [l for l in got if l.startswith('JW ')]
+        if not got or got[0].split()[1] != str(w): errs.append(f'entry wrap with WM {wm!r}: {got[:1]}, expected {w}')
+    # the mouse: the real point -> the game's (canvas x 0..640 = the screen)
+    def mouse(moves, wm='1 1 66\nWA 9 9'):
+        fr = []
+        for dx in moves: fr += tiles() + ['e', f'D {dx} 0 0 0']
+        inp = [f'S {W} {H}', 'H 2', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', 'w 0', 'MT 1', f'WM {wm}', 'C 1920 900'] + fr
+        out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+        return int([l for l in out if l.startswith('D ')][-1].split()[1])
+    for real, pic in ((L + 400 * t, 400), (L + 682 * t, 600), (L + 100 * t, 182), (L + 200 * t, 249), (L + 590 * t, 549), (L - 100 * t, 28), (L + 828 * t, 700)):
+        gx = mouse([round(real - 1920)]); g = gx / W * 768
+        if abs(g - pic) > 0.6: errs.append(f'mouse at picture {(real - L) / t:.0f}: the game got picture {g:.1f}, expected {pic}')
+    gx = mouse([round(L + 682 * t - 1920)], wm='1 1 66\nWA 5 5')
+    if abs(gx / W * 768 - 682) > 0.6: errs.append(f'mouse on another screen: {gx}')
+    print(f"{'ok  ' if not errs else 'FAIL'} wide journal (WideMenus=1): the game's tiles again in four moved pieces from their own slots, four stretches and the bar from F4, a page sprite moved with its piece, "
+          f"the entry wrapped 164 texels wider, the mouse mapped back piece by piece; none of it at 4:3, with WM 0, another screen, MenuTexels 0, Layout 0, no art"
+          + ('' if not errs else ':\n       ' + '\n       '.join(errs[:12])))
+    return 1 if errs else 0
+
+
 def wide_inventory_test(exe):
     """[Interface] WideMenus, the inventory, the character screen, the item description and trade (wide_menus.inc, WM_BAR; the same rules, their own patches): its picture holds the 4:3 HUD bar, ours the extended
     one. The strips, seven patches and the gauge fills are drawn from slot F4, the fills last; the compass and an item on
@@ -1700,6 +1782,10 @@ def wide_inventory_test(exe):
     for real, want in ((525, 525 - 17), (1300, 1300 - 17), (3300, 3300 - 17), (3700, 3840 - 300)):
         cur, box = tip(real, 2020, 300)
         if abs(cur[0] - real + 2) > 1.5 or abs(box[0] - want) > 2.5 or abs(box[1] - box[0] - 300) > 0.6: errs.append(f'tooltip with the mouse at {real}: cursor {cur}, box {box}, expected from {want}')
+    # ... at the far left above the bar (2026-12-17, the journal): the game lets the box run past the screen's left edge; it stays beside the mouse
+    for real in (40, 10):
+        cur, box = tip(real, 1000, 300)
+        if abs(box[0] - max(real - 17, 0)) > 2.5 or abs(box[1] - box[0] - 300) > 0.6: errs.append(f'tooltip with the mouse at {real}, above the bar: box {box}, expected from {max(real - 17, 0)}')
     # opening and closing with the mouse on the inventory orb (our bar is where gameplay's extended one is)
     game = ['F', 'b 004B686A 4A 6'] + [f'{x * 6} {y * 4.5} 0.0001 0.99999 {u} {v}' for x, y, u, v in ((0, 420, 0, .6875), (213.333, 420, 1, .6875), (213.333, 480, 1, .9375), (0, 420, 0, .6875), (213.333, 480, 1, .9375), (0, 480, 0, .9375))] + ['R', 'e']
     seq = game + ['D 0 0 0 0'] + game + ['D 0 0 0 0'] + screen(W, H) + ['R', 'e', 'D 0 0 0 0'] + screen(W, H) + ['R', 'e', 'D 30 0 0 0'] + screen(W, H) + ['R', 'e', 'D 0 0 0 0'] + game + ['D 0 0 0 0'] + game + ['D 0 0 0 0']
@@ -3338,7 +3424,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + menu_buttons_test(exe) + item_numbers_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + journal_text_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_journal_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + menu_buttons_test(exe) + item_numbers_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + journal_text_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

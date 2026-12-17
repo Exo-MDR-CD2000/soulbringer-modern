@@ -159,6 +159,7 @@ static int ts_place(float* e, float ax, float ay, int how) {
     if (!g_cfgTextSpacing && !ts_journal(o)) return 0;
     if (!ts_movable(o)) return 0;
     A = ts_anchor(o); dx = ui_map(how, A) - A;
+    if (ts_journal(o)) dx += wm_page_dx(A + dx);   /* wide_menus.inc: with its part of the 16:9 journal's page */
     for (k = 0; k < 6; k++) e[k*8] += dx;
     g_tsO[g_tsG[g].o].moved++; g_tsMovedN++;
     return 1;

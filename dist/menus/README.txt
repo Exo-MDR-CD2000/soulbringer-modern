@@ -5,7 +5,8 @@ These files are the extra parts of the 16:9 menus ([Interface] WideMenus=1 in
 SoulbringerModern.ini). The game's own menu picture stays in the middle; the
 mod draws these beside it and over it. So far: the main menu,
 the options screen, the load/save list, the loading screen, the inventory,
-the character screen, the item description and the trade screen.
+the character screen, the item description, the trade screen and the quest
+journal.
 
   fe_wide_top.b16     the two side strips, upper half (columns 0-127 = left
                       strip, 128-255 = right strip)
@@ -46,11 +47,20 @@ the character screen, the item description and the trade screen.
                       and two small patches above it
   trade_wide_bands.b16 two parts of its background without hard edges
                       (rows 0-71 are not used)
+  qst_wide_top.b16    the quest journal's new parts, upper half: beside the
+                      book's spine (columns 0-45), the page frame's left
+                      stretch (46-127), its right stretch (128-209) and beside
+                      the page edges (210-255); the game's own picture is
+                      drawn in pieces around them
+  qst_wide_bottom.b16 the same, lower half (rows 0-175), then the first
+                      quarter of its long bottom bar (rows 176-255)
+  qst_wide_bar.b16    the rest of the bottom bar, in three pieces of 256
+                      columns (rows 0-79, 80-159, 160-239)
 
 Each file is a 256 x 256 page of 16-bit A1R5G5B5 pixels, the game's own
 texture format (.b16). The art was made by the Soulbringer Modern author from
 the game's original menu textures (data\fe*.b16, data\opt*.b16, data\ls*.b16,
-data\load*.b16, data\inv*.b16, data\nco*.b16, data\exa*.b16 and data\trd*.b16). The game's own files are not
+data\load*.b16, data\inv*.b16, data\nco*.b16, data\exa*.b16, data\trd*.b16 and data\qst*.b16). The game's own files are not
 changed.
 
 The art may be edited: Soulbringer Modern loads whatever these files hold. If

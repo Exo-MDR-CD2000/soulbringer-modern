@@ -108,8 +108,9 @@ Every setting can be left out: the game then uses the default shown here.
                           screen instead of standing between black bars.
                           So far the main menu, the options, the loading
                           screen, the load/save list, the inventory, the
-                          character screen, the item description and the
-                          trade screen (those five only on 16:9 and
+                          character screen, the item description, the
+                          trade screen and the quest journal (its text
+                          box wider too) (those six only on 16:9 and
                           wider). Needs Layout = 1,
                           MenuTexels = 1 and the pictures in
                           SoulbringerModern\menus; without them, or with
