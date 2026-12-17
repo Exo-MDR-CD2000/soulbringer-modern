@@ -126,6 +126,8 @@ SETTINGS
                  1 = the bar's orbs on the inventory and character screens
                  as sharp as the bar); MenuButtons (experimental: 1 = the
                  character screen's - and + centred in their sockets);
+                 ItemNumbers (experimental: 1 = prices and counts in
+                 front of the items, not behind them);
                  HudCompass (experimental, off: 1 = the
                  compass as sharp as the bar); DialogBoxes (experimental, off:
                  1 = the quit/load box as sharp as the screen behind it)

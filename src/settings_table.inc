@@ -269,6 +269,7 @@ static const SmRowDef sm_rows_fixes[] = {
     SM_SW("Fixes", "MenuTexels",       "Menu pixels lined up", 1, SM_EXP),
     SM_SW("Fixes", "MenuHudOrbs",      "Sharp menu orbs", 1, SM_EXP),
     SM_SW("Fixes", "MenuButtons",      "Centred stat buttons", 1, SM_EXP),
+    SM_SW("Fixes", "ItemNumbers",      "Item numbers in front", 1, SM_EXP),
     SM_SW("Fixes", "HudCompass",       "Sharp compass", 0, SM_EXP),
     SM_SW("Fixes", "DialogBoxes",      "Sharp dialog boxes", 0, SM_EXP),
 };

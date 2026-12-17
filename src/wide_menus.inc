@@ -11,7 +11,8 @@
  * screen (strips, and thin patches over a bright line down the picture's first and last columns), the inventory
  * (strips, and the extended HUD bar of wide_hud.inc over the picture's own 4:3 bar), the character screen (the same;
  * ncof is the background, ncon holds its -/+ button sprites; both are recognised, they differ only inside), the item
- * description (the same, and the rings at its lower right, which the game painted lighter than the left ones).
+ * description (the same, and the rings at its lower right, which the game painted lighter than the left ones), the
+ * trade screen (the same).
  *
  * Every menu uses the same texture slots (0x66-0x6B), so a screen is recognised by the picture the game
  * uploads into them (wm_upload: checksum of the top left tile), not by its tiles' places. The one texture holds one
@@ -50,6 +51,9 @@ static const WmPatch wm_char_patch[] = { { 256, 0, 256, 80, 0, 432 }, { 256, 80,
 static const WmPatch wm_item_patch[] = { { 256, 0, 256, 80, 0, 432 }, { 256, 80, 256, 80, 256, 432 }, { 256, 160, 256, 80, 512, 432 },   /* the extended bar */
     { 256, 240, 74, 5, 27, 427 },                                                  /* the old bar's left bump above it */
     { 256, 328, 180, 96, 588, 336 }, { 256, 424, 53, 80, 715, 256 }, { 440, 328, 53, 138, 715, 118 } };   /* the lower right rings, matched to the left; under the fills' rows */
+static const WmPatch wm_trade_patch[] = { { 256, 0, 256, 80, 0, 432 }, { 256, 80, 256, 80, 256, 432 }, { 256, 160, 256, 80, 512, 432 },   /* the extended bar */
+    { 256, 240, 70, 3, 31, 429 }, { 326, 240, 1, 8, 0, 199 },                      /* the old bar's left bump above it; a smudge on the ring */
+    { 256, 328, 22, 140, 58, 80 }, { 278, 328, 22, 140, 58, 220 }, { 300, 328, 22, 140, 302, 80 }, { 322, 328, 22, 140, 302, 220 } };   /* two hard-edged bright bands of the game's background, levelled */
 
 /* Our screens, numbered from 1 (0 = not one of ours). fnv: the 256 x 256 words of the top left tile; no other .b16 in
    data has the same picture, except where noted. fnv2: a second picture of the same screen (0 = none). page: the art, dist/menus (files and places in the texture).
@@ -63,7 +67,8 @@ typedef struct { const char* name; DWORD fnv; const WmPatch* patch; int patches,
 #define WM_INVENTORY 5
 #define WM_CHARACTER 6
 #define WM_ITEM      7
-#define WM_SCREENS  7
+#define WM_TRADE     8
+#define WM_SCREENS  8
 #define WM_BAR      2
 #define WM_FILLS "..\\hud\\tpage77_wide.b16"   /* the extended bar's gauge fills (wide_hud.inc), behind it in the texture */
 #define WM_FILL_ROWS 72       /* ... in its first 66 rows: only these are taken, so a page before it in the list keeps the rest */
@@ -76,6 +81,7 @@ static const WmScreen wm_screen[WM_SCREENS + 1] = {
     { "inventory", 0xC6742A76u, wm_inv_patch, 7, WM_BAR, { { "inv_wide_top.b16", 0, 0 }, { "inv_wide_bottom.b16", 0, 256 }, { "inv_wide_bar.b16", 256, 0 }, { WM_FILLS, 256, 256 } } },   /* invtlu */
     { "character screen", 0xA66A7744u, wm_char_patch, 7, WM_BAR, { { "char_wide_top.b16", 0, 0 }, { "char_wide_bottom.b16", 0, 256 }, { "char_wide_bar.b16", 256, 0 }, { WM_FILLS, 256, 256 } }, 0xD14C8D94u },   /* ncontl, ncoftl */
     { "item description", 0x86EEF331u, wm_item_patch, 7, WM_BAR, { { "item_wide_top.b16", 0, 0 }, { "item_wide_bottom.b16", 0, 256 }, { "item_wide_bar.b16", 256, 0 }, { "item_wide_rings.b16", 256, 256 }, { WM_FILLS, 256, 256 } } },   /* exatlu = exatld */
+    { "trade", 0x8F83FA7Fu, wm_trade_patch, 9, WM_BAR, { { "trade_wide_top.b16", 0, 0 }, { "trade_wide_bottom.b16", 0, 256 }, { "trade_wide_bar.b16", 256, 0 }, { "trade_wide_bands.b16", 256, 256 }, { WM_FILLS, 256, 256 } } },   /* trdtlu = trdtld */
 };
 
 static int   g_wmReady;           /* the texture can be drawn (DLL) */

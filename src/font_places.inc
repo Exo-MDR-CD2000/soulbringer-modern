@@ -318,8 +318,13 @@ static const TsKey ts_key[] = {
                                                        of another kind than the item's; ts_groups sizes each place
                                                        against its own font's kind (fp_site_kind) */
     /* 8 */ { "Text", "Journal", 6, 0, -1, "the journal's quest titles and entries", { 0 } },
-    /* 9 */ { "Text", "Map", 6, -1, 3, "map title and descriptions",
-              { 0x443D38, 0x67B4E9, 0x4291A8, 0x670798 } },
+    /* 9 */ { "Text", "Map", 6, -1, 3, "map title, item descriptions and the trade window",
+              { 0x443D38, 0x67B4E9, 0x4291A8, 0x670798,
+                0x43580B,                           /* trade: Exit, gold, encumbrance. Pool texts: back from an item's
+                                                       description they keep 443D38's font, so both must have one
+                                                       size (session 7560, 2026-12-16: 100 % first, then 300 %) */
+                0x424765, 0x42478B, 0x4247B1,       /* trade: Buy Item / Sell Item by state */
+                0x648250, 0x63F1E2 } },             /* trade: prices "G 15", stack counts "X 6" */
     /* 10 */ { "Text", "Credits", 6, 6, -1, "credits and GAME OVER", { 0 } },
     /* 11 */ { "Text", "Game", 0, -1, -1, "everything below", { 0 } },
     /* 12 */ { "Text", "Conversations", 11, -1, 2, "conversations: what the character says (beside the portrait) and your choices (top left)",

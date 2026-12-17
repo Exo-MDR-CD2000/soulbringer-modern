@@ -419,7 +419,8 @@ phil 2, mgrn/mred 2 each). No code compares font pointers.
 | `0x41E960`, `0x41E9A8` / `0x41EA06` | 16xb / 16xx | HUD column: the selected move's label ("Cut Low"), a label in state 1 (static, 2026-11-26) |
 | `0x68A418` | 16xy | HUD column "COMBO" (confirmed) |
 | `0x4471BB`, `0x64EF68` | 16xy | options menu (confirmed) |
-| `0x443D38` | 16xy | map screen title ("Map of", "Madrigal") (confirmed) |
+| `0x443D38` | 16xy | map screen title ("Map of", "Madrigal") (confirmed); item description: name and buttons; left on the pool texts of the screen it returns to |
+| `0x43580B`; `0x424765`, `0x42478B`, `0x4247B1`; `0x648250`; `0x63F1E2` | 16xy, 16xx, 16xb | trade window (session 7560): Exit, gold, encumbrance; Buy / Sell Item by state (4247B1 not seen yet); prices; stack counts. Item `Map`, the same size as 443D38 |
 | 10 argument sites (`0x6899F0` callers `0x58A4F2`, `0x648250`, `0x660176`, `0x66B4DD`, `0x66B65E`, `0x670921`, `0x670A16`, `0x689921`; `0x657259`, `0x67B4E9`) | 16xy | character screen, inventory numbers, journal/map titles ? (they drew with the original in session 27032; redirected since build `5f238f7e`) |
 | 11 panel builders called by `0x4248C4` (`0x424CE8`, `0x4291A8`, `0x42CE18`, `0x430798`, `0x43580B`, `0x437F1A`/`0x439618`/`0x43AA87`, `0x43BC88`, `0x43F7E8`, `0x443D38`, `0x4471BB`, `0x449448`) | 16xy | menu panels: options, character, inventory… ? |
 | `0x424765`, `0x44CD98`, `0x617B48`, `0x6409D2`, `0x648CE8`, `0x64D0F8`, `0x64EF68`, `0x656F38`, `0x65DEF8` (Options since 2026-12-07: a clear of the shared pool after the load dialog's No), `0x664658` (Options since 2026-12-06), `0x66B328`, `0x670798`, `0x68A418` | 16xy | ? (runtime text: inventory numbers, character values…) |

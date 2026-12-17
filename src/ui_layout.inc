@@ -377,6 +377,7 @@ static char how_char(int how, int menu) { return how == 0 ? '-' : how == 2 ? 'R'
    stack count (DEVLOG 2026-11-24). Each model is therefore also scaled about
    its centre by the local slope of the mapping it is moved by (4H/3W in the
    pillarboxed menus; 1 where nothing is narrowed, e.g. the stretched HUD). */
+#include "item_numbers.inc"     /* [Fixes] ItemNumbers (experimental): prices and counts in front of the 3D items */
 static int ui_find(int i) { while (g_ui[i].grp != i) i = g_ui[i].grp = g_ui[g_ui[i].grp].grp; return i; }
 
 static void ui_models(int menu, int col, int bar) {
@@ -422,12 +423,14 @@ static void ui_models(int menu, int col, int bar) {
                 dx = wh_fwd(cx + dx) - cx;
             if (how == 1 && menu && cy / g_s >= 420.0f && wm_bar()) dx = wm_bar_fwd(cx + dx) - cx;   /* the same on a 16:9 menu's */
             if (f > 0.999f || f < 0.25f) f = 1.0f;                       /* not narrowed (or nonsense): move only */
+            if (menu && r == &g_ui[i]) in_item(cx + dx + (r->x0 - cx) * f, cy + (r->y0 - cy) * f, cx + dx + (r->x1 - cx) * f, cy + (r->y1 - cy) * f);   /* item_numbers.inc */
             for (k = 0; k < g_ui[i].n; k++) {
                 float* v = g_ui[i].v + k * 8;
                 v[0] = cx + dx + (v[0] - cx) * f;
                 v[1] = cy + (v[1] - cy) * f;
             }
         }
+        else if (menu && r == &g_ui[i]) in_item(r->x0, r->y0, r->x1, r->y1);
         ui_note(&g_ui[i], how_char(how, menu), 'D');
     }
 }
@@ -899,6 +902,7 @@ static void ui_flush(void) {
                 if (wide && how == 2) wh_shift(&g_ui[i], e, 6, cursor);   /* on the widescreen bar */
                 if (wide && how == 2 && ot_take(&g_ui[i], e)) { ui_note(&g_ui[i], 'W', 'O'); g_dMoved++; continue; }   /* orb_tops.inc */
                 if (menu && !cursor) wm_bar_shift(c, e, 6); /* wide_menus.inc: on the extended bar */
+                if (menu && c == C_TEXT) in_text(e);        /* item_numbers.inc: in front of the item it meets */
                 if (menu && cursor) wm_cursor(e);          /* wide_menus.inc: at the real mouse, also over the strips */
                 if (menu) wm_note(&g_ui[i], e);             /* wide_menus.inc: the background tiles, as placed */
                 if (menu && mo_keep(e, &g_ui[i])) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }   /* menu_orbs.inc */
@@ -1069,6 +1073,7 @@ static void ui_frame_start(void) {
     g_sigFrame++;
     g_nsig = 0;
     if (g_mode == 1) g_dMenuFrames++; else if (g_mode == 0) g_dGameFrames++;
+    in_frame_end();                                /* item_numbers.inc */
     g_pMenu = g_fMenu; g_pCol = g_fCol; g_pBar = g_fBar; g_pConv = g_fConv;   /* evidence, not decisions */
     g_fMenu = g_fWorld = g_fCol = g_fBar = g_fConv = g_fPort = 0;
     if (g_mode >= 0) g_prevMode = g_mode;

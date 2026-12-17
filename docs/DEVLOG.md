@@ -3280,3 +3280,33 @@ Art only, in the private `Widescreen_Prototypes\` folder; nothing built in the m
 - **Tests:** `wide_inventory_test` runs all three bar screens and checks that no patch lies under the fills (5 deliberate errors all caught); replay and launcher smoke ALL PASSED. Installed: `D3d7Lib.dll` `b93038ee46e5` (before: `945c2c6402ce`).
 - **Checked in game** (session 10104, `SBM_10104_001` bread, `_002` map of Madrigal, 4K) against V3's picture: strips, both joins, the ring patches, the frame and the bar sit at 0 px, 99.0-100% equal pixels; no line at the right join. 3D item, map picture and texts in their panels, the thumb in its track.
 - Scrolling a long text works (user, at 1080p).
+
+## 2026-12-16: widescreen trade screen (user: "Build trade")
+
+- **Art:** Prototype V5 (full picture), private: V4 realigned to 768x512, the extended bar from `dist/hud`. Both joins clean, no line at column 767.
+- **Recognised by** `trdtlu` = `trdtld` = `8F83FA7F`. `u` and `d` also differ by a little dither behind the bar (at most 14 of 255), not visible; `u`'s is used.
+- **Patches:** the bar (3), the old bar's left bump (31-100, rows 429-431), the smudge on the ring (column 0, rows 199-206).
+- **Tests:** `wide_inventory_test` runs all four bar screens (4 deliberate errors all caught); replay and launcher smoke ALL PASSED. Installed: `D3d7Lib.dll` `046ce0368610` (before: `b93038ee46e5`).
+- Not yet seen in game: the screen, its buttons and arrows, dragging items.
+
+## 2026-12-16: trade screen, the seams in the background (user: "you can see the seams especially on the right side")
+
+- **Seen:** session 16904, 3 screenshots at 3840x2160. Vertical edges in the background, not at the joins of our pieces.
+- **Cause:** the game's own painting. A band 22 columns wide (picture columns 58-79, mirrored 302-323) is brighter than both neighbours, up to 30 of 255, with hard edges. Both side strips copied it, and on the right nothing covers it.
+- **Fix:** Prototype V6 brings the band's brightness to its neighbours' at each edge, per row and colour, blended across; the drawing, ring and teeth stay. Largest average step over 20 rows: strips 19-30 -> 1.3-1.7, in the picture 14-30 -> 1.4-5.6. The game's two bands are covered by four patches (new page `trade_wide_bands.b16`).
+- **Tests:** replay (3 deliberate errors all caught) and launcher smoke ALL PASSED. Installed: `D3d7Lib.dll` `19f0e6e46894` (before: `046ce0368610`). Not yet seen in game.
+
+## 2026-12-16: trade window text small at first, then partly large (user)
+
+- **Report:** the text is very small when the trade window opens; after looking at an item's description and going back, some of it is larger. Session 7560, SBM_7560_001 (first) and 002 (after).
+- **Cause:** six places of the trade window were in no `[Text]` item, so they had the size of `Screens` (100 in the test folder). `0x43580B` sets the font of Exit, gold and encumbrance once, when the window is built. The item description clears the same pool of texts with its own font (`0x443D38`, item `Map`, 300), and going back does not set it again. Buy / Sell (`0x424765`, `0x42478B`), prices (`0x648250`) and stack counts (`0x63F1E2`) are set every time, so they stayed small. Not new with the widescreen art: the same in 4:3.
+- **Fix:** all six places are in the item `Map` (map title, item descriptions and the trade window). One size for both screens, so nothing changes on the way back. No separate trade size for that reason.
+- **Tests:** `text settings` checks the eight places have one size (a missing one is caught); replay and launcher smoke ALL PASSED. Installed: `D3d7Lib.dll` `59dbe74ee14a` (before: `19f0e6e46894`). Not yet seen in game: prices and counts at 300 % in their slots.
+- **Levelled seams (V6):** seen in game in the same session, "looks better"; some details of the art itself to look at again later.
+
+## 2026-12-16: prices and counts hidden behind the items in the trade window (user)
+
+- **Report:** the item's 3D model covers its count and price, as in the inventory on 2026-11-23. Session 23612, 22 screenshots. The trade text size and the `d` state (backpack) are fine in them.
+- **Cause:** not the old one: the models have the game's size (fix of 2026-11-24). At 300 % the numbers reach under them, and the depth test hides them. 2D depth is `1.526e-5 * d`, `d` from 9.9 down (`0x6B8144`); the models are at `d` = 3 (`0x48EA00`), tooltips start at 2.0. This answers the open question of 2026-11-23: the depth test, not the bucket order.
+- **Fix:** `src/item_numbers.inc`, `[Fixes] ItemNumbers` (experimental, default 1, live, Stock off): on menu screens a glyph whose quad meets an item's rectangle (this frame's or the last one's) is moved to `d` = 2.5. Everything else keeps its depth, so dialogs and tooltips still cover texts. Not on 4:3 screens, where the layout does not run.
+- **Tests:** new replay test "item numbers" (3 deliberate errors caught); replay, launcher smoke and live settings PASSED. Installed: `D3d7Lib.dll` `80259260483e` (before: `59dbe74ee14a`). **Seen in game** (session 14332, SBM_14332_001; user: "the new fix works"): every price and count whole, over the mug, bread and apple too. Not seen in a screenshot: a tooltip over the numbers, a dragged item, the inventory's counts.
