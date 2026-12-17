@@ -107,9 +107,9 @@ Every setting can be left out: the game then uses the default shown here.
   WideMenus = 1           EXPERIMENTAL: full-screen menus fill a 16:9
                           screen instead of standing between black bars.
                           So far the main menu, the options, the loading
-                          screen, the load/save list, the inventory and the
-                          character screen (those three only on 16:9 and
-                          wider). Needs Layout = 1,
+                          screen, the load/save list, the inventory, the
+                          character screen and the item description
+                          (those four only on 16:9 and wider). Needs Layout = 1,
                           MenuTexels = 1 and the pictures in
                           SoulbringerModern\menus; without them, or with
                           0, the menus stay 4:3.

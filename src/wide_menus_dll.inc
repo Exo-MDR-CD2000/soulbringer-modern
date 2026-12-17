@@ -23,7 +23,7 @@ static __attribute__((noinline)) unsigned short* wm_load(int screen) {
     unsigned short* page = m + WM_SIDE * WM_SIDE;
     int i, y;
     if (!m) return 0;
-    for (i = 0; i < 4 && s->page[i].file; i++) {
+    for (i = 0; i < WM_PAGES && s->page[i].file; i++) {
         char path[700]; HANDLE h; DWORD got = 0, more = 0; int ok; unsigned char extra;
         wsprintfA(path, "%sSoulbringerModern\\menus\\%s", g_dir, s->page[i].file);
         h = CreateFileA(path, 0x80000000 /*GENERIC_READ*/, 1, 0, 3 /*OPEN_EXISTING*/, 0x80, 0);
@@ -38,7 +38,8 @@ static __attribute__((noinline)) unsigned short* wm_load(int screen) {
             VirtualFree(m, 0, 0x8000 /*MEM_RELEASE*/);
             return 0;
         }
-        for (y = 0; y < 256; y++) memcpy(m + (s->page[i].y + y) * WM_SIDE + s->page[i].x, page + y * 256, 512);
+        for (y = 0; y < (s->page[i].file[0] == '.' ? WM_FILL_ROWS : 256); y++)   /* WM_FILLS: its own rows only */
+            memcpy(m + (s->page[i].y + y) * WM_SIDE + s->page[i].x, page + y * 256, 512);
     }
     return m;
 }

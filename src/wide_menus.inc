@@ -10,7 +10,8 @@
  * out to the screen's edges: the strips hold the frame's sides, two patches cover the old ones), the loading
  * screen (strips, and thin patches over a bright line down the picture's first and last columns), the inventory
  * (strips, and the extended HUD bar of wide_hud.inc over the picture's own 4:3 bar), the character screen (the same;
- * ncof is the background, ncon holds its -/+ button sprites; both are recognised, they differ only inside).
+ * ncof is the background, ncon holds its -/+ button sprites; both are recognised, they differ only inside), the item
+ * description (the same, and the rings at its lower right, which the game painted lighter than the left ones).
  *
  * Every menu uses the same texture slots (0x66-0x6B), so a screen is recognised by the picture the game
  * uploads into them (wm_upload: checksum of the top left tile), not by its tiles' places. The one texture holds one
@@ -46,20 +47,26 @@ static const WmPatch wm_inv_patch[]  = { { 256, 0, 256, 80, 0, 432 }, { 256, 80,
 static const WmPatch wm_char_patch[] = { { 256, 0, 256, 80, 0, 432 }, { 256, 80, 256, 80, 256, 432 }, { 256, 160, 256, 80, 512, 432 },   /* the extended bar */
     { 256, 240, 210, 7, 0, 425 }, { 256, 248, 210, 7, 558, 425 },                  /* the trim above the old bar's two bumps */
     { 128, 0, 1, 432, 0, 0 }, { 128, 0, 1, 432, 767, 0 } };                        /* the dim edge columns: the right strip's first column (the picture is mirrored) */
+static const WmPatch wm_item_patch[] = { { 256, 0, 256, 80, 0, 432 }, { 256, 80, 256, 80, 256, 432 }, { 256, 160, 256, 80, 512, 432 },   /* the extended bar */
+    { 256, 240, 74, 5, 27, 427 },                                                  /* the old bar's left bump above it */
+    { 256, 328, 180, 96, 588, 336 }, { 256, 424, 53, 80, 715, 256 }, { 440, 328, 53, 138, 715, 118 } };   /* the lower right rings, matched to the left; under the fills' rows */
 
 /* Our screens, numbered from 1 (0 = not one of ours). fnv: the 256 x 256 words of the top left tile; no other .b16 in
    data has the same picture, except where noted. fnv2: a second picture of the same screen (0 = none). page: the art, dist/menus (files and places in the texture).
    frame: 1 = only with both strips whole; WM_BAR = that too, and its picture holds the extended HUD bar (wm_bar). */
-typedef struct { const char* name; DWORD fnv; const WmPatch* patch; int patches, frame; struct { const char* file; short x, y; } page[4]; DWORD fnv2; } WmScreen;
+#define WM_PAGES    5
+typedef struct { const char* name; DWORD fnv; const WmPatch* patch; int patches, frame; struct { const char* file; short x, y; } page[WM_PAGES]; DWORD fnv2; } WmScreen;
 #define WM_MAIN     1
 #define WM_OPTIONS  2
 #define WM_LOADSAVE 3
 #define WM_LOADING  4
 #define WM_INVENTORY 5
 #define WM_CHARACTER 6
-#define WM_SCREENS  6
+#define WM_ITEM      7
+#define WM_SCREENS  7
 #define WM_BAR      2
 #define WM_FILLS "..\\hud\\tpage77_wide.b16"   /* the extended bar's gauge fills (wide_hud.inc), behind it in the texture */
+#define WM_FILL_ROWS 72       /* ... in its first 66 rows: only these are taken, so a page before it in the list keeps the rest */
 static const WmScreen wm_screen[WM_SCREENS + 1] = {
     { 0, 0, 0, 0, 0, { { 0, 0, 0 } } },
     { "main menu", 0xD465D2B9u, wm_main_patch, 2, 0, { { "fe_wide_top.b16", 0, 0 }, { "fe_wide_bottom.b16", 0, 256 }, { "fe_wide_rod.b16", 256, 0 } } },   /* fetlu */
@@ -68,6 +75,7 @@ static const WmScreen wm_screen[WM_SCREENS + 1] = {
     { "loading screen", 0x06D78253u, wm_load_patch, 4, 0, { { "load_wide_top.b16", 0, 0 }, { "load_wide_bottom.b16", 0, 256 }, { "load_wide_edge.b16", 256, 0 } } },   /* load1 */
     { "inventory", 0xC6742A76u, wm_inv_patch, 7, WM_BAR, { { "inv_wide_top.b16", 0, 0 }, { "inv_wide_bottom.b16", 0, 256 }, { "inv_wide_bar.b16", 256, 0 }, { WM_FILLS, 256, 256 } } },   /* invtlu */
     { "character screen", 0xA66A7744u, wm_char_patch, 7, WM_BAR, { { "char_wide_top.b16", 0, 0 }, { "char_wide_bottom.b16", 0, 256 }, { "char_wide_bar.b16", 256, 0 }, { WM_FILLS, 256, 256 } }, 0xD14C8D94u },   /* ncontl, ncoftl */
+    { "item description", 0x86EEF331u, wm_item_patch, 7, WM_BAR, { { "item_wide_top.b16", 0, 0 }, { "item_wide_bottom.b16", 0, 256 }, { "item_wide_bar.b16", 256, 0 }, { "item_wide_rings.b16", 256, 256 }, { WM_FILLS, 256, 256 } } },   /* exatlu = exatld */
 };
 
 static int   g_wmReady;           /* the texture can be drawn (DLL) */

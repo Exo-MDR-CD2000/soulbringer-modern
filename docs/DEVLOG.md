@@ -3271,3 +3271,12 @@ Art only, in the private `Widescreen_Prototypes\` folder; nothing built in the m
 - **The game's texels** (log of session 9292): - 31-48, + 107-124, pressed - 130-147, pressed + 206-224, rows 37-51; white from page 60, gold from page 62. With `Log=1` the DLL logs each kind it takes ("menu buttons: ..."), and the first sprite at that height that fits none.
 - **Tests:** replay "menu buttons" (6 of 8 deliberate errors caught; the other two each remove one of two guards that cover the same case), live settings, launcher smoke: ALL PASSED. Installed: `D3d7Lib.dll` `945c2c6402ce`.
 - **Checked in game** (session 9292, `SBM_9292_001`-`004`, 4K): all ten at 0 px from their sockets; a pressed - and a pressed + (gold) too. User: "the buttons look centered now".
+
+## 2026-12-16: widescreen item description (user: "Item description")
+
+- **Art:** Prototype V3 (full picture), private: V2 realigned to 768x512, the extended bar from `dist/hud`. V2 had no column 767 and no row 255; left as the game's, the column showed as a thin light line down the right join inside the rings. Both are now halfway between their neighbours there (rows 118-431; columns 715-766).
+- **Two states** (`u`, `d`) share the top left tile `86EEF331` and all pages; they differ only in the middle list and the bar.
+- **Patches:** the bar (3), the old bar's left bump (27-100, rows 427-431), the lower right rings (3: 588-767 x 336-431, 715-767 x 256-335, 715-767 x 118-255). The rings go into a page of their own, below the gauge fills (`WM_FILL_ROWS` 72; the fills' page uses 66 rows), so the texture stays 512 x 512.
+- **Tests:** `wide_inventory_test` runs all three bar screens and checks that no patch lies under the fills (5 deliberate errors all caught); replay and launcher smoke ALL PASSED. Installed: `D3d7Lib.dll` `b93038ee46e5` (before: `945c2c6402ce`).
+- **Checked in game** (session 10104, `SBM_10104_001` bread, `_002` map of Madrigal, 4K) against V3's picture: strips, both joins, the ring patches, the frame and the bar sit at 0 px, 99.0-100% equal pixels; no line at the right join. 3D item, map picture and texts in their panels, the thumb in its track.
+- Scrolling a long text works (user, at 1080p).

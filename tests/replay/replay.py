@@ -1591,7 +1591,7 @@ def wide_menus_test(exe):
 
 
 def wide_inventory_test(exe):
-    """[Interface] WideMenus, the inventory and the character screen (wide_menus.inc, WM_BAR; the same rules, their own patches): its picture holds the 4:3 HUD bar, ours the extended
+    """[Interface] WideMenus, the inventory, the character screen and the item description (wide_menus.inc, WM_BAR; the same rules, their own patches): its picture holds the 4:3 HUD bar, ours the extended
     one. The strips, seven patches and the gauge fills are drawn from slot F4, the fills last; the compass and an item on
     the bar move along it, the orbs (the same art as our bar's) are left out, everything above the bar stays. The mouse
     over each button of our bar gives the game the place of its own button (tests/data/hud_buttons.txt), and the cursor
@@ -1631,7 +1631,9 @@ def wide_inventory_test(exe):
     PATCH = ((256, 0, 256, 80, 0, 432), (256, 80, 256, 80, 256, 432), (256, 160, 256, 80, 512, 432), (256, 240, 74, 5, 27, 427),
              (330, 240, 74, 5, 667, 427), (404, 240, 6, 11, 0, 243), (410, 240, 6, 10, 0, 254))
     CHAR = PATCH[:3] + ((256, 240, 210, 7, 0, 425), (256, 248, 210, 7, 558, 425), (128, 0, 1, 432, 0, 0), (128, 0, 1, 432, 767, 0))
-    for wa, PATCH, W, H, cap, hud in [(wa, p) + x for wa, p in ((5, PATCH), (6, CHAR)) for x in ((3840, 2160, 0, 2), (3840, 2160, 0, 0), (1920, 1080, 0, 2), (3440, 1440, 0, 2), (3440, 1440, 16 / 9, 2))]:
+    ITEM = PATCH[:3] + ((256, 240, 74, 5, 27, 427), (256, 328, 180, 96, 588, 336), (256, 424, 53, 80, 715, 256), (440, 328, 53, 138, 715, 118))
+    PATCHES = (PATCH, CHAR, ITEM)
+    for wa, PATCH, W, H, cap, hud in [(wa, p) + x for wa, p in ((5, PATCH), (6, CHAR), (7, ITEM)) for x in ((3840, 2160, 0, 2), (3840, 2160, 0, 0), (1920, 1080, 0, 2), (3440, 1440, 0, 2), (3440, 1440, 16 / 9, 2))]:
         what = f'screen {wa}, {W}x{H} cap {cap:.2f} HUD {hud}'; t, ty, L = H / 576, H / 512, W / 2 - 384 * H / 576
         q, b, _ = run(W, H, screen(W, H), cap=cap, hud=hud, wm=f'1 1 66\nWA {wa} {wa}')
         if [x[0] for x in q] != ['F4'] * 13: errs.append(f'{what}: drawn by us {[x[0] for x in q]}, expected 2 strips, 7 patches and 2 x 2 fill pieces (F4)'); continue
@@ -1647,6 +1649,13 @@ def wide_inventory_test(exe):
             m = L + (o2n((x0 + x1) * 0.6) - 128) * t; w = (b[k][1] - b[k][0])
             if abs((b[k][0] + b[k][1]) / 2 - m) > 0.6 or w < 20 * t: errs.append(f'{what}: {nm} at {b[k]}, expected centre {m:.1f}')
         if not near(b[13], (L + 180 * t, L + 276 * t), 13 * t) or abs(sum(b[13]) / 2 - (L + 228 * t)) > 0.6: errs.append(f'{what}: moved above the bar: {b[13]}')
+    # the fills' rows: whole in the first WM_FILL_ROWS of their page, and no patch there in any bar screen's texture
+    inc = open(os.path.join(ROOT, 'src', 'wide_menus.inc'), encoding='utf-8').read(); rows = int(inc.split('#define WM_FILL_ROWS ')[1].split()[0])
+    if any(open(os.path.join(ROOT, 'dist', 'hud', 'tpage77_wide.b16'), 'rb').read()[rows * 512:]): errs.append(f'tpage77_wide.b16 has pixels below row {rows}')
+    for p in PATCHES:
+        for u, v, w, h, x, y in p:
+            if u + w > 256 and v + h > 256 and v < 256 + rows: errs.append(f'patch {(u, v, w, h)} lies under the fills')
+            if y + h > 432 and y < 432 or u + w > 512 or v + h > 512: errs.append(f'patch {(u, v, w, h, x, y)}: outside')
     q = run(3840, 2160, screen(3840, 2160, 60, 0.0))[0]                  # 60 of 147: one piece, 108 texels; empty: none
     if len(q) != 10 or abs((q[9][1][1] - q[9][1][0]) / 3.75 - 265 * 60 / 147) > 0.1: errs.append(f'short fill: {q[9:]}')
     for what, kw in (('16:10', dict(W=1920, H=1200)), ('4:3', dict(W=1600, H=1200)), ('21:9 capped at 16:10', dict(W=3440, H=1440, cap=1.6)), ('WM 0', dict(W=3840, H=2160, wm='0 1 66\nWA 5 5')),
@@ -1690,7 +1699,7 @@ def wide_inventory_test(exe):
         if abs(int(d[3][1]) - 555 / 3.75 / 1.2 * 6) > 6: errs.append(f'opened with the mouse at 525, moved by 30: the game gets {d[3][1]}, expected {555 / 3.75 / 1.2 * 6:.0f}')
         if abs(int(d[6][3]) - 555) > 2: errs.append(f'closed with the mouse at 555: gameplay has it at {d[6][3]}')
     else: errs.append(f'{len(d)} mouse lines, expected 7')
-    print(f"{'ok  ' if not errs else 'FAIL'} wide inventory and character screen (WideMenus=1): strips, the extended bar with its gauge fills, compass and item moved along it, the game's orbs left out (same art), nothing moved above it; "
+    print(f"{'ok  ' if not errs else 'FAIL'} wide inventory, character screen and item description (WideMenus=1): strips, the extended bar with its gauge fills, compass and item moved along it, the game's orbs left out (same art), nothing moved above it; "
           f"the mouse over every bar button reaches the game's own, tooltips beside it, the cursor stays put when the screen opens and closes; 4:3 at 16:10 and below, with 0 and without the art"
           + ('' if not errs else ':\n       ' + '\n       '.join(errs[:14])))
     return 1 if errs else 0
