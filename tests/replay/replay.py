@@ -1950,8 +1950,49 @@ def spell_orb_test(exe):
         on, _ = run(1, f)
         off, _ = run(0, f)
         if box(on[7]) != box(off[7]): errs.append(f'{what}: changed')
+    # the combo's filled move slots: sprites from the red middle tile's first slot (u 13..127, v 107..126) at canvas
+    # x 224-320, 18.667 high (session 16872: y 100.222, 120, 139.556); each drawn from its own tile's slot rows
+    # 107+21k..126+21k where the background has them, texel for texel; the sprite taken out
+    def slotframe(ys, m='61', x1=320, uv=(13, 107, 127, 126), first=False):
+        f = frame(4)
+        sl = []
+        for y in ys: sl += [f'b 004A9195 {m} 6'] + c(224, y, x1, y + 18.667, *uv)
+        return (f[:-9] + sl + f[-9:]) if first else (f[:-2] + sl + f[-2:])
+    def slot_expect(tiles, ks, m='61'):
+        T = box(tiles[1])
+        x = lambda u: T[0] + (u / 256 - T[4] / 256) / (T[5] - T[4]) * 256 * (T[1] - T[0])
+        y = lambda v: T[2] + (v / 256 - T[6] / 256) / (T[7] - T[6]) * 256 * (T[3] - T[2])
+        return [[m, x(13), x(127), y(107 + 21 * k), y(126 + 21 * k), 13 / 256, 127 / 256, (107 + 21 * k) / 256, (126 + 21 * k) / 256] for k in ks]
+    def slot_check(what, ys, ks, mt=1, m='61', first=False):
+        f = slotframe(ys, m, first=first)
+        on, onq = run(1, f, mt)
+        off, offq = run(0, f, mt)
+        n0 = 6 if first else 7                  # the first slot sprite's block
+        if offq: errs.append(f'{what}, MO 0: {len(offq)} quads drawn by us')
+        for j in range(len(ys)):
+            if box(on[n0 + j])[0] != box(on[n0 + j])[1]: errs.append(f'{what}: slot {j} not taken out')
+        exp = slot_expect(off[:3], ks, m)
+        exp = (exp + [['61']]) if first else ([['61']] + exp)   # the orb (orb 4, one part from 61) where the game drew it
+        if [h[0] for h in onq] != [e[0] for e in exp]: errs.append(f'{what}: drawn by us {[h[0] for h in onq]}, expected {[e[0] for e in exp]}'); return
+        for h, e in zip(onq, exp):
+            if len(e) == 1: continue                # the orb: checked above
+            if not all(abs(a - b) <= (0.02 if k < 4 else 0.00002) for k, (a, b) in enumerate(zip(h[1:], e[1:]))):
+                errs.append(f'{what}: {[round(x, 5) for x in h[1:]]}, expected {[round(x, 5) for x in e[1:]]}')
+        if [box(b) for b in on[:6]] != [box(b) for b in off[:6]]: errs.append(f'{what}: the tiles changed')
+    for mt in (1, 0):
+        slot_check(f'move slots MT {mt}', (100.222, 120, 139.556), (0, 1, 2), mt)
+    slot_check('move slots 4 and 5', (159.333, 179.111), (3, 4))
+    slot_check('move slot from the blue middle tile', (100.222,), (0,), m='67')
+    slot_check('move slots before the orb', (100.222, 120), (0, 1), first=True)
+    for what, f in (('move slot from the left tile', slotframe((100.222,), '60')), ('move slot elsewhere', slotframe((100.222,), x1=330)),
+                    ('move slot, other rows', slotframe((100.222,), uv=(13, 108, 127, 127))), ('move slot, other columns', slotframe((100.222,), uv=(12, 107, 127, 126))),
+                    ('move slot past the tile', slotframe((230,)))):
+        on, onq = run(1, f)
+        off, _ = run(0, f)
+        if box(on[7]) != box(off[7]) or len(onq) != 1: errs.append(f'{what}: changed')
     print(f"{'ok  ' if not errs else 'FAIL'} spell orb (MenuHudOrbs=1): the spell book's selected orb drawn from the red tiles 60-62 where the game placed it, "
-          f"sampled as the blue tiles there (orbs 0, 3 across a tile edge, 5, 9; MenuTexels 1 and 0); tiles unchanged; another material or rectangle untouched; the name box's squeezed copy taken out, also while edited (red tile; not from another tile or place); 0 = the game's"
+          f"sampled as the blue tiles there (orbs 0, 3 across a tile edge, 5, 9; MenuTexels 1 and 0); tiles unchanged; another material or rectangle untouched; the name box's squeezed copy taken out, also while edited (red tile; not from another tile or place); "
+          f"the filled move slots drawn from their tile's own slot rows (slots 1-5, MT 1 and 0, blue tile, before the orb; not another tile, place, rectangle, or past the tile); 0 = the game's"
           + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
     return 1 if errs else 0
 
@@ -2509,9 +2550,9 @@ def entry_box_test(exe):
     def c(x0, y0, x1, y1, u0, v0, u1, v1):
         pts = ((x0, y0, u0, v0), (x1, y0, u1, v0), (x1, y1, u1, v1), (x0, y0, u0, v0), (x1, y1, u1, v1), (x0, y1, u0, v1))
         return [f'{x * W / 640} {y * H / 480} 0.0001 0.99999 {u / 256} {v / 256}' for x, y, u, v in pts]
-    def quad(x, y, w, h):
-        pts = ((x, y), (x + w, y), (x + w, y + h), (x, y), (x + w, y + h), (x, y + h))
-        return [f'{a} {b} 0 1 0.5 0.5' for a, b in pts]
+    def quad(x, y, w, h, pen=None, uv=(0.5, 0.5)):
+        pts = ((x, y, 0), (x + w, y, 1), (x + w, y + h, 1), (x, y, 0), (x + w, y + h, 1), (x, y + h, 0))
+        return [f'{a} {b} 0 1 {uv[r]} 0.5' for a, b, r in pts]
     def run(glyphs, rect, mo=1, copy=True, before=False):
         f = run(glyphs, rect, mo, True, None) if before else []   # a frame of the spell book first
         f += ['F']
@@ -2520,21 +2561,22 @@ def entry_box_test(exe):
             f += [f'b 004B686A {mm} 6'] + c(x0, y0, x0 + 213.333, y0 + 240, 0, 0, 255, 255)
         if copy: f += ['b 004A9195 67 6'] + c(224, 74.889, 320, 93.556, 12, 80, 137, 99)
         f += ['TE 1']
-        for k, (x, y, w, h) in enumerate(glyphs):
+        for k, (x, y, w, h, *pen) in enumerate(glyphs):   # pen: the game's pen x when it is not the quad's corner (an empty name's cursor)
             f += [f'TR {0 if k == len(glyphs) - 1 else round(x + w)}',
-                  f'TG 1E4B800 {rect[0]} {rect[1]} {rect[2]} {rect[3]} 0 {round(x + 0.031)} {round(y + 0.031)} {round(h)} Name']
+                  f'TG 1E4B800 {rect[0]} {rect[1]} {rect[2]} {rect[3]} 0 {pen[0] if pen else round(x + 0.031)} {round(y + 0.031)} {round(h)} Name']
         f += ['TE 0', 'TR 0', f'b 0042B0BC 50 {6 * len(glyphs)}'] + sum((quad(*g) for g in glyphs), []) + ['R', 'e']
         if before is None: return f
-        inp = [f'S {W} {H}', 'H 1', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', 'w 0', 'G 0', 'TS 1', f'MO {mo}'] + f
+        inp = [f'S {W} {H}', 'H 1', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', 'w 0', 'G 0', 'TS 1', f'MO {mo}', 'UV 1'] + f
         out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
         res, i = [], 0
         while i < len(out):
             if out[i].startswith('B '):
-                n = int(out[i].split()[1]); res.append([tuple(map(float, l.split()[:2])) for l in out[i + 1:i + 1 + n]]); i += n + 1
+                n = int(out[i].split()[1]); res.append([tuple(map(float, l.split()[:3])) for l in out[i + 1:i + 1 + n]]); i += n + 1
             else:
                 i += 1
         q = res[-1] if res else []
-        return [(min(p[0] for p in q[6 * k:6 * k + 6]), max(p[0] for p in q[6 * k:6 * k + 6])) for k in range(len(q) // 6)]
+        return [(min(p[0] for p in q[6 * k:6 * k + 6]), max(p[0] for p in q[6 * k:6 * k + 6]), min(p[2] for p in q[6 * k:6 * k + 6]), max(p[2] for p in q[6 * k:6 * k + 6]))
+                for k in range(len(q) // 6)]   # x and u (texels) extents
     def run_of(x0, n):
         g = [(x0 - 0.031 + k * 29.6, 366.969, 27.063, 33.063) for k in range(n)]
         return g + [(g[-1][0] + 29.6, 360.969, 12.063, 39.063)]   # the cursor
@@ -2559,8 +2601,17 @@ def entry_box_test(exe):
     g = run_of(400, 6)
     got = run(g, (400, 358, 900, 417))
     if not got or abs(got[0][0] - (m(400) - 7 - 0.031)) > 0.1: errs.append(f'entry elsewhere: starts at {got[0][0] if got else None}, expected {m(400) - 7:.2f}')
+    # an empty name: only the cursor, which the game starts half its width left of the rect (pen 1384) and cuts there (session
+    # 15308: a 7 of 12 px quad from 1388.969, texels 133..140 of 128..140); in the sharp box drawn whole and centred on its inside
+    cur = lambda l: [(l - 0.031, 360.969, 7.063, 39.063, l - 5, (133 / 256, 140 / 256))]
+    got = run(cur(1389), box)
+    if len(got) != 1 or abs((got[0][0] + got[0][1]) / 2 - (L + R) / 2) > 0.3 or abs(got[0][1] - got[0][0] - 12.063) > 0.05 or abs(got[0][2] - 128.0) > 0.1 or abs(got[0][3] - 140.0) > 0.01:
+        errs.append(f'empty name: the cursor {got}, expected 12.06 wide centred on {(L + R) / 2:.2f}, texels 128..140')
+    for what, got, l in (('empty name, MO 0', run(cur(1389), box, mo=0), 1389), ('empty entry elsewhere', run(cur(400), (400, 358, 900, 417)), 400)):
+        if len(got) != 1 or abs(got[0][0] - (m(l) - 7 - 0.031)) > 0.1 or abs(got[0][1] - got[0][0] - 7.063) > 0.05 or abs(got[0][2] - 133.0) > 0.01:
+            errs.append(f'{what}: the cursor {got}, expected 7.06 wide (as the game cut it) at {m(l) - 7:.2f}, where its first letter starts')
     print(f"{'ok  ' if not errs else 'FAIL'} name box centring: a combo name centred in the sharp name box's inside (x {L}..{R} at 4K), at its size and pitch; "
-          f"16 letters fitted to it less 6 px each side; MO 0, no box, an entry elsewhere: from the left edge as before"
+          f"16 letters fitted to it less 6 px each side; an empty name's cursor whole and centred; MO 0, no box, an entry elsewhere: from the left edge as before (an empty one's cursor there too)"
           + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
     return 1 if errs else 0
 

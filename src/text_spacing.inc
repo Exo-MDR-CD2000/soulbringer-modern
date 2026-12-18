@@ -36,7 +36,7 @@
 #define TS_MAXG 4096                   /* glyphs noted per frame */
 #define TS_MAXO 512                    /* text objects per frame */
 #define TS_HASH 8192                   /* glyph lookup by corner (power of two, 2x TS_MAXG) */
-typedef struct { int x, y; short o, h; } TsGlyph;
+typedef struct { int x, y; short o, h, clip; } TsGlyph;   /* clip: px the game cut off its left (an entry's cursor left of its rect) */
 typedef struct {
     DWORD obj; int l, t, r, b, align; char str[44];
     float ymin, ymax, hmax;            /* from the notes: glyph tops (spaces left out), tallest glyph */
@@ -90,7 +90,10 @@ static void ts_frame_end(void) {
    may be 0), x/y the glyph's unclipped top-left corner (pen x, pen y + y offset), h its height
    (0 for a space) */
 static void ts_note(DWORD obj, int l, int t, int r, int b, int align, const char* str, int x, int y, int h) {
-    int i; unsigned k; TsObj* o;
+    int i, clip = 0; unsigned k; TsObj* o;
+    if (g_tsEdit && x < l && h > 0) { clip = l - x; x = l; }   /* an empty entry's cursor starts half its width left of the rect
+                                                                 (0x4435FB); the game cuts that part off: drawn from the rect's
+                                                                 left edge (session 15308: pen 1384, quad 1388.969, 7 of 12 px) */
     for (i = g_tsNO - 1; i >= 0; i--) if (g_tsO[i].obj == obj && g_tsO[i].l == l && g_tsO[i].t == t && g_tsO[i].r == r && g_tsO[i].b == b) break;
     if (i < 0) {
         if (g_tsNO >= TS_MAXO) { g_tsFull = 1; return; }
@@ -114,7 +117,7 @@ static void ts_note(DWORD obj, int l, int t, int r, int b, int align, const char
         o->line = 0;                                            /* a new glyph: test again */
     }
     if (g_tsNG >= TS_MAXG) { g_tsFull = 1; return; }
-    g_tsG[g_tsNG].x = x; g_tsG[g_tsNG].y = y; g_tsG[g_tsNG].o = (short)i; g_tsG[g_tsNG].h = (short)(h > 0 ? h : 0);
+    g_tsG[g_tsNG].x = x; g_tsG[g_tsNG].y = y; g_tsG[g_tsNG].o = (short)i; g_tsG[g_tsNG].h = (short)(h > 0 ? h : 0); g_tsG[g_tsNG].clip = (short)clip;
     for (k = tsp_key(x, y); g_tsHash[k]; k = (k + 1) & (TS_HASH - 1)) ;
     g_tsHash[k] = (short)(g_tsNG + 1);
     g_tsNG++;
@@ -249,9 +252,20 @@ static float ts_dx(const TsObj* o, int how, float A) {
     if (ts_in_box(o, how)) {
         float need = o->xr - A, room = g_tsBoxR - g_tsBoxL - 2.0f * TS_BOX_MARGIN * g_H / 2160.0f;
         float w = need > room ? room : need;
+        if (o->xr <= A) return (g_tsBoxL + g_tsBoxR) * 0.5f - A;   /* no letters, only the cursor: see ts_dxq */
         return (g_tsBoxL + g_tsBoxR) * 0.5f - w * 0.5f - A;
     }
     return ui_map(how, A) - A + ts_nudge(o);
+}
+/* an empty name in the sharp box (only the cursor, no letters to measure; it stayed at the box's left edge, session 15308
+   shots 2 and 4; user, 2026-12-18: centre it): its cursor whole (the part the game cut off, gl->clip, put back) and
+   centred on the box's inside. ts_cursor_un: the px to put back on its left, -1 if not such a cursor; ts_dxq: ts_dx for
+   one quad w wide (with that part) */
+static float ts_cursor_un(const TsGlyph* gl, const TsObj* o, int how, float A) {
+    return ts_in_box(o, how) && o->xr <= A ? (float)gl->clip : -1.0f;
+}
+static float ts_dxq(const TsObj* o, int how, float A, float w, float un) {
+    return un < 0.0f ? ts_dx(o, how, A) : ts_dx(o, how, A) - w * 0.5f + un;   /* its whole left edge at the middle less half */
 }
 
 /* ui_flush, for a text quad about to be moved rigidly (how = ui_how's mapping): if it belongs to
@@ -263,7 +277,13 @@ static int ts_place(float* e, float ax, float ay, int how) {
     o = &g_tsO[g_tsG[g].o];
     if (!g_cfgTextSpacing && !ts_journal(o)) return 0;
     if (!ts_movable(o)) return 0;
-    A = ts_anchor(o); dx = ts_dx(o, how, A);
+    {   float q0 = e[0], q1 = e[0], u0 = e[6], u1 = e[6], un;   /* the quad's width; its u at the left and right */
+        for (k = 1; k < 6; k++) { if (e[k*8] < q0) { q0 = e[k*8]; u0 = e[k*8+6]; } if (e[k*8] > q1) { q1 = e[k*8]; u1 = e[k*8+6]; } }
+        A = ts_anchor(o); un = ts_cursor_un(&g_tsG[g], o, how, A);
+        dx = ts_dxq(o, how, A, q1 - q0 + (un > 0.0f ? un : 0.0f), un);
+        if (un > 0.0f && q1 - q0 > 0.01f)          /* the cut-off part back: its left edge and texture further left */
+            for (k = 0; k < 6; k++) if (e[k*8] < q0 + 0.01f) { e[k*8] -= un; e[k*8+6] -= un * (u1 - u0) / (q1 - q0); }
+    }
     if (ts_journal(o)) dx += wm_page_dx(A + dx);   /* wide_menus.inc: with its part of the 16:9 journal's page */
     {   float s = ts_fit(o, how), ym = ts_mid(o);
         if (s < 1.0f) {                            /* letters' places by s from its anchor, each letter by the square root of s
@@ -283,7 +303,7 @@ static int ts_place(float* e, float ax, float ay, int how) {
 
 /* log (Log=1): before ts_place, the quad's corners ax..bx, ay..by as the game drew them and its mapping */
 static void ts_quad(float ax, float bx, float ay, float by, int how) {
-    int g; float cx, A, X0, T0, w; TsObj* o;
+    int g; float cx, A, X0, T0, w, un; TsObj* o;
     if (!g_cfgLog || how < 1 || how > 3) return;
     if (by - ay < 0.5f) return;                                 /* a space quad (zero height) */
     if ((g = tsp_find(ax, ay)) < 0) { g_tsMissed++; return; }
@@ -291,7 +311,8 @@ static void ts_quad(float ax, float bx, float ay, float by, int how) {
     o = &g_tsO[g_tsG[g].o];
     w = bx - ax; cx = (ax + bx) * 0.5f; A = ts_anchor(o);
     T0 = ui_map(how, cx) - w * 0.5f;                            /* before this fix: the glyph's centre mapped */
-    X0 = ts_movable(o) ? A + ts_dx(o, how, A) + (cx - A) * ts_fit(o, how) - w * 0.5f * ts_glyph_scale(ts_fit(o, how)) : T0;   /* with it: the line moved by its anchor (an entry fitted to its box) */
+    un = ts_cursor_un(&g_tsG[g], o, how, A);
+    X0 = ts_movable(o) ? A + ts_dxq(o, how, A, w + (un > 0.0f ? un : 0.0f), un) - (un > 0.0f ? un : 0.0f) + (cx - A) * ts_fit(o, how) - w * 0.5f * ts_glyph_scale(ts_fit(o, how)) : T0;   /* with it: the line moved by its anchor (an entry fitted to its box) */
     if (ts_movable(o)) w *= ts_glyph_scale(ts_fit(o, how));
     if (!o->n) {
         o->how = how; o->gx0 = ax; o->gx1 = bx; o->y0 = ay; o->tx0 = T0; o->tx1 = T0 + (bx - ax); o->fx0 = X0; o->fx1 = X0 + w;

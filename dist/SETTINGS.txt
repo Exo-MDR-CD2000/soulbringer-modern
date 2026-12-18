@@ -309,7 +309,9 @@ Every setting can be left out: the game then uses the default shown here.
                           (the game draws it blurred, stretched and about
                           one pixel step to the right), and the combo's
                           name box sharp and at its full size (the game
-                          draws a blurred, squeezed copy over it). 0 = as
+                          draws a blurred, squeezed copy over it), and its
+                          filled move slots sharp and in place (the game
+                          draws blurred, stretched copies). 0 = as
                           the game draws them.
   MenuButtons = 1         EXPERIMENTAL: the - and + buttons on the
                           character screen are centred in their sockets
