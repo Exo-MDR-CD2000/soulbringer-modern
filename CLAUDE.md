@@ -72,6 +72,7 @@ Target exe: `SoulbringeVCnoeax.exe` (GOG build, also sold on Steam). All address
 | `tools/ui_font_preview.py` | interface font (`InterfaceFont`): layer previews of a face in the 16xY/16xB/16xX rectangles (through `test_font_pages ui`) |
 | `tools/menu_font_preview.py` | menu font (`MenuFont`): own-cells layout check for magc (with phil/hbut) through `test_font_pages layout`, and menu-word previews next to the original letters |
 | `tools/make_menu_font.py` | builds `dist/fonts/SoulbringerUncial-Regular.ttf` from `EagleLake-Regular.ttf` (lining figures, renamed) |
+| `tools/make_credits_copyright.py` | adds the copyright sign (a thin rough ring around the font's own C) to `dist/fonts/SoulbringerCredits-Regular.ttf`, in place (2026-12-18) |
 | `tests/fonts/test_font_pages.c` | offline tests of `font_pages.inc`: `selftest`, `layout` (own cells), `ui` (interface layers) |
 | `docs/DEVLOG.md` | reverse-engineering log: every finding, address and decision, dated |
 | `docs/RENDERER_API.md` | renderer interface, draw callers, engine addresses |
