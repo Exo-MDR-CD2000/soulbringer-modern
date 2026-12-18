@@ -91,6 +91,13 @@ Cause, from capture 19: the frame sends 37 text batches of page `0x50` (24 + 36 
 
 The original game had the same overflow but no harm (nothing re-placed the vertices). Any long text can trigger it (long descriptions, journal pages, conversations). Fix direction (its own work, not text spacing): know the renderer's per-buffer capacity (from `D3d7Lib_orig.dll`'s `AddTri`), keep a running count per bucket and material, and run our layout on the pending buffers before an `AddTri` that would make the renderer flush; also detect a returned pointer that goes back to an earlier one in the same frame (log, and never move a buffer twice). Its own setting (`[Fixes]`), removable. After that fix the paragraph is squeezed and fits its box like the journal; its letter spacing then belongs to phase 1b. The scroll bar (sprites `0x62`/`0x4D` at the box's right edge) is moved with the box today and is not involved.
 
+## 4e. Text entries and HUD slot labels (2026-12-17/18, sessions 14160-24432, the combo screen)
+
+- **Text entry boxes** (made by `0x674ED0`, drawn by `0x442E90` one letter at a time and the cursor '|', not by draw word `0x432820`): the combo's name while it is renamed, and a typed save name. They were left out (no text object), so their letters were moved each by its own centre and touched. Now noted as one line under the box (rect at box +0x824..+0x830), anchored 7 px (at 4K) left of the box's start, the cursor with it; the vertical middle from the letters only, so it holds still while the cursor blinks.
+- **Fit to the box:** an entry or a HUD column label (the font copies of `0x41E939`/`0x41E960` moves, `0x41E9D0`/`0x41E9A8`/`0x41EA06` combo names; a slot 80 canvas units wide) longer than its room: places scale by s from the anchor, letters by s^0.75 about their centres, the gaps close the rest (16 x "M": about 0.76 / 0.81). The user chose this over plain shrinking (letters looked small) and over closing only the gaps (letters touched).
+- **HUD slot labels centred** on their slots: 8 px right; moves 7 px down, combo names 2 px down (4K, scaled by the height; measured in sessions 23348 and 9348). They are never taken as a tooltip's text (under the combo name's tooltip the label grew with it).
+- Not covered: 4:3 screens (no mapping); with font places off the HUD labels are not recognised.
+
 ## 5. Risks
 
 - A text rect that is not where the visible box is (a rect wider than its art): the anchor is still the game's own, so the text lands where the game would put it at its own pitch; the log shows it first.

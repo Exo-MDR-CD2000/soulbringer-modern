@@ -418,6 +418,7 @@ phil 2, mgrn/mred 2 each). No code compares font pointers.
 | `0x41E939`, `0x41E9D0` | 16xy | HUD column move labels: "Cut", "-" (confirmed in game 2026-11-23) |
 | `0x41E960`, `0x41E9A8` / `0x41EA06` | 16xb / 16xx | HUD column: the selected move's label ("Cut Low"), a label in state 1 (static, 2026-11-26) |
 | `0x68A418` | 16xy | HUD column "COMBO" (confirmed) |
+| `0x657259`, `0x656F38` | 16xy | the spell / combo screen: the combo's name (its entry box, an argument of `0x674ED0`), the slots' moves and their weapons (sessions 4240-15860; `[Text] SpellCombo` since 2026-12-17). The HUD column's move labels are `0x41E939` / `0x41E960`, its combo names `0x41E9D0` / `0x41E9A8` (logs of 2026-12-18) |
 | `0x4471BB`, `0x64EF68` | 16xy | options menu (confirmed) |
 | `0x443D38` | 16xy | map screen title ("Map of", "Madrigal") (confirmed); item description: name and buttons; left on the pool texts of the screen it returns to |
 | `0x43580B`; `0x424765`, `0x42478B`, `0x4247B1`; `0x648250`; `0x63F1E2` | 16xy, 16xx, 16xb | trade window (session 7560): Exit, gold, encumbrance; Buy / Sell Item by state (4247B1 not seen yet); prices; stack counts. Item `Map`, the same size as 443D38 |

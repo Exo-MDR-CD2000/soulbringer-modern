@@ -14,7 +14,7 @@ Priorities: first a correct widescreen picture, then a UI that fits it, then eve
 ## 0.2: Scalable UI and HUD (in progress)
 
 > **On hold (user, 2026-11-28): the open 0.2 items below wait for a full playthrough.** The user plays through first and decides which of them are still needed. Nothing is dropped; each keeps its notes further down. On hold:
-> - naming session for the remaining text places, and putting them into `[Text]` items (Phase 5b steps 3–4 rest: in-game save/load list, journal tabs, inventory, combo screen; the quit dialog follows `[Text] MainMenu` since 2026-12-06). Shared pool text (22 pool-clear places, DEVLOG 2026-12-06) can still be drawn at another screen's size after some screen orders: `place: MIXED` log lines name the place to add
+> - naming session for the remaining text places, and putting them into `[Text]` items (Phase 5b steps 3–4 rest: in-game save/load list, journal tabs, inventory (the combo screen got `[Text] SpellCombo` on 2026-12-17); the quit dialog follows `[Text] MainMenu` since 2026-12-06). Shared pool text (22 pool-clear places, DEVLOG 2026-12-06) can still be drawn at another screen's size after some screen orders: `place: MIXED` log lines name the place to add
 > - wrapping and boxes at the larger size (Phase 4), multi-line panels, hover labels staying next to their world object
 > - stack-count size (needs a per-pool-entry size), interface font own metrics if the spacing looks too wide
 > - ~~white lines above/below wrapped text~~: fixed 2026-11-30 (`[Debug] HideSpaceQuads`, now `[FontFixes] HideSpaceQuads`, report [`TEXT_SPACE_LINES.md`](TEXT_SPACE_LINES.md)), confirmed in game 2026-12-01; letter spacing of the interface font (own metrics) in the same report, section 7
