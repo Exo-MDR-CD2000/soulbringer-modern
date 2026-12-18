@@ -307,8 +307,10 @@ Every setting can be left out: the game then uses the default shown here.
                           held on one. Also the spell book's selected (red)
                           orb: drawn sharp and in line with the blue ones
                           (the game draws it blurred, stretched and about
-                          one pixel step to the right). 0 = as the game
-                          draws them.
+                          one pixel step to the right), and the combo's
+                          name box sharp and at its full size (the game
+                          draws a blurred, squeezed copy over it). 0 = as
+                          the game draws them.
   MenuButtons = 1         EXPERIMENTAL: the - and + buttons on the
                           character screen are centred in their sockets
                           (the game draws them a little too low, the +

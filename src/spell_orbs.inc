@@ -20,8 +20,19 @@
  *  - so_emit (end of the flush): the parts drawn in the background tiles' bucket (unsmoothed).
  * Outside the lens the red picture equals the blue one, so only the lens changes colour.
  *
+ * The combo's name box (2026-12-18): the background's middle tile already holds it, sharp, at texels
+ * 13-129 x 80-99 (the red picture's is the same), but every frame the game also draws a copy of it
+ * as a sprite from that tile (u 12..137, v 80..99) squeezed into canvas x 224-320, y 74.9-93.6: 125
+ * texels in 114.75, smoothed, its right end about 8 canvas units short of the real one (a second
+ * right edge). While the name is being edited (screen DF7A3F9F, session 21760) the copy comes from the
+ * red middle tile instead (61; the same art there). so_fix recognises it (either middle tile's
+ * material, that rectangle and place) and so_keep collapses it, so the background's own box shows; its dark inside
+ * (texels 19-122) is handed to text_spacing.inc, which centres the name in it (g_tsBox*; user: "properly center the
+ * text").
+ *
  * Self-contained so it can be removed: delete this file, its #include and the three so_ calls in
- * ui_layout.inc, and "spell orb" in tests/replay/replay.py. Plain C (shared with tests/replay/harness.c).
+ * ui_layout.inc, g_tsBox*, ts_in_box and its uses in text_spacing.inc (ts_fit, ts_dx), and "spell orb" and
+ * "name box centring" in tests/replay/replay.py. Plain C (shared with tests/replay/harness.c).
  */
 #define SO_MAX 2
 static float g_soV[SO_MAX][48];
@@ -31,8 +42,8 @@ static DWORD g_soB, g_soA3;             /* the background's top tiles: bucket an
 static DWORD g_soTileMat[3];            /* ... their materials, by tile (left, middle, right) */
 static float g_soTile[3][8];            /* ... placed: x0 x1 y0 y1 u0 u1 v0 v1 */
 static int   g_soHave;                  /* bit t: tile t seen this flush (1-3 fix phase, 8-0x38 placed) */
-static int   g_soNext;                  /* the quad just given to so_fix: 1-3 a top tile, 4 the selected orb */
-static int   g_soLogged;
+static int   g_soNext;                  /* the quad just given to so_fix: 1-3 a top tile, 4 the selected orb, 5 the name box's copy */
+static int   g_soLogged, g_soBoxLogged;
 
 static void so_box(const float* e, float* r) {   /* x0 x1 y0 y1 u0 u1 v0 v1 of a quad */
     int k;
@@ -54,8 +65,18 @@ static void so_fix(const UiBuf* b, const float* e, float ax, float bx, float ay,
         g_soTileMat[t] = b->mat; g_soHave |= 1 << t; g_soNext = 1 + t;
         return;
     }
-    if (b->caller != C_SPRITE || (g_soHave & 7) != 7 || g_soN) return;
-    if (b->mat + 6 != g_soTileMat[0] || g_soTileMat[1] != g_soTileMat[0] + 1 || g_soTileMat[2] != g_soTileMat[0] + 2) return;
+    if (b->caller != C_SPRITE || (g_soHave & 7) != 7) return;
+    if (g_soTileMat[1] != g_soTileMat[0] + 1 || g_soTileMat[2] != g_soTileMat[0] + 2) return;
+    if (b->mat == g_soTileMat[1] || b->mat + 6 == g_soTileMat[1]) {   /* the name box's copy? (blue middle tile; the red one while it is being edited) */
+        float c0 = ax / g_sx, c1 = bx / g_sx;
+        if (c0 < 223.5f || c0 > 224.5f || c1 < 319.5f || c1 > 320.5f || ay / g_s < 74.4f || ay / g_s > 75.4f || by / g_s < 93.1f || by / g_s > 94.1f) return;
+        so_box(e, r);
+        if (r[4] * 256.0f < 11.9f || r[4] * 256.0f > 12.1f || r[5] * 256.0f < 136.9f || r[5] * 256.0f > 137.1f ||
+            r[6] * 256.0f < 79.9f || r[6] * 256.0f > 80.1f || r[7] * 256.0f < 98.9f || r[7] * 256.0f > 99.1f) return;   /* u 12..137, v 80..99 */
+        g_soNext = 5;
+        return;
+    }
+    if (g_soN || b->mat + 6 != g_soTileMat[0]) return;
     if (!(ay / g_s > -0.5f && ay / g_s < 0.5f && by / g_s > 56.7f && by / g_s < 57.7f)) return;
     so_box(e, r);
     if (r[4] * 256.0f < 2.9f || r[4] * 256.0f > 3.1f || r[5] * 256.0f < 62.9f || r[5] * 256.0f > 63.1f ||
@@ -67,6 +88,21 @@ static int so_keep(float* e, const UiBuf* b) {
     float o[8]; int t, k;
     if (!g_soNext) return 0;
     if (g_soNext <= 3) { so_box(e, g_soTile[g_soNext - 1]); g_soHave |= 8 << (g_soNext - 1); g_soNext = 0; return 0; }
+    if (g_soNext == 5) {                        /* the background's own box shows instead */
+        g_soNext = 0;
+        if (g_soHave & 0x10) {                  /* its dark inside, texels 19-122 of the middle tile, on screen: a name in it is
+                                                   centred on it (text_spacing.inc) */
+            const float* T = g_soTile[1];
+            if (T[5] - T[4] > 0.0001f) {
+                g_tsBoxL = T[0] + (19.0f / 256.0f - T[4]) / (T[5] - T[4]) * (T[1] - T[0]);
+                g_tsBoxR = T[0] + (123.0f / 256.0f - T[4]) / (T[5] - T[4]) * (T[1] - T[0]);
+                g_tsBoxOn = 1;
+            }
+        }
+        if (g_cfgLog && !g_soBoxLogged) { LOG("spell orb: the name box's smoothed, squeezed copy taken out; the background's own box shows (MenuHudOrbs=1)\r\n"); g_soBoxLogged = 1; }
+        wh_collapse(e);
+        return 1;
+    }
     g_soNext = 0;
     if ((g_soHave & 0x38) != 0x38) return 0;
     so_box(e, o);
@@ -94,5 +130,5 @@ static int so_keep(float* e, const UiBuf* b) {
 static void so_emit(void) {
     int i;
     for (i = 0; i < g_soN; i++) ui_draw_quad(g_soB, g_soM[i], g_soA3, g_soV[i]);
-    g_soN = 0; g_soHave = 0; g_soNext = 0;
+    g_soN = 0; g_soHave = 0; g_soNext = 0; g_tsBoxOn = 0;
 }

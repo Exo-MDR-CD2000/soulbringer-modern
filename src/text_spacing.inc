@@ -66,6 +66,10 @@ static DWORD   g_tsSeen[TS_SEEN]; static int g_tsSeenN;
 static int g_tsEdit;
 static int g_tsRight;                  /* set with g_tsEdit: the glyph's right edge (game x), 0 = not known */
 static int g_tsSlot;                   /* set with g_tsRoom: 1 a move label, 2 a combo's name (their slots are centred differently) */
+/* the combo's name box as drawn sharp by spell_orbs.inc (MenuHudOrbs): its dark inside on screen this flush (set by so_keep,
+   cleared by so_emit); a text entry inside it is centred on it (user, 2026-12-18: "properly center the text") */
+static float g_tsBoxL, g_tsBoxR;
+static int   g_tsBoxOn;
 static float g_tsRoom;                 /* set by the DLL before ts_note: the glyph is a HUD column label, in a slot this wide
                                           (canvas units, 640 = the screen); 0 = not one (2026-12-18: player-made combo names) */
 
@@ -184,6 +188,14 @@ static float ts_mid(const TsObj* o) {
 static float ts_nudge(const TsObj* o) {
     return (o->edit ? -7.0f : o->room <= 0.0f ? 0.0f : 8.0f) * g_H / 2160.0f;
 }
+/* a text entry in the combo's sharp name box (g_tsBox*): its mapped rect's middle inside the box's inside */
+static int ts_in_box(const TsObj* o, int how) {
+    float m;
+    if (!o->edit || !g_tsBoxOn) return 0;
+    m = (ui_map(how, (float)o->l) + ui_map(how, (float)o->r)) * 0.5f;
+    return m > g_tsBoxL && m < g_tsBoxR;
+}
+#define TS_BOX_MARGIN 6.0f             /* px at 4K, each side of a name in the sharp box (by its letters' quads) */
 static float ts_nudge_y(const TsObj* o) {
     return (o->room <= 0.0f ? 0.0f : o->slot == 1 ? 7.0f : 2.0f) * g_H / 2160.0f;
 }
@@ -213,7 +225,9 @@ static float ts_fit(const TsObj* o, int how) {
     float A = ts_anchor((TsObj*)o), need, room, s, c;
     int i;
     if (o->xr <= (float)o->l) return 1.0f;
-    if (o->edit)                               /* from the box's left edge to its right edge, less a margin like the one on
+    if (ts_in_box(o, how))                     /* the sharp box's inside, less a margin each side */
+        room = g_tsBoxR - g_tsBoxL - 2.0f * TS_BOX_MARGIN * g_H / 2160.0f;
+    else if (o->edit)                          /* from the box's left edge to its right edge, less a margin like the one on
                                                   the left (2026-12-18: the last letter touched the box's frame) */
         room = ui_map(how, (float)o->r) - ui_map(how, (float)o->l) - 12.0f * g_H / 2160.0f - ts_nudge(o);   /* it starts further left */
     else if (o->room > 0.0f) {                 /* a HUD column label: half the slot, from its centre */
@@ -229,6 +243,17 @@ static float ts_fit(const TsObj* o, int how) {
 }
 /* the cursor is left out of xr (DLL: g_tsRight 0 for it), so a long name keeps one size while the cursor blinks */
 
+/* how far a movable line moves on screen from where the game put it (game x of its anchor A): by its anchor mapped, plus
+   the nudge; an entry in the sharp name box: centred on the box's inside (its width after any fit: the room) */
+static float ts_dx(const TsObj* o, int how, float A) {
+    if (ts_in_box(o, how)) {
+        float need = o->xr - A, room = g_tsBoxR - g_tsBoxL - 2.0f * TS_BOX_MARGIN * g_H / 2160.0f;
+        float w = need > room ? room : need;
+        return (g_tsBoxL + g_tsBoxR) * 0.5f - w * 0.5f - A;
+    }
+    return ui_map(how, A) - A + ts_nudge(o);
+}
+
 /* ui_flush, for a text quad about to be moved rigidly (how = ui_how's mapping): if it belongs to
    one-line text, move it with its line (the game's pitch kept) and return 1; else 0 (ui_place as before) */
 static int ts_place(float* e, float ax, float ay, int how) {
@@ -238,7 +263,7 @@ static int ts_place(float* e, float ax, float ay, int how) {
     o = &g_tsO[g_tsG[g].o];
     if (!g_cfgTextSpacing && !ts_journal(o)) return 0;
     if (!ts_movable(o)) return 0;
-    A = ts_anchor(o); dx = ui_map(how, A) - A + ts_nudge(o);
+    A = ts_anchor(o); dx = ts_dx(o, how, A);
     if (ts_journal(o)) dx += wm_page_dx(A + dx);   /* wide_menus.inc: with its part of the 16:9 journal's page */
     {   float s = ts_fit(o, how), ym = ts_mid(o);
         if (s < 1.0f) {                            /* letters' places by s from its anchor, each letter by the square root of s
@@ -266,7 +291,7 @@ static void ts_quad(float ax, float bx, float ay, float by, int how) {
     o = &g_tsO[g_tsG[g].o];
     w = bx - ax; cx = (ax + bx) * 0.5f; A = ts_anchor(o);
     T0 = ui_map(how, cx) - w * 0.5f;                            /* before this fix: the glyph's centre mapped */
-    X0 = ts_movable(o) ? ui_map(how, A) + ts_nudge(o) + (cx - A) * ts_fit(o, how) - w * 0.5f * ts_glyph_scale(ts_fit(o, how)) : T0;   /* with it: the line moved by its anchor (an entry fitted to its box) */
+    X0 = ts_movable(o) ? A + ts_dx(o, how, A) + (cx - A) * ts_fit(o, how) - w * 0.5f * ts_glyph_scale(ts_fit(o, how)) : T0;   /* with it: the line moved by its anchor (an entry fitted to its box) */
     if (ts_movable(o)) w *= ts_glyph_scale(ts_fit(o, how));
     if (!o->n) {
         o->how = how; o->gx0 = ax; o->gx1 = bx; o->y0 = ay; o->tx0 = T0; o->tx1 = T0 + (bx - ax); o->fx0 = X0; o->fx1 = X0 + w;

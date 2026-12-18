@@ -1934,8 +1934,24 @@ def spell_orb_test(exe):
         on, onq = run(1, f)
         off, _ = run(0, f)
         if onq or box(on[6]) != box(off[6]): errs.append(f'{what}: changed')
+    # the combo's name box: the game draws a smoothed copy of the middle tile's box squeezed over it; taken out
+    def boxframe(m='67', x1=320, uv=(12, 80, 137, 99)):
+        f = frame(4)
+        return f[:-2] + [f'b 004A9195 {m} 6'] + c(224, 74.889, x1, 93.556, *uv) + f[-2:]
+    on, onq = run(1, boxframe())
+    off, offq = run(0, boxframe())
+    if box(on[7])[0] != box(on[7])[1]: errs.append('name box: the copy not taken out')
+    if box(off[7])[0] == box(off[7])[1] or offq: errs.append('name box, MO 0: changed')
+    if [h[0] for h in onq] != ['61']: errs.append(f'name box frame: drawn by us {[h[0] for h in onq]}, expected only the orb (61)')
+    if [box(b) for b in on[:6]] != [box(b) for b in off[:6]]: errs.append('name box frame: the tiles changed')
+    on, onq = run(1, boxframe('61'))           # while the name is edited the copy comes from the red middle tile
+    if box(on[7])[0] != box(on[7])[1]: errs.append('name box being edited (61): the copy not taken out')
+    for what, f in (('name box from the left tile', boxframe('66')), ('name box elsewhere', boxframe(x1=330)), ('name box, another rectangle', boxframe(uv=(12, 80, 136, 99))), ('name box, other rows', boxframe(uv=(12, 81, 137, 99)))):
+        on, _ = run(1, f)
+        off, _ = run(0, f)
+        if box(on[7]) != box(off[7]): errs.append(f'{what}: changed')
     print(f"{'ok  ' if not errs else 'FAIL'} spell orb (MenuHudOrbs=1): the spell book's selected orb drawn from the red tiles 60-62 where the game placed it, "
-          f"sampled as the blue tiles there (orbs 0, 3 across a tile edge, 5, 9; MenuTexels 1 and 0); tiles unchanged; another material or rectangle untouched; 0 = the game's"
+          f"sampled as the blue tiles there (orbs 0, 3 across a tile edge, 5, 9; MenuTexels 1 and 0); tiles unchanged; another material or rectangle untouched; the name box's squeezed copy taken out, also while edited (red tile; not from another tile or place); 0 = the game's"
           + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
     return 1 if errs else 0
 
@@ -2477,6 +2493,74 @@ def text_spacing_log_test(exe):
     print(f"{'ok  ' if not errs else 'FAIL'} text spacing (WideTextLines): one-line text moved as one line by its rect's centre (\"Strength\" menu, \"Bash\" HUD "
           f"column on two font pages, a line with a low full stop) or by the left edge it shares with another text (a save list) or a text entry box's left edge (a combo being renamed); kept as before: "
           f"WideTextLines=0, two-line text, one line wider than a third of the screen; log lines; drawing unchanged by the log"
+          + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
+    return 1 if errs else 0
+
+
+def entry_box_test(exe):
+    """The combo's name centred in the sharp name box (text_spacing.inc ts_in_box/ts_dx, spell_orbs.inc; user, 2026-12-18:
+    "properly center the text"): the spell book's tiles with their texture coordinates and the game's squeezed copy of
+    the box (taken out by MenuHudOrbs); its dark inside, texels 19-122 of the middle tile, is x 1511.25..1901.25 at 4K
+    (centre 1706.25). A name that fits keeps its size, its letters (first quad's left to last letter's right, the cursor
+    not counted) centred there; a 16-letter name fitted to the inside less 6 px each side. MO 0 (the game's copy shows):
+    as before, from the box's left edge 7 px further left. An entry elsewhere on the screen: as before."""
+    W, H = 3840, 2160
+    m = lambda x: 480 + 0.75 * x
+    def c(x0, y0, x1, y1, u0, v0, u1, v1):
+        pts = ((x0, y0, u0, v0), (x1, y0, u1, v0), (x1, y1, u1, v1), (x0, y0, u0, v0), (x1, y1, u1, v1), (x0, y1, u0, v1))
+        return [f'{x * W / 640} {y * H / 480} 0.0001 0.99999 {u / 256} {v / 256}' for x, y, u, v in pts]
+    def quad(x, y, w, h):
+        pts = ((x, y), (x + w, y), (x + w, y + h), (x, y), (x + w, y + h), (x, y + h))
+        return [f'{a} {b} 0 1 0.5 0.5' for a, b in pts]
+    def run(glyphs, rect, mo=1, copy=True, before=False):
+        f = run(glyphs, rect, mo, True, None) if before else []   # a frame of the spell book first
+        f += ['F']
+        for k, mm in enumerate(('66', '67', '68', '69', '6A', '6B')):
+            x0 = (k % 3) * 213.333; y0 = (k // 3) * 240
+            f += [f'b 004B686A {mm} 6'] + c(x0, y0, x0 + 213.333, y0 + 240, 0, 0, 255, 255)
+        if copy: f += ['b 004A9195 67 6'] + c(224, 74.889, 320, 93.556, 12, 80, 137, 99)
+        f += ['TE 1']
+        for k, (x, y, w, h) in enumerate(glyphs):
+            f += [f'TR {0 if k == len(glyphs) - 1 else round(x + w)}',
+                  f'TG 1E4B800 {rect[0]} {rect[1]} {rect[2]} {rect[3]} 0 {round(x + 0.031)} {round(y + 0.031)} {round(h)} Name']
+        f += ['TE 0', 'TR 0', f'b 0042B0BC 50 {6 * len(glyphs)}'] + sum((quad(*g) for g in glyphs), []) + ['R', 'e']
+        if before is None: return f
+        inp = [f'S {W} {H}', 'H 1', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', 'w 0', 'G 0', 'TS 1', f'MO {mo}'] + f
+        out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+        res, i = [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); res.append([tuple(map(float, l.split()[:2])) for l in out[i + 1:i + 1 + n]]); i += n + 1
+            else:
+                i += 1
+        q = res[-1] if res else []
+        return [(min(p[0] for p in q[6 * k:6 * k + 6]), max(p[0] for p in q[6 * k:6 * k + 6])) for k in range(len(q) // 6)]
+    def run_of(x0, n):
+        g = [(x0 - 0.031 + k * 29.6, 366.969, 27.063, 33.063) for k in range(n)]
+        return g + [(g[-1][0] + 29.6, 360.969, 12.063, 39.063)]   # the cursor
+    errs = []
+    box = (1389, 358, 1875, 417)
+    L, R = 1440 + 19 * 3.75, 1440 + 123 * 3.75
+    for n in (6, 10):
+        g = run_of(1389, n)
+        got = run(g, box)
+        if len(got) != n + 1: errs.append(f'{n} letters: {len(got)} quads'); continue
+        mid = (got[0][0] + got[n - 1][1]) / 2
+        if abs(mid - (L + R) / 2) > 0.3: errs.append(f'{n} letters centred on {mid:.2f}, expected {(L + R) / 2:.2f}')
+        if any(abs((q[1] - q[0]) - w) > 0.05 for q, (x, y, w, h) in zip(got, g)): errs.append(f'{n} letters: resized')
+        if abs((got[1][0] - got[0][0]) - 29.6) > 0.05: errs.append(f'{n} letters: pitch {got[1][0] - got[0][0]:.2f}, expected 29.6')
+    g = run_of(1389, 16)
+    got = run(g, box)
+    if len(got) != 17 or abs(got[0][0] - (L + 6)) > 1.0 or abs(got[15][1] - (R - 6)) > 0.5:   # the first letter shrinks about its centre: its edge 0.6 px in
+        errs.append(f'16 letters: {got[0][0]:.2f}..{got[15][1]:.2f}, expected {L + 6:.2f}..{R - 6:.2f}' if len(got) == 17 else f'16 letters: {len(got)} quads')
+    g = run_of(1389, 6)
+    for what, got in (('MO 0', run(g, box, mo=0)), ('no copy of the box', run(g, box, copy=False)), ('no copy, after a frame with it', run(g, box, copy=False, before=True))):
+        if not got or abs(got[0][0] - (m(1389) - 7 - 0.031)) > 0.1: errs.append(f'{what}: starts at {got[0][0] if got else None}, expected {m(1389) - 7:.2f} (as before)')
+    g = run_of(400, 6)
+    got = run(g, (400, 358, 900, 417))
+    if not got or abs(got[0][0] - (m(400) - 7 - 0.031)) > 0.1: errs.append(f'entry elsewhere: starts at {got[0][0] if got else None}, expected {m(400) - 7:.2f}')
+    print(f"{'ok  ' if not errs else 'FAIL'} name box centring: a combo name centred in the sharp name box's inside (x {L}..{R} at 4K), at its size and pitch; "
+          f"16 letters fitted to it less 6 px each side; MO 0, no box, an entry elsewhere: from the left edge as before"
           + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
     return 1 if errs else 0
 
@@ -3595,7 +3679,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_journal_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + spell_orb_test(exe) + menu_buttons_test(exe) + item_numbers_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + journal_text_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + entry_fit_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_journal_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + spell_orb_test(exe) + menu_buttons_test(exe) + item_numbers_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + journal_text_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + entry_fit_test(exe) + entry_box_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

@@ -124,7 +124,7 @@ SETTINGS
                  and line up with each other); MenuTexels (experimental:
                  1 = the same for the menu screens); MenuHudOrbs (experimental:
                  1 = the bar's orbs on the inventory and character screens
-                 as sharp as the bar, and the spell book's selected orb); MenuButtons (experimental: 1 = the
+                 as sharp as the bar, and the spell book's selected orb and name box); MenuButtons (experimental: 1 = the
                  character screen's - and + centred in their sockets);
                  ItemNumbers (experimental: 1 = prices and counts in
                  front of the items, not behind them);
