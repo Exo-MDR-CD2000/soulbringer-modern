@@ -304,7 +304,11 @@ Every setting can be left out: the game then uses the default shown here.
                           portrait orbs are drawn as sharp as the bar (the
                           game smooths them: blurry next to it), showing all
                           of their pixels, also while the mouse button is
-                          held on one. 0 = as the game draws them.
+                          held on one. Also the spell book's selected (red)
+                          orb: drawn sharp and in line with the blue ones
+                          (the game draws it blurred, stretched and about
+                          one pixel step to the right). 0 = as the game
+                          draws them.
   MenuButtons = 1         EXPERIMENTAL: the - and + buttons on the
                           character screen are centred in their sockets
                           (the game draws them a little too low, the +

@@ -561,6 +561,7 @@ static void wh_shift(const UiBuf* b, float* e, int n, int cursor) {
 #include "wide_menus.inc"       /* [Interface] WideMenus (experimental): full-screen menus in 16:9 */
 #include "menu_buttons.inc"     /* [Fixes] MenuButtons (experimental): the character screen's - and + in their sockets */
 #include "menu_orbs.inc"        /* [Fixes] MenuHudOrbs (experimental): the bar's orbs on menu screens unsmoothed */
+#include "spell_orbs.inc"       /* [Fixes] MenuHudOrbs: the spell book's selected orb from the red tiles, unsmoothed */
 #include "hud_compass.inc"      /* [Fixes] HudCompass (experimental): the compass unsmoothed */
 #include "dialog_boxes.inc"     /* [Fixes] DialogBoxes (experimental): the quit/load dialog box unsmoothed */
 #include "thumb_cover.inc"      /* [Fixes] ScrollThumbOnTop (experimental): the scroll thumb over the game's black cover */
@@ -844,6 +845,7 @@ static void ui_flush(void) {
             ht_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* hud_texels.inc: HUD and menu tiles sample all their texels (every layout) */
             lt_fix(&g_ui[i], e, ay, by, menu);         /* hud_texels.inc: the loading screen's lights in their sockets */
             mo_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* menu_orbs.inc: the bar's orbs on menu screens */
+            so_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* spell_orbs.inc: the spell book's selected orb */
             mb_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* menu_buttons.inc: the character screen's - and + */
             hc_fix(&g_ui[i], e, ay, by, menu);         /* hud_compass.inc: the compass */
             db_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* dialog_boxes.inc: the quit/load dialog box */
@@ -909,6 +911,7 @@ static void ui_flush(void) {
                 if (menu && c == C_TEXT) in_text(e);        /* item_numbers.inc: in front of the item it meets */
                 if (menu && cursor) wm_cursor(e);          /* wide_menus.inc: at the real mouse, also over the strips */
                 if (menu) wm_note(&g_ui[i], e);             /* wide_menus.inc: the background tiles, as placed */
+                if (menu && so_keep(e, &g_ui[i])) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }   /* spell_orbs.inc */
                 if (menu && mo_keep(e, &g_ui[i])) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }   /* menu_orbs.inc */
                 if (menu && mb_keep(e, &g_ui[i])) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }   /* menu_buttons.inc */
                 if (hc_keep(e, &g_ui[i])) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }           /* hud_compass.inc */
@@ -928,6 +931,7 @@ static void ui_flush(void) {
     ot_emit();                                     /* the orb tops (orb_tops.inc), in the bar's bucket */
     mb_emit();                                     /* the character screen's - and + (menu_buttons.inc) */
     mo_emit();                                     /* the bar's orbs on menu screens (menu_orbs.inc), in the background's bucket */
+    so_emit();                                     /* the spell book's selected orb (spell_orbs.inc), in the background's bucket */
     hc_emit();                                     /* the compass (hud_compass.inc), after the orb tops: drawn over them */
     db_emit();                                     /* the quit/load dialog box (dialog_boxes.inc), in the background's bucket */
     tc_emit();                                     /* the scroll track's black cover (thumb_cover.inc), in the background's bucket */

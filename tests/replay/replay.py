@@ -1871,6 +1871,75 @@ def menu_orbs_test(exe):
     return 1 if errs else 0
 
 
+def spell_orb_test(exe):
+    """[Fixes] MenuHudOrbs, spell_orbs.inc: the spell book as in session 16852's captures (4K): the six blue
+    tiles (66-6B), the selected orb as the game draws it (a bucket 2 sprite from the red top-left tile 60,
+    texels u 3..63 v 0..60, at canvas x 2.5 + 53.333 i, 51.667 x 57.188 units). With MO 1 the sprite is
+    taken out and the same placed rectangle drawn from the red tiles (60/61/62) with the texture
+    coordinates the blue tile has there (cut at a tile edge: orb 3 crosses the first one), in both MT 1
+    and MT 0; MO 0, another material or another rectangle: as the game drew it."""
+    W, H = 3840, 2160
+    sx, sy = W / 640, H / 480
+    def c(x0, y0, x1, y1, u0, v0, u1, v1):
+        pts = ((x0, y0, u0, v0), (x1, y0, u1, v0), (x1, y1, u1, v1), (x0, y0, u0, v0), (x1, y1, u1, v1), (x0, y1, u0, v1))
+        return [f'{x * sx} {y * sy} 0.0001 0.99999 {u / 256} {v / 256}' for x, y, u, v in pts]
+    def frame(i, mat='60', uv=(3, 0, 63, 60)):
+        f = ['F']
+        for k, m in enumerate(('66', '67', '68', '69', '6A', '6B')):
+            x0 = (k % 3) * 213.333; y0 = (k // 3) * 240
+            f += [f'b 004B686A {m} 6'] + c(x0, y0, x0 + 213.333, y0 + 240, 0, 0, 255, 255)
+        x = 2.5 + 53.333 * i
+        f += [f'b 004A9195 {mat} 6'] + c(x, 0, x + 51.667, 57.188, *uv)
+        return f + ['R', 'e']
+    def run(mo, f, mt=1):
+        inp = [f'S {W} {H}', 'H 1', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', 'w 0', f'MO {mo}', f'MT {mt}', 'UV 1'] + f
+        out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+        blocks, hq, i = [], [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); blocks.append([tuple(map(float, l.split())) for l in out[i + 1:i + 1 + n]]); i += n + 1
+            else:
+                if out[i].startswith('HQ '): hq.append([float(x) if k else x for k, x in enumerate(out[i].split()[1:])])
+                i += 1
+        return blocks, hq
+    def box(b): return [min(p[0] for p in b), max(p[0] for p in b), min(p[1] for p in b), max(p[1] for p in b),
+                        min(p[2] for p in b), max(p[2] for p in b), min(p[3] for p in b), max(p[3] for p in b)]
+    def expect(tiles, sprite):
+        """the sprite's placed rectangle on each tile it meets, with that tile's texture mapping"""
+        o, parts = box(sprite), []
+        for t in range(3):
+            T = box(tiles[t])
+            x0, x1, y0, y1 = max(o[0], T[0]), min(o[1], T[1]), max(o[2], T[2]), min(o[3], T[3])
+            if x1 - x0 < 0.01: continue
+            u = lambda x: T[4] + (x - T[0]) / (T[1] - T[0]) * (T[5] - T[4])
+            v = lambda y: T[6] + (y - T[2]) / (T[3] - T[2]) * (T[7] - T[6])
+            parts.append([f'{0x60 + t:X}', x0, x1, y0, y1, u(x0) / 256, u(x1) / 256, v(y0) / 256, v(y1) / 256])   # the blocks give texels, HQ 0-1
+        return parts
+    errs = []
+    for mt in (1, 0):
+        for i, mats in ((0, ['60']), (3, ['60', '61']), (5, ['61']), (9, ['62'])):
+            on, onq = run(1, frame(i), mt)
+            off, offq = run(0, frame(i), mt)
+            if offq: errs.append(f'MT {mt} orb {i}, MO 0: {len(offq)} quads drawn by us')
+            if box(on[6])[0] != box(on[6])[1]: errs.append(f'MT {mt} orb {i}: the game\'s sprite not taken out')
+            exp = expect(off[:3], off[6])
+            if [h[0] for h in onq] != mats or [e[0] for e in exp] != mats:
+                errs.append(f'MT {mt} orb {i}: drawn by us {[h[0] for h in onq]}, expected {mats} (from the boxes {[e[0] for e in exp]})')
+            else:
+                for h, e in zip(onq, exp):
+                    if not all(abs(a - b) <= (0.02 if k < 4 else 0.00002) for k, (a, b) in enumerate(zip(h[1:], e[1:]))):
+                        errs.append(f'MT {mt} orb {i} part {h[0]}: {h[1:]}, expected {[round(x, 5) for x in e[1:]]}')
+            if [box(b) for b in on[:6]] != [box(b) for b in off[:6]]: errs.append(f'MT {mt} orb {i}: the tiles changed')
+    for what, f in (('material 5F', frame(2, '5F')), ('another rectangle', frame(2, '60', (3, 0, 64, 60)))):
+        on, onq = run(1, f)
+        off, _ = run(0, f)
+        if onq or box(on[6]) != box(off[6]): errs.append(f'{what}: changed')
+    print(f"{'ok  ' if not errs else 'FAIL'} spell orb (MenuHudOrbs=1): the spell book's selected orb drawn from the red tiles 60-62 where the game placed it, "
+          f"sampled as the blue tiles there (orbs 0, 3 across a tile edge, 5, 9; MenuTexels 1 and 0); tiles unchanged; another material or rectangle untouched; 0 = the game's"
+          + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
+    return 1 if errs else 0
+
+
 def menu_buttons_test(exe):
     """[Fixes] MenuButtons (menu_buttons.inc, experimental): the character screen's ten buttons as the game places them
     (whole pixels, one texel short: rows 37-51 over canvas y 34.67-48.67), white and gold (pressed). With BT 1 each is
@@ -3526,7 +3595,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_journal_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + menu_buttons_test(exe) + item_numbers_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + journal_text_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + entry_fit_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_journal_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + spell_orb_test(exe) + menu_buttons_test(exe) + item_numbers_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + journal_text_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + entry_fit_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)
