@@ -8,14 +8,14 @@
 #ifndef TEXT_PRESETS_INC
 #define TEXT_PRESETS_INC
 enum { TP_ORIGINAL, TP_FHD, TP_QHD, TP_UHD, TP_CUSTOM, TP_N };
-#define TP_SIZES 19
+#define TP_SIZES 20
 static const char* const tp_name[TP_N] = { "Original", "FHD", "QHD", "UHD", "Custom" };
 static const short tp_table[TP_CUSTOM][TP_SIZES] = {
-    /*             Size Tool Menus Main Save Opt Scr Char Jour JTit Map Cred Game Conv Hud Name Msg Place Combat */
-    /* Original */ { 100, 0,   0,   0,   0,   0,  0,   0,   0, 100, 0,  0,   0,   0,   0,  0,   0,   0,   0 },
-    /* FHD */      { 150, 0,   0, 160,   0,   0,  0, 140,   0,   0, 0,  0,   0,   0,   0,  0,   0, 160, 200 },
-    /* QHD */      { 200, 0,   0, 220,   0,   0,  0, 180,   0,   0, 0,  0,   0,   0,   0,  0,   0, 220, 270 },
-    /* UHD */      { 300, 0,   0, 330,   0,   0,  0, 270,   0,   0, 0,  0,   0,   0,   0,  0,   0, 330, 400 },
+    /*             Size Tool Menus Main Save Opt Scr Char Jour JTit Map Cred Spell Game Conv Hud Name Msg Place Combat */
+    /* Original */ { 100, 0,   0,   0,   0,   0,  0,   0,   0, 100, 0,  0,    0,   0,   0,   0,  0,   0,   0,   0 },
+    /* FHD */      { 150, 0,   0, 160,   0,   0,  0, 140,   0,   0, 0,  0,  140,   0,   0,   0,  0,   0, 160, 200 },
+    /* QHD */      { 200, 0,   0, 220,   0,   0,  0, 180,   0,   0, 0,  0,  180,   0,   0,   0,  0,   0, 220, 270 },
+    /* UHD */      { 300, 0,   0, 330,   0,   0,  0, 270,   0,   0, 0,  0,  270,   0,   0,   0,  0,   0, 330, 400 },
 };
 /* the preset a text names (case and spaces around it ignored); anything else, or nothing: Custom */
 static int tp_find(const char* s) {

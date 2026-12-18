@@ -172,7 +172,8 @@ Every setting can be left out: the game then uses the default shown here.
   Screens = 0             all screens, then Character, Journal,
                           JournalTitles (the journal's headings;
                           0 = 1.5 times Journal), Map (item
-                          descriptions and the trade window too), Credits
+                          descriptions and the trade window too), Credits,
+                          SpellCombo (the spell / combo screen)
   Game = 0                all in-game text, then Conversations, HudLabels,
                           Names, Messages, PlaceNames, CombatNumbers
   Leave these at 0 unless one kind of text is too small or too large.

@@ -1077,6 +1077,9 @@ static void pl_glyph(DWORD font, DWORD obj, int code, int x, int y, int x1) {
 static void ts_note(DWORD obj, int l, int t, int r, int b, int align, const char* str, int x, int y, int h);   /* text_spacing.inc */
 /* [FontFixes] JournalSpacing (journal_text.inc): what a text object is in the journal, 0 = not the journal's */
 static int g_jrKind, g_jrFits;
+static int g_tsEdit, g_tsRight;  /* text_spacing.inc: the glyph being noted comes from a text entry box; its right edge */
+static float g_tsRoom;           /* text_spacing.inc: a HUD column label's slot width (canvas units) */
+static int g_tsSlot;             /* text_spacing.inc: 1 a move label, 2 a combo's name */
 static int jr_wrap_width(int kind, int w);
 static int jr_kind(DWORD obj, DWORD font) {
     static int site = -2; DWORD phil;
@@ -1091,15 +1094,47 @@ static int jr_kind(DWORD obj, DWORD font) {
    alignment (+0x1C0) and string, with the glyph's unclipped top-left corner and height; dy = rows its top
    was moved by [FontFixes] EvenLetterHeights (text_baseline.inc tb_glyph) */
 static void ts_glyph(DWORD ebp, int dy) {
-    DWORD obj = 0, up = *(DWORD*)ebp; char str[44]; int i = 0;
-    if (*(DWORD*)(ebp + 4) == 0x432D44 && readable((const void*)(up - 0x10), 4)) obj = *(DWORD*)(up - 0x10);   /* draw word 0x432820 */
+    DWORD obj = 0, up = *(DWORD*)ebp, ret = *(DWORD*)(ebp + 4); char str[44]; int i = 0;
+    if (ret == 0x442FD0 || ret == 0x44369F) {
+        /* a text entry box (made by 0x674ED0; the combo's name while it is renamed, 2026-12-17), drawn by
+           0x442E90 (box at its [ebp-0x34]) one letter at a time (call at 0x442FCB) and the cursor '|' (0x44369A).
+           Box: +0 the text (u16, up to 0x400), +0x800 its font, +0x824..+0x830 its rect (left, top, right, bottom;
+           the first letter's pen at left, top). Without this the letters were moved each by its own centre (75 %
+           of their pitch at 16:9, so they touched) and the cursor with them. */
+        DWORD box = readable((const void*)(up - 0x34), 4) ? *(DWORD*)(up - 0x34) : 0;
+        const int* rc;
+        if (!box || !readable((const void*)box, 0x870)) return;
+        { const unsigned short* u = (const unsigned short*)box;
+          for (; i < 40 && u[i]; i++) str[i] = u[i] >= 32 && u[i] < 127 && u[i] != '"' ? (char)u[i] : '?'; }
+        str[i] = 0;
+        rc = (const int*)(box + 0x824);
+        g_jrKind = 0; g_tsEdit = 1; g_tsRight = ret == 0x442FD0 ? *(int*)(ebp - 0x4C) : 0;   /* draw glyph's [ebp-0x4C]: a letter's right edge (not the cursor's) */
+        ts_note(box, rc[0], rc[1], rc[2], rc[3], 0, str, *(int*)(ebp + 0xC), *(int*)(ebp - 0x3C) + dy, *(int*)(ebp - 0x48) - *(int*)(ebp - 0x3C));
+        g_tsEdit = 0; g_tsRight = 0;
+        return;
+    }
+    if (ret == 0x432D44 && readable((const void*)(up - 0x10), 4)) obj = *(DWORD*)(up - 0x10);   /* draw word 0x432820 */
     if (!obj || !readable((const void*)obj, 0x1E0)) return;
     {   const unsigned short* u = readable((const void*)*(const DWORD*)obj, 2) ? (const unsigned short*)*(const DWORD*)obj : 0;
         for (; u && i < 40 && readable(u + i, 2) && u[i]; i++) str[i] = u[i] >= 32 && u[i] < 127 && u[i] != '"' ? (char)u[i] : '?'; }
     str[i] = 0;
     g_jrKind = readable((const void*)(obj + 0x208), 4) ? jr_kind(obj, *(const DWORD*)(obj + 0x208)) : 0;
+    {   /* a HUD column label (the font copies of HudLabels' places): a player's combo name can be wider than its slot
+           (16 x "M" ran past both sides, session 18944); fitted to the slot's inner width, about 80 canvas units
+           (the column is 103.3, its slots' black insides 85.5) */
+        static const DWORD hud[] = { 0x41E939, 0x41E9D0, 0x41E960, 0x41E9A8, 0x41EA06 };
+        static const int table[] = { 1, 2, 1, 2, 2 };   /* the moves' table (Cut, Cut Low), the combos' (their names, "-");
+                                                           41EA06 never seen in a log, next to the combos' code */
+        DWORD font = readable((const void*)(obj + 0x208), 4) ? *(const DWORD*)(obj + 0x208) : 0;
+        int k, n;
+        g_tsRoom = 0;
+        for (k = 0; font && k < (int)(sizeof hud / sizeof hud[0]) && !g_tsRoom; k++)
+            for (n = 0; n < FP_NSITE; n++) if (fp_site[n].site == hud[k]) { if (g_fpCopy[n].obj == font) { g_tsRoom = 80.0f; g_tsSlot = table[k]; } break; }
+        g_tsRight = g_tsRoom > 0 ? *(int*)(ebp - 0x4C) : 0;
+    }
     ts_note(obj, *(const int*)(obj + 0x2C), *(const int*)(obj + 0x30), *(const int*)(obj + 0x34), *(const int*)(obj + 0x38),
             *(const int*)(obj + 0x1C0), str, *(int*)(ebp + 0xC), *(int*)(ebp - 0x3C) + dy, *(int*)(ebp - 0x48) - *(int*)(ebp - 0x3C));
+    g_tsRoom = 0; g_tsSlot = 0; g_tsRight = 0;
 }
 void __cdecl tx_glyph(DWORD ret, unsigned char* blk, int mat, DWORD ebp) {
     if (ret < TX_GLYPH_LO || ret >= TX_GLYPH_HI) return;    /* called from 0x433714: ebp is its frame, blk its locals */

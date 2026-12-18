@@ -1458,7 +1458,7 @@ static void sm_load_page(int p) {
             if (r->kind == 'a') g_smOpts[i] = r->opts;   /* the text on the right */
             if (g_smText) g_smNext[i] = g_txIn < 3;
         } else {
-            g_smSec[i] = ts_key[i].section; g_smKey[i] = ts_key[i].key; g_smLab[i] = i ? 0 : "Base size"; g_smKind[i] = 's'; g_smFlags[i] = 0;
+            g_smSec[i] = ts_key[i].section; g_smKey[i] = ts_key[i].key; g_smLab[i] = i ? st_text[i].label : "Base size"; g_smKind[i] = 's'; g_smFlags[i] = 0;
             g_smNext[i] = g_txIn < 3;   /* the text hook is off: sizes apply at the next start */
             g_smLo[i] = SM_MIN; g_smHi[i] = SM_MAX; g_smDef[i] = 0; g_smStep[i] = 10; g_smUnit[i] = '%';
             g_smPar[i] = ts_key[i].parent; g_smFollow[i] = 1;

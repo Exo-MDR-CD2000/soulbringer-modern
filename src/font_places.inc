@@ -331,18 +331,22 @@ static const TsKey ts_key[] = {
                 0x424765, 0x42478B, 0x4247B1,       /* trade: Buy Item / Sell Item by state */
                 0x648250, 0x63F1E2 } },             /* trade: prices "G 15", stack counts "X 6" */
     /* 11 */ { "Text", "Credits", 6, 6, -1, "credits and GAME OVER", { 0 } },
-    /* 12 */ { "Text", "Game", 0, -1, -1, "everything below", { 0 } },
-    /* 13 */ { "Text", "Conversations", 12, -1, 2, "conversations: what the character says (beside the portrait) and your choices (top left)",
+    /* 12 */ { "Text", "SpellCombo", 6, -1, 3, "the spell / combo screen: the combo's name, the moves in its slots and their weapons",
+              { 0x657259, 0x656F38 } },             /* 657259: the combo's name ("Combo1"); 656F38: the slots' moves
+                                                       ("Cut Low") and the weapon beside each ("Knife"). Its own row,
+                                                       shown as "Spell/Combo" (user, 2026-12-17) */
+    /* 13 */ { "Text", "Game", 0, -1, -1, "everything below", { 0 } },
+    /* 14 */ { "Text", "Conversations", 13, -1, 2, "conversations: what the character says (beside the portrait) and your choices (top left)",
               { 0x6800EF, 0x68017B } },
-    /* 14 */ { "Text", "HudLabels", 12, -1, 3, "HUD column move labels (normal, selected, unavailable) and COMBO",
+    /* 15 */ { "Text", "HudLabels", 13, -1, 3, "HUD column move labels (normal, selected, unavailable) and COMBO",
               { 0x41E939, 0x41E9D0, 0x68A418, 0x41E960, 0x41E9A8, 0x41EA06 } },
-    /* 15 */ { "Text", "Names", 12, -1, 4, "names of characters under the cursor",
+    /* 16 */ { "Text", "Names", 13, -1, 4, "names of characters under the cursor",
               { 0x556C6D } },
-    /* 16 */ { "Text", "Messages", 12, 4, 4, "messages (\"Gained object\", \"Empty.\", \"Locked.\", \"You died!\")",
+    /* 17 */ { "Text", "Messages", 13, 4, 4, "messages (\"Gained object\", \"Empty.\", \"Locked.\", \"You died!\")",
               { 0x556BAA } },
-    /* 17 */ { "Text", "PlaceNames", 12, -1, 1, "place names (\"The Eastern River\", \"Madrigal Inn\")",
+    /* 18 */ { "Text", "PlaceNames", 13, -1, 1, "place names (\"The Eastern River\", \"Madrigal Inn\")",
               { 0x6721CF } },
-    /* 18 */ { "Text", "CombatNumbers", 12, 5, -1, "damage numbers in a fight", { 0 } },
+    /* 19 */ { "Text", "CombatNumbers", 13, 5, -1, "damage numbers in a fight", { 0 } },
 };
 #define TS_JTITLES     9           /* JournalTitles unset: 1.5 times Journal (user, 2026-12-16); the same in settings_table.inc (sm_eff) */
 #define TS_JTITLES_PCT 150

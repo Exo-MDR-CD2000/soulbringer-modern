@@ -337,13 +337,14 @@ static const SmPage sm_pages[] = {
 #define SM_NPAGES     ((int)(sizeof sm_pages / sizeof sm_pages[0]))
 
 /* the [Text] sizes (the Text page): key and parent, in ts_key's order (font_places.inc; checked by
-   tests/menu/test_settings_menu.c) */
-typedef struct { const char* key; signed char parent; } StText;
+   tests/menu/test_settings_menu.c), and a label where the key made readable is not the name (0: sm_pretty) */
+typedef struct { const char* key; signed char parent; const char* label; } StText;
 static const StText st_text[] = {
     { "Size", -1 }, { "Tooltips", 0 }, { "Menus", 0 }, { "MainMenu", 2 }, { "SaveList", 2 }, { "Options", 2 },
-    { "Screens", 0 }, { "Character", 6 }, { "Journal", 6 }, { "JournalTitles", 8 }, { "Map", 6 }, { "Credits", 6 }, { "Game", 0 },
-    { "Conversations", 12 }, { "HudLabels", 12 }, { "Names", 12 }, { "Messages", 12 }, { "PlaceNames", 12 },
-    { "CombatNumbers", 12 },
+    { "Screens", 0 }, { "Character", 6 }, { "Journal", 6 }, { "JournalTitles", 8 }, { "Map", 6 }, { "Credits", 6 },
+    { "SpellCombo", 6, "Spell/Combo" }, { "Game", 0 },
+    { "Conversations", 13 }, { "HudLabels", 13 }, { "Names", 13 }, { "Messages", 13 }, { "PlaceNames", 13 },
+    { "CombatNumbers", 13 },
 };
 #define ST_NTEXT ((int)(sizeof st_text / sizeof st_text[0]))
 /* the Text page's row over them: the presets (options in tp_name's order: tests/menu) */

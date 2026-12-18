@@ -2331,19 +2331,21 @@ def text_spacing_log_test(exe):
     stop = run_of(1500, 200, 4) + [(1581.969, 220.969, 6.063, 6.063), (1590.969, 200.969, 8.063, 8.063)]   # "Copy.(c)": a low full stop, a small high sign
     long_ = run_of(700, 548, 100)                                             # 2000 px: a one-line paragraph
     save1, save2 = run_of(964, 800, 25), run_of(964, 850, 19)                 # a list lined up on x 964
+    entry = run_of(1389, 358, 6) + [(1513.969, 352.969, 12.063, 39.063)]      # a text entry ("Combo1" being renamed): letters, the taller cursor
     # (word, object, rect, glyphs, anchor or None = kept, verdict with WideTextLines=1)
     mobjs = [('Strength', '1E4B100', (300, 97, 467, 126), strength, 383.5, 'moved as one line'),
              ('Strength2', '1E4B300', (800, 397, 967, 466), wrapped, None, 'kept: wrapped text'),
              ('Copy.', '1E4B400', (1500, 201, 1600, 227), stop, 1550.0, 'moved as one line'),
              ('Ferryman', '1E4B500', (700, 548, 2700, 574), long_, None, 'kept: one long line'),
              ('firstsave', '1E4B600', (964, 801, 1464, 827), save1, 964.0, 'moved as one line'),
-             ('gotmessed', '1E4B700', (964, 851, 1344, 877), save2, 964.0, 'moved as one line')]
+             ('gotmessed', '1E4B700', (964, 851, 1344, 877), save2, 964.0, 'moved as one line'),
+             ('Combo1', '1E4B800', (1389, 358, 1900, 400), entry, 1389.0, 'moved as one line')]   # its box's rect: by its left edge
     menu = ['F']
     for k, m in enumerate(('66', '67', '68', '69', '6A', '6B')):
         x0 = (k % 3) * 213.333; y0 = (k // 3) * 240
         menu += [f'b 004B686A {m} 6'] + tile(x0, y0, x0 + 213.333, y0 + 240)
     mglyphs = sum((g for w, o, r, g, A, v in mobjs), [])
-    menu += sum((tg(o, r, w, g) for w, o, r, g, A, v in mobjs), [])
+    menu += sum(((['TE 1'] if w == 'Combo1' else []) + tg(o, r, w, g) + (['TE 0'] if w == 'Combo1' else []) for w, o, r, g, A, v in mobjs), [])
     menu += [f'b 0042B0BC 50 {6 * len(mglyphs)}'] + sum((quad(*g) for g in mglyphs), []) + ['R', 'e']
     bash = {'4F': [(3473.969, 473.969, 20.063, 28.063), (3522.969, 473.969, 23.063, 28.063)],
             '50': [(3496.969, 473.969, 23.063, 25.063), (3548.969, 475.969, 20.063, 23.063)]}
@@ -2373,8 +2375,8 @@ def text_spacing_log_test(exe):
     r = lambda x: 960 + 0.75 * x            # map_right at 4K
     gobjs = [('Bash', '2130000', None, sorted(bash['4F'] + bash['50']), 3520.0, 'moved as one line')]
     for name, frame, hud, objs, order, f, ntext in (
-            ('menu', menu, 1, mobjs, [(g, A) for w, o, rr, gg, A, v in mobjs for g in gg], m, 1),
-            ('HUD', game, 2, gobjs, [(g, 3520.0) for g in bash['4F'] + bash['50']], r, 2)):
+            ('menu', menu, 1, mobjs, [(g, A, -7 if w == 'Combo1' else 0) for w, o, rr, gg, A, v in mobjs for g in gg], m, 1),   # an entry starts 7 px left
+            ('HUD', game, 2, gobjs, [(g, 3520.0, 0) for g in bash['4F'] + bash['50']], r, 2)):
         for ts in (1, 0):
             out1, lines = run(frame, hud, 1, ts)
             out0, none = run(frame, hud, 0, ts)
@@ -2385,7 +2387,8 @@ def text_spacing_log_test(exe):
                 hit = [l for l in lines if f'"{word}"' in l]
                 if len(hit) != 1: errs.append(f'{word}: {len(hit)} log lines, expected 1: {lines}'); continue
                 today = (min(f(x + w / 2) - w / 2 for x, y, w, h in g), max(f(x + w / 2) + w / 2 for x, y, w, h in g))
-                fix = (f(A) + g[0][0] - A, f(A) + g[-1][0] + g[-1][2] - A) if A is not None else today
+                nd = -7 if word == 'Combo1' else 0
+                fix = (f(A) + nd + g[0][0] - A, f(A) + nd + g[-1][0] + g[-1][2] - A) if A is not None else today
                 for key, want in (('each glyph by its centre', today), ('the line by its anchor', fix), ('game', (g[0][0], g[-1][0] + g[-1][2]))):
                     got = nums(hit[0], key)
                     if not got or abs(got[0] - want[0]) > 0.02 or abs(got[1] - want[1]) > 0.02:
@@ -2398,14 +2401,113 @@ def text_spacing_log_test(exe):
             # the drawing: each glyph quad's left edge
             text = sum(blocks(out0)[-ntext:], [])
             got = [round(min(p[0] for p in text[6 * k:6 * k + 6]), 2) for k in range(len(text) // 6)]
-            want = [round(x + f(A) - A if ts and A is not None else f(x + w / 2) - w / 2, 2) for (x, y, w, h), A in order]
+            want = [round(x + f(A) - A + nd if ts and A is not None else f(x + w / 2) - w / 2, 2) for (x, y, w, h), A, nd in order]
             if len(got) != len(want) or any(abs(a - b) > 0.02 for a, b in zip(got, want)):
                 bad = [(k, a, b) for k, (a, b) in enumerate(zip(got, want)) if abs(a - b) > 0.02][:6]
                 errs.append(f'{name}, WideTextLines={ts}: {len(got)} glyphs drawn, {len(want)} expected; first differences (glyph, got, expected) {bad}')
     print(f"{'ok  ' if not errs else 'FAIL'} text spacing (WideTextLines): one-line text moved as one line by its rect's centre (\"Strength\" menu, \"Bash\" HUD "
-          f"column on two font pages, a line with a low full stop) or by the left edge it shares with another text (a save list); kept as before: "
+          f"column on two font pages, a line with a low full stop) or by the left edge it shares with another text (a save list) or a text entry box's left edge (a combo being renamed); kept as before: "
           f"WideTextLines=0, two-line text, one line wider than a third of the screen; log lines; drawing unchanged by the log"
           + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
+    return 1 if errs else 0
+
+
+def entry_fit_test(exe):
+    """Player-made combo names wider than their box fit it (text_spacing.inc ts_fit; user, 2026-12-17/18, sessions 22348,
+    25988, 18944 at 4K): the letters' places scale by s from the anchor, each letter by s^0.75 about its own centre (the
+    gaps close the rest). The name box (a text entry, rect 1389..1875 game x = 1521.75..1886.25 on screen, map_center):
+    16 letters (game 1389..1865, the cursor after them, not measured) from the left edge to 12 px before the right edge;
+    10 letters at full size. A HUD column label (TM 80: a slot 80 canvas units wide, 360 px at 4K on map_center), 16
+    letters centred on 2000: fitted to 1820..2180 about its centre; "COMBO1" at full size. Other text (not an entry,
+    not in a slot) is never fitted."""
+    W, H = 3840, 2160
+    m = lambda x: 480 + 0.75 * x
+    def tile(x0, y0, x1, y1):
+        pts = ((x0, y0), (x1, y0), (x1, y1), (x0, y0), (x1, y1), (x0, y1))
+        return [f'{x * W / 640} {y * H / 480} 0.0001 0.99999 0 0' for x, y in pts]
+    def quad(x, y, w, h):
+        pts = ((x, y), (x + w, y), (x + w, y + h), (x, y), (x + w, y + h), (x, y + h))
+        return [f'{a} {b} 0 1 0.5 0.5' for a, b in pts]
+    def frame(glyphs, rect, pre, cursor):
+        f = ['F']
+        for k, mm in enumerate(('66', '67', '68', '69', '6A', '6B')):
+            x0 = (k % 3) * 213.333; y0 = (k // 3) * 240
+            f += [f'b 004B686A {mm} 6'] + tile(x0, y0, x0 + 213.333, y0 + 240)
+        f += pre
+        for k, (x, y, w, h) in enumerate(glyphs):
+            f += [f'TR {0 if cursor and k == len(glyphs) - 1 else round(x + w)}',
+                  f'TG 1E4B800 {rect[0]} {rect[1]} {rect[2]} {rect[3]} 0 {round(x + 0.031)} {round(y + 0.031)} {round(h)} Name']
+        f += ['TE 0', 'TM 0', 'TR 0', f'b 0042B0BC 50 {6 * len(glyphs)}'] + sum((quad(*g) for g in glyphs), []) + ['R', 'e']
+        inp = [f'S {W} {H}', 'H 1', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', 'w 0', 'G 0', 'TS 1'] + f
+        out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+        res, i = [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); res.append([tuple(map(float, l.split()[:2])) for l in out[i + 1:i + 1 + n]]); i += n + 1
+            else:
+                i += 1
+        q = res[-1] if res else []
+        return [(min(p[0] for p in q[6 * k:6 * k + 6]), max(p[0] for p in q[6 * k:6 * k + 6]), min(p[1] for p in q[6 * k:6 * k + 6]), max(p[1] for p in q[6 * k:6 * k + 6])) for k in range(len(q) // 6)]
+    def expect(glyphs, A, room, mid, measured, nudge):
+        last = glyphs[measured - 1]
+        xr = round(last[0] + last[2]); hw = (xr - round(last[0] + 0.031)) / 2
+        s = room / (xr - A)
+        for _ in range(30): s = (room - hw * s ** 0.75) / (xr - hw - A)
+        gs = s ** 0.75
+        ny = 2 if nudge == 8 else 0                              # a combo's name: 2 px down too
+        return s, gs, [(m(A) + nudge + (x + w / 2 - A) * s - w / 2 * gs, m(A) + nudge + (x + w / 2 - A) * s + w / 2 * gs,
+                        mid + (y - mid) * gs + ny, mid + (y + h - mid) * gs + ny) for x, y, w, h in glyphs]
+    def same(got, want):
+        return len(got) == len(want) and all(abs(a - b) < 0.05 for gq, wq in zip(got, want) for a, b in zip(gq, wq))
+    def inkgap(got):     # by their ink: an M's ink is 76 % of its quad (session 25988: 15.5 of 20.3 px)
+        return min((b[0] + b[1]) / 2 - (a[0] + a[1]) / 2 - 0.76 * (a[1] - a[0]) for a, b in zip(got, got[1:]))
+    errs = []
+    def run_of(x0, n, cursor=True):
+        g = [(x0 - 0.031 + k * 29.6, 366.969, 27.063, 33.063) for k in range(n)]
+        return g + ([(g[-1][0] + 29.6, 360.969, 12.063, 39.063)] if cursor else [])   # the cursor, taller
+    box = (1389, 358, 1875, 417)
+    long_, short = run_of(1389, 16), run_of(1389, 10)
+    got = frame(long_, box, ['TE 1'], True)
+    s, gs, want = expect(long_, 1389, m(1875) - m(1389) - 12 + 7, (367 + 367 + 33) / 2, 16, -7)   # 7 px further left; the middle of the letters (not the cursor)
+    if not same(got, want): errs.append(f'entry, 16 letters: {len(got)} quads; first {got[:2]}, expected {want[:2]}')
+    elif abs(got[-2][1] - (m(1875) - 12)) > 0.5: errs.append(f'entry, 16 letters end at {got[-2][1]}, expected {m(1875) - 12}')
+    elif inkgap(got[:-1]) < 4: errs.append(f'entry, 16 letters: ink gaps {inkgap(got[:-1]):.1f} px')
+    got = frame(short, box, ['TE 1'], True)
+    if not same(got, [(x + m(1389) - 1389 - 7, x + w + m(1389) - 1389 - 7, y, y + h) for x, y, w, h in short]): errs.append(f'entry, 10 letters (fit): {got[:2]}')
+    got = frame(long_, box, [], True)
+    if not got or any(abs((q[1] - q[0]) - w) > 0.05 for q, (x, y, w, h) in zip(got, long_)): errs.append(f'not an entry: fitted {got[:2]}')
+    # a HUD column label: 16 letters centred on 2000 (rect = the letters, as the game sets it)
+    lab = run_of(2000 - 16 * 29.6 / 2, 16, False); rect = (round(lab[0][0]), 358, round(lab[-1][0] + lab[-1][2]), 417)
+    A = (rect[0] + rect[2]) / 2
+    got = frame(lab, rect, ['TM 80', 'TK 2'], False)
+    s2, gs2, want = expect(lab, A, (m(A + 240) - m(A - 240)) / 2, (367 + 367 + 33) / 2, 16, 8)   # 8 px right: the slot's centre
+    if not same(got, want): errs.append(f'label, 16 letters: first {got[:2]}, expected {want[:2]}')
+    elif abs(got[-1][1] - (m(A) + 188)) > 0.5: errs.append(f'label ends at {got[-1][1]}, expected {m(A) + 188}')
+    combo1 = run_of(2000 - 6 * 29.6 / 2, 6, False); rect1 = (round(combo1[0][0]), 358, round(combo1[-1][0] + combo1[-1][2]), 417)
+    got = frame(combo1, rect1, ['TM 80', 'TK 2'], False); A1 = (rect1[0] + rect1[2]) / 2
+    if not same(got, [(x + m(A1) - A1 + 8, x + w + m(A1) - A1 + 8, y + 2, y + h + 2) for x, y, w, h in combo1]): errs.append(f'label COMBO1 (fits): {got[:2]}')
+    cut = run_of(2000 - 3 * 29.6 / 2, 3, False); rect3 = (round(cut[0][0]), 358, round(cut[-1][0] + cut[-1][2]), 417)   # a move ("Cut"): 8 px right, 7 down
+    got = frame(cut, rect3, ['TM 80', 'TK 1'], False); A3 = (rect3[0] + rect3[2]) / 2
+    if not same(got, [(x + m(A3) - A3 + 8, x + w + m(A3) - A3 + 8, y + 7, y + h + 7) for x, y, w, h in cut]): errs.append(f'move label Cut: {got[:2]}')
+    # under the name's tooltip (session 20792): a slot label's glyph (its font a copy, unknown) inside a cursor tooltip's
+    # box is not the tooltip's text; any other glyph of unknown font there still is (moves with the box)
+    def under_tip(pre):
+        inp = ['S 3840 2160', 'H 1', 'A 0', 'L 1', 'T 100', 'V 1', 'Y 300', 'Q 0 1 1', 'C 1500 1500', 'TS 1', 'F'] + pre + \
+              ['TR 1580', 'TG 1E4B900 1560 1500 1580 1520 0 1560 1500 20 Name', 'TM 0', 'TR 0',
+               'B 00456ABD 4D 6'] + [f'{x} {y} 0.0001 0.99999' for x, y in ((1483, 1462), (1633, 1462), (1633, 1544), (1483, 1462), (1633, 1544), (1483, 1544))] + \
+              ['b 0042B0BC 50 6'] + quad(1560, 1500, 20, 20) + ['R']
+        out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+        starts = [k for k, l in enumerate(out) if l.startswith('B ')]
+        ys = [[float(l.split()[1]) for l in out[k + 1:k + 7]] for k in starts[:2]]
+        return min(ys[0]) - 1462, min(ys[1]) - 1500
+    bdy, ldy = under_tip(['TM 80', 'TK 2'])
+    if bdy > -1 or abs(ldy) > 0.5: errs.append(f'slot label under a tooltip: box moved {bdy:.0f}, label {ldy:.0f} (expected 0)')
+    bdy, ldy = under_tip([])
+    if bdy > -1 or abs(ldy - bdy) > 0.5: errs.append(f'other text under a tooltip: box moved {bdy:.0f}, text {ldy:.0f} (expected with the box)')
+    print(f"{'ok  ' if not errs else 'FAIL'} text entry fit: a combo name in its box (16 letters: places x{s:.3f}, letters x{gs:.3f}, "
+          f"7 px left of the game's start to 12 px before the right edge, ink gaps over 4 px, the letters' middle kept while the cursor blinks) and in a HUD column slot (x{s2:.3f}/x{gs2:.3f} about its centre, 8 px right, 2 down; a move label 8 right, 7 down); "
+          f"names that fit and other text unchanged; a slot label under the name's tooltip stays a label"
+          + ('' if not errs else ':\n       ' + '\n       '.join(errs)))
     return 1 if errs else 0
 
 
@@ -2989,7 +3091,7 @@ def settings_menu_test(cc):
     # "next start" rows (C1: ls_is_live decides, nothing in the table); every live setting outside [Debug] has a row
     sm = open(os.path.join(ROOT, 'src', 'settings_menu.inc'), encoding='utf-8').read() + open(os.path.join(ROOT, 'src', 'settings_table.inc'), encoding='utf-8').read()   # the table moved to settings_table.inc (LAUNCHER_PLAN phase 2)
     # st_text (settings_table.inc, the launcher's Text page) = ts_key's keys and parents (font_places.inc)
-    stt = re.findall(r'\{ "(\w+)", (-?\d+) \}', sm[sm.index('st_text[] = {'):sm.index('#define ST_NTEXT')])
+    stt = re.findall(r'\{ "(\w+)", (-?\d+)(?:, "[^"]*")? \}', sm[sm.index('st_text[] = {'):sm.index('#define ST_NTEXT')])
     if [(k, int(p)) for k, p in stt] != [(k, p) for _, k, p, _, _, _ in ts_table()]:
         print('FAIL settings table: st_text (settings_table.inc) differs from ts_key (font_places.inc)'); return 1
     ls = open(os.path.join(ROOT, 'src', 'live_settings.inc'), encoding='utf-8').read()
@@ -3424,7 +3526,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_journal_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + menu_buttons_test(exe) + item_numbers_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + journal_text_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_journal_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + menu_buttons_test(exe) + item_numbers_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + journal_text_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + entry_fit_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

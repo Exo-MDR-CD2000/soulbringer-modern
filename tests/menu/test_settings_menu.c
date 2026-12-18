@@ -184,7 +184,7 @@ int main(int argc, char** argv) {
     /* the Text page (2026-12-16): groups at the left, the presets */
     {
         static const char* const first[5] = { "Preset", "Tooltips", "Menus", "Screens", "Game" };
-        static const int rows[5] = { 2, 1, 4, 6, 7 };
+        static const int rows[5] = { 2, 1, 4, 7, 7 };   /* Screens: Spell/Combo since 2026-12-17 */
         int seen[ST_NTEXT + 1] = { 0 }, g, k, i, n, idx, c, lo, hi, val[ST_NTEXT] = { 0 }; signed char par[ST_NTEXT];
         float knob[ST_NTEXT + 1], y;
         CHECK(ST_PRESET < SM_ROWS && ST_NTEXT == TP_SIZES, "room for the sizes and the presets");
@@ -230,7 +230,8 @@ int main(int argc, char** argv) {
         CHECK(tp_find(" uhd ") == TP_UHD && tp_find("") == TP_CUSTOM && tp_find("4K") == TP_CUSTOM && tp_find("UHDX") == TP_CUSTOM && tp_find("UH") == TP_CUSTOM, "a preset's name; anything else is Custom");
         for (i = 0; i < ST_NTEXT; i++) par[i] = st_text[i].parent;
 #define EFF(p, i) (memset(val, 0, sizeof val), tp_fill(val, p), sm_eff(val, par, i))
-        CHECK(EFF(TP_UHD, 1) == 300 && EFF(TP_UHD, 3) == 330 && EFF(TP_UHD, 7) == 270 && EFF(TP_UHD, 8) == 300 && EFF(TP_UHD, ST_JTITLES) == 450 && EFF(TP_UHD, 17) == 330 && EFF(TP_UHD, 18) == 400, "UHD: the user's sizes at 4K");
+        CHECK(EFF(TP_UHD, 1) == 300 && EFF(TP_UHD, 3) == 330 && EFF(TP_UHD, 7) == 270 && EFF(TP_UHD, 8) == 300 && EFF(TP_UHD, ST_JTITLES) == 450 && EFF(TP_UHD, 12) == 270 && EFF(TP_UHD, 18) == 330 && EFF(TP_UHD, 19) == 400, "UHD: the user's sizes at 4K");
+        CHECK(!strcmp(st_text[12].key, "SpellCombo") && !strcmp(st_text[12].label, "Spell/Combo") && st_text[12].parent == 6, "Spell/Combo: under Screens, its own label");
         for (i = 0; i < ST_NTEXT; i++) {
             int u = EFF(TP_UHD, i), q = EFF(TP_QHD, i), f = EFF(TP_FHD, i);
             CHECK(abs(q * 3 - u * 2) <= 15 && abs(f * 2 - u) <= 10, "%s: the same share of the screen (%d %d %d)", st_text[i].key, f, q, u);

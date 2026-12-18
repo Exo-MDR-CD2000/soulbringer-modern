@@ -181,7 +181,7 @@ int main(int argc, char **argv) {
             CHECK(lp_text_eff(val, LP_SIZE0 + 8) == 300 && lp_text_eff(val, LP_SIZE0 + 3) == 330 && lp_text_eff(val, LP_SIZE0 + ST_JTITLES) == 450 && val[LP_SIZE0 + 8] == 250, "UHD shown, the player's sizes kept");
             CHECK(lp_text_unpreset(val, dirty) && val[LP_PRESET] == TP_CUSTOM && val[LP_SIZE0] == 300 && val[LP_SIZE0 + 8] == 0 && val[LP_SIZE0 + 3] == 330, "taken over");
             for (k = 0; k < LP_SIZE0 + ST_NTEXT; k++) nd += dirty[k];
-            CHECK(dirty[LP_PRESET] && dirty[LP_SIZE0 + 8] && nd == 7, "the changed rows to be written: %d", nd);
+            CHECK(dirty[LP_PRESET] && dirty[LP_SIZE0 + 8] && nd == 8, "the changed rows to be written: %d", nd);
         }
         {   LpRow g = { "Interface", "DragGrabMargin", "Grab margin", 0, 0, 's', 0, 'p', 0, 0, 40, 8, 2, -1, 0 };
             lp_show(&g, 8, 0, o); CHECK(!strcmp(o, "8 px"), "px: %s", o);

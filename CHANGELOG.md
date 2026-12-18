@@ -5,6 +5,7 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 ## Next version (not released)
 
 ### New features
+- **Spell / combo screen text has its own size** (`[Text] SpellCombo`, shown as "Spell/Combo" under Screens; 0, the default = follows `Screens`): the combo's name, the moves in its slots and the weapon beside each. The presets give it the character screen's sizes (140 FHD, 180 QHD, 270 UHD). Before, this text followed only the base size and stayed at the game's own size under the user's own sizes.
 - **Journal headings are larger than the text and have their own size** (`[Text] JournalTitles`, 50-600; 0, the default = one and a half times `Journal`): "Journal" over the quest list and the title over an entry.
 - **Text size presets** (`[Text] Preset`: `Original`, `FHD`, `QHD`, `UHD`, `Custom`; live): every kind of text sized for a 1920 x 1080, 2560 x 1440 or 3840 x 2160 screen with one choice, in the F10 menu and the launcher. Your own sizes stay under `Custom` (the default); changing one size while a preset is on starts from the preset's sizes and makes them your own.
 - **New Text page in the F10 settings menu**: groups at the left (All text, Tooltips, Menus, Screens, Game) with their sizes, only the chosen group's rows at the right, the preset buttons on the first one.
@@ -16,6 +17,7 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 - **`[Display] Monitor`**: the monitor the game opens on (`DISPLAY2`, as Windows numbers them; empty = the main monitor), in every `[Display] Mode`. The display module creates the game's Direct3D 9 device on that monitor's adapter; in borderless and windowed the window and the mouse pointer stay on it and no monitor changes resolution; in exclusive fullscreen that is all it changes (a refresh rate the monitor lacks falls back to its default, a refusal to the main monitor). Needs the display module. Not yet tried in game.
 
 ### Fixes
+- **Letters no longer touch while renaming a combo** (or typing a save name) on screens wider than 4:3 (`[FontFixes] WideTextLines=1`): the text entry box keeps the game's letter spacing and starts at the box's left edge, the cursor right after the last letter. A name too wide for its box (wide letters, up to the game's 16 characters) fits inside it: its letters a little smaller and the gaps between them narrower. The same for a combo's name in the HUD column's slots.
 - **Journal text is no longer squeezed** (`[FontFixes] JournalSpacing=1`, experimental, on by default, live): on screens wider than 4:3 an entry wraps to the journal's page and its letters keep the game's spacing; so do the headings and the quest list.
 - **Prices and counts are no longer hidden behind the items** in the trade window and the inventory (`[Fixes] ItemNumbers=1`, experimental, on by default, live; not on 4:3 screens): larger text reached under the 3D items. Tooltips and the cursor stay in front.
 - **Trade window text** follows the text sizes (`[Text] Map`, with the item descriptions): it stayed at the game's own size, and part of it grew after an item's description had been opened.

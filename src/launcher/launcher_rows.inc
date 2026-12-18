@@ -52,7 +52,7 @@ static int lp_rows(int p, LpRow *out, int max) {
         for (i = 0; i < ST_NTEXT && n < max; i++, n++) {
             LpRow *o = &out[n];
             memset(o, 0, sizeof *o);
-            o->sec = "Text"; o->key = st_text[i].key; o->kind = 't'; o->lo = SM_MIN; o->hi = SM_MAX; o->step = 10; o->unit = '%';
+            o->sec = "Text"; o->key = st_text[i].key; o->label = st_text[i].label; o->kind = 't'; o->lo = SM_MIN; o->hi = SM_MAX; o->step = 10; o->unit = '%';
             o->par = (signed char)(st_text[i].parent < 0 ? -1 : st_text[i].parent + LP_SIZE0);
         }
         for (i = LP_SIZE0; i < n; i++) {      /* depth from the parents (st_text is not a plain parent array) */

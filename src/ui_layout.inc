@@ -882,7 +882,7 @@ static void ui_flush(void) {
                     font = tx_glyph_font((int)g_ui[i].mat, (int)(tu * 256.0f + 0.25f), (int)(tv * 256.0f + 0.25f));   /* texel / 256, with or without a half-texel offset */
                 }
                 tip = (c == C_HOVER && (ax >= 0 || (menu && bx > 0 && wm_bar()))) ? in_tip((ax + bx) * 0.5f, (ay + by) * 0.5f, -1)
-                    : c == C_TEXT ? in_tip((ax + bx) * 0.5f, (ay + by) * 0.5f, font) : -1;
+                    : c == C_TEXT && !ts_not_tip(ax, ay) ? in_tip((ax + bx) * 0.5f, (ay + by) * 0.5f, font) : -1;   /* text_spacing.inc */
                 if (tip >= 0) {
                     int k2; const float* tp = g_tip[tip];
                     for (k2 = 0; k2 < 6; k2++) tip_apply(tp, &e[k2*8], &e[k2*8+1]);

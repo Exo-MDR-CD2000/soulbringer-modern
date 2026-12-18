@@ -316,6 +316,10 @@ int main(void) {
             int l, r, m, w; if (scanf("%d %d %d %d", &l, &r, &m, &w) != 4) return 1; printf("BW %d\n", bx_wrap_width(l, r, m, w));
         }
         else if (!strcmp(t, "JS")) { if (scanf("%d", &g_cfgJournalSpacing) != 1) return 1; }   /* [FontFixes] JournalSpacing */
+        else if (!strcmp(t, "TK")) { if (scanf("%d", &g_tsSlot) != 1) return 1; }   /* the following TG glyphs' slot table: 1 a move, 2 a combo's name */
+        else if (!strcmp(t, "TM")) { if (scanf("%f", &g_tsRoom) != 1) return 1; }   /* the following TG glyphs are a HUD column label in a slot this wide (canvas units; 0 = not) */
+        else if (!strcmp(t, "TR")) { if (scanf("%d", &g_tsRight) != 1) return 1; }   /* the next TG glyph's right edge (0 = not known) */
+        else if (!strcmp(t, "TE")) { if (scanf("%d", &g_tsEdit) != 1) return 1; }   /* the following TG glyphs come from a text entry box (1) or not (0) */
         else if (!strcmp(t, "JK")) { if (scanf("%d", &g_jrKind) != 1) return 1; }   /* the following TG glyphs are journal text of this kind (JR_*) */
         else if (!strcmp(t, "JW")) { int k, w; if (scanf("%d %d", &k, &w) != 2) return 1; printf("JW %d\n", jr_wrap_width(k, w)); }   /* the width a text of kind k and width w is laid out at again */
         else if (!strcmp(t, "TG")) {

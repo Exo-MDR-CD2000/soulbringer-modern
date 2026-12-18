@@ -43,6 +43,12 @@ typedef struct {
     int line;                          /* this flush's line test: 0 not yet made, 1 one line, 2 wrapped */
     int kind;                          /* journal text: JR_* (journal_text.inc), 0 = other text */
     int anch;                          /* this flush's anchor: 0 not yet chosen, 'c' centre, 'l' left, 'r' right edge */
+    int edit;                          /* a text entry box (g_tsEdit): anchored at its left edge, where typing starts */
+    float xr;                          /* the right edge of its letters (g_tsRight; game x), -1e30 if not known */
+    float hw;                          /* half the width of the letter that ends there */
+    float lymin, lymax, lhmax;         /* the same as ymin, ymax, hmax for its letters only (an entry's cursor left out) */
+    int slot;                          /* a HUD column label (g_tsSlot): 1 a move ("Cut"), 2 a combo's name */
+    float room;                        /* a label in a slot of this width (canvas units, g_tsRoom): fitted to it about its centre; 0 = none */
     int n, how, moved;                 /* log: quads matched in this flush, the mapping, quads moved */
     float gx0, gx1, y0;                /* log: the game's quads, x extent, top */
     float tx0, tx1;                    /* log: drawn before this fix (each glyph moved by its centre) */
@@ -54,6 +60,14 @@ static short   g_tsHash[TS_HASH];      /* glyph index + 1, 0 = empty */
 static int     g_tsMatched, g_tsMissed, g_tsLines, g_tsFull, g_tsMovedN;
 #define TS_SEEN 2048
 static DWORD   g_tsSeen[TS_SEEN]; static int g_tsSeenN;
+
+/* set by the DLL before ts_note: the glyph comes from a text entry box (the combo's name while it is renamed,
+   2026-12-17), not a text object; its rect is the box's and the text starts at its left edge */
+static int g_tsEdit;
+static int g_tsRight;                  /* set with g_tsEdit: the glyph's right edge (game x), 0 = not known */
+static int g_tsSlot;                   /* set with g_tsRoom: 1 a move label, 2 a combo's name (their slots are centred differently) */
+static float g_tsRoom;                 /* set by the DLL before ts_note: the glyph is a HUD column label, in a slot this wide
+                                          (canvas units, 640 = the screen); 0 = not one (2026-12-18: player-made combo names) */
 
 static unsigned tsp_key(int x, int y) { return ((unsigned)x * 73856093u ^ (unsigned)y * 19349663u) & (TS_HASH - 1); }
 
@@ -78,10 +92,17 @@ static void ts_note(DWORD obj, int l, int t, int r, int b, int align, const char
         if (g_tsNO >= TS_MAXO) { g_tsFull = 1; return; }
         i = g_tsNO++; o = &g_tsO[i];
         o->obj = obj; o->l = l; o->t = t; o->r = r; o->b = b; o->align = align; o->n = 0; o->moved = 0;
-        o->ymin = 1e30f; o->ymax = -1e30f; o->hmax = 0; o->line = 0; o->anch = 0; o->kind = g_jrKind;
+        o->ymin = 1e30f; o->ymax = -1e30f; o->hmax = 0; o->line = 0; o->anch = 0; o->kind = g_jrKind; o->edit = g_tsEdit; o->xr = -1e30f; o->hw = 0; o->room = g_tsRoom; o->slot = g_tsSlot;
+        o->lymin = 1e30f; o->lymax = -1e30f; o->lhmax = 0;
         { int c = 0; if (str) for (; c < 43 && str[c]; c++) o->str[c] = str[c]; o->str[c] = 0; }
     }
     o = &g_tsO[i];
+    if (g_tsRight > x && (float)g_tsRight > o->xr) { o->xr = (float)g_tsRight; o->hw = (float)(g_tsRight - x) * 0.5f; }
+    if (h > 0 && !(o->edit && g_tsRight <= 0)) {                /* a letter (an entry's cursor has no right edge) */
+        if ((float)y < o->lymin) o->lymin = (float)y;
+        if ((float)y > o->lymax) o->lymax = (float)y;
+        if ((float)h > o->lhmax) o->lhmax = (float)h;
+    }
     if (h > 0) {
         if ((float)y < o->ymin) o->ymin = (float)y;
         if ((float)y > o->ymax) o->ymax = (float)y;
@@ -135,6 +156,7 @@ static int ts_anchor_kind(TsObj* o) {
     int i;
     if (o->anch) return o->anch;
     o->anch = 'c';
+    if (o->edit) return o->anch = 'l';                          /* a text entry: it grows to the right from the box's left edge */
     if (ts_journal(o)) return o->anch = o->kind == JR_ENTRY ? 'l' : 'c';
     for (i = 0; i < g_tsNO; i++) {
         const TsObj* q = &g_tsO[i];
@@ -149,6 +171,64 @@ static float ts_anchor(TsObj* o) {
     return k == 'l' ? (float)o->l : k == 'r' ? (float)o->r : (o->l + o->r) * 0.5f;
 }
 
+/* the line's vertical middle (game y): an entry shrinks about it, so it stays in the middle of its box */
+static float ts_mid(const TsObj* o) {
+    /* of the letters only: the cursor is taller, so with it the middle moved 1 px each time it blinked (session 20792) */
+    return o->lhmax > 0.0f ? (o->lymin + o->lymax + o->lhmax) * 0.5f : (o->ymin + o->ymax + o->hmax) * 0.5f;
+}
+/* a nudge on screen (px, scaled from 4K by the height): an entry starts near its box's inner left edge (it began 10 px
+   inside, session 20792: "as close as you can to the far left"); a HUD column label sits on its slot's centre: the
+   game puts both 8 px left of it, a combo's name 2 px high, a move ("Cut") 7 px high (session 23348, the gameplay HUD
+   and the combo screen's column alike; user: "centre them"; the names' 8 px measured again in session 9348: their
+   slots' insides are the moves', 3409..3807) */
+static float ts_nudge(const TsObj* o) {
+    return (o->edit ? -7.0f : o->room <= 0.0f ? 0.0f : 8.0f) * g_H / 2160.0f;
+}
+static float ts_nudge_y(const TsObj* o) {
+    return (o->room <= 0.0f ? 0.0f : o->slot == 1 ? 7.0f : 2.0f) * g_H / 2160.0f;
+}
+/* a glyph of a combo name in the name box or a HUD column slot is never a tooltip's own text: under the name's tooltip
+   it was moved and enlarged with the tooltip (its font is a copy, unknown to tip_has; session 20792) */
+static int ts_not_tip(float ax, float ay) {
+    int g = tsp_find(ax, ay);
+    return g >= 0 && (g_tsO[g_tsG[g].o].edit || g_tsO[g_tsG[g].o].room > 0.0f);
+}
+/* the letters' own size for a fit s (user, 2026-12-17, session 25988: the letters at 0.75 looked too small; "not
+   only shrink the text but also squish the text spacing"): the square root of s, the gaps take the rest (16 x "M":
+   letters at 0.866, the line at 0.75); 2026-12-18: s^0.75 instead. Newton's method; s in (0, 1] */
+static float ts_glyph_scale(float s) {
+    float r = 1.0f, q = 1.0f; int i;
+    if (s >= 1.0f) return 1.0f;
+    if (s <= 0.0f) return 0.0f;
+    for (i = 0; i < 8; i++) r = 0.5f * (r + s / r);              /* s^0.5 */
+    for (i = 0; i < 8; i++) q = 0.5f * (q + r / q);              /* s^0.25 */
+    return r * q;                                                /* s^0.75 (2026-12-18, session 18944: at s^0.5 the ink gaps
+                                                                    were 3-5 px and the letters ran together) */
+}
+/* a text entry's line wider than its box on screen (the box is mapped, the letters keep the game's pitch: a
+   16 x "M" name ran 111 px past its box at 4K, session 22348): the scale of its letters' places from its left edge,
+   so its last letter ends at the box's right edge (user, 2026-12-17: shrink to fit; the letters themselves by
+   ts_glyph_scale, so the gaps close too); 1 = it fits, or not an entry */
+static float ts_fit(const TsObj* o, int how) {
+    float A = ts_anchor((TsObj*)o), need, room, s, c;
+    int i;
+    if (o->xr <= (float)o->l) return 1.0f;
+    if (o->edit)                               /* from the box's left edge to its right edge, less a margin like the one on
+                                                  the left (2026-12-18: the last letter touched the box's frame) */
+        room = ui_map(how, (float)o->r) - ui_map(how, (float)o->l) - 12.0f * g_H / 2160.0f - ts_nudge(o);   /* it starts further left */
+    else if (o->room > 0.0f) {                 /* a HUD column label: half the slot, from its centre */
+        float h = o->room * g_W / 640.0f * 0.5f;
+        room = (ui_map(how, A + h) - ui_map(how, A - h)) * 0.5f;
+    } else return 1.0f;
+    need = o->xr - A; c = o->xr - o->hw - A;   /* the right end and the last letter's centre, from the anchor */
+    if (need <= 0.0f || room <= 0.0f || need <= room) return 1.0f;
+    /* its right end after the fit: c * s + hw * ts_glyph_scale(s) = room (the letter shrinks less than its place
+       moves in); a few steps from room / need */
+    for (s = room / need, i = 0; i < 6 && c > 0.0f; i++) s = (room - o->hw * ts_glyph_scale(s)) / c;
+    return s > 0.0f && s < 1.0f ? s : room / need;
+}
+/* the cursor is left out of xr (DLL: g_tsRight 0 for it), so a long name keeps one size while the cursor blinks */
+
 /* ui_flush, for a text quad about to be moved rigidly (how = ui_how's mapping): if it belongs to
    one-line text, move it with its line (the game's pitch kept) and return 1; else 0 (ui_place as before) */
 static int ts_place(float* e, float ax, float ay, int how) {
@@ -158,9 +238,20 @@ static int ts_place(float* e, float ax, float ay, int how) {
     o = &g_tsO[g_tsG[g].o];
     if (!g_cfgTextSpacing && !ts_journal(o)) return 0;
     if (!ts_movable(o)) return 0;
-    A = ts_anchor(o); dx = ui_map(how, A) - A;
+    A = ts_anchor(o); dx = ui_map(how, A) - A + ts_nudge(o);
     if (ts_journal(o)) dx += wm_page_dx(A + dx);   /* wide_menus.inc: with its part of the 16:9 journal's page */
-    for (k = 0; k < 6; k++) e[k*8] += dx;
+    {   float s = ts_fit(o, how), ym = ts_mid(o);
+        if (s < 1.0f) {                            /* letters' places by s from its anchor, each letter by the square root of s
+                                                      about its own centre and the line's middle: the gaps close the rest */
+            float x0 = e[0], x1 = e[0], c, gs = ts_glyph_scale(s);
+            for (k = 1; k < 6; k++) { if (e[k*8] < x0) x0 = e[k*8]; if (e[k*8] > x1) x1 = e[k*8]; }
+            c = (x0 + x1) * 0.5f;
+            for (k = 0; k < 6; k++) { e[k*8] = A + dx + (c - A) * s + (e[k*8] - c) * gs; e[k*8+1] = ym + (e[k*8+1] - ym) * gs + ts_nudge_y(o); }
+            g_tsO[g_tsG[g].o].moved++; g_tsMovedN++;
+            return 1;
+        }
+    }
+    for (k = 0; k < 6; k++) { e[k*8] += dx; e[k*8+1] += ts_nudge_y(o); }
     g_tsO[g_tsG[g].o].moved++; g_tsMovedN++;
     return 1;
 }
@@ -175,12 +266,13 @@ static void ts_quad(float ax, float bx, float ay, float by, int how) {
     o = &g_tsO[g_tsG[g].o];
     w = bx - ax; cx = (ax + bx) * 0.5f; A = ts_anchor(o);
     T0 = ui_map(how, cx) - w * 0.5f;                            /* before this fix: the glyph's centre mapped */
-    X0 = ts_movable(o) ? ax + ui_map(how, A) - A : T0;          /* with it: the line moved by its anchor */
+    X0 = ts_movable(o) ? ui_map(how, A) + ts_nudge(o) + (cx - A) * ts_fit(o, how) - w * 0.5f * ts_glyph_scale(ts_fit(o, how)) : T0;   /* with it: the line moved by its anchor (an entry fitted to its box) */
+    if (ts_movable(o)) w *= ts_glyph_scale(ts_fit(o, how));
     if (!o->n) {
-        o->how = how; o->gx0 = ax; o->gx1 = bx; o->y0 = ay; o->tx0 = T0; o->tx1 = T0 + w; o->fx0 = X0; o->fx1 = X0 + w;
+        o->how = how; o->gx0 = ax; o->gx1 = bx; o->y0 = ay; o->tx0 = T0; o->tx1 = T0 + (bx - ax); o->fx0 = X0; o->fx1 = X0 + w;
     } else {
         if (ax < o->gx0) o->gx0 = ax; if (bx > o->gx1) o->gx1 = bx; if (ay < o->y0) o->y0 = ay;
-        if (T0 < o->tx0) o->tx0 = T0; if (T0 + w > o->tx1) o->tx1 = T0 + w;
+        if (T0 < o->tx0) o->tx0 = T0; if (T0 + (bx - ax) > o->tx1) o->tx1 = T0 + (bx - ax);
         if (X0 < o->fx0) o->fx0 = X0; if (X0 + w > o->fx1) o->fx1 = X0 + w;
     }
     o->n++;
@@ -207,9 +299,9 @@ static void ts_report(int capturing) {
             o->how == 1 ? "menu" : o->how == 2 ? "HUD" : "capped", ts_one_line(o) ? "one line" : "wrapped", o->n,
             ftoa(o->y0, f[0]), ftoa(o->gx0, f[1]), ftoa(o->gx1, f[2]), ftoa(o->tx0, f[3]), ftoa(o->tx1, f[4]),
             ftoa((ui_map(o->how, 1000.0f) - ui_map(o->how, 0.0f)) / 1000.0f, f[5]), ftoa(o->fx0, f[6]), ftoa(o->fx1, f[7]),
-            ts_journal(o) && o->kind == JR_ENTRY ? "left edge (the journal's page)" : ts_anchor_kind(o) == 'l' ? "left edge (a list)" : ts_anchor_kind(o) == 'r' ? "right edge (a list)" : "centre",
+            ts_journal(o) && o->kind == JR_ENTRY ? "left edge (the journal's page)" : o->edit ? "left edge (a text entry)" : ts_anchor_kind(o) == 'l' ? "left edge (a list)" : ts_anchor_kind(o) == 'r' ? "right edge (a list)" : "centre",
             ftoa(ts_anchor(o), f[8]), ftoa(ui_map(o->how, ts_anchor(o)), f[9]),
-            o->moved && ts_journal(o) ? "moved as one block (JournalSpacing=1)" : o->moved ? "moved as one line (WideTextLines=1)" : !ts_one_line(o) ? "kept: wrapped text" : ts_long(o) ? "kept: one long line (a paragraph)"
+            o->moved && ts_journal(o) ? "moved as one block (JournalSpacing=1)" : o->moved && ts_fit(o, o->how) < 1.0f ? "moved as one line, letters and gaps made smaller to fit its box (WideTextLines=1)" : o->moved ? "moved as one line (WideTextLines=1)" : !ts_one_line(o) ? "kept: wrapped text" : ts_long(o) ? "kept: one long line (a paragraph)"
             : !g_cfgTextSpacing ? "kept: WideTextLines=0" : "kept");
         o->n = 0; o->moved = 0;
     }
