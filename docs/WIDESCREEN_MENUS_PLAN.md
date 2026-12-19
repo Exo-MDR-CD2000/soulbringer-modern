@@ -95,6 +95,8 @@ Phase 0 would be logging: per screen, which draw calls and click areas belong to
 
 **The remaining screens with this bar need only their art, their line and their patches**, plus their own moved panels (map, journal, spell book). Only state `u` is needed where the game uses `d` as a source of parts.
 
+**Spell book built (2026-12-19, not yet seen in game; DEVLOG 2026-12-19):** V16's look on the 768 x 512 picture, cut into pages by the private `SpellBook_16x9_private\Prototype V17 (pages for the mod)` (`mac_wide_top/bottom/bar.b16` in `dist/menus/`). Drawn in pieces like the journal (the journal's code made general: `WmPiece`/`WmArt` tables, `wm_layout`, `wm_pieces_emit`, `wm_page_dx(X, Y)`, `wm_page_inv(X, Y)`): the orb band stays; the panel's top (picture 642-767, rows 0-99), the title box (269-388, rows 80-99; plate from 141-260 in its old place) and everything below the band from the grid on (22-767, rows 100-431) move 128 texels right. Research (session 16852/15308 captures, screenshot SBM_15308_004): on this screen the game draws the six blue tiles, a tpage75 icon in bucket 0 on the panel (moved; drawn after the tile chains), sprites from the red tiles (selected orb, name box copy, move slots, grid icons, the list's orange line and corner), the weapon as a UI 3D model on the panel (`ui_models`, moved), text (name, moves, weapons, panel list), the bar's orbs, fills and compass (wm_bar). Everything the game draws in a moved part moves with it (sprites and unplaced text by their centre, placed text by its line, the model by its centre); the mouse maps back per piece (left art: the picture's margin, drum ends: the band's end pillars). Click areas still to check in game.
+
 **The three screens left** (from the prototypes' READMEs and the code, 2026-12-16; not checked in game):
 
 | | Map | Quest journal | Spell book |
@@ -107,7 +109,7 @@ Phase 0 would be logging: per screen, which draw calls and click areas belong to
 | To find out | anything clickable on the frame; how the game clips the map | the tabs and the bookmark (clickable?); which of the two pictures is the background | click areas, sprites and text of panel, grid and list; art pages for two states |
 
 - **Room in the texture:** the right half of our 512x512 texture is taken by the bar (240 rows) and the fills (`WM_FILL_ROWS`, 72), leaving about 256x200 texels. Two full-height side patches (map 180x432, journal 197x432 per state) do not fit; the map's are mostly black, so small black patches could do, the journal's parchment needs another layout or a larger texture.
-- **Nothing in the mod yet moves menu elements with a panel.** The bar does it for what sits on the bar (`wm_bar_shift`, `ui_models`, `wm_mouse`); a panel would need the same idea with its own area.
+- **Moving menu elements with a panel:** done for the journal (2026-12-17) and the spell book (2026-12-19) by the pieces tables (see above); the bar does it for what sits on the bar (`wm_bar_shift`, `ui_models`, `wm_mouse`).
 - **Suggested next: the map** (one picture, black gaps, probably least to move); then the journal; the spell book last (most moved areas).
 
 **Order followed** (Q3, decided screen by screen by the user); the first suggestion was: main menu first (nothing clickable moves, quick to check); then options, loading screen and load/save list (no bottom bar); then trade, inventory, character and item description (bottom bar and patches); last map, quest journal and spell book (moved panels, so click areas).

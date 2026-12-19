@@ -284,7 +284,7 @@ static int ts_place(float* e, float ax, float ay, int how) {
         if (un > 0.0f && q1 - q0 > 0.01f)          /* the cut-off part back: its left edge and texture further left */
             for (k = 0; k < 6; k++) if (e[k*8] < q0 + 0.01f) { e[k*8] -= un; e[k*8+6] -= un * (u1 - u0) / (q1 - q0); }
     }
-    if (ts_journal(o)) dx += wm_page_dx(A + dx);   /* wide_menus.inc: with its part of the 16:9 journal's page */
+    dx += wm_page_dx(A + dx, ts_mid(o));           /* wide_menus.inc: with its part of a 16:9 menu drawn in pieces (journal, spell book) */
     {   float s = ts_fit(o, how), ym = ts_mid(o);
         if (s < 1.0f) {                            /* letters' places by s from its anchor, each letter by the square root of s
                                                       about its own centre and the line's middle: the gaps close the rest */

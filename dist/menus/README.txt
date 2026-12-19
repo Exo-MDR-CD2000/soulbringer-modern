@@ -56,11 +56,20 @@ journal.
                       quarter of its long bottom bar (rows 176-255)
   qst_wide_bar.b16    the rest of the bottom bar, in three pieces of 256
                       columns (rows 0-79, 80-159, 160-239)
+  mac_wide_top.b16    the spell book's new parts, upper half: the orb band's
+                      two gold-drum ends (rows 0-99; left columns 0-127,
+                      right 128-255), then the red art on the left (rows
+                      100-255); the game's own picture is drawn in pieces
+                      around them, its middle and side panel moved right
+  mac_wide_bottom.b16 the red art on the left, lower half (rows 0-175), then
+                      the first quarter of its long bottom bar (rows 176-255)
+  mac_wide_bar.b16    the rest of the bottom bar, in three pieces of 256
+                      columns (rows 0-79, 80-159, 160-239)
 
 Each file is a 256 x 256 page of 16-bit A1R5G5B5 pixels, the game's own
 texture format (.b16). The art was made by the Soulbringer Modern author from
 the game's original menu textures (data\fe*.b16, data\opt*.b16, data\ls*.b16,
-data\load*.b16, data\inv*.b16, data\nco*.b16, data\exa*.b16, data\trd*.b16 and data\qst*.b16). The game's own files are not
+data\load*.b16, data\inv*.b16, data\nco*.b16, data\exa*.b16, data\trd*.b16, data\qst*.b16 and data\mac*.b16). The game's own files are not
 changed.
 
 The art may be edited: Soulbringer Modern loads whatever these files hold. If

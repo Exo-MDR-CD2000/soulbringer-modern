@@ -36,7 +36,7 @@ static float jr_slope(void) {
     return g_s / g_sx;
 }
 static int wm_journal(void);       /* wide_menus.inc: the quest journal is drawn 16:9, its page's frame 164 texels wider */
-static float wm_page_dx(float X);  /* ... how far the part of its page at screen x X is moved (text_spacing.inc) */
+static float wm_page_dx(float X, float Y);   /* ... how far the part of a 16:9 menu drawn in pieces at screen x X, y Y is moved (text_spacing.inc) */
 /* the page's width on screen: the game's 460/768 of the width, as the page is drawn (+164 texels in the wide journal); 0 = nothing to do */
 static int jr_page(void) {
     float s;

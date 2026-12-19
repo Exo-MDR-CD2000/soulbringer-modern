@@ -295,6 +295,7 @@ static int ui_hud_mouse_active(void) {
 static void wm_mouse(int* st, int oldx, int oldy);   /* wide_menus.inc */
 static int  wm_bar(void);
 static float wm_bar_fwd(float X);
+static float wm_page_dx(float X, float Y);
 static int  g_hmLeft, g_wmLeft;    /* gameplay / a menu with the extended bar was the last to place the cursor (the other one starts from there) */
 static int  g_wmRX, g_wmCX;
 /* st: the DIMOUSESTATE the game just read (lX, lY, lZ, buttons); old: the game
@@ -422,6 +423,7 @@ static void ui_models(int menu, int col, int bar) {
             if (how == 2 && !menu && cy / g_s >= 405.0f && wh_active())  /* a model on the widescreen bar (item in an orb) */
                 dx = wh_fwd(cx + dx) - cx;
             if (how == 1 && menu && cy / g_s >= 420.0f && wm_bar()) dx = wm_bar_fwd(cx + dx) - cx;   /* the same on a 16:9 menu's */
+            else if (how == 1 && menu) dx += wm_page_dx(cx + dx, cy);    /* with its part of a 16:9 menu drawn in pieces (the spell book's weapon) */
             if (f > 0.999f || f < 0.25f) f = 1.0f;                       /* not narrowed (or nonsense): move only */
             if (menu && r == &g_ui[i]) in_item(cx + dx + (r->x0 - cx) * f, cy + (r->y0 - cy) * f, cx + dx + (r->x1 - cx) * f, cy + (r->y1 - cy) * f);   /* item_numbers.inc */
             for (k = 0; k < g_ui[i].n; k++) {
@@ -895,19 +897,20 @@ static void ui_flush(void) {
             /* gameplay cursor: never anchored, it follows the real mouse
                (the world is picked at the true mouse position) */
             {
-                int free = !menu && cursor, how;
+                int free = !menu && cursor, how, tsp = 0;
                 if (free && (g_hmDX != 0.0f || g_hmDY != 0.0f)) {        /* drawn at the real mouse */
                     int k3; for (k3 = 0; k3 < 6; k3++) { e[k3*8] += g_hmDX; e[k3*8+1] += g_hmDY; }
                 }
                 {   /* text_spacing.inc ([FontFixes] WideTextLines): one-line text moved as one line, the game's pitch kept */
                     int th = c == C_TEXT ? ui_how(ax, bx, ay, by, menu, free ? 0 : col, free ? 0 : bar) : 0;
                     if (c == C_TEXT) ts_quad(ax, bx, ay, by, th);
-                    how = c == C_TEXT && (bx_place(e, ax, bx, ay, by, th) || ts_place(e, ax, ay, th)) ? th : ui_place(e, 6, rigid, cursor, menu, free ? 0 : col, free ? 0 : bar);
+                    tsp = c == C_TEXT && (bx_place(e, ax, bx, ay, by, th) || ts_place(e, ax, ay, th));
+                    how = tsp ? th : ui_place(e, 6, rigid, cursor, menu, free ? 0 : col, free ? 0 : bar);
                 }
                 if (wide && how == 2) wh_shift(&g_ui[i], e, 6, cursor);   /* on the widescreen bar */
                 if (wide && how == 2 && ot_take(&g_ui[i], e)) { ui_note(&g_ui[i], 'W', 'O'); g_dMoved++; continue; }   /* orb_tops.inc */
                 if (menu && !cursor) wm_bar_shift(c, e, 6); /* wide_menus.inc: on the extended bar */
-                if (menu && !cursor && c != C_TEXT) wm_page_shift(e, 6);   /* wide_menus.inc: with its part of the 16:9 journal's page */
+                if (menu && !cursor && !tsp) wm_page_shift(e, 6);   /* wide_menus.inc: with its part of a 16:9 menu drawn in pieces (text the text code placed: there) */
                 if (menu && c == C_TEXT) in_text(e);        /* item_numbers.inc: in front of the item it meets */
                 if (menu && cursor) wm_cursor(e);          /* wide_menus.inc: at the real mouse, also over the strips */
                 if (menu) wm_note(&g_ui[i], e);             /* wide_menus.inc: the background tiles, as placed */

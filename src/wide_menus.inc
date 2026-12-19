@@ -13,7 +13,7 @@
  * ncof is the background, ncon holds its -/+ button sprites; both are recognised, they differ only inside), the item
  * description (the same, and the rings at its lower right, which the game painted lighter than the left ones), the
  * trade screen (the same), the quest journal (the same bar; its page's frame, the box the text is written in, is
- * wider: see "the quest journal" below).
+ * wider) and the spell book (the same bar; its middle and panel moved 128 texels right): see "screens drawn in pieces" below.
  *
  * Every menu uses the same texture slots (0x66-0x6B), so a screen is recognised by the picture the game
  * uploads into them (wm_upload: checksum of the top left tile), not by its tiles' places. The one texture holds one
@@ -70,7 +70,8 @@ typedef struct { const char* name; DWORD fnv; const WmPatch* patch; int patches,
 #define WM_ITEM      7
 #define WM_TRADE     8
 #define WM_JOURNAL   9
-#define WM_SCREENS  9
+#define WM_SPELL    10
+#define WM_SCREENS  10
 #define WM_BAR      2
 #define WM_FILLS "..\\hud\\tpage77_wide.b16"   /* the extended bar's gauge fills (wide_hud.inc), behind it in the texture */
 #define WM_FILL_ROWS 72       /* ... in its first 66 rows: only these are taken, so a page before it in the list keeps the rest */
@@ -84,7 +85,8 @@ static const WmScreen wm_screen[WM_SCREENS + 1] = {
     { "character screen", 0xA66A7744u, wm_char_patch, 7, WM_BAR, { { "char_wide_top.b16", 0, 0 }, { "char_wide_bottom.b16", 0, 256 }, { "char_wide_bar.b16", 256, 0 }, { WM_FILLS, 256, 256 } }, 0xD14C8D94u },   /* ncontl, ncoftl */
     { "item description", 0x86EEF331u, wm_item_patch, 7, WM_BAR, { { "item_wide_top.b16", 0, 0 }, { "item_wide_bottom.b16", 0, 256 }, { "item_wide_bar.b16", 256, 0 }, { "item_wide_rings.b16", 256, 256 }, { WM_FILLS, 256, 256 } } },   /* exatlu = exatld */
     { "trade", 0x8F83FA7Fu, wm_trade_patch, 9, WM_BAR, { { "trade_wide_top.b16", 0, 0 }, { "trade_wide_bottom.b16", 0, 256 }, { "trade_wide_bar.b16", 256, 0 }, { "trade_wide_bands.b16", 256, 256 }, { WM_FILLS, 256, 256 } } },   /* trdtlu = trdtld */
-    { "quest journal", 0x281A8896u, 0, 0, WM_BAR, { { "qst_wide_top.b16", 0, 0 }, { "qst_wide_bottom.b16", 0, 256 }, { "qst_wide_bar.b16", 256, 0 }, { WM_FILLS, 256, 256 } }, 0xA0ECD061u },   /* qsttlu, qsttld: no strips, see wm_journal_emit */
+    { "quest journal", 0x281A8896u, 0, 0, WM_BAR, { { "qst_wide_top.b16", 0, 0 }, { "qst_wide_bottom.b16", 0, 256 }, { "qst_wide_bar.b16", 256, 0 }, { WM_FILLS, 256, 256 } }, 0xA0ECD061u },   /* qsttlu, qsttld: no strips, see wm_pieces_emit */
+    { "spell book", 0xA7F8E798u, 0, 0, WM_BAR, { { "mac_wide_top.b16", 0, 0 }, { "mac_wide_bottom.b16", 0, 256 }, { "mac_wide_bar.b16", 256, 0 }, { WM_FILLS, 256, 256 } }, 0x9B26BA6Au },   /* mactlu (the background), mactld (normally the red parts' source, 60-65): drawn in pieces */
 };
 
 static int   g_wmReady;           /* the texture can be drawn (DLL) */
@@ -98,6 +100,7 @@ static DWORD g_wmB, g_wmA3;
 static int   g_wmLogged;          /* bit per screen */
 static DWORD g_wmTileMat[WM_TILES];          /* the slot of each tile drawn in this pass ... */
 static float g_wmTileX[WM_TILES], g_wmTileY[WM_TILES];   /* ... and its top left corner (px) */
+static float* g_wmTileE[WM_TILES];             /* ... and its vertices (a screen drawn in pieces hides them) */
 static int   g_wmDrawn, g_wmOn;   /* one of our screens drawn in this frame; in the last one */
 
 /* the game uploads a 256 x 256 16-bit picture into a menu tile slot */
@@ -118,7 +121,7 @@ static void wm_note(const UiBuf* b, const float* e) {
         if (g_wmSeen < WM_TILES) {                 /* where each tile is (the quest journal draws them again in pieces) */
             float tx = 1e30f, ty = 1e30f;
             for (k = 0; k < 6; k++) { if (e[k*8] < tx) tx = e[k*8]; if (e[k*8+1] < ty) ty = e[k*8+1]; }
-            g_wmTileMat[g_wmSeen] = b->mat; g_wmTileX[g_wmSeen] = tx; g_wmTileY[g_wmSeen] = ty;
+            g_wmTileMat[g_wmSeen] = b->mat; g_wmTileX[g_wmSeen] = tx; g_wmTileY[g_wmSeen] = ty; g_wmTileE[g_wmSeen] = (float*)e;
         }
         g_wmSeen++; return;
     }
@@ -133,7 +136,7 @@ static void wm_note(const UiBuf* b, const float* e) {
     for (k = 0; k < 48; k++) ((DWORD*)g_wmV)[k] = ((const DWORD*)e)[k];   /* as words: the colour is a NaN as a float */
     g_wmL = x0; g_wmT = (x1 - x0) / 256.0f; g_wmY = y0; g_wmTY = (y1 - y0) / 256.0f;
     g_wmB = b->bucket; g_wmA3 = b->a3; g_wmSeen = 1;
-    g_wmTileMat[0] = b->mat; g_wmTileX[0] = x0; g_wmTileY[0] = y0;
+    g_wmTileMat[0] = b->mat; g_wmTileX[0] = x0; g_wmTileY[0] = y0; g_wmTileE[0] = (float*)e;
 }
 
 /* Our quads sample this far (texels) inside their texels. A pixel centre exactly on a quad's left edge (x 480 and
@@ -236,53 +239,116 @@ static void wm_fills(void) {
     g_whNFill = 0;
 }
 
-/* ---- the quest journal (Prototype V3, chosen by the user 2026-12-17): the book's edges move 128 texels out as on the
-   other screens, and the page's embossed frame, the box the quest text is written in, gets wider: its left and right
-   parts move 82 texels out (two repeats of its rails' 41-texel pattern), so the text box is 679 texels wide instead of
-   515. The game's own picture (whichever of its two states it shows) is drawn again in five pieces at their new
-   places (WM_JR_PIECE, from the game's tile slots), our art fills what is new (two stretches of the frame, parchment
-   beside the book's edges, the bar). What the game draws on the page moves with its piece (wm_page_shift); the
-   entry's text starts 82 texels further left and wraps 164 wider (journal_text.inc, text_spacing.inc); the mouse
-   gives the game the point where its own picture has that part (wm_page_inv). Columns: picture = the game's 768, wide
-   = our 1024 (wide = picture + 128 where nothing moves). */
+/* ---- screens drawn in pieces (WM_P_*): the game's own picture (whichever of its states it shows) is drawn again in
+   pieces at new places, from the game's tile slots, and our art fills what is new; what the game draws on a piece
+   moves with it (wm_page_shift, and wm_page_dx for text: text_spacing.inc), and the mouse gives the game the point
+   where its own picture has that part (wm_page_inv). Columns: picture = the game's 768, wide = our 1024 (wide =
+   picture + 128 where nothing moves); rows: the picture's 512, the bar's rows (432-511) are wm_bar's.
+   The quest journal (Prototype V3, chosen by the user 2026-12-17): the book's edges move 128 texels out as on the
+   other screens, and the page's embossed frame, the box the quest text is written in, gets wider: its left and
+   right parts move 82 texels out (two repeats of its rails' 41-texel pattern), so the text box is 679 texels wide
+   instead of 515; the entry's text starts 82 texels further left and wraps 164 wider (journal_text.inc,
+   text_spacing.inc).
+   The spell book (Prototype V16, chosen by the user 2026-12-16; its pages from V17, the same look on the 768 x 512
+   picture): the orb band stays; the right panel, the spell grid, the combo's move list, the red art beside it and
+   the list's title box (the combo's name box) move 128 texels right, centring the middle; the box's old place gets
+   the band's plain plate from 128 texels to its left; our art: the band's gold-drum ends, the red art flipped on the
+   left, black over the old bar's compass arc. */
+#define WM_P_DRAW 1               /* drawn by us at its wide place (the game's six tiles are hidden: every part of the picture needs it) */
+#define WM_P_FWD  2               /* what the game draws in its picture rectangle moves with it */
+#define WM_P_INV  4               /* the mouse over its wide rectangle gives the game its picture point */
+typedef struct { short w, n, p, pn, y0, y1, fl; } WmPiece;   /* wide column, width; picture column, width (the mouse's clamp); rows */
+typedef struct { short x0, x1, y0, y1, u, v; } WmArt;        /* wide columns, rows; texture texel */
 #define WM_JR_GAP 82
-static const short wm_jr_piece[5][3] = { { 0, 0, 96 }, { 142, 96, 153 }, { 377, 249, 300 }, { 759, 549, 117 }, { 922, 666, 102 } };   /* wide column, picture column, width */
-static const short wm_jr_art[4][3]   = { { 96, 0, 46 }, { 295, 46, 82 }, { 677, 128, 82 }, { 876, 210, 46 } };                    /* wide column, texture column, width (rows 0-431) */
-static int wm_journal(void) { return g_wmArt == WM_JOURNAL && wm_bar(); }   /* drawn wide now; sets g_wmBT, g_wmBL */
-/* how far (texels) the part of the game's picture at picture column p is moved */
-static float wm_jr_off(float p) {
-    int i;
-    for (i = 4; i > 0 && p < wm_jr_piece[i][1]; i--) ;
-    return (float)(wm_jr_piece[i][0] - wm_jr_piece[i][1] - WM_STRIP);
+static const WmPiece wm_jr_piece[] = { { 0, 96, 0, 96, 0, 432, 7 }, { 142, 153, 96, 153, 0, 432, 7 }, { 377, 300, 249, 300, 0, 432, 7 },
+    { 759, 117, 549, 117, 0, 432, 7 }, { 922, 102, 666, 102, 0, 432, 7 } };
+static const WmArt wm_jr_art[] = { { 96, 142, 0, 432, 0, 0 }, { 295, 377, 0, 432, 46, 0 }, { 677, 759, 0, 432, 128, 0 }, { 876, 922, 0, 432, 210, 0 } };
+static const WmPiece wm_mac_piece[] = {
+    { 128, 642, 0, 642, 0, 100, 7 },          /* the orb band: where the game draws it (drawn by us: the game's tiles are hidden) */
+    { 898, 126, 642, 126, 0, 100, 7 },        /* the right panel's top */
+    { 397, 120, 141, 120, 80, 100, 5 },       /* plain plate where the title box was (nothing of the game's moves with it) */
+    { 525, 120, 269, 120, 80, 100, 7 },       /* the list's title box (the combo's name box) */
+    { 278, 746, 22, 746, 100, 432, 7 },       /* below the band from the grid on: grid, list, red art, panel */
+    { 0, 278, 0, 22, 100, 432, 4 },           /* the left art: the mouse gets the picture's dark margin */
+    { 0, 128, 0, 1, 0, 100, 4 }, { 770, 128, 641, 1, 0, 100, 4 } };   /* the drum ends: the band's end pillars */
+static const WmArt wm_mac_art[] = { { 0, 128, 0, 100, 0, 0 }, { 770, 898, 0, 100, 128, 0 }, { 0, 256, 100, 432, 0, 100 },
+    { 256, 278, 100, 432, 230, 100 },         /* black (the left art's own black texels) */
+    { 278, 308, 427, 432, 224, 300 }, { 308, 338, 427, 432, 224, 300 }, { 338, 368, 427, 432, 224, 300 } };   /* black over the old bar's compass arc */
+/* the screen's pieces and art; 0 = not drawn in pieces */
+static int wm_layout(int s, const WmPiece** P, const WmArt** A, int* na) {
+    if (s == WM_JOURNAL) { *P = wm_jr_piece; *A = wm_jr_art; *na = sizeof wm_jr_art / sizeof *wm_jr_art; return sizeof wm_jr_piece / sizeof *wm_jr_piece; }
+    if (s == WM_SPELL)   { *P = wm_mac_piece; *A = wm_mac_art; *na = sizeof wm_mac_art / sizeof *wm_mac_art; return sizeof wm_mac_piece / sizeof *wm_mac_piece; }
+    return 0;
 }
-/* ... at screen x X (as the 4:3 layout put it), in px; 0 unless the quest journal is drawn wide */
-static float wm_page_dx(float X) { return wm_journal() ? wm_jr_off((X - g_wmBL) / g_wmBT) * g_wmBT : 0.0f; }
-/* screen x where our picture shows it -> where the game's own picture has that part (the new parts: their nearest edge) */
-static float wm_page_inv(float X) {
-    float n = (X - g_wmBL) / g_wmBT + WM_STRIP, best = 0.0f, d0 = 1e30f;
-    int i;
-    for (i = 0; i < 5; i++) {
-        float a = wm_jr_piece[i][0], b = a + wm_jr_piece[i][2], d = n < a ? a - n : n > b ? n - b : 0.0f;
-        if (d < d0) { d0 = d; best = wm_jr_piece[i][1] + (n < a ? 0.0f : n > b ? wm_jr_piece[i][2] - 0.01f : n - a); }
+static int wm_has_pieces(int s) { const WmPiece* P; const WmArt* A; int na; return wm_layout(s, &P, &A, &na); }
+static int wm_journal(void) { return g_wmArt == WM_JOURNAL && wm_bar(); }   /* drawn wide now; sets g_wmBT, g_wmBL */
+static int wm_pieces(void) { return wm_has_pieces(g_wmArt) && wm_bar(); }   /* such a screen drawn wide now */
+/* how far (texels) the part of the game's picture at picture column p, row r is moved (the last piece holding it) */
+static float wm_piece_off(float p, float r) {
+    const WmPiece* P; const WmArt* A; int na, n = wm_layout(g_wmArt, &P, &A, &na), i;
+    for (i = n - 1; i >= 0; i--)
+        if ((P[i].fl & WM_P_FWD) && p >= P[i].p && p < P[i].p + P[i].pn && r >= P[i].y0 && r < P[i].y1) return (float)(P[i].w - P[i].p - WM_STRIP);
+    return 0.0f;
+}
+/* ... at screen x X, y Y (as the 4:3 layout put them), in px; 0 unless such a screen is drawn wide in a menu frame */
+static float wm_page_dx(float X, float Y) {
+    float r = Y / g_s * (512.0f / 480.0f);
+    if (g_mode != 1 || !wm_pieces()) return 0.0f;
+    if (r >= 432.0f) r = 431.5f;   /* over the bar's top edge, above its body (WM_BAR_Y): with the picture above it
+                                      (the spell list's orange bead at the chain's foot, user, session 5828) */
+    return wm_piece_off((X - g_wmBL) / g_wmBT, r) * g_wmBT;
+}
+/* screen x where our picture shows it (y Y) -> where the game's own picture has that part (the last piece whose wide
+   rectangle holds it, else the nearest piece's nearest point) */
+static float wm_page_inv(float X, float Y) {
+    const WmPiece* P; const WmArt* A; int na, n = wm_layout(g_wmArt, &P, &A, &na), i;
+    float x = (X - g_wmBL) / g_wmBT + WM_STRIP, r = Y / g_s * (512.0f / 480.0f), best = 0.0f, d0 = 1e30f;
+    for (i = 0; i < n; i++) {
+        float a = P[i].w, b = a + P[i].n, dx = x < a ? a - x : x > b ? x - b : 0.0f, dy = r < P[i].y0 ? P[i].y0 - r : r > P[i].y1 ? r - P[i].y1 : 0.0f, k;
+        if (!(P[i].fl & WM_P_INV) || dx + dy > d0) continue;
+        k = x < a ? 0.0f : x > b ? P[i].n - 0.01f : x - a;
+        if (k > P[i].pn - 0.01f) k = P[i].pn - 0.01f;
+        d0 = dx + dy; best = P[i].p + k;
     }
     return g_wmBL + best * g_wmBT;
 }
-/* something the game draws on the page (a sprite: the scroll marks; text the text code did not place): with its piece.
-   Not the background tiles or the fade (wider than 200 texels), not the bar's parts (wm_bar_shift) */
+/* something the game draws on the picture (a sprite: the journal's scroll marks, the spell book's icons and slots;
+   text the text code did not place): with its piece. Not the background tiles or the fade (wider than 200 texels),
+   not the bar's parts (wm_bar_shift) */
 static void wm_page_shift(float* e, int n) {
     float x0 = 1e30f, x1 = -1e30f, y0 = 1e30f, y1 = -1e30f, dx;
     int k;
-    if (!wm_journal()) return;
+    if (!wm_pieces()) return;
     for (k = 0; k < n; k++) {
         float x = e[k*8], y = e[k*8+1];
         if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
     }
     if ((y0 + y1) * 0.5f >= WM_BAR_Y * g_s || x1 - x0 >= 200.0f * g_wmBT) return;
-    dx = wm_page_dx((x0 + x1) * 0.5f);
+    dx = wm_page_dx((x0 + x1) * 0.5f, (y0 + y1) * 0.5f);
     for (k = 0; k < n; k++) e[k*8] += dx;
 }
-/* the picture: the game's tiles in pieces, then our art and bar */
-static void wm_journal_emit(void) {
+/* rectangles (wide columns x0..x1, rows y0..y1) less the parts drawn by later pieces or the art: every texel of the
+   picture is drawn once, so the order the renderer draws the tile slots in does not matter (user, session 28028: the
+   game's next tile, drawn after a piece moved onto it, hid it) */
+#define WM_RMAX 48
+typedef struct { short x0, x1, y0, y1; } WmRect;
+static int wm_cut(WmRect* r, int n, int x0, int x1, int y0, int y1) {
+    WmRect o[WM_RMAX]; int m = 0, i;
+    for (i = 0; i < n; i++) {
+        WmRect a = r[i];
+        if (a.x1 <= x0 || a.x0 >= x1 || a.y1 <= y0 || a.y0 >= y1) { if (m < WM_RMAX) o[m++] = a; continue; }
+        if (a.y0 < y0 && m < WM_RMAX) { o[m] = a; o[m].y1 = (short)y0; m++; }
+        if (a.y1 > y1 && m < WM_RMAX) { o[m] = a; o[m].y0 = (short)y1; m++; }
+        if (a.x0 < x0 && m < WM_RMAX) { o[m] = a; o[m].x1 = (short)x0; if (o[m].y0 < y0) o[m].y0 = (short)y0; if (o[m].y1 > y1) o[m].y1 = (short)y1; m++; }
+        if (a.x1 > x1 && m < WM_RMAX) { o[m] = a; o[m].x0 = (short)x1; if (o[m].y0 < y0) o[m].y0 = (short)y0; if (o[m].y1 > y1) o[m].y1 = (short)y1; m++; }
+    }
+    for (i = 0; i < m; i++) r[i] = o[i];
+    return m;
+}
+/* the picture: the game's six tiles hidden and drawn again by us in pieces (cut at the tiles' edges, each texel once),
+   then our art and bar */
+static void wm_pieces_emit(void) {
+    const WmPiece* P; const WmArt* A; int na, np = wm_layout(g_wmArt, &P, &A, &na);
     DWORD mat[WM_TILES];
     int i, k;
     for (k = 0; k < WM_TILES; k++) mat[k] = 0;
@@ -290,19 +356,34 @@ static void wm_journal_emit(void) {
         int tx = (int)((g_wmTileX[k] - g_wmL) / (256.0f * g_wmT) + 0.5f), ty = (int)((g_wmTileY[k] - g_wmY) / (256.0f * g_wmTY) + 0.5f);
         if (tx >= 0 && tx < 3 && ty >= 0 && ty < 2) mat[ty * 3 + tx] = g_wmTileMat[k];
     }
-    for (k = 0; k < WM_TILES; k++) if (!mat[k]) return;   /* not all six seen where expected: the screen stays as the game drew it */
-    for (i = 0; i < 5; i++) {
-        int w = wm_jr_piece[i][0], p = wm_jr_piece[i][1], n = wm_jr_piece[i][2], a, ty;
-        if (w - p == WM_STRIP) continue;           /* the middle: where the game drew it */
-        for (a = p; a < p + n; a = (a / 256 + 1) * 256) {        /* cut at the tiles' edges */
-            int b = (a / 256 + 1) * 256 < p + n ? (a / 256 + 1) * 256 : p + n;
-            for (ty = 0; ty < 2; ty++)
-                wm_quad_of((float)(a + w - p - WM_STRIP), (float)(b + w - p - WM_STRIP), ty ? 256.0f : 0.0f, ty ? 432.0f : 256.0f,
-                           (float)(a % 256), 0.0f, mat[ty * 3 + a / 256], 256.0f);
+    for (k = 0; k < WM_TILES; k++) if (!mat[k] || !g_wmTileE[k]) return;   /* not all six seen where expected: the screen stays as the game drew it */
+    for (k = 0; k < WM_TILES; k++) {               /* the game's tiles hidden (as words: x only) */
+        float* e = g_wmTileE[k]; int j;
+        for (j = 1; j < 6; j++) ((DWORD*)e)[j*8] = ((DWORD*)e)[0];
+        for (j = 1; j < 6; j++) ((DWORD*)e)[j*8+1] = ((DWORD*)e)[1];
+    }
+    for (i = 0; i < np; i++) {
+        WmRect r[WM_RMAX]; int nr = 1, j, q;
+        int w = P[i].w, p = P[i].p, n = P[i].n, d = w - p - WM_STRIP;
+        if (!(P[i].fl & WM_P_DRAW)) continue;
+        r[0].x0 = (short)w; r[0].x1 = (short)(w + n); r[0].y0 = P[i].y0; r[0].y1 = P[i].y1;
+        for (j = i + 1; j < np; j++) if (P[j].fl & WM_P_DRAW) nr = wm_cut(r, nr, P[j].w, P[j].w + P[j].n, P[j].y0, P[j].y1);
+        for (j = 0; j < na; j++) nr = wm_cut(r, nr, A[j].x0, A[j].x1, A[j].y0, A[j].y1);
+        for (q = 0; q < nr; q++) {
+            int a, ty, e1 = r[q].x1 - WM_STRIP - d;   /* picture columns a..e1 */
+            for (a = r[q].x0 - WM_STRIP - d; a < e1; a = (a / 256 + 1) * 256) {
+                int b = (a / 256 + 1) * 256 < e1 ? (a / 256 + 1) * 256 : e1;
+                for (ty = 0; ty < 2; ty++) {
+                    int ya = r[q].y0 > 256 * ty ? r[q].y0 : 256 * ty, yb = r[q].y1 < 256 * ty + 256 ? r[q].y1 : 256 * ty + 256;
+                    if (yb > ya)
+                        wm_quad_of((float)(a + d), (float)(b + d), (float)ya, (float)yb,
+                                   (float)(a % 256), (float)(ya - 256 * ty), mat[ty * 3 + a / 256], 256.0f);
+                }
+            }
         }
     }
-    for (i = 0; i < 4; i++)
-        wm_quad((float)(wm_jr_art[i][0] - WM_STRIP), (float)(wm_jr_art[i][0] + wm_jr_art[i][2] - WM_STRIP), 0.0f, 432.0f, wm_jr_art[i][1], 0.0f);
+    for (i = 0; i < na; i++)
+        wm_quad((float)(A[i].x0 - WM_STRIP), (float)(A[i].x1 - WM_STRIP), A[i].y0, A[i].y1, A[i].u, A[i].v);
     wm_quad(-(float)WM_STRIP, 128.0f, 432.0f, 512.0f, 0.0f, 432.0f);           /* the bar: its first 256 columns below the art */
     for (k = 1; k < 4; k++) wm_quad((float)(256 * k - WM_STRIP), (float)(256 * k + 128), 432.0f, 512.0f, 256.0f, (float)(80 * (k - 1)));
 }
@@ -340,7 +421,7 @@ static void wm_mouse(int* st, int oldx, int oldy) {
     if (g_wmRX < lo) g_wmRX = lo; if (g_wmRX > hi) g_wmRX = hi;
     {   float y = (float)(oldy + st[1]), X = (float)g_wmRX, x;
         if (y > g_H - 1.0f) y = g_H - 1.0f;
-        x = ui_unmap(1, wm_over_bar(X, y) ? wm_bar_inv(X) : y < WM_BAR_Y * g_s && wm_journal() ? wm_page_inv(X) : X); cx = x <= 0.0f ? 0 : (int)(x + 0.5f); }
+        x = ui_unmap(1, wm_over_bar(X, y) ? wm_bar_inv(X) : y < WM_BAR_Y * g_s && wm_pieces() ? wm_page_inv(X, y) : X); cx = x <= 0.0f ? 0 : (int)(x + 0.5f); }
     if (cx > (int)g_W - 1) cx = (int)g_W - 1;
     st[0] = cx - oldx;
     g_wmCX = cx; g_wmMHave = 1; g_wmLeft = wm_bar();
@@ -363,7 +444,7 @@ static void wm_emit(void) {
         const WmScreen* s = &wm_screen[g_wmArt];
         int i;
         g_wmDrawn = 1;
-        if (g_wmArt == WM_JOURNAL) wm_journal_emit();
+        if (wm_has_pieces(g_wmArt)) wm_pieces_emit();
         else {
             wm_quad(-(float)WM_STRIP, 0.0f, 0.0f, 512.0f, 0.0f, 0.0f);
             wm_quad(768.0f, 768.0f + WM_STRIP, 0.0f, 512.0f, (float)WM_STRIP, 0.0f);
@@ -380,4 +461,5 @@ static void wm_emit(void) {
     }
     wm_fills();
     g_wmSeen = 0;
+    { int k; for (k = 0; k < WM_TILES; k++) g_wmTileE[k] = 0; }
 }

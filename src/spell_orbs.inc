@@ -40,6 +40,10 @@
  * there texel for texel (so_emit, the background's bucket) and collapses the sprite. A slot past the tile's bottom
  * is left as the game drew it.
  *
+ * The 16:9 spell book (wide_menus.inc, 2026-12-19) draws the list and its title box 128 texels right; the move slots
+ * follow it (wm_page_dx), the name follows its box in text_spacing.inc (g_tsBox* stay the game's places); the orb band
+ * does not move.
+ *
  * Self-contained so it can be removed: delete this file, its #include and the three so_ calls in
  * ui_layout.inc, g_tsBox*, ts_in_box and its uses in text_spacing.inc (ts_fit, ts_dx), and "spell orb" (also the
  * move slots) and "name box centring" in tests/replay/replay.py. Plain C (shared with tests/replay/harness.c).
@@ -133,6 +137,8 @@ static int so_keep(float* e, const UiBuf* b) {
         if (uv[3] > T[7] + 0.00001f) return 0;
         xa = T[0] + (uv[0] - T[4]) / (T[5] - T[4]) * (T[1] - T[0]); xb = T[0] + (uv[1] - T[4]) / (T[5] - T[4]) * (T[1] - T[0]);
         ya = T[2] + (uv[2] - T[6]) / (T[7] - T[6]) * (T[3] - T[2]); yb = T[2] + (uv[3] - T[6]) / (T[7] - T[6]) * (T[3] - T[2]);
+        {   float d = wm_page_dx((xa + xb) * 0.5f, (ya + yb) * 0.5f);   /* the 16:9 spell book (wide_menus.inc): with the list, 128 texels right */
+            xa += d; xb += d; }
         {
             float* q = g_soV[g_soN];
             for (k = 0; k < 48; k++) ((DWORD*)q)[k] = ((const DWORD*)e)[k];   /* as words: the colour is a NaN as a float */
