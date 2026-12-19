@@ -3410,6 +3410,31 @@ def release_version_test():
     print(('ok   ' if not probs else 'FAIL ') + 'release version ' + ver + ': the About tab shows SBM_VERSION; CHANGELOG, release notes and README follow it' + ('' if not probs else ' (' + '; '.join(probs) + ')'))
     return 1 if probs else 0
 
+def subtitles_test(cc):
+    """src/subtitles.inc ([Interface] Subtitles, LAUNCHER_PLAN 13): the names mapped; on Windows with clang also the DLL
+    part built 32-bit (the import slot taken, files opened through it, put back); the DLL's wiring."""
+    import tempfile
+    exe = os.path.join(tempfile.gettempdir(), 'sbm_test_subtitles' + ('.exe' if os.name == 'nt' else ''))
+    src = os.path.join(ROOT, 'tests', 'subtitles', 'test_subtitles.c')
+    subprocess.check_call([cc, '-O1', '-w', '-o', exe, src, '-I' + os.path.join(ROOT, 'src')])
+    r = subprocess.run([exe], capture_output=True, text=True)
+    ok = r.returncode == 0 and 'SUBTITLES PASSED' in r.stdout
+    iat = 'not on this system'
+    if os.name == 'nt' and 'clang' in os.path.basename(cc):
+        exe32 = os.path.join(tempfile.gettempdir(), 'sbm_test_subtitles32.exe')
+        if subprocess.run([cc, '-target', 'i686-pc-windows-msvc', '-O1', '-w', '-o', exe32, src, '-I' + os.path.join(ROOT, 'src')]).returncode == 0:
+            r2 = subprocess.run([exe32], capture_output=True, text=True)
+            ok = ok and r2.returncode == 0 and 'SUBTITLES PASSED' in r2.stdout and 'DLL part checked' in r2.stdout
+            iat = 'checked 32-bit'
+            if not ok: print(r2.stdout)
+    dll = open(os.path.join(ROOT, 'src', 'soulbringer_modern.c'), encoding='utf-8').read()
+    disp = open(os.path.join(ROOT, 'src', 'display', 'sbm_display.c'), encoding='utf-8').read()
+    wiring = ('#include "subtitles.inc"' in dll and 'sub_install(dir);' in dll and 'af_restore(); sub_uninstall();' in dll
+              and 'g_cfgSubtitles = 0;' in dll and '"Subtitles"' not in disp)
+    if not ok: print(r.stdout)
+    print(('ok   ' if ok and wiring else 'FAIL ') + f'subtitles: [Interface] Subtitles: the game\'s language letter changed, lang\\english\\<letter>_* -> lang\\<folder>\\<letter>_*, english_* -> <folder>_*, never remap.dat, rebuilt indexes in SoulbringerModern\\lang; the exe\'s CreateFileA/FindFirstFileA/GetFileAttributesA (DLL part {iat}), put back on unload, off under Stock; the display module only logs')
+    return 0 if ok and wiring else 1
+
 def mouse_speed_test(cc):
     """src/mouse_speed.inc ([Interface] MouseSpeed): factors, the carried fraction (no counts lost or jumps),
     reversal, camera at the game's speed, follows the screen; and the DLL's wiring (before HudMouse)."""
@@ -3557,7 +3582,7 @@ def stock_lists():
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Textures', 'FullColor'): 'g_cfgFullColor', ('Interface', 'WideMenus'): 'g_cfgWideMenus', ('Interface', 'CursorSize'): 'g_cfgCursor', ('Interface', 'MouseSpeed'): 'g_cfgMouseSpeed', ('Interface', 'MouseSpeedFollowsScreen'): 'g_cfgMouseFollow', ('Interface', 'CameraSpeed'): 'g_cfgCameraSpeed', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
-           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('FontFixes', 'JournalSpacing'): 'g_cfgJournalSpacing', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuTexels'): 'g_cfgMenuTexels', ('Fixes', 'MenuButtons'): 'g_cfgMenuButtons', ('Fixes', 'ItemNumbers'): 'g_cfgItemNumbers', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Interface', 'MenuKey'): 'g_cfgMenuKey',
+           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('FontFixes', 'JournalSpacing'): 'g_cfgJournalSpacing', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuTexels'): 'g_cfgMenuTexels', ('Fixes', 'MenuButtons'): 'g_cfgMenuButtons', ('Fixes', 'ItemNumbers'): 'g_cfgItemNumbers', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Interface', 'MenuKey'): 'g_cfgMenuKey', ('Interface', 'Subtitles'): 'g_cfgSubtitles',
            ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
@@ -3730,7 +3755,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_journal_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + spell_orb_test(exe) + menu_buttons_test(exe) + item_numbers_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + journal_text_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + entry_fit_test(exe) + entry_box_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_journal_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + spell_orb_test(exe) + menu_buttons_test(exe) + item_numbers_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + journal_text_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + entry_fit_test(exe) + entry_box_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + subtitles_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

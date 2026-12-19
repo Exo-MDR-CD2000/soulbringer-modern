@@ -16,6 +16,9 @@ __declspec(dllimport) HMODULE WINAPI LoadLibraryA(const char*);
 __declspec(dllimport) void*   WINAPI GetProcAddress(HMODULE, const char*);
 __declspec(dllimport) void    WINAPI ExitProcess(DWORD);
 __declspec(dllimport) void    WINAPI Sleep(DWORD);
+__declspec(dllimport) HANDLE  WINAPI CreateFileA(const char*, DWORD, DWORD, void*, DWORD, DWORD, HANDLE);
+__declspec(dllimport) BOOL    WINAPI ReadFile(HANDLE, void*, DWORD, DWORD*, void*);
+__declspec(dllimport) BOOL    WINAPI CloseHandle(HANDLE);
 __declspec(dllimport) unsigned WINAPI GetPrivateProfileIntA(const char*, const char*, int, const char*);
 __declspec(dllimport) BOOL     WINAPI WritePrivateProfileStringA(const char*, const char*, const char*, const char*);
 __declspec(dllimport) HWND    WINAPI CreateWindowExA(DWORD, const char*, const char*, DWORD, int, int, int, int, HWND, void*, void*, void*);
@@ -131,7 +134,7 @@ static HRESULT WINAPI d_3(void *s, void *a, void *b) { (void)s; (void)a; (void)b
 static void *g_d3vt[21], *g_devvt[19];
 static struct { void **vt; } g_d3 = { g_d3vt }, g_dev = { g_devvt };
 static int g_cdCalls, g_cdWin[4], g_cdHz[4], g_cdAd[4], g_refuse, g_refuseAd1, g_resetWin = -1;
-static int g_run;                                 /* [Smoke] Run: 0 borderless, 1 windowed, 2 exclusive, 3 borderless + Monitor, 4 exclusive + Monitor */
+static int g_run;                                 /* [Smoke] Run: 0 borderless, 1 windowed, 2 exclusive, 3 borderless + Monitor, 4 exclusive + Monitor, 5 language files logged */
 static void *g_mainMon;                           /* runs 3/4: the main monitor, named in [Display] Monitor, is adapter 1 */
 static unsigned WINAPI d3_gac(void *s) { (void)s; return g_run >= 3 ? 2 : 1; }
 static void *WINAPI d3_gam(void *s, unsigned a) { (void)s; return g_run >= 3 && a == 1 ? g_mainMon : 0; }   /* else no monitor: the module uses the window's */
@@ -171,7 +174,7 @@ void start(void) {
     void *surf = 0;
     int i;
     g_run = GetPrivateProfileIntA("Smoke", "Run", 0, ".\\SoulbringerModern.ini");
-    if (g_run >= 3) {                               /* [Display] Monitor = the main monitor's name, before the module reads the ini */
+    if (g_run == 3 || g_run == 4) {                 /* [Display] Monitor = the main monitor's name, before the module reads the ini */
         struct { DWORD cb; int mon[4]; int work[4]; DWORD fl; char dev[32]; } mi;
         mi.cb = sizeof mi;
         g_mainMon = MonitorFromWindow(0, 1 /* PRIMARY */);
@@ -185,6 +188,20 @@ void start(void) {
     g_win = GetPrivateProfileIntA("Smoke", "Run", 0, ".\\SoulbringerModern.ini") == 1;    /* which run, for the test program only ([Display] Mode for the module) */
     g_excl = GetPrivateProfileIntA("Smoke", "Run", 0, ".\\SoulbringerModern.ini") == 2;
     init();
+
+    if (g_run == 5) {                               /* the module only logs language files (the redirect is the renderer DLL's): every file stays English */
+        static const char *const f[4] = { "data\\lang\\english\\e_obj.uni", "data\\lang\\english\\e_panel.uni",
+                                          "data\\lang\\english\\e_remap.dat", "data\\lang\\english\\english_wavs_stage1.uni" };
+        static const char want[4] = { 'E', 'E', 'E', 'E' };    /* nothing redirected, even with Subtitles=French */
+        for (i = 0; i < 4; i++) {
+            char c = 0; DWORD got = 0;
+            HANDLE h = CreateFileA(f[i], 0x80000000, 1, 0, 3, 0x80, 0);
+            if (h == (HANDLE)-1) { g_fail |= 1 << i; continue; }
+            if (!ReadFile(h, &c, 1, &got, 0) || got != 1 || c != want[i]) g_fail |= 1 << i;
+            CloseHandle(h);
+        }
+        ExitProcess(g_fail);
+    }
 
     if (g_run == 4) {                               /* exclusive + Monitor, no log: only the adapter changes */
         unsigned char pp[56];

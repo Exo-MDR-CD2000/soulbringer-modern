@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")/../.."
 out=build/display_smoke
 rm -rf "$out"; mkdir -p "$out"
-printf 'LIBRARY KERNEL32.dll\nEXPORTS\nLoadLibraryA@4\nGetProcAddress@8\nExitProcess@4\nSleep@4\nGetPrivateProfileIntA@16\nWritePrivateProfileStringA@16\n' > "$out/k32.def"
+printf 'LIBRARY KERNEL32.dll\nEXPORTS\nLoadLibraryA@4\nGetProcAddress@8\nExitProcess@4\nSleep@4\nCreateFileA@28\nReadFile@20\nCloseHandle@4\nGetPrivateProfileIntA@16\nWritePrivateProfileStringA@16\n' > "$out/k32.def"
 printf 'LIBRARY USER32.dll\nEXPORTS\nCreateWindowExA@48\nSetWindowPos@28\nShowWindow@8\nSetWindowLongA@12\nDestroyWindow@4\nEnumDisplaySettingsA@12\nChangeDisplaySettingsExA@20\nGetWindowLongA@8\nGetWindowRect@8\nSendMessageA@16\nCallWindowProcA@20\nShowCursor@4\nGetClientRect@8\nMonitorFromWindow@8\nGetMonitorInfoA@8\nGetDC@4\nReleaseDC@8\nPeekMessageA@20\nDispatchMessageA@4\nSetCursorPos@8\nGetCursorPos@4\nClientToScreen@8\nGetForegroundWindow@0\n' > "$out/u32.def"
 printf 'LIBRARY GDI32.dll\nEXPORTS\nCreateCompatibleDC@4\nCreateCompatibleBitmap@12\nSelectObject@8\nPatBlt@24\nStretchBlt@44\n' > "$out/g32.def"
 llvm-dlltool -m i386 -k -d "$out/g32.def" -l "$out/g32.lib"
@@ -142,6 +142,23 @@ rc=0; (cd "$mex" && ./test_display.exe) || rc=$?
 [ -d "$mex/SoulbringerModern/logs" ] && { echo "display smoke (monitor, exclusive): a log was written"; ok=0; }
 [ $ok = 1 ] || exit 1
 
+# language files (LAUNCHER_PLAN 13.6): with DisplayLog=1 the module logs every file opened under ...\lang\ and changes
+# nothing, even with [Interface] Subtitles=French (the redirect is the renderer DLL's, subtitles.inc)
+sub="$out/sub"
+mkdir -p "$sub/data/lang/english" "$sub/data/lang/french"
+cp "$out/test_display.exe" build/sbm_display.asi "$sub/"
+printf '[Display]\r\nMode=exclusive\r\n[Interface]\r\nSubtitles=French\r\n[Debug]\r\nDisplayLog=1\r\n[Smoke]\r\nRun=5\r\n' > "$sub/SoulbringerModern.ini"
+for n in e_obj.uni e_panel.uni e_remap.dat english_wavs_stage1.uni; do printf 'E' > "$sub/data/lang/english/$n"; done
+for n in f_obj.uni f_remap.dat french_wavs_stage1.uni; do printf 'F' > "$sub/data/lang/french/$n"; done
+rc=0; (cd "$sub" && ./test_display.exe) || rc=$?
+[ $rc -eq 0 ] || { echo "display smoke (language files): exit code $rc (a bit set = that file was not the English one)"; ok=0; }
+log=$(cat "$sub"/SoulbringerModern/logs/*_display.log 2>/dev/null || true)
+check 'hook CreateFileA: (hot-patched|chained|patched)'
+check 'lang file: data\\lang\\english\\e_obj.uni $'
+check 'lang file: data\\lang\\english\\english_wavs_stage1.uni $'
+if echo "$log" | grep -q 'french'; then echo "display smoke (language files): the module opened a French file"; ok=0; fi
+[ $ok = 1 ] || { echo "--- language files log ---"; echo "$log"; exit 1; }
+
 # an unknown [Display] Mode: borderless, said in the log
 unk="$out/unk"
 mkdir -p "$unk"
@@ -152,4 +169,4 @@ log=$(cat "$unk"/SoulbringerModern/logs/*_display.log 2>/dev/null || true)
 [ $rc -eq 0 ] || { echo "display smoke (unknown mode): test program exit code $rc"; ok=0; }
 check '\[Display\] Mode=fullscreen unknown: borderless'
 check 'borderless: Mode=borderless'
-if [ $ok = 1 ]; then echo "display smoke: ALL PASSED (borderless by default, windowed, exclusive left to DXWrapper, [Display] Monitor in borderless and exclusive, an unknown mode)"; else echo "--- unknown mode log ---"; echo "$log"; exit 1; fi
+if [ $ok = 1 ]; then echo "display smoke: ALL PASSED (borderless by default, windowed, exclusive left to DXWrapper, [Display] Monitor in borderless and exclusive, language files logged, an unknown mode)"; else echo "--- unknown mode log ---"; echo "$log"; exit 1; fi

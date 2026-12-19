@@ -2446,6 +2446,29 @@ static DWORD WINAPI watcher(void *unused) {
     return 0;
 }
 
+/* ============================================= language files (LAUNCHER_PLAN 13.6) */
+
+/* DisplayLog=1 only: every file opened under ...\lang\, with its time, as kernel32's CreateFileA receives it. The
+   renderer DLL's [Interface] Subtitles redirect (subtitles.inc) sits in the game exe's import slot, in front of
+   this hook, so these lines show the name actually opened, and any text file opened before the renderer DLL had
+   loaded (still ...\lang\english\e_*). Nothing is changed. */
+typedef HANDLE (WINAPI *CfaFn)(const char*, DWORD, DWORD, void*, DWORD, DWORD, HANDLE);
+static CfaFn o_cfa;
+static volatile long g_langN;
+static int has_lang(const char *n) {
+    const char *p;
+    if (!n) return 0;
+    for (p = n; *p; p++)
+        if ((p[0] == '\\' || p[0] == '/') && lower(p[1]) == 'l' && lower(p[2]) == 'a' && lower(p[3]) == 'n' && lower(p[4]) == 'g' && (p[5] == '\\' || p[5] == '/')) return 1;
+    return 0;
+}
+static HANDLE WINAPI h_cfa(const char *name, DWORD acc, DWORD share, void *sa, DWORD disp, DWORD fl, HANDLE tmpl) {
+    HANDLE h = o_cfa(name, acc, share, sa, disp, fl, tmpl);
+    if (has_lang(name) && ++g_langN <= 200)
+        lg("lang file: %s %s%s", name, (acc & 0x40000000) ? "(write) " : "", h == (HANDLE)-1 ? "-> not opened" : "");
+    return h;
+}
+
 /* ===================================================================== init */
 
 static void init(HMODULE self, const char *how) {
@@ -2526,6 +2549,7 @@ static void init(HMODULE self, const char *how) {
         lg("monitor now %ux%ux%u %u Hz, registry %ux%ux%u %u Hz", m.w, m.h, m.bpp, m.hz, r.w, r.h, r.bpp, r.hz);
     }
     log_dpi("start-up");
+    if (g_on) hotpatch("kernel32.dll", "CreateFileA", (void*)h_cfa, (void**)&o_cfa);   /* "lang file:" lines (LAUNCHER_PLAN 13.6) */
     wsprintfA(p, "%sdata\\devopt.ini", g_dir);
     log_ini("data\\devopt.ini", p);
     {
