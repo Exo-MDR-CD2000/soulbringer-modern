@@ -144,6 +144,7 @@ static void    bh_install(void);              /* text_box_hook.inc: [FontFixes] 
 static void    bh_uninstall(void);
 static void    us_install(void);              /* ui_font_spacing.inc: [FontFixes] InterfaceSpacing, from tx_install() */
 static void    fpg_own_install(void);         /* font_hd.inc: own metrics for phil/hbut (step 5), from tx_install() */
+static void    el_install(void);              /* font_ellipsis.inc: the ellipsis in 16xY/16xB/16xX, from tx_install() */
 static int     g_txPct = 100;   /* game-side text scale in percent while the text hook is in */
 /* the size of each kind of text (from the [Text] settings, ts_kinds in font_places.inc), by the game font each kind is drawn with
    (font map from the decoded text of all sessions, DEVLOG 2026-11-23 "text kinds checked"):
@@ -1389,6 +1390,7 @@ static void tx_install(void) {
     tx_load(g_dir);
     if (!g_txKeys) { LOG("text hook: no font files read - text hook NOT installed\r\n"); return; }
     fpg_own_install();             /* HD fonts: new cells for phil/hbut before any font is scaled */
+    el_install();                  /* the ellipsis U+2026 in the redrawn interface fonts (font_ellipsis.inc) */
     us_install();                  /* [FontFixes] InterfaceSpacing: narrower 16x widths, kerned pairs (ui_font_spacing.inc) */
     g_txPct = g_cfgText;
     if (!tx_write(TX_ADD_GLYPH, 0xE9, (void*)tx_glyph_thunk, 6)) { LOG("text hook: VirtualProtect failed\r\n"); return; }
@@ -1851,6 +1853,7 @@ static int g_tdCur = -1;     /* decoded batch of the AddTri being called */
 #include "font_overhang.inc"   /* [FontFixes] MenuSpacing (experimental): menu-font letters keep the face's spacing */
 #include "font_hd.inc"
 #include "ui_font_spacing.inc"  /* [FontFixes] InterfaceSpacing (experimental): even gaps in the interface fonts */
+#include "font_ellipsis.inc"    /* the ellipsis U+2026 in the redrawn interface fonts (in place of their unused currency sign) */
 #include "text_font_spacing.inc" /* [FontFixes] NamesTooltipsSpacing (experimental): even gaps in the text fonts */
 #include "eax_notice.inc"
 #include "settings_menu.inc"   /* the in-game settings menu ([Interface] MenuKey, LAUNCHER_PLAN 12.5): EN_SLOT, g_enPix */

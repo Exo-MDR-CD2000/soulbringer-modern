@@ -556,6 +556,7 @@ FPG_FN int fpg_ui_em(const FpgRec* r, int n, int k, FpgMetrics met, void* ctx, i
 FPG_FN int fpg_ui_code(int code) {
     if (code >= 'a' && code <= 'z') return code - 32;
     if (code >= 0xE0 && code <= 0xFE && code != 0xF7) return code - 32;
+    if (code == 0x2026) return 0x85;            /* the ellipsis (font_ellipsis.inc): GDI takes the ANSI code */
     return code;
 }
 

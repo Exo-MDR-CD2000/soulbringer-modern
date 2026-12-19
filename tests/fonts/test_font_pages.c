@@ -32,6 +32,8 @@ typedef unsigned int DWORD;
 #include "text_baseline.inc"
 #define TFS_CORE_ONLY
 #include "text_font_spacing.inc"
+#define EL_CORE_ONLY
+#include "font_ellipsis.inc"
 
 static int g_fail;
 #define CHECK(c, ...) do { if (!(c)) { g_fail++; printf("FAIL: " __VA_ARGS__); printf("\n"); } } while (0)
@@ -316,6 +318,44 @@ static int selftest(void) {
         CHECK(tfs_adjust(18, 18, 350, 4) == -2 && tfs_adjust(20, 18, 350, 4) == 0 && tfs_adjust(16, 4, 100, 4) == 0 && tfs_adjust(18, 9, 200, 4) == 0 && tfs_adjust(19, 9, 200, 4) == 1,
               "text font spacing: tfs_adjust %d %d %d %d %d (want -2 0 0 0 1: distance x scale / k - width, rounded)",
               tfs_adjust(18, 18, 350, 4), tfs_adjust(20, 18, 350, 4), tfs_adjust(16, 4, 100, 4), tfs_adjust(18, 9, 200, 4), tfs_adjust(19, 9, 200, 4));
+    }
+    /* the ellipsis (font_ellipsis.inc): the currency sign's record answers to U+2026, moved to its place in code order */
+    {
+        static unsigned char recs[6 * 32], direct[256 * 32], before[6 * 32];
+        static const int codes[6] = { 0x20, 0x41, 0xA4, 0xE9, 0x152, 0x2122 };
+        ElCell o = { 0x50, 164, 52, 8, 10, 1 }, nw = { 0x4F, 200, 120, 12, 5, 8 };
+        int i, r, c[6];
+        memset(recs, 0, sizeof recs); memset(direct, 0, sizeof direct);
+        for (i = 0; i < 6; i++) { unsigned char* q = recs + i * 32; q[0] = (unsigned char)codes[i]; q[1] = (unsigned char)(codes[i] >> 8); *(int*)(q + 4) = 0x51; *(int*)(q + 8) = i * 10; }
+        { unsigned char* q = recs + 2 * 32; *(int*)(q + 4) = o.mat; *(int*)(q + 8) = o.u; *(int*)(q + 0xC) = o.v; *(int*)(q + 0x10) = o.w; *(int*)(q + 0x14) = o.h; *(short*)(q + 0x1C) = (short)o.yoff; q[0x1E] = 0x5A; }
+        memcpy(direct + 0xA4 * 32, recs + 2 * 32, 32); memcpy(direct + 0x41 * 32, recs + 32, 32);
+        memcpy(before, recs, sizeof recs);
+        r = el_records(recs, 6, 1, direct, &o, &nw);
+        for (i = 0; i < 6; i++) c[i] = recs[i * 32] | (recs[i * 32 + 1] << 8);
+        CHECK(r == 1 && c[0] == 0x20 && c[1] == 0x41 && c[2] == 0xE9 && c[3] == 0x152 && c[4] == 0x2026 && c[5] == 0x2122,
+              "ellipsis: sorted records %d: %X %X %X %X %X %X (want 1: 20 41 E9 152 2026 2122)", r, c[0], c[1], c[2], c[3], c[4], c[5]);
+        CHECK(*(int*)(recs + 4 * 32 + 4) == nw.mat && *(int*)(recs + 4 * 32 + 8) == nw.u && *(int*)(recs + 4 * 32 + 0xC) == nw.v && *(int*)(recs + 4 * 32 + 0x10) == nw.w
+              && *(int*)(recs + 4 * 32 + 0x14) == nw.h && *(short*)(recs + 4 * 32 + 0x1C) == nw.yoff && recs[4 * 32 + 0x1E] == 0x5A && !memcmp(recs + 2 * 32, before + 3 * 32, 32),
+              "ellipsis: the new cell written, the rest of the record kept, the records after it moved up one");
+        CHECK(*(int*)(direct + 0xA4 * 32 + 4) == -1 && *(int*)(direct + 0x41 * 32 + 4) == 0x51,
+              "ellipsis: direct table %d %d (want -1 for the currency sign, A kept)", *(int*)(direct + 0xA4 * 32 + 4), *(int*)(direct + 0x41 * 32 + 4));
+        memcpy(before, recs, sizeof recs);
+        r = el_records(recs, 6, 1, direct, &o, &nw);
+        CHECK(r == 0 && !memcmp(before, recs, sizeof recs), "ellipsis: a second pass changes nothing (%d)", r);
+        memcpy(recs, before, sizeof recs);
+        { unsigned char* q = recs + 32; q[0] = 0xA4; q[1] = 0; *(int*)(q + 8) = 99; }   /* a currency sign with another cell: not the file's */
+        memcpy(before, recs, sizeof recs);
+        r = el_records(recs, 6, 1, 0, &o, &nw);
+        CHECK(r == 0 && !memcmp(before, recs, sizeof recs), "ellipsis: another font's currency sign left alone (%d)", r);
+        memset(recs, 0, sizeof recs);
+        for (i = 0; i < 6; i++) { unsigned char* q = recs + i * 32; q[0] = (unsigned char)codes[5 - i]; q[1] = (unsigned char)(codes[5 - i] >> 8); }
+        { unsigned char* q = recs + 3 * 32; *(int*)(q + 4) = o.mat; *(int*)(q + 8) = o.u; *(int*)(q + 0xC) = o.v; *(int*)(q + 0x10) = o.w; *(int*)(q + 0x14) = o.h; *(short*)(q + 0x1C) = (short)o.yoff; }
+        r = el_records(recs, 6, 0, 0, &o, &nw);
+        CHECK(r == 1 && (recs[3 * 32] | (recs[3 * 32 + 1] << 8)) == 0x2026 && (recs[4 * 32] | (recs[4 * 32 + 1] << 8)) == 0x41,
+              "ellipsis: unsorted records: relabelled in place (%d)", r);
+        CHECK(el_width(5, 4, 40, 4) == 12 && el_width(5, 4, 80, 4) == 15 && el_width(5, 4, 4, 4) == 5 && el_width(5, 0, 40, 4) == 5,
+              "ellipsis: el_width %d %d %d %d (want 12 15 5 5: ink + rings, at most three full stops, at least one)",
+              el_width(5, 4, 40, 4), el_width(5, 4, 80, 4), el_width(5, 4, 4, 4), el_width(5, 0, 40, 4));
     }
     printf(g_fail ? "SELFTEST FAILED (%d)\n" : "SELFTEST PASSED\n", g_fail);
     return g_fail != 0;
