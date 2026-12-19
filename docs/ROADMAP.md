@@ -239,6 +239,7 @@ Plan:
 - [ ] Public release
 
 ## Later (not scheduled)
+- [ ] **Czech and Russian subtitles from fan language mods** (user, 2026-12-18: after the six official languages): Montserrat has both; Soulbringer Uncial and Cardo/MedievalSharp have Czech only; Soulbringer Text and Credits lack 20 Czech letters (č ď ě ň ř š ť ů ý ž and capitals) and all Cyrillic. The game's `.fnt` files hold only Western European codes, so the fan mods change them: with real codes our redraw needs the letters plus a code page other than 1252 in font_hd.inc (`GetGlyphOutlineA` ANSI today); with reused Latin-1 slots (e.g. Ж in Æ's place) our redraw paints the Latin letter over theirs (fonts to `Original` until the mod recognises them). First: the two mods' `.fnt` and `.uni` files, in a folder of the test folder (DEVLOG 2026-12-18 "Czech and Russian")
 - Ideas for code loaded early by DXWrapper (display and window, start-up and videos, game fixes, input, Direct3D 9 graphics such as anisotropic filtering and sharpening, an overlay for the settings menu, tools): [`EARLY_MODULE_IDEAS.md`](EARLY_MODULE_IDEAS.md) (2026-12-04, an idea list; the user picks what moves here)
 Ideas kept for after 1.0. Not being worked on.
 
