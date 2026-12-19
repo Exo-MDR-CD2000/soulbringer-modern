@@ -554,3 +554,33 @@ Three new pages in the same table (`sm_pages`), after Fixes; the tab strip alrea
 ### 12.13 The Text page: groups and presets (2026-12-16, user; built, not yet seen in game)
 
 Groups at the left, the chosen group's rows at the right, preset buttons Original / FHD / QHD / UHD / Custom on the first group. DEVLOG 2026-12-16 "the F10 menu's new Text page". Later ideas: a sample of the text at the chosen size in the empty lower half; FHD and QHD sizes checked in game at those resolutions.
+
+## 13. Subtitle language (plan, 2026-12-18, user: "a language subtitle setting" in the launcher; nothing built)
+
+### 13.1 What the game does (found 2026-12-18 in the GOG files)
+- **One file chooses the language:** `data\lang.dat`, one line: folder and file prefix, `english e` (11 bytes, CRLF). Read by the game exe and by GOG's launcher `Soulbringer.exe` ("Fatal error: lang.dat not found."); nothing in either lets the player change it. The exe also has a developer command `lang <language>` (english, french, german, italian, spanish, dutch; "unknown language").
+- **Text:** `data\lang\<folder>\<prefix>_*.uni` (UTF-16 text) and `.ppu` (indexes), 21-22 files per language: objects, panels, credits, the launcher's dialog (`hwdialog`), and the spoken lines' subtitles `<folder>_wavs_stage1.uni`. All six languages are complete in the GOG copy, and our fonts cover them (the one gap, "…", is DEVLOG 2026-12-18 "the missing ellipsis").
+- **Keyboard:** every language but English has `<prefix>_remap.dat` (`LoadKeyboardRemappingData`): DirectInput key swaps for that country's keyboard (French: 0x34/0x35, 0x2E/0x19, 0x32/0x2E, 0x0C/0x4A, 0x0D/0x4E; German: 0x24/0x1E, ...). So choosing French also moves keys for an AZERTY keyboard.
+- **Voices:** `data\wavs\vo\<language>\` exists for all six, but only `english` has files (1265 WAVs, 429 MB); the other five folders are empty. The exe builds the path from `\data\wavs\vo\`. Not yet known: whether another language looks only in its own (empty) folder (silent dialogue) or falls back to English.
+
+### 13.2 Goal
+A **Subtitles** choice (English, Deutsch, Français, Italiano, Español, Nederlands) in the launcher's Play page (or an own row on a tab): all the game's text in that language, **voices kept English**, and keys left as the player's own keyboard unless they choose otherwise.
+
+### 13.3 Options
+- **A. The launcher writes `lang.dat`** (`french f` and so on) before Play. Smallest: a few lines in `sbm_launcher.c`, no game-side code. Costs: the keyboard swaps of that language come with it, and voices may go silent (13.1, to test). Only safe if the test shows voices fall back to English, and the key swaps are wanted or harmless.
+- **B. Text only, redirected by the mod (proposed).** `lang.dat` stays `english e` (voices and keys English); the setting `[Interface] Subtitles=<language>` (empty = the game's own) is read by early code that answers the game's opens of `data\lang\english\e_<name>` with `data\lang\<folder>\<prefix>_<name>` (and `english_wavs_stage1.uni` with `<folder>_wavs_stage1.uni`); `remap.dat` is never redirected. Where: the display module `sbm_display.asi` (loaded by DXWrapper before the game reads its text; it already hooks `user32` calls of every module the same way, here `kernel32` `CreateFileA`), since our renderer proxy loads about 6 s after the start, too late for the first text. Without the display module (`LoadPlugins=0`) the setting does nothing and says so in the launcher. Optionally a second choice `KeyboardLayout=<language>` that redirects only `remap.dat`.
+- **C. Both:** B for the text, plus the voice language once other voice packs exist (none in the GOG copy).
+
+### 13.4 Steps (each only on the user's "build")
+1. **Test by hand (no code):** set `data\lang.dat` to `french f` in the test folder (backup first), start the game: does French text show, do the voices still play, which keys moved? Then back to `english e`. This decides between A and B.
+2. **Logging:** the display module logs every file the game opens under `data\lang\` (name, time, which module), to confirm every text file is opened after the module loads, and by which calls (`CreateFileA`, `fopen` through the C runtime, `_open`).
+3. **B built:** the redirect in the display module, `[Interface] Subtitles` in the shipped ini, `SETTINGS.txt`, the settings table (`src/settings_table.inc`: a choice row, "next start"), so it shows in the launcher's tab and in the F10 menu (greyed in game: it needs a restart). The launcher's Play page gets the same choice beside Mode and Monitor. Stock: off (the game's own language).
+4. **Tests:** display module test (`tests/display/`): names mapped for each language, `remap.dat` and other files untouched, a missing target file falls back to English; launcher core test: the row writes the key; replay: the setting is listed for Stock.
+5. **In game:** each language once (menus, an item description, a conversation's subtitles, the credits), voices English, keys unchanged; text sizes may need a look (German lines are longer).
+
+### 13.5 Risks and open questions
+- Voices with another `lang.dat` (13.1): to test (step 1).
+- Some files may be opened before DXWrapper loads our module, or kept open; the log in step 2 says.
+- Saves may store text (item names?) in the language they were made in: check a save made in English loaded with French subtitles.
+- GOG's launcher reads its dialog text from `lang.dat` too; with B it stays English (not a problem).
+- Q: the setting's place (Play page, Text tab or both), the language names shown (each in its own language, proposed), and whether a keyboard choice is wanted at all.
