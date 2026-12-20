@@ -110,6 +110,7 @@ int main(int argc, char **argv) {
         CHECK(n > 0 && lc_devices_parse(dt, n, &d), "devices parse");
         CHECK(d.first == 10 && d.ndev == 6 && d.dev[3].rec == 13 && d.dev[3].tnl && d.dev[3].guid && d.dev[3].nmode == 7 && !d.dev[1].guid, "devices fields");
         CHECK(lc_pick_device(&d) == 13, "pick 13, got %d", lc_pick_device(&d));
+        CHECK(lc_is_dx7(&d, 13) && lc_is_dx7(&d, 10) && !lc_is_dx7(&d, 9) && !lc_is_dx7(&d, 0), "DX7 records only (10-15 here)");
         CHECK(lc_find_mode(&d, 13, 3840, 2160, 32) == 6 && lc_find_mode(&d, 13, 3840, 2160, 16) == -1, "find mode");
         CHECK(lc_mode_size(&d, 13, 4, &w, &h, &b) && w == 1920 && h == 1080 && b == 32, "mode size");
         k = lc_sizes(&d, 13, 3840, 2160, 0, sz, 16);

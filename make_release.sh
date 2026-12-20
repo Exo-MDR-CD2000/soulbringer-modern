@@ -2,6 +2,8 @@
 # Build and package release/SoulbringerModern-<version>.zip
 # Zip layout (extract into the game folder, then run install.bat):
 #   install.bat, uninstall.bat, SoulbringerModern.ini, README.txt, SETTINGS.txt (every setting, defaults, recommendations)
+#   SoulbringerModern.exe           the launcher (src/launcher, LAUNCHER_PLAN 6.6): lands in the game folder with the zip,
+#                                   beside the game's own Soulbringer.exe (never replaced); uninstall.bat removes it
 #   SoulbringerModern/D3d7Lib.dll   <- kept in a subfolder so extracting never
 #                                      overwrites the game's original renderer
 #   SoulbringerModern/sbm_display.asi  the display module ([Display] Mode borderless/windowed, no resolution
@@ -42,6 +44,7 @@ mkdir -p "$OUT/SoulbringerModern/dxwrapper"
 cp third_party/dxwrapper/ddraw.dll third_party/dxwrapper/dxwrapper.dll third_party/dxwrapper/License.txt third_party/dxwrapper/README.md "$OUT/SoulbringerModern/dxwrapper/"
 sed 's/\r*$/\r/' third_party/dxwrapper/dxwrapper.ini > "$OUT/SoulbringerModern/dxwrapper/dxwrapper.ini"   # CRLF, like the game's other ini files
 cp dist/install.bat dist/uninstall.bat dist/SoulbringerModern.ini "$OUT/"
+cp build/SoulbringerModern.exe "$OUT/"   # the launcher (user, 2026-12-19: in the release)
 mkdir -p "$OUT/HDTextures"   # HD textures: the folder a texture pack is extracted into (texture_log.inc tl_find_pack)
 sed 's/\r*$/\r/' dist/HDTextures/README.txt > "$OUT/HDTextures/README.txt"   # CRLF, like README.txt
 sed 's/\r*$/\r/' dist/README.txt > "$OUT/README.txt"   # CRLF once, whether the checkout has LF or CRLF

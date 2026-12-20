@@ -4,17 +4,18 @@
 
 A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run well on modern Windows PCs and widescreen monitors. It's a small drop-in DLL for your own copy of the game; the game's files are not modified.
 
-**Latest release:** 0.2.7 on the [Releases](https://github.com/Exo-MDR-CD2000/soulbringer-modern/releases) page · [What's new](CHANGELOG.md) · Tested at 4K (3840 × 2160, 16:9)
+**Latest release:** 0.3.0 on the [Releases](https://github.com/Exo-MDR-CD2000/soulbringer-modern/releases) page · [What's new](CHANGELOG.md) · Tested at 4K (3840 × 2160, 16:9)
 
 > **Windows 11 users:** turn off **Smart App Control** before playing (**Windows Security** → **App & browser control** → **Smart App Control settings** → **Off**). It blocks the game's own files (GOG's `patch.dll` and the original renderer `D3d7Lib_orig.dll`, "we can't confirm who published ..."), so the game cannot start its renderer while it is on. On some Windows 11 versions it can't be turned back on without resetting Windows.
 
 ## Features
 
 - **Widescreen** at the correct proportions (16:9, 16:10, 21:9…); the pre-rendered videos stay 4:3
-- **Menus at their original 4:3 shape** and an unstretched **HUD** (five layouts, among them an experimental native 16:9 HUD)
+- **Widescreen menus** *(experimental)*: ten of the game's eleven full-screen menus fill a 16:9 screen (the map stays 4:3), and an unstretched **HUD** (five layouts, among them an experimental native 16:9 HUD)
 - **Larger, sharper text**: every font redrawn at high resolution, with fixes for letter spacing on wide screens
 - **Sharper HUD**, whole long item descriptions and a **draggable description scroll bar** *(experimental)*
 - **Clearer conversation replies** *(experimental)*: the chosen reply is underlined and pointed at by the game's own hand, the others dimmed
+- **Its own launcher** *(experimental)*: `SoulbringerModern.exe` picks the monitor, resolution and display mode, shows every setting in tabs and checks the install; the game's own launcher keeps working
 - **In-game settings menu** on **F10** *(experimental)*: change the mod's settings while you play, with keyboard or mouse; most apply at once
 - **Mouse and camera speed** for large screens (the game's cursor crawls at 4K otherwise)
 - **EAX audio** through the bundled [DSOAL](https://github.com/kcat/dsoal)
@@ -34,17 +35,15 @@ A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run we
 1. Download the zip from [Releases](https://github.com/Exo-MDR-CD2000/soulbringer-modern/releases).
 2. Extract it into your Soulbringer folder (the one with `SoulbringeVC.exe`).
 3. Double-click **`install.bat`**. Under `C:\Program Files (x86)` it asks for administrator rights; say yes.
-4. In the game's launcher:
-   - **Renderer:** pick a **DirectX 7** entry, one whose name starts with **`Dx7:`** (not `Dx6:`). The mod only works with the DirectX 7 renderer. With more than one monitor or graphics card the list can show several `Dx7:` entries with the same name, one per display; pick the one for the monitor you play on (normally the first `Dx7:` entry, your main monitor). If the game starts on the wrong monitor or without the mod's widescreen, try the next `Dx7:` entry.
-   - **Resolution:** your monitor's **native resolution**.
-   - **EAX:** leave it **off** (EAX still works through DSOAL).
-5. Play. With EAX working, a banner "EAX 2.0 on" with a DSOAL tag shows at the top for 5 seconds (`[Sound] EaxNotice` sets how long, `0` = never).
+4. Start the game with **`SoulbringerModern.exe`** in the game folder, the mod's own launcher *(experimental)*. On its first start it finds the game's DirectX 7 renderer and your monitor's native resolution by itself; choose the monitor and display mode if you like, look through the mod's settings in its tabs, and press **Play**.
+5. With EAX working, a banner "EAX 2.0 on" with a DSOAL tag shows at the top for 5 seconds (`[Sound] EaxNotice` sets how long, `0` = never).
+6. GOG Galaxy and Steam start the game's own launcher; to start ours from them, add `SoulbringerModern.exe` as another executable of the game (GOG Galaxy: the game's **Manage installation** → **Configure**) or as a non-Steam game (Steam: **Add a Non-Steam Game to My Library**). The game's own launcher (`Soulbringer.exe`) still works with the mod: there, pick a renderer whose name starts with **`Dx7:`** (not `Dx6:`), your monitor's native resolution, and EAX **off** (EAX still works through DSOAL).
 
 Don't set a Windows compatibility mode on the game's exe.
 
 **Updating:** back up your `SoulbringerModern.ini`, extract the new zip over the old one and run `install.bat` again. Settings that moved to another section are not read in their old place: use the new ini, or set them again (see [CHANGELOG.md](CHANGELOG.md)).
 
-**Uninstall:** run **`uninstall.bat`**. Files you had before are never touched.
+**Uninstall:** run **`uninstall.bat`**; it also removes `SoulbringerModern.exe`. Files you had before are never touched.
 
 ## Settings
 
@@ -77,8 +76,10 @@ The textures are not included. With the [HD Textures pack](https://www.nexusmods
 
 ## Troubleshooting
 
+- **A virus scanner flags `SoulbringerModern.exe`:** it is unsigned (like the game's own files); it starts only the game, has no network access and needs no administrator rights. Compare its SHA-256 with the release notes, and if it matches, allow it; tell us on the issue tracker.
 - **`install.bat` does nothing:** use 0.2.4 or later, extract the whole zip first (not from inside it), and if Windows says "Windows protected your PC", choose **More info** → **Run anyway**.
 - **Windows 11 blocks a DLL:** turn off Smart App Control (see the notice at the top).
+- **The game closes at once on start, but a new copy of the game works:** Windows has probably stored a compatibility fix for that folder (it can do this by itself after a crash, and reinstalling does not remove it). Untick everything in the exe's Properties → Compatibility; if it still closes, look in `regedit` under `HKEY_CURRENT_USER` and `HKEY_LOCAL_MACHINE` → `Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers` for values named after `SoulbringeVCnoeax.exe` or `Soulbringer.exe` in your game folder (for example `DWM8And16BitMitigation`) and delete them, or move the game to another folder.
 - **No widescreen, menus stretched:** the launcher is probably on a `Dx6:` renderer; pick a `Dx7:` one (Install, step 4).
 - **Something looks wrong:** set `[Debug] Stock=1`, which turns every enhancement off. If that helps, turn the experimental settings (`[FontFixes]`, `[Fixes]`, `[Interface] DragScrollBar`, `ChoiceHighlight`) off one by one to find the cause; the ini says what each one does.
 - **Characters find their way oddly:** try `[Fixes] PathfindingFix=0`.

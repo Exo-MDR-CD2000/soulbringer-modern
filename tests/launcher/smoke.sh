@@ -4,7 +4,9 @@
 # - the imports are exactly tests/launcher/imports.txt (6.7: a new import fails the test);
 # - --write-config in a scratch game folder with a scratch APPDATA: LauncherConfig.ini written as
 #   GOG's patch.dll writes it, data\devopt.ini created (20 bytes), SoulbringerModern.ini unchanged
-#   (main monitor, mode as read), a [Display] Monitor kept.
+#   (main monitor, mode as read), a [Display] Monitor kept;
+# - --detect with stand-in renderers (detect_stub.c): Sft8Lib by its plain name, D3d6Lib and D3d7Lib from
+#   data\Stealth\Render, in that order on one list; the exit code is the records found.
 # The real %APPDATA% and the game folders are never touched. Prints ALL PASSED or the failures.
 set -e
 cd "$(dirname "$0")/../.."
@@ -46,4 +48,12 @@ cmp -s "$T/cfg13_4" "$T/appdata/GOG/SoulBringer/LauncherConfig.ini" && ok "devic
 rm -f "$T/appdata/GOG/SoulBringer/LauncherConfig.ini"
 ( cd "$T/game" && APPDATA="$(cygpath -w "$PWD/../appdata" 2>/dev/null || echo "$PWD/../appdata")" ./SoulbringerModern.exe --write-config )
 grep -q "^Device=13" "$T/appdata/GOG/SoulBringer/LauncherConfig.ini" 2>/dev/null && [ "$(wc -c < "$T/appdata/GOG/SoulBringer/LauncherConfig.ini")" -ge 70 ] && ok "LauncherConfig.ini created from devices.txt" || bad "LauncherConfig.ini not created"
+# --detect: the renderers' Detect on one list, as the game's DetectAll(0x31)
+D="$T/game/data"
+for n in "Sft8Lib 1 $D" "D3d6Lib 10 $D/Stealth/Render" "D3d7Lib 8 $D/Stealth/Render"; do
+    set -- $n
+    ${CC:-clang} -target i686-pc-windows-msvc -O1 -DSTUB_ADD=$2 -nostdlib -fuse-ld=lld -Wl,-dll -o "$3/$1.dll" tests/launcher/detect_stub.c
+done
+code=0; ( cd "$D" && ../SoulbringerModern.exe --detect ) || code=$?
+[ "$code" -eq 19 ] && ok "--detect: Sft8Lib, D3d6Lib, D3d7Lib on one prepared list (19 records)" || bad "--detect exit code $code (19 expected; 1000+ = a wrongly prepared list)"
 [ $fail = 0 ] && echo "ALL PASSED" || { echo "FAILED"; exit 1; }

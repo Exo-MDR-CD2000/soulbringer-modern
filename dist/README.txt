@@ -16,17 +16,20 @@ INSTALL
      GOG's), not only this mod's. Turn it off in Windows Security, App &
      browser control, Smart App Control settings: Off. On some Windows 11
      versions it cannot be turned on again without resetting Windows.
-  3. In the launcher:
-     - Renderer: pick a DirectX 7 entry, one whose name starts with
-       "Dx7:" (not "Dx6:"); the mod only works with that renderer.
-       With several monitors or graphics cards there can be several
-       "Dx7:" entries with the same name, one per display: pick the
-       one for the monitor you play on (normally the first, your main
-       monitor); if the game has no widescreen or opens on the wrong
-       monitor, try the next "Dx7:" entry.
-     - Resolution: your native resolution.
-     - EAX: off.
-  4. Play. With EAX working, "EAX 2.0 on" (tagged DSOAL) shows for 5 seconds.
+  3. Start the game with SoulbringerModern.exe, the Soulbringer Modern
+     launcher (in the game folder; experimental). On its first start it
+     finds the game's DirectX 7 renderer and your native resolution by
+     itself. It chooses the monitor, resolution and display mode, shows the
+     mod's settings in tabs, checks the install, and starts the game with
+     Play.
+  4. With EAX working, "EAX 2.0 on" (tagged DSOAL) shows for 5 seconds.
+  5. GOG Galaxy and Steam start the game's own launcher: to start ours from
+     them, add SoulbringerModern.exe as another executable (GOG Galaxy: the
+     game's Manage installation, Configure) or as a non-Steam game (Steam:
+     Add a Non-Steam Game to My Library). The game's own launcher
+     (Soulbringer.exe) still works with the mod: there, pick a renderer
+     whose name starts with "Dx7:" (not "Dx6:"), your native resolution,
+     and EAX off.
 
   Updating: back up your SoulbringerModern.ini first (this zip contains the
   default one), extract over the old version, run install.bat again.
@@ -42,6 +45,9 @@ INSTALL
   the game needs; v-sync; 60 FPS limit, as the game runs too fast above 60;
   DPI awareness), is added if there is none (delete an older one to get
   these settings). Do not set a Windows compatibility mode on the game exe.
+  If the game closes at once on start while a new copy of it works,
+  Windows has stored a compatibility fix for that folder: see README.md,
+  Troubleshooting.
   Without DXWrapper: "install.bat noddraw".
 
   Display: install.bat also puts the display module, sbm_display.asi, in
@@ -65,7 +71,7 @@ INSTALL
 
 UNINSTALL
   Run uninstall.bat. The original renderer is restored, the display module
-  is removed, and DXWrapper and DSOAL are removed if install.bat put them
+  and SoulbringerModern.exe are removed, and DXWrapper and DSOAL are removed if install.bat put them
   there (files you had before install.bat are never removed).
 
 SETTINGS

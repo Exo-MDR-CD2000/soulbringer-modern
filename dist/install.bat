@@ -77,7 +77,12 @@ if not exist "SoulbringerModern.ini" (
 )
 
 echo.
-echo Done. Start the game as usual.
+if exist "SoulbringerModern.exe" (
+    echo Done. Start the game with SoulbringerModern.exe ^(the Soulbringer Modern launcher:
+    echo monitor, resolution, display mode and the mod's settings^), or as usual.
+) else (
+    echo Done. Start the game as usual.
+)
 echo To remove Soulbringer Modern, run uninstall.bat.
 echo.
 pause

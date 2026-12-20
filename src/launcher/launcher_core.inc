@@ -293,6 +293,14 @@ static int lc_pick_device(const LcDevs *d) {
     return -1;
 }
 
+/* 1 if record rec is one of the DX7 renderer's (LauncherConfig.ini Device; the software and DX6
+   renderers' records come before them and are not in devices.txt) */
+static int lc_is_dx7(const LcDevs *d, int rec) {
+    int i;
+    for (i = 0; i < d->ndev; i++) if (d->dev[i].rec == rec) return 1;
+    return 0;
+}
+
 /* GraphicsMode of w x h x bpp in record rec's list; -1 if it has none */
 static int lc_find_mode(const LcDevs *d, int rec, int w, int h, int bpp) {
     int i;

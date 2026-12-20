@@ -40,6 +40,10 @@ if exist "scripts\sbm_display.asi" (
     rd "scripts" 2>nul
     echo   scripts\sbm_display.asi removed ^(display module^)
 )
+if exist "SoulbringerModern.exe" (
+    del "SoulbringerModern.exe"
+    echo   SoulbringerModern.exe removed ^(launcher; the game's own Soulbringer.exe is untouched^)
+)
 if exist "SoulbringerModern\dsoal.installed" (
     if exist "dsound.dll" del "dsound.dll"
     if exist "dsoal-aldrv.dll" del "dsoal-aldrv.dll"

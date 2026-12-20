@@ -2,15 +2,19 @@ Soulbringer Modern - settings reference
 
 Every setting in one place: what it does, its default, and what we
 recommend. The defaults are the recommended settings: after install.bat
-you only need to choose the renderer and resolution in the game's
-launcher.
+start the game with SoulbringerModern.exe, which chooses the renderer and
+resolution itself.
 Only 3840x2160 (4K, 16:9) has been play-tested; the suggestions for other
 screens below are starting points.
 
 Files:
   SoulbringerModern.ini   Soulbringer Modern's settings (this sheet, part 2)
   dxwrapper.ini           DXWrapper's settings (part 3)
-  The game's launcher     renderer, resolution, sound (part 1)
+  SoulbringerModern.exe   the mod's launcher (experimental): renderer,
+                          monitor, resolution, display mode and parts 2
+                          and 3 in tabs
+  The game's launcher     renderer, resolution, sound (part 1); not
+                          needed with SoulbringerModern.exe
 Changes take effect the next time the game starts. Exception: while the
 game runs, SoulbringerModern.ini is checked once a second, and these
 change at once when you save it: [Display] MaxAspect, [Interface] Hud,
@@ -25,6 +29,13 @@ already on screen keeps its line breaks until the game lays it out again).
 ============================================================================
 1. BEFORE YOU PLAY
 ============================================================================
+  SoulbringerModern.exe chooses the DirectX 7 renderer and your monitor's
+  native resolution by itself (on its first start it asks the game's
+  renderers for their devices), keeps EAX off in the game's launcher
+  settings, and sets the monitor ([Display] Monitor), resolution and
+  display mode. Only if you start the game from the game's own launcher
+  instead (Soulbringer.exe), set it as follows.
+
   Game's launcher
     Renderer     a DirectX 7 entry: its name starts with "Dx7:" (not
                  "Dx6:"). Soulbringer Modern only works with the DirectX

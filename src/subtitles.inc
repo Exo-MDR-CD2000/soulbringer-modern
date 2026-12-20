@@ -116,27 +116,6 @@ static void*   sub_was[3];
 static char*   sub_letter;                     /* the game's own language letter (its string), while changed */
 static volatile long g_subN, g_subW, g_subMiss;
 
-/* debug (Log=1, 2026-12-18, item descriptions stayed English): every text-file name the game asks for, with the
-   game's language letter at that moment; repeats of the same call left out, at most 600 lines */
-static volatile long g_subTr;
-static void sub_trace(const char* api, const char* name, int write) {
-    static char last[300]; static const char* lastApi;
-    const char* p; int hit = 0, i; char let = '?';
-    if (!g_cfgLog || !name || g_subTr >= 600) return;
-    for (p = name; *p; p++)
-        if (sub_lang_eqn(p, "lang", 4) || sub_lang_eqn(p, ".uni", 4) || sub_lang_eqn(p, ".ppu", 4)) { hit = 1; break; }
-    if (!hit) return;
-    for (i = 0; name[i] && last[i] == name[i] && i < (int)sizeof last - 1; i++) ;
-    if (api == lastApi && !name[i] && !last[i]) return;
-    for (i = 0; name[i] && i < (int)sizeof last - 1; i++) last[i] = name[i];
-    last[i] = 0; lastApi = api;
-#ifndef SUB_IAT_TEST
-    {   char* const* lp = (char* const*)0x1E786B8u;
-        if (readable(lp, 4) && *lp && readable(*lp, 1)) let = **lp; }
-#endif
-    g_subTr++;
-    LOG("subtitles trace: %s%s %s (letter %c)\r\n", api, write ? " write" : "", name, let);
-}
 /* the file to use for a name the game asks for: 1 = out, 0 = the name as it is */
 static int sub_resolve(const char* name, int write, char* out, int max) {
     char t[600], c[700];
@@ -172,7 +151,6 @@ static int sub_resolve(const char* name, int write, char* out, int max) {
 static HANDLE WINAPI sub_cfa(const char* name, DWORD acc, DWORD share, void* sa, DWORD disp, DWORD fl, HANDLE tmpl) {
     char to[700];
     int write = (acc & 0x40000000 /*GENERIC_WRITE*/) || disp == 1 /*CREATE_NEW*/ || disp == 2 /*CREATE_ALWAYS*/ || disp == 5 /*TRUNCATE_EXISTING*/;
-    sub_trace("CreateFileA", name, write);
     if (sub_resolve(name, write, to, sizeof to)) {
         if (!write && ++g_subN <= 40 && g_cfgLog) LOG("subtitles: %s -> %s\r\n", name, to);
         return sub_cfa_o(to, acc, share, sa, disp, fl, tmpl);
@@ -181,12 +159,10 @@ static HANDLE WINAPI sub_cfa(const char* name, DWORD acc, DWORD share, void* sa,
 }
 static HANDLE WINAPI sub_fff(const char* name, void* data) {
     char to[700];
-    sub_trace("FindFirstFileA", name, 0);
     return sub_fff_o(sub_resolve(name, 0, to, sizeof to) ? to : name, data);
 }
 static DWORD WINAPI sub_gfa(const char* name) {
     char to[700];
-    sub_trace("GetFileAttributesA", name, 0);
     return sub_gfa_o(sub_resolve(name, 0, to, sizeof to) ? to : name);
 }
 

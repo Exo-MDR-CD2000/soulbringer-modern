@@ -13,6 +13,8 @@
  * kept as the last start wrote them.
  *
  * --write-config: does Play's writes without starting the game, then exits (smoke test).
+ * --detect: builds the renderers' device list as the game does at start, so that D3d7Lib.dll writes
+ *   SoulbringerModern\devices.txt (run by the launcher itself in a child process when that file is missing).
  *
  * Rules (6.5, 6.7): no C runtime, ordinary imports only (kernel32, user32, gdi32, comctl32, ole32),
  * no packing, no hooks, nothing loaded into other processes, no admin rights, no network. */
@@ -58,6 +60,11 @@ IMP HMODULE WINAPI GetModuleHandleA(const char*);
 IMP DWORD   WINAPI GetModuleFileNameA(HMODULE, char*, DWORD);
 IMP FARPROC WINAPI GetProcAddress(HMODULE, const char*);
 IMP HMODULE WINAPI LoadLibraryA(const char*);
+IMP BOOL    WINAPI FreeLibrary(HMODULE);
+IMP BOOL    WINAPI SetCurrentDirectoryA(const char*);
+IMP DWORD   WINAPI WaitForSingleObject(HANDLE, DWORD);
+IMP BOOL    WINAPI GetExitCodeProcess(HANDLE, DWORD*);
+IMP BOOL    WINAPI TerminateProcess(HANDLE, UINT);
 IMP void    WINAPI ExitProcess(UINT);
 IMP const char* WINAPI GetCommandLineA(void);
 IMP HANDLE  WINAPI CreateFileA(const char*, DWORD, DWORD, void*, DWORD, DWORD, HANDLE);
@@ -209,6 +216,7 @@ static char  g_monWant[64];       /* [Display] Monitor as read */
 static LcDevs g_devs;             /* SoulbringerModern\devices.txt, written by D3d7Lib.dll after the renderer's Detect (E2) */
 static int   g_haveDevs;          /* it was read and has a T&L device to start with */
 static int   g_devRec = -1;       /* that device: LauncherConfig.ini Device (lc_pick_device) */
+static int   g_detectRun, g_detectCode;   /* ensure_devices ran --detect at this start; its exit code (records) */
 static int   g_resW, g_resH;      /* the resolution wanted: the last start's, then the player's choice; 0 = the monitor's */
 static unsigned g_sizes[64];      /* the resolution list shown (w << 16 | h) */
 static int   g_nsizes;
@@ -240,6 +248,7 @@ static char *file_read(const char *p, int *n, int extra) {
     return b;
 }
 static void heap_free(void *p) { if (p) HeapFree(GetProcessHeap(), 0, p); }
+static void *heap_alloc(DWORD n) { return HeapAlloc(GetProcessHeap(), 8 /*HEAP_ZERO_MEMORY*/, n); }
 
 /* writes through a temporary file and replaces the target, so a failed write never leaves half a file */
 static int file_write(const char *p, const char *b, int n) {
@@ -341,9 +350,14 @@ static void read_state(void) {
           : "dxwrapper.ini needs Dd7to9 = 1 and SingleProcAffinity = 1");
     check(g_module, g_module ? "Display module installed: borderless, windowed and the monitor choice"
           : "Display module not installed (scripts\\sbm_display.asi with LoadPlugins = 1): exclusive fullscreen on the main monitor only");
-    if (g_haveDevs) check(1, "Renderer devices and resolutions known");
+    if (g_haveDevs && g_haveCfg && !lc_is_dx7(&g_devs, g_cfg.dev)) {   /* a Dx6: or software entry chosen in the game's own launcher */
+        char m[160];
+        wsprintfA(m, "The last start used a renderer the mod does not support (Device %d, not DX7): Play switches to the DX7 renderer", g_cfg.dev);
+        check(0, m);
+    }
+    if (g_haveDevs) check(1, g_detectRun ? "Renderer devices and resolutions detected" : "Renderer devices and resolutions known");
     else check(g_haveCfg, g_haveCfg ? "Resolutions not known yet: they are listed after the game's next start (the last start's mode is kept)"
-                                    : "No LauncherConfig.ini yet: start the game once with the original launcher (Soulbringer.exe)");
+                                    : "The renderer's devices could not be detected: check that the DX7 renderer and DXWrapper are installed (install.bat)");
     if (g_running) check(0, "The game is already running");
 }
 
@@ -902,6 +916,82 @@ static void paths(void) {
     }
 }
 
+/* ===================================================================== the renderers' devices (route A)
+
+   LAUNCHER_PLAN section 4, route A (reverse-engineered 2026-12-19, DEVLOG): the game builds its renderer
+   list at every start with DetectAll(0x31) (SoulbringeVCnoeax.exe 0x679541 -> 0x694390), the original
+   launcher the same way (Soulbringer.exe 0x40267E -> 0x403931): Sft8Lib (mask bit 0x1), D3d6Lib (0x10),
+   D3d7Lib (0x20), in that order; each loaded by its plain name, else as "Stealth\Render\<name>" from the
+   data folder (0x4044E1: LoadLibrary, then GetProcAddress of Detect, Initialise, SelectDevice, OpenMode...),
+   its Detect called with one argument, the list (cdecl; 0x403D33 `call [ecx+0x14]`, `add esp,4`), the DLL
+   freed. The list (0x403410) = { records, count }, count set to 0 first; 20 records of 0xB4 bytes, each left
+   by the constructor with +0x3C (its renderer device) -1, +0x9C -1, +0xA0 0xFF, +0xAC a table of 100 display
+   modes of 0x3C bytes, the rest 0. Each Detect appends its devices; LauncherConfig.ini's Device is a record
+   number in this list. Our D3d7Lib.dll writes the DX7 records and their modes to devices.txt after its
+   Detect (src/device_list.inc), exactly as at a game start. Run in a child process (6.7): the renderers,
+   GOG's patch.dll and DXWrapper never load into the window's process. */
+typedef void (__cdecl *DetectFn)(void *list);
+static int detect_renderers(void) {
+    static const char *const names[3] = { "Sft8Lib.dll", "D3d6Lib.dll", "D3d7Lib.dll" };
+    struct { unsigned char *rec; int count; } list;
+    char p[340];
+    int i;
+    wsprintfA(p, "%sdata", g_dir);
+    SetCurrentDirectoryA(p);                      /* where "Stealth\Render\..." is found, as for the game */
+    list.rec = (unsigned char*)heap_alloc(20 * 0xB4);
+    if (!list.rec) return 0x100;
+    memset(list.rec, 0, 20 * 0xB4);
+    for (i = 0; i < 20; i++) {
+        unsigned char *r = list.rec + i * 0xB4;
+        *(int*)(r + 0x3C) = -1; *(int*)(r + 0x9C) = -1; r[0xA0] = 0xFF;
+        if (!(*(void**)(r + 0xAC) = heap_alloc(100 * 0x3C))) return 0x100;
+        memset(*(void**)(r + 0xAC), 0, 100 * 0x3C);
+    }
+    list.count = 0;
+    for (i = 0; i < 3; i++) {
+        HMODULE m = LoadLibraryA(names[i]);
+        DetectFn d;
+        if (!m) { wsprintfA(p, "Stealth\\Render\\%s", names[i]); m = LoadLibraryA(p); }
+        if (!m) continue;
+        d = (DetectFn)GetProcAddress(m, "Detect");
+        if (d) d(&list);
+        FreeLibrary(m);
+    }
+    return list.count;
+}
+/* the launcher at start: devices.txt missing (a new install, or deleted) -> --detect in a child process,
+   at most 30 s. 1 = devices.txt is there now. */
+static int devices_known(void) {
+    char p[340];
+    int n, ok;
+    LcDevs *d;
+    char *t;
+    wsprintfA(p, "%sSoulbringerModern\\devices.txt", g_dir);
+    t = file_read(p, &n, 0);
+    d = (LcDevs*)heap_alloc(sizeof *d);
+    ok = t && d && lc_devices_parse(t, n, d) && lc_pick_device(d) >= 0;
+    heap_free(t); heap_free(d);
+    return ok;
+}
+static void ensure_devices(void) {
+    char exe[340], cmd[400], dir[340];
+    STARTUPINFOA si;
+    PROCESS_INFORMATION pi;
+    DWORD code = 0;
+    wsprintfA(exe, "%sdata\\Stealth\\Render\\D3d7Lib_orig.dll", g_dir);
+    if (!exists(exe) || game_running() || devices_known()) return;   /* no mod (D3d7Lib.dll would not write it), or nothing to do */
+    GetModuleFileNameA(0, exe, sizeof exe);
+    wsprintfA(cmd, "\"%s\" --detect", exe);
+    wsprintfA(dir, "%sdata", g_dir);
+    memset(&si, 0, sizeof si);
+    si.cb = sizeof si;
+    if (!CreateProcessA(exe, cmd, 0, 0, 0, 0, 0, dir, &si, &pi)) return;
+    if (WaitForSingleObject(pi.proc, 30000) != 0) TerminateProcess(pi.proc, 0x200);
+    GetExitCodeProcess(pi.proc, &code);
+    g_detectRun = 1; g_detectCode = (int)code;
+    CloseHandle(pi.thread); CloseHandle(pi.proc);
+}
+
 static int has_arg(const char *a) {
     const char *c = GetCommandLineA();
     int i, j;
@@ -926,6 +1016,8 @@ static int run(void) {
     int dpi;
     g_inst = GetModuleHandleA(0);
     paths();
+    if (has_arg("--detect")) return detect_renderers();   /* the child process of ensure_devices */
+    if (!has_arg("--write-config")) ensure_devices();
     list_monitors();
     read_state();
     if (has_arg("--write-config")) {             /* smoke test: Play's writes, no window, no game */

@@ -2481,7 +2481,7 @@ static void init(HMODULE self, const char *how) {
     GetModuleFileNameA(0, exe, sizeof exe);
     exe[259] = 0;
     en = basename_of(exe);
-    if (streqi(en, "Soulbringer.exe")) return;                     /* the launcher: nothing */
+    if (streqi(en, "Soulbringer.exe") || streqi(en, "SoulbringerModern.exe")) return;   /* a launcher (ours: its --detect child loads DXWrapper): nothing */
     copyn(g_dir, exe, sizeof g_dir);
     {   char *b = (char*)basename_of(g_dir); *b = 0; }
     wsprintfA(ini, "%sSoulbringerModern.ini", g_dir);

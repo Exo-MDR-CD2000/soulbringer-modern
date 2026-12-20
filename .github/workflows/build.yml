@@ -95,6 +95,14 @@ jobs:
           curl -fsSL -o "DSOAL-source-$DSOAL_C.zip" "https://github.com/kcat/dsoal/archive/$DSOAL_C.zip"
           curl -fsSL -o "OpenALSoft-source-$ALS_C.zip" "https://github.com/kcat/openal-soft/archive/$ALS_C.zip"
           printf '\nBundled: [DSOAL](https://github.com/kcat/dsoal/tree/%s) and [OpenAL Soft](https://github.com/kcat/openal-soft/tree/%s) (GNU LGPL; their source is attached below).\n' "$DSOAL_C" "$ALS_C" >> notes.md
+          # SHA-256 of the zip and of the files in it a virus scanner may question (README, Troubleshooting)
+          {
+            printf '\nSHA-256:\n'
+            printf -- '- `SoulbringerModern-%s.zip`: `%s`\n' "$VER" "$(sha256sum "release/SoulbringerModern-$VER.zip" | cut -d' ' -f1)"
+            for f in SoulbringerModern.exe SoulbringerModern/D3d7Lib.dll SoulbringerModern/sbm_display.asi; do
+              [ -f "release/SoulbringerModern-$VER/$f" ] && printf -- '- `%s`: `%s`\n' "$f" "$(sha256sum "release/SoulbringerModern-$VER/$f" | cut -d' ' -f1)"
+            done
+          } >> notes.md
           # plain versions are published at once and marked Latest; a suffix makes a draft pre-release
           MODE="--latest"
           case "$VER" in *-*) MODE="--draft --prerelease" ;; esac
