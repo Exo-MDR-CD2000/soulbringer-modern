@@ -1781,6 +1781,80 @@ def wide_spell_test(exe):
           f"none of it at 4:3, with WM 0, another screen, no art" + ('' if not errs else ':\n       ' + '\n       '.join(errs[:14])))
     return 1 if errs else 0
 
+def choice_highlight_test(exe):
+    """[Interface] ChoiceHighlight (choice_highlight.inc, experimental, 2026-12-19): session 11664 (4K): three replies,
+    the game's table (CS) naming the second ("Buy Food and Drink") as chosen; its letters (bottoms 113.03 at the
+    baseline, tops from 70.97). Drawn: a line under its letters (the menu font's hyphen, its top 0.12 x their height
+    below the baseline); the game's pointing hand (slot 54, texels 9..28 x 38..59) turned 45 degrees, its fingertip
+    corner 0.45 x the letters' height right of their ink, in the tiles' bucket; the other replies' letters dimmed to
+    45 %. Nothing with ChoiceHighlight=0, outside a conversation, with no reply chosen or no replies; without the
+    hyphen only the hand."""
+    import math
+    W, H = 3840, 2160
+    def quad(x0, y0, x1, y1, uv=None):
+        pts = ((x0, y0, 0, 0), (x1, y0, 1, 0), (x1, y1, 1, 1), (x0, y0, 0, 0), (x1, y1, 1, 1), (x0, y1, 0, 1))
+        if uv is None: return [f'{x} {y} 0.0001 0.99999' for x, y, _, _ in pts]
+        u0, v0, u1, v1 = uv
+        return [f'{x} {y} 0.0001 0.99999 {(u0 + a * (u1 - u0)) / 256} {(v0 + b * (v1 - v0)) / 256}' for x, y, a, b in pts]
+    line2 = [(36, 79.97, 24, 33), (60, 88.97, 27, 24), (89, 88.97, 24, 35.03), (130, 70.97, 27, 42.06), (160, 88.97, 27, 24), (440, 70.97, 27, 42.06)]
+    other = [(10, 18.97, 24, 33), (40, 27.97, 27, 24), (20, 149.97, 24, 24)]
+    rects = '10 10 256 70 30 71 474 131 10 132 153 192'
+    def frame(band=True):
+        f = ['F']
+        if band: f += ['B 004B686A 4D 6'] + quad(0, 0, 3840, 270) + ['B 004B686A 4D 6'] + quad(0, 1890, 3840, 2160)
+        g = line2 + other
+        f += ['BC 80808080', f'b 0042B0BC 4F {6 * len(g)}'] + sum((quad(x, y, x + w, y + h, (50, 60, 50 + w / 4, 60 + h / 4)) for x, y, w, h in g), []) + ['BC 0']
+        return f + ['R', 'e']
+    def run(f, pre=()):
+        inp = [f'S {W} {H}', 'H 2', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', 'HV 1', 'UV 3', f'CS 3 1 {rects}'] + list(pre) + f
+        out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+        hv = [l.split() for l in out if l.startswith('HV ')]
+        hv = [(int(p[1]), p[2], [float(x) for x in p[3:]]) for p in hv]
+        cols, i = [], 0                            # the glyph buffer's colours: the block of 54 vertices
+        while i < len(out):
+            if out[i].startswith('B ') and out[i].split()[1] == '54':
+                cols = [out[i + 1 + k].split()[2] for k in range(54)]
+            i += 1
+        return hv, cols
+    errs = []
+    base, top = 88.97 + 24, 70.97
+    asc = base - top
+    y = base + 0.12 * asc
+    ul = [36, 467, y, y + 16]                     # x0 x1 y0 y1 (the hyphen 4 texels tall at 4 px per texel)
+    kp = 1.5 * asc / (40 * math.sqrt(0.5)); half = 20 * math.sqrt(0.5) * kp
+    cx, cy = 467 + 0.45 * asc + half, base - 0.35 * asc
+    def hand_ok(q):
+        if q[0] != 0 or q[1] != '54': return f'bucket {q[0]} slot {q[1]}, expected 0 and 54'
+        for k in range(6):
+            x, yy, u, v = q[2][k*4:k*4+4]
+            tx, ty = u - 9 - 9.5, v - 38 - 10.5
+            if abs(tx) != 9.5 or abs(ty) != 10.5: return f'corner {k} texel {u},{v} not a corner of 9..28 x 38..59'
+            ex, ey = cx + (tx + ty) * math.sqrt(0.5) * kp, cy + (ty - tx) * math.sqrt(0.5) * kp
+            if abs(x - ex) > 0.02 or abs(yy - ey) > 0.02: return f'corner {k} at {x},{yy}, expected {ex:.3f},{ey:.3f}'
+        return ''
+    def ul_ok(q):
+        if q[1] != '4F': return f'slot {q[1]}'
+        xs, ys = q[2][0::4], q[2][1::4]
+        got = [min(xs), max(xs), min(ys), max(ys)]
+        return '' if all(abs(a - b) < 0.02 for a, b in zip(got, ul)) else f'at {got}, expected {ul}'
+    hv, cols = run(frame())
+    if len(hv) != 2: errs.append(f'chosen reply: {len(hv)} quads drawn, expected underline and hand')
+    else:
+        for what, e in (('underline', ul_ok(hv[0])), ('hand', hand_ok(hv[1]))):
+            if e: errs.append(f'{what}: {e}')
+    want = ['80808080'] * 36 + ['80393939'] * 18
+    if cols != want: errs.append(f'letter colours {sorted(set(zip(range(54), cols)) - set(zip(range(54), want)))[:4]}..., expected the chosen reply as drawn, the others at 45 %')
+    for what, f, pre, n in (('ChoiceHighlight=0', frame(), ['CL 0'], 0), ('no letterbox', frame(band=False), [], 0),
+                            ('no reply chosen', frame(), ['CS 3 -1 ' + rects], 0), ('no replies', frame(), ['CS 0 -1'], 0),
+                            ('no hyphen in the font', frame(), ['CU 0 0 0 0 0'], 1)):
+        hv, cols = run(f, pre)
+        if len(hv) != n or (n and hand_ok(hv[0])): errs.append(f'{what}: {len(hv)} quads {[(q[0], q[1]) for q in hv]}, expected {"only the hand" if n else "none"}')
+        if n == 0 and cols != ['80808080'] * 54: errs.append(f'{what}: letters dimmed')
+    print(f"{'ok  ' if not errs else 'FAIL'} choice highlight (ChoiceHighlight=1): the reply the game's table names underlined (the menu font's hyphen), the game's pointing "
+          f"hand (slot 54) turned to point left beside it in the tiles' bucket, the other replies dimmed to 45 %; nothing with 0, outside a conversation, with none chosen or no "
+          f"replies; without the hyphen only the hand" + ('' if not errs else ':\n       ' + '\n       '.join(errs)))
+    return 1 if errs else 0
+
 def wide_inventory_test(exe):
     """[Interface] WideMenus, the inventory, the character screen, the item description and trade (wide_menus.inc, WM_BAR; the same rules, their own patches): its picture holds the 4:3 HUD bar, ours the extended
     one. The strips, seven patches and the gauge fills are drawn from slot F4, the fills last; the compass and an item on
@@ -2867,8 +2941,37 @@ def journal_text_test(exe):
         want = [x + m(a) - a if js and a is not None else m(x + 9) - 9 for x, y, a, kind in allg]
         if len(got) != len(want) or any(abs(p - q) > 0.02 for p, q in zip(got, want)):
             errs.append(f'JournalSpacing={js}, WideTextLines={ts}: first differences {[(k, round(p, 2), round(q, 2)) for k, (p, q) in enumerate(zip(got, want)) if abs(p - q) > 0.02][:4]} ({len(got)} glyphs)')
+    # the heading drawn larger than the list (JournalTitles): raised by what it grew, its height x (1 - Journal /
+    # JournalTitles): 39 px at 100/150 -> 13, at once; the rows stay; same sizes or JournalSpacing=0: not
+    def hframe(align):
+        f = ['F']
+        for k, mat in enumerate(('66', '67', '68', '69', '6A', '6B')):
+            x0 = (k % 3) * W / 3; y0 = (k // 3) * H / 2
+            f += [f'b 004B686A {mat} 6'] + tile(x0, y0, x0 + W / 3, y0 + H / 2)
+        tg = line(1700, 300, 7); rg = line(1650, 380, 17)
+        f += ['JK 2'] + [f'TG 2100000 1600 300 2240 338 {align} {x} {y} 39 head' for x, y in tg]
+        f += ['JK 1'] + [f'TG 2101000 1500 380 2340 405 0 {x} {y} 25 row' for x, y in rg]
+        f += [f'b 0042B0BC 50 {6 * (len(tg) + len(rg))}'] + sum((quad(x, y, 18, 39) for x, y in tg), []) + sum((quad(x, y) for x, y in rg), []) + ['R', 'e']
+        return f, len(tg), len(rg)
+    def tops(out, n):
+        out, res, i = out.split('\n'), [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                k = int(out[i].split()[1]); vs = [float(l.split()[1]) for l in out[i + 1:i + 1 + k]]; i += k + 1
+                if k == 6 * n: res = [min(vs[q:q + 6]) for q in range(0, k, 6)]
+            else: i += 1
+        return res
+    # the game's two places for "Journal": left-aligned when the journal opens (50 px higher at 4K: moved down to the
+    # other), centred (an entry's title's) after coming back from an entry
+    for js, jt, al, dy in ((1, '100 150', 2, -13.0), (1, '200 300', 2, -13.0), (1, '200 200', 2, 0.0), (0, '100 150', 2, 0.0),
+                           (1, '100 150', 0, 37.0), (1, '200 200', 0, 50.0), (0, '100 150', 0, 0.0)):
+        hf, nt, nr = hframe(al)
+        got = tops(run(js, 1, [f'JT {jt}'] + hf), nt + nr)
+        if len(got) != nt + nr or any(abs(y - (300 + dy)) > 0.02 for y in got[:nt]) or any(abs(y - 380) > 0.02 for y in got[nt:]):
+            errs.append(f'JournalSpacing={js}, sizes {jt}, align {al}: heading tops {sorted(set(round(y, 2) for y in got[:nt]))}, rows {sorted(set(round(y, 2) for y in got[nt:]))}; expected {300 + dy}, 380')
     print(f"{'ok  ' if not errs else 'FAIL'} journal text (JournalSpacing): entry and long title laid out at the page's 1725 px at 4K 16:9; entry moved by its left edge, "
-          f"titles and rows by their centre, at the game's letter pitch; a row wider than the page, other wrapped text and JournalSpacing=0 as before")
+          f"titles and rows by their centre, at the game's letter pitch; a row wider than the page, other wrapped text and JournalSpacing=0 as before; "
+          f"the larger heading raised by what it grew over the list's letters")
     for e in errs: print('     ' + e)
     return 1 if errs else 0
 
@@ -3684,7 +3787,7 @@ def stock_lists():
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Textures', 'FullColor'): 'g_cfgFullColor', ('Interface', 'WideMenus'): 'g_cfgWideMenus', ('Interface', 'CursorSize'): 'g_cfgCursor', ('Interface', 'MouseSpeed'): 'g_cfgMouseSpeed', ('Interface', 'MouseSpeedFollowsScreen'): 'g_cfgMouseFollow', ('Interface', 'CameraSpeed'): 'g_cfgCameraSpeed', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
-           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('FontFixes', 'JournalSpacing'): 'g_cfgJournalSpacing', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuTexels'): 'g_cfgMenuTexels', ('Fixes', 'MenuButtons'): 'g_cfgMenuButtons', ('Fixes', 'ItemNumbers'): 'g_cfgItemNumbers', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Interface', 'MenuKey'): 'g_cfgMenuKey', ('Interface', 'Subtitles'): 'g_cfgSubtitles',
+           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('FontFixes', 'JournalSpacing'): 'g_cfgJournalSpacing', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuTexels'): 'g_cfgMenuTexels', ('Fixes', 'MenuButtons'): 'g_cfgMenuButtons', ('Interface', 'ChoiceHighlight'): 'g_cfgChoiceHighlight', ('Fixes', 'ItemNumbers'): 'g_cfgItemNumbers', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Interface', 'MenuKey'): 'g_cfgMenuKey', ('Interface', 'Subtitles'): 'g_cfgSubtitles',
            ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
@@ -3857,7 +3960,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_journal_test(exe) + wide_spell_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + spell_orb_test(exe) + menu_buttons_test(exe) + item_numbers_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + journal_text_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + entry_fit_test(exe) + entry_box_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + subtitles_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_journal_test(exe) + wide_spell_test(exe) + choice_highlight_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + spell_orb_test(exe) + menu_buttons_test(exe) + item_numbers_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + journal_text_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + entry_fit_test(exe) + entry_box_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + subtitles_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

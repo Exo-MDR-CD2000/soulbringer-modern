@@ -30,6 +30,7 @@ static const LsInt ls_ints[] = {
     { "Interface", "WideMenus",              1,  0,   1, &g_cfgWideMenus,       LS_UI    },
     { "Interface", "DragScrollBar",          1,  0,   1, &g_cfgDragScroll,      LS_LINES },
     { "Interface", "DragGrabMargin",         8,  0,  40, &g_cfgDragMargin,      LS_LINES },
+    { "Interface", "ChoiceHighlight",        1,  0,   1, &g_cfgChoiceHighlight, LS_UI    },
     { "FontFixes", "HideSpaceQuads",         1,  0,   1, &g_cfgHideSpaceQuads,  LS_UI    },
     { "FontFixes", "WideTextLines",          1,  0,   1, &g_cfgTextSpacing,     LS_UI    },
     { "FontFixes", "DescriptionSpacing",     1,  0,   1, &g_cfgDescSpacing,     LS_WRAP  },

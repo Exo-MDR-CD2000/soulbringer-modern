@@ -34,6 +34,11 @@
  *          OT <0|1>                    [Fixes] HudOrbTops: the orb tops 1:1 on the bar's texels, with Hud=extended from the wide bar's art (orb_tops.inc; default 1)
  *          IN <0|1>                    [Fixes] ItemNumbers: prices and counts in front of the 3D items (item_numbers.inc; default 1)
  *          BT <0|1>                    [Fixes] MenuButtons: the character screen's - and + in their sockets (menu_buttons.inc; default 1)
+ *          CL <0|1>                    [Interface] ChoiceHighlight: the hovered conversation choice underlined (choice_highlight.inc; default 1)
+ *          CU <slot> <u> <v> <w> <h>   the menu font's hyphen for it (slot hex, texels; slot 0 = none)
+ *          CS <n> <hov> <x0 y0 x1 y1>... the game's conversation replies (cu_game): count, hovered (-1 none), rectangles
+ *          HV <0|1>                    our quads also printed whole: "HV <bucket> <material>" + 6 x "x y u v"
+ *          BC <hex>                    the colour word of the vertices that follow (default 0)
  *          MO <0|1>                    [Fixes] MenuHudOrbs: the bottom bar's orbs on menu screens unsmoothed (menu_orbs.inc; default 1)
  *          HC <0|1>                    [Fixes] HudCompass: the compass unsmoothed (hud_compass.inc; default 0, as in the DLL)
  *          DB <0|1>                    [Fixes] DialogBoxes: the quit/load dialog box unsmoothed (dialog_boxes.inc; default 0, as in the DLL)
@@ -74,6 +79,8 @@ static int g_cfgDragMargin = 8;    /* "DM <px>": [Interface] DragGrabMargin (scr
 static int g_cfgDragScroll = 1;    /* "DG <0|1>": [Interface] DragScrollBar (scroll_drag.inc) */
 static int g_cfgDescSpacing = 1;   /* "DS <0|1>": [FontFixes] DescriptionSpacing (text_box.inc) */
 static int g_cfgJournalSpacing = 1;   /* "JS <0|1>": [FontFixes] JournalSpacing (journal_text.inc) */
+static float g_hJrRatio = 100.0f / 150.0f;   /* "JT <Journal %> <JournalTitles %>": the sizes (DLL: font_places.inc) */
+static float jr_title_ratio(void) { return g_hJrRatio; }
 static int g_cfgMenuTexels = 1;    /* "MT <0|1>": [Fixes] MenuTexels (hud_texels.inc) */
 static int g_cfgWideMenus = 1;     /* "WM <cfg> <texture ready> <slot of the main menu's top left tile, hex>": [Interface] WideMenus (wide_menus.inc) */
 static int g_cfgHudTexels = 1;     /* "HT <0|1>": [Fixes] HudTexels (hud_texels.inc) */
@@ -85,6 +92,13 @@ static int g_tbfNoGuard = 0;           /* "TN 1": its guard off (mutation check)
 #define TBF_NO_GUARD g_tbfNoGuard
 static int g_cfgItemNumbers = 1;   /* "IN <0|1>": [Fixes] ItemNumbers (item_numbers.inc) */
 static int g_cfgMenuButtons = 1;   /* "BT <0|1>": [Fixes] MenuButtons (menu_buttons.inc) */
+static int g_cfgChoiceHighlight = 1;   /* "CL <0|1>": [Interface] ChoiceHighlight (choice_highlight.inc) */
+static int g_hCuOk = 1; static DWORD g_hCuMat = 0x4F; static float g_hCu[4] = { 100, 40, 12, 4 };   /* "CU <slot hex> <u> <v> <w> <h>": the menu font's hyphen (0 = none) */
+static int cu_rule(DWORD* mat, float* u, float* v, float* w, float* h) { if (!g_hCuOk) return 0; *mat = g_hCuMat; *u = g_hCu[0]; *v = g_hCu[1]; *w = g_hCu[2]; *h = g_hCu[3]; return 1; }
+static int g_hCsN, g_hCsHov = -1; static float g_hCsR[16 * 4];   /* "CS <n> <hovered> <x0 y0 x1 y1> x n": the game's replies */
+static int cu_game(int* hov, float* r) { int i; *hov = g_hCsHov; for (i = 0; i < g_hCsN * 4; i++) r[i] = g_hCsR[i]; return g_hCsN; }
+static int g_printHV;      /* "HV 1": our quads also as "HV <bucket> <material>" + 6 x "x y u v" (texels of 256) */
+static DWORD g_inColour;   /* "BC <hex>": the colour word of the vertices that follow */
 static int g_cfgMenuHudOrbs = 1;   /* "MO <0|1>": [Fixes] MenuHudOrbs (menu_orbs.inc) */    /* "OT <0|1>": [Fixes] HudOrbTops (orb_tops.inc) */
 static int g_harnessLive = 0;    /* "V 1": tooltips take the game cursor (C) as anchor, as the DLL does */
 #define UI_LIVE_CURSOR g_harnessLive
@@ -103,6 +117,11 @@ static void ui_draw_quad(DWORD bucket, DWORD mat, DWORD a3, const float* v6) {
     for (k = 0; k < 6; k++) for (j = 0; j < 4; j++) { float x = v6[k*8+f[j]]; if (x < m[j][0]) m[j][0] = x; if (x > m[j][1]) m[j][1] = x; }
     if (g_barsLen < (int)sizeof(g_barsOut) - 200) g_barsLen += sprintf(g_barsOut + g_barsLen, "HQ %X %.2f %.2f %.2f %.2f %.5f %.5f %.5f %.5f\n",
         (unsigned)mat, m[0][0], m[0][1], m[1][0], m[1][1], m[2][0], m[2][1], m[3][0], m[3][1]);
+    if (g_printHV && g_barsLen < (int)sizeof(g_barsOut) - 600) {
+        g_barsLen += sprintf(g_barsOut + g_barsLen, "HV %u %X", (unsigned)bucket, (unsigned)mat);
+        for (k = 0; k < 6; k++) g_barsLen += sprintf(g_barsOut + g_barsLen, " %.3f %.3f %.3f %.3f", v6[k*8], v6[k*8+1], v6[k*8+6] * 256.0f, v6[k*8+7] * 256.0f);
+        g_barsLen += sprintf(g_barsOut + g_barsLen, "\n");
+    }
 }
 static int g_capturing = 0, g_capReq = 0, g_marker = 0, g_ncap = 0;
 typedef struct { const float* v; int n; void* s; DWORD caller; int idx; DWORD a0, a1, a2, a3; int td; } Pending;
@@ -287,6 +306,11 @@ int main(void) {
         else if (!strcmp(t, "OT")) { if (scanf("%d", &g_cfgHudOrbTops) != 1) return 1; }   /* [Fixes] HudOrbTops */
         else if (!strcmp(t, "IN")) { if (scanf("%d", &g_cfgItemNumbers) != 1) return 1; }   /* [Fixes] ItemNumbers */
         else if (!strcmp(t, "BT")) { if (scanf("%d", &g_cfgMenuButtons) != 1) return 1; }   /* [Fixes] MenuButtons */
+        else if (!strcmp(t, "CS")) { int i; if (scanf("%d %d", &g_hCsN, &g_hCsHov) != 2 || g_hCsN < 0 || g_hCsN > 16) return 1; for (i = 0; i < g_hCsN * 4; i++) if (scanf("%f", &g_hCsR[i]) != 1) return 1; }
+        else if (!strcmp(t, "HV")) { if (scanf("%d", &g_printHV) != 1) return 1; }
+        else if (!strcmp(t, "BC")) { unsigned c; if (scanf("%x", &c) != 1) return 1; g_inColour = c; }
+        else if (!strcmp(t, "CL")) { if (scanf("%d", &g_cfgChoiceHighlight) != 1) return 1; }   /* [Interface] ChoiceHighlight */
+        else if (!strcmp(t, "CU")) { unsigned m; if (scanf("%x %f %f %f %f", &m, &g_hCu[0], &g_hCu[1], &g_hCu[2], &g_hCu[3]) != 5) return 1; g_hCuMat = m; g_hCuOk = m != 0; }   /* the hyphen */
         else if (!strcmp(t, "MO")) { if (scanf("%d", &g_cfgMenuHudOrbs) != 1) return 1; }   /* [Fixes] MenuHudOrbs */
         else if (!strcmp(t, "HC")) { if (scanf("%d", &g_cfgHudCompass) != 1) return 1; }    /* [Fixes] HudCompass */
         else if (!strcmp(t, "DB")) { if (scanf("%d", &g_cfgDialogBoxes) != 1) return 1; }   /* [Fixes] DialogBoxes */
@@ -316,6 +340,7 @@ int main(void) {
             int l, r, m, w; if (scanf("%d %d %d %d", &l, &r, &m, &w) != 4) return 1; printf("BW %d\n", bx_wrap_width(l, r, m, w));
         }
         else if (!strcmp(t, "JS")) { if (scanf("%d", &g_cfgJournalSpacing) != 1) return 1; }   /* [FontFixes] JournalSpacing */
+        else if (!strcmp(t, "JT")) { int a, b; if (scanf("%d %d", &a, &b) != 2 || b <= 0) return 1; g_hJrRatio = (float)a / (float)b; }   /* [Text] Journal, JournalTitles */
         else if (!strcmp(t, "TK")) { if (scanf("%d", &g_tsSlot) != 1) return 1; }   /* the following TG glyphs' slot table: 1 a move, 2 a combo's name */
         else if (!strcmp(t, "TM")) { if (scanf("%f", &g_tsRoom) != 1) return 1; }   /* the following TG glyphs are a HUD column label in a slot this wide (canvas units; 0 = not) */
         else if (!strcmp(t, "TR")) { if (scanf("%d", &g_tsRight) != 1) return 1; }   /* the next TG glyph's right edge (0 = not known) */
@@ -645,6 +670,7 @@ int main(void) {
             for (k = 0; k < n; k++) {
                 if (scanf("%f %f %f %f", &vb[nv+k][0], &vb[nv+k][1], &vb[nv+k][2], &vb[nv+k][3]) != 4) return 1;
                 if (t[0] == 'b' && scanf("%f %f", &vb[nv+k][6], &vb[nv+k][7]) != 2) return 1;
+                ((DWORD*)vb[nv+k])[4] = g_inColour;
             }
             memset(&p, 0, sizeof p);
             p.v = vb[nv]; p.n = n; p.caller = c; p.a1 = m; p.td = g_lastX; g_lastX = -1;
@@ -657,6 +683,7 @@ int main(void) {
         printf("B %d\n", ns[i]);
         for (int k = 0; k < ns[i]; k++)
             if (g_printUV == 2) printf("%.3f %.3f %.9f\n", bufs[i][k*8], bufs[i][k*8+1], bufs[i][k*8+2]);   /* "UV 2": depth */
+            else if (g_printUV == 3) printf("%.3f %.3f %08X\n", bufs[i][k*8], bufs[i][k*8+1], (unsigned)((const DWORD*)bufs[i])[k*8+4]);   /* "UV 3": colour */
             else if (g_printUV) printf("%.3f %.3f %.3f %.3f\n", bufs[i][k*8], bufs[i][k*8+1], bufs[i][k*8+6] * 256.0f, bufs[i][k*8+7] * 256.0f);   /* "UV 1": u v in texels of 256 */
             else printf("%.3f %.3f\n", bufs[i][k*8], bufs[i][k*8+1]);
     }

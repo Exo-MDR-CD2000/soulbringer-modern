@@ -14,6 +14,7 @@ A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run we
 - **Menus at their original 4:3 shape** and an unstretched **HUD** (five layouts, among them an experimental native 16:9 HUD)
 - **Larger, sharper text**: every font redrawn at high resolution, with fixes for letter spacing on wide screens
 - **Sharper HUD**, whole long item descriptions and a **draggable description scroll bar** *(experimental)*
+- **Clearer conversation replies** *(experimental)*: the chosen reply is underlined and pointed at by the game's own hand, the others dimmed
 - **In-game settings menu** on **F10** *(experimental)*: change the mod's settings while you play, with keyboard or mouse; most apply at once
 - **Mouse and camera speed** for large screens (the game's cursor crawls at 4K otherwise)
 - **EAX audio** through the bundled [DSOAL](https://github.com/kcat/dsoal)
@@ -79,7 +80,7 @@ The textures are not included. With the [HD Textures pack](https://www.nexusmods
 - **`install.bat` does nothing:** use 0.2.4 or later, extract the whole zip first (not from inside it), and if Windows says "Windows protected your PC", choose **More info** → **Run anyway**.
 - **Windows 11 blocks a DLL:** turn off Smart App Control (see the notice at the top).
 - **No widescreen, menus stretched:** the launcher is probably on a `Dx6:` renderer; pick a `Dx7:` one (Install, step 4).
-- **Something looks wrong:** set `[Debug] Stock=1`, which turns every enhancement off. If that helps, turn the experimental settings (`[FontFixes]`, `[Fixes]`, `[Interface] DragScrollBar`) off one by one to find the cause; the ini says what each one does.
+- **Something looks wrong:** set `[Debug] Stock=1`, which turns every enhancement off. If that helps, turn the experimental settings (`[FontFixes]`, `[Fixes]`, `[Interface] DragScrollBar`, `ChoiceHighlight`) off one by one to find the cause; the ini says what each one does.
 - **Characters find their way oddly:** try `[Fixes] PathfindingFix=0`.
 - **Out of memory with HD textures:** raise `[Textures] ReserveMB`, and leave `FullColor=0`.
 - **Reporting a problem:** set `[Debug] Log=1`, play until it happens and attach the newest log from `SoulbringerModern\logs\`, then set it back to 0. The log has your PC's specs but no personal information (user and computer names are hidden).

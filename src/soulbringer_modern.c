@@ -112,6 +112,7 @@ static int     g_cfgTipFont;    /* [Fonts] Tooltips: tooltip font hbut: 1 Soulbr
 static int     g_cfgCredFont;   /* [Fonts] Credits: 1 = cred (credits, GAME OVER) from the bundled Soulbringer Credits, 0 = the game's */
 static int     g_cfgNumFont;    /* [Fonts] Numbers: 1 = combat numbers numr/numg redrawn (Montserrat ExtraBold), 0 = the game's digits */
 static int     g_cfgUiFont;     /* [Fonts] Interface: 1 = interface fonts 16xY/16xB/16xX redrawn (Montserrat ExtraBold), 0 = the game's pixel font */
+static int     g_cfgChoiceHighlight = 1;   /* [Interface] ChoiceHighlight (experimental): the hovered conversation choice underlined (choice_highlight.inc) */
 static int     g_cfgMenuButtons = 1;    /* [Fixes] MenuButtons (experimental): the character screen's - and + centred in their sockets (menu_buttons.inc) */
 static int     g_cfgItemNumbers = 1;    /* [Fixes] ItemNumbers (experimental): prices and counts in front of the 3D items (item_numbers.inc) */
 static int     g_cfgMenuHudOrbs = 1;    /* [Fixes] MenuHudOrbs (experimental): the bottom bar's orbs on menu screens unsmoothed (menu_orbs.inc) */
@@ -439,6 +440,7 @@ static void init(void) {
         g_cfgHudTexels = (int)GetPrivateProfileIntA("Fixes", "HudTexels", 1, ini);     /* experimental, on */
         g_cfgMenuTexels = (int)GetPrivateProfileIntA("Fixes", "MenuTexels", 1, ini);   /* experimental, on */
         g_cfgMenuButtons = (int)GetPrivateProfileIntA("Fixes", "MenuButtons", 1, ini); /* experimental, on */
+        g_cfgChoiceHighlight = (int)GetPrivateProfileIntA("Interface", "ChoiceHighlight", 1, ini); /* experimental, on */
         g_cfgItemNumbers = (int)GetPrivateProfileIntA("Fixes", "ItemNumbers", 1, ini); /* experimental, on */
         g_cfgMenuHudOrbs = (int)GetPrivateProfileIntA("Fixes", "MenuHudOrbs", 1, ini); /* experimental, on */
         g_cfgHudCompass = (int)GetPrivateProfileIntA("Fixes", "HudCompass", 0, ini);   /* experimental, off */
@@ -506,6 +508,7 @@ static void init(void) {
             g_cfgHudTexels = 0;        /* the HUD tiles' texture coordinates as the game sets them */
             g_cfgMenuTexels = 0;       /* the menu backgrounds' texture coordinates as the game sets them */
             g_cfgMenuButtons = 0;      /* the character screen's - and + where the game draws them */
+            g_cfgChoiceHighlight = 0;  /* the conversation choices as the game draws them */
             g_cfgItemNumbers = 0;      /* the items over their prices and counts, as the game draws them */
             g_cfgMenuHudOrbs = 0;      /* the menu screens' bar orbs as the game draws them */
             g_cfgHudCompass = 0;       /* the compass as the game draws it */
@@ -671,6 +674,45 @@ typedef struct { const float* v; int n; Stat* s; DWORD caller; int idx; DWORD a0
 /* font copies live for the whole process (text objects may point at one after this DLL unloads) */
 #define FP_ALLOC(n) ((DWORD)VirtualAlloc(0, (n), 0x3000 /*MEM_COMMIT|MEM_RESERVE*/, 4 /*PAGE_READWRITE*/))
 #include "font_places.inc"
+static float jr_title_ratio(void) { return (float)ts_pct(8) / (float)ts_pct(TS_JTITLES); }   /* journal_text.inc: Journal / JournalTitles */
+/* choice_highlight.inc: the menu font's hyphen (the game's magc font object at 0x213F3D8, the global its places are
+   copied from; the copies keep the texels): its slot and texels; w and h by size (the draw code pairs them crosswise) */
+static int cu_rule(DWORD* mat, float* u, float* v, float* w, float* h) {
+    const unsigned char *font, *r = 0;
+    int n, i, a, b;
+    if (!readable((const void*)0x213F3D8, 4) || !(font = (const unsigned char*)*(const DWORD*)0x213F3D8) || !readable(font, 0x20)) return 0;
+    if (*(const int*)(font + 8) && readable((const void*)*(const DWORD*)(font + 0xC), 256 * 32)) r = (const unsigned char*)*(const DWORD*)(font + 0xC) + '-' * 32;
+    if (!r || *(const int*)(r + 4) <= 0) {
+        const unsigned char* recs = (const unsigned char*)*(const DWORD*)(font + 4);
+        n = *(const int*)(font + 0x14); r = 0;
+        if (n <= 0 || n > 4096 || !readable(recs, (DWORD)n * 32)) return 0;
+        for (i = 0; i < n; i++) if ((recs[i * 32] | (recs[i * 32 + 1] << 8)) == '-') { r = recs + i * 32; break; }
+    }
+    if (!r || *(const int*)(r + 4) <= 0) return 0;
+    a = *(const int*)(r + 0x10); b = *(const int*)(r + 0x14);
+    if (a <= 0 || b <= 0) return 0;
+    *mat = (DWORD)*(const int*)(r + 4); *u = (float)*(const int*)(r + 8); *v = (float)*(const int*)(r + 0xC);
+    *w = (float)(a > b ? a : b); *h = (float)(a > b ? b : a);   /* a hyphen is wider than tall */
+    return 1;
+}
+/* choice_highlight.inc: the game's conversation replies (0x549E40): shown while [0x213F444]; [0x213F448] text
+   objects in the table at 0x213F3F0 (16 slots); each one's rectangle at +0x2C..+0x38 (screen pixels) and its x
+   offset at +0x60: 30 = the hovered one, 10 the others, 20 each when none is hovered */
+static int cu_game(int* hov, float* r) {
+    int n, i;
+    *hov = -1;
+    if (!readable((const void*)0x213F444, 1) || !*(const unsigned char*)0x213F444 || !readable((const void*)0x213F3F0, 16 * 4 + 0x5C)) return 0;
+    n = *(const int*)0x213F448;
+    if (n <= 0 || n > 16) return 0;
+    for (i = 0; i < n; i++) {
+        const unsigned char* o = (const unsigned char*)*(const DWORD*)(0x213F3F0 + 4 * i);
+        if (!o || !readable(o, 0x68)) return 0;
+        r[i*4] = (float)*(const int*)(o + 0x2C); r[i*4+1] = (float)*(const int*)(o + 0x30);
+        r[i*4+2] = (float)*(const int*)(o + 0x34); r[i*4+3] = (float)*(const int*)(o + 0x38);
+        if (*(const int*)(o + 0x60) == 30) *hov = i;
+    }
+    return n;
+}
 
 /* ---------------------------------------------------------------- text hook (step 3, phase 3)
  * Three code patches, each applied only after its original bytes are

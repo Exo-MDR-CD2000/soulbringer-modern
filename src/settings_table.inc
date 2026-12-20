@@ -247,6 +247,7 @@ static const SmRowDef sm_rows_interface[] = {
     SM_SL("Interface", "CameraSpeed",    "Camera speed", 10, 800, 100, 10, '%', 0),
     SM_SW("Interface", "DragScrollBar",  "Drag scroll bars", 1, SM_EXP),
     SM_SL("Interface", "DragGrabMargin", "Grab margin",  0,  40,   8,  2, 'p', 0),
+    SM_SW("Interface", "ChoiceHighlight", "Highlight chosen reply", 1, SM_EXP),
     SM_HEAD("Settings menu"),
     SM_CH("Interface", "MenuKey",        "Menu key", 10, SM_EXP, "0=Off|F1|F2|F3|F4|F5|F6|F7|F8|F9|F10|F11|F12"),
     SM_HEAD("Language"),

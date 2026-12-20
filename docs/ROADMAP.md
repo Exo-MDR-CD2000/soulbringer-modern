@@ -42,6 +42,7 @@ Order agreed 2026-11-21: layout first, then HUD input (it depends on where the H
   - [x] Conversation text size (`ConversationTextScale`, 2026-11-27: dialogue `0x6800EF` + choice list `0x68017B`); loose letter spacing of the menu font fixed (outline no longer condenses the letters)
   - [x] The player's own portrait (left, box to its right; user 2026-11-30, opening cutscene, session 7332) squared at the top left (`map_left`, mirror of the NPC's), box and text follow; replay test "player portrait"
   - [x] The choice list stays at the top left (x = 20, as in the original): user decision 2026-11-27
+  - [x] Which reply is chosen was hard to see (user, 2026-12-19; the game's only sign is a 20 px shift): `[Interface] ChoiceHighlight` (experimental, default 1, live, Stock off): the reply the game's table names underlined, the game's pointing hand (`TPAGE84`) in raw pixels beside it, the others dimmed; confirmed in game (user: "works best"). Picking from the pentagram's centre was built and reverted (user); not done: rows only as wide as the text, gaps between rows, the game's trailing boxes
 
 **Logging groundwork (done)**
 - [x] Hover events: cursor, tooltip/label box, offset, text metrics, world draws under the cursor

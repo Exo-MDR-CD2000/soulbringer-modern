@@ -199,7 +199,20 @@ static int ts_in_box(const TsObj* o, int how) {
     return m > g_tsBoxL && m < g_tsBoxR;
 }
 #define TS_BOX_MARGIN 6.0f             /* px at 4K, each side of a name in the sharp box (by its letters' quads) */
+/* the journal's heading ("Journal", an entry's title) is drawn larger than the text under it ([Text] JournalTitles,
+   1.5 times by default) from the game's top: it grew down towards the first quest (user, session 9032: "a bit too
+   close"). Raised by what it grew: its letters' height times 1 - Journal / JournalTitles (from the sizes: the
+   letters last drawn were no measure, session 2044: raised far at first, not at all after an entry) */
 static float ts_nudge_y(const TsObj* o) {
+    if (o->kind == JR_TITLE && g_cfgJournalSpacing) {   /* with [FontFixes] JournalSpacing */
+        float r = jr_title_ratio(), dy = r > 0.0f && r < 1.0f ? -o->hmax * (1.0f - r) : 0.0f;
+        /* the game puts "Journal" in two places: left-aligned at canvas y 59.1 when the journal opens, at an entry's
+           title's (centred, 70.2) when you come back from an entry (its text object reused; session 23312: rect y 266
+           and 316 at 4K, the list at 396 both times). The first sat 50 px higher at 4K (user: "off way at the top");
+           both now at the entry title's place (the one the user called right) */
+        if (o->align == 0) dy += 100.0f / 9.0f * g_H / 480.0f;
+        return dy;
+    }
     return (o->room <= 0.0f ? 0.0f : o->slot == 1 ? 7.0f : 2.0f) * g_H / 2160.0f;
 }
 /* a glyph of a combo name in the name box or a HUD column slot is never a tooltip's own text: under the name's tooltip

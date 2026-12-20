@@ -562,6 +562,7 @@ static void wh_shift(const UiBuf* b, float* e, int n, int cursor) {
 #include "hud_texels.inc"       /* [Fixes] HudTexels, MenuTexels (experimental): HUD and menu tiles sample all their texels */
 #include "wide_menus.inc"       /* [Interface] WideMenus (experimental): full-screen menus in 16:9 */
 #include "menu_buttons.inc"     /* [Fixes] MenuButtons (experimental): the character screen's - and + in their sockets */
+#include "choice_highlight.inc" /* [Interface] ChoiceHighlight (experimental): the chosen conversation reply underlined, the game's hand beside it, the others dimmed */
 #include "menu_orbs.inc"        /* [Fixes] MenuHudOrbs (experimental): the bar's orbs on menu screens unsmoothed */
 #include "spell_orbs.inc"       /* [Fixes] MenuHudOrbs: the spell book's selected orb from the red tiles, unsmoothed */
 #include "hud_compass.inc"      /* [Fixes] HudCompass (experimental): the compass unsmoothed */
@@ -931,6 +932,7 @@ static void ui_flush(void) {
     }
     if (wide) wh_emit();                           /* the widescreen bar and its fills, after the flush's quads */
     wm_emit();                                     /* 16:9 menus (wide_menus.inc): strips and patches, over the background tiles only */
+    cu_emit(conv || street);                       /* the chosen conversation reply highlighted (choice_highlight.inc) */
     ot_emit();                                     /* the orb tops (orb_tops.inc), in the bar's bucket */
     mb_emit();                                     /* the character screen's - and + (menu_buttons.inc) */
     mo_emit();                                     /* the bar's orbs on menu screens (menu_orbs.inc), in the background's bucket */
