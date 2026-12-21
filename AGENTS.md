@@ -4,7 +4,7 @@
 
 Read [CLAUDE.md](CLAUDE.md) first. It is the shared project guide for Claude Code and Codex.
 Follow its code, safety, testing, documentation and release rules. Read the latest handoffs
-at the end, the newest entries in [DEVLOG](docs/DEVLOG.md) and the plan for the task.
+at the end (item 37 covers the cursor and world filtering investigation), the newest entries in [DEVLOG](docs/DEVLOG.md) and the plan for the task.
 Use [ROADMAP](docs/ROADMAP.md) for open work. Dated entries can supersede earlier instructions.
 
 Check the repository root, branch, HEAD and working tree before editing. Preserve existing

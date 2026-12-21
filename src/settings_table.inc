@@ -281,6 +281,8 @@ static const SmRowDef sm_rows_fixes[] = {
     SM_SW("Fixes", "MenuButtons",      "Centred stat buttons", 1, SM_EXP),
     SM_SW("Fixes", "ItemNumbers",      "Item numbers in front", 1, SM_EXP),
     SM_SW("Fixes", "HudCompass",       "Sharp compass", 0, SM_EXP),
+    SM_SW("Fixes", "SharpCursor",    "Sharp cursor", 0, SM_EXP),
+    SM_SW("Fixes", "OptionsScreen",    "Sharp options screen", 0, SM_EXP),
     SM_SW("Fixes", "DialogBoxes",      "Sharp dialog boxes", 1, SM_EXP),
 };
 /* M2d D1 (LAUNCHER_PLAN 12.12): read at the game's texture creation (texture_hd.inc th_config), so all

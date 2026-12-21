@@ -566,6 +566,7 @@ static void wh_shift(const UiBuf* b, float* e, int n, int cursor) {
 #include "menu_orbs.inc"        /* [Fixes] MenuHudOrbs (experimental): the bar's orbs on menu screens unsmoothed */
 #include "spell_orbs.inc"       /* [Fixes] MenuHudOrbs: the spell book's selected orb from the red tiles, unsmoothed */
 #include "hud_compass.inc"      /* [Fixes] HudCompass (experimental): the compass unsmoothed */
+#include "options_screen.inc"   /* [Fixes] OptionsScreen: sharp controls and scaled presses */
 #include "dialog_boxes.inc"     /* [Fixes] DialogBoxes (experimental): the quit/load dialog box unsmoothed */
 #include "thumb_cover.inc"      /* [Fixes] ScrollThumbOnTop (experimental): the scroll thumb over the game's black cover */
 
@@ -618,6 +619,53 @@ static int in_tip(float x, float y, int font) {       /* index of the tooltip co
 }
 static float g_ftip[MAXTIP][TIPF]; static int g_nftip;    /* collected over the whole frame */
 
+/* SharpCursor. The layout has already checked the original 32 px square.
+ * Validate the frame on TPAGE82..84 and keep all placed XY and colour bits.
+ * The renderer groups by material, so the cursor needs its own final pass. */
+static int g_scHave, g_scLogged;
+static DWORD g_scMat, g_scA3;
+static float g_scV[48];
+
+static int sc_take(const UiBuf* b, float* e) {
+    float u = 256, v = 256;
+    int k, mask = 0;
+    if (!g_cfgSharpCursor || !SC_AVAILABLE || g_scHave || b->bucket != 2 ||
+        b->mat < 0x52 || b->mat > 0x54) return 0;
+    for (k = 0; k < 6; k++) {
+        float x = e[8*k+6]*256, y = e[8*k+7]*256;
+        if (x < u) u = x;
+        if (y < v) v = y;
+    }
+    if (u < 0 || u > 224 || v < 0 || v > 224 || !near(u,32*(int)(u/32+0.5f)) ||
+        !near(v,32*(int)(v/32+0.5f))) return 0;
+    for (k = 0; k < 6; k++) {
+        float x = e[8*k+6]*256, y = e[8*k+7]*256;
+        int r = near(x,u+31), d = near(y,v+31);
+        if ((!r && !near(x,u)) || (!d && !near(y,v))) return 0;
+        mask |= 1 << (r + 2*d);
+    }
+    if (mask != 15) return 0;
+    for (k = 0; k < 48; k++) ((DWORD*)g_scV)[k] = ((DWORD*)e)[k];
+    for (k = 0; k < 6; k++) {
+        float* q = g_scV + k*8;
+        q[6] = (near(q[6]*256,u) ? u : u+32)/256;
+        q[7] = (near(q[7]*256,v) ? v : v+32)/256;
+    }
+    g_scMat = b->mat; g_scA3 = b->a3; g_scHave = 1;
+    wh_collapse(e);
+    return 1;
+}
+
+static void sc_emit(void) {
+    if (!g_scHave) return;
+    ui_draw_quad(0, g_scMat, g_scA3, g_scV);
+    if (g_cfgLog && !(g_scLogged & (1 << (g_scMat-0x52)))) {
+        LOG("sharp cursor: material %X, full 32x32 frame in separate pass\r\n", (unsigned)g_scMat);
+        g_scLogged |= 1 << (g_scMat-0x52);
+    }
+    g_scHave = 0;
+}
+
 static void ui_flush(void) {
     int i, q, menu, col, bar, conv, street, wide;
     if (!g_nui) return;
@@ -634,6 +682,7 @@ static void ui_flush(void) {
        do not carry the previous frame over: that lags one frame behind.) */
     g_mode = g_fMenu ? 1 : 0;
     menu = g_mode == 1;
+    os_begin(menu);
     g_dFlush++;
     if (!g_dHave && menu && g_ui[0].caller == C_TILES && g_ui[0].n == 6) {
         g_dBefore[0] = g_ui[0].v[0]; g_dBefore[1] = g_ui[0].v[8]; g_dBefore[2] = g_ui[0].v[16]; g_dBefore[3] = g_ui[0].v[1];
@@ -850,8 +899,8 @@ static void ui_flush(void) {
             mo_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* menu_orbs.inc: the bar's orbs on menu screens */
             so_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* spell_orbs.inc: the spell book's selected orb */
             mb_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* menu_buttons.inc: the character screen's - and + */
-            hc_fix(&g_ui[i], e, ay, by, menu);         /* hud_compass.inc: the compass */
-            db_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* dialog_boxes.inc: the quit/load dialog box */
+            hc_fix(&g_ui[i], e, ax, bx, ay, by);         /* hud_compass.inc: the compass */
+            if (!os_control(i)) db_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* dialog_boxes.inc: the quit/load dialog box */
             tc_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* thumb_cover.inc: the black cover in the scroll track */
             if (wide && wh_take(&g_ui[i], e, ax, bx, ay, by)) { ui_note(&g_ui[i], 'W', 'S'); g_dMoved++; continue; }   /* drawn again by wh_emit */
             if (menu && wm_take_fill(&g_ui[i], e, ax, bx, ay, by)) { ui_note(&g_ui[i], 'W', 'S'); g_dMoved++; continue; }   /* wide_menus.inc: drawn again over the extended bar */
@@ -912,7 +961,10 @@ static void ui_flush(void) {
                 if (wide && how == 2 && ot_take(&g_ui[i], e)) { ui_note(&g_ui[i], 'W', 'O'); g_dMoved++; continue; }   /* orb_tops.inc */
                 if (menu && !cursor) wm_bar_shift(c, e, 6); /* wide_menus.inc: on the extended bar */
                 if (menu && !cursor && !tsp) wm_page_shift(e, 6);   /* wide_menus.inc: with its part of a 16:9 menu drawn in pieces (text the text code placed: there) */
-                if (menu && c == C_TEXT) db_label(e, ax, bx, ay, by);
+                if (menu && c == C_TEXT) {
+                    os_label(e, ax, bx, ay, by);
+                    db_label(e, ax, bx, ay, by);
+                }
                 if (menu && c == C_TEXT) in_text(e);        /* item_numbers.inc: in front of the item it meets */
                 if (menu && cursor) wm_cursor(e);          /* wide_menus.inc: at the real mouse, also over the strips */
                 if (menu) wm_note(&g_ui[i], e);             /* wide_menus.inc: the background tiles, as placed */
@@ -923,9 +975,14 @@ static void ui_flush(void) {
                 if (tc_keep(e)) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }                     /* thumb_cover.inc */
                 if (!wide && ot_keep(e)) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }      /* orb_tops.inc: in the bar's bucket */
                 ui_note(&g_ui[i], how_char(how, menu), cursor ? 'C' : rigid ? 'G' : 'S');
+                if (cursor) {
+                    int sharp = sc_take(&g_ui[i], e);
 #ifdef UI_CURSOR_HOOK
-                if (cursor) UI_CURSOR_HOOK(e, g_ui[i].bucket, g_ui[i].mat, g_ui[i].a3);   /* the settings menu draws it again over its panel */
+                    UI_CURSOR_HOOK(sharp ? g_scV : e, sharp ? 0 : g_ui[i].bucket, g_ui[i].mat, g_ui[i].a3);
+#else
+                    (void)sharp;
 #endif
+                }
             }
             g_dMoved++; if (cursor) g_dCursor++;
         }
@@ -938,6 +995,7 @@ static void ui_flush(void) {
     mo_emit();                                     /* the bar's orbs on menu screens (menu_orbs.inc), in the background's bucket */
     so_emit();                                     /* the spell book's selected orb (spell_orbs.inc), in the background's bucket */
     hc_emit();                                     /* the compass (hud_compass.inc), after the orb tops: drawn over them */
+    os_emit();                                     /* before the optional Quit overlay */
     db_emit();                                     /* the quit/load dialog box (dialog_boxes.inc), in the background's bucket */
     tc_emit();                                     /* the scroll track's black cover (thumb_cover.inc), in the background's bucket */
     ts_report(g_capturing);                        /* text_spacing.inc (log) */

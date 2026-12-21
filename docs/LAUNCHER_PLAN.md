@@ -1,5 +1,6 @@
 # Soulbringer Modern launcher: plan
 
+**Unreleased (2026-12-21).** The shared Fixes page now includes Sharp options screen and Sharp cursor. Both are live, experimental and off by default, like Sharp compass. DialogBoxes defaults on. Stock overrides all four. Launcher smoke checks passed with the new table.
 **Released in 0.3.0 (2026-12-20).** `SoulbringerModern.exe` ships in the zip and sets the game up by itself on a new install (route A, section 4a: the renderers' `Detect` in a `--detect` child process); clean-copy test passed on the user's laptop. Open: phase 4 polish, Q9 (after Play), the subtitle/voice language rows as they come, another PC (G1). (On hold 2026-12-14 to 2026-12-19 for the widescreen menus.)
 
 Plan (2026-12-09, user's request; branch `launcher`; revised 2026-12-11 on branch `launcher-exe`, see section 0b; steps A and B1 done and D2 decided 2026-12-12, sections 0e and 0f; the launcher itself built since 2026-12-12, shipped since 0.3.0). Build only when the user says so, one phase at a time; this file is a living plan: update the phase table (section 11) after every step or finding.

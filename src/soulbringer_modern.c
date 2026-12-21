@@ -119,6 +119,8 @@ static int     g_cfgMenuHudOrbs = 1;    /* [Fixes] MenuHudOrbs (experimental): t
 static int     g_cfgTextBufferFlush = 1; /* [Fixes] LongText (experimental, 2026-12-07): the layout flushed before the renderer draws a full vertex buffer early, so long text (item descriptions at 4K) is placed whole (text_buffer.inc) */
 static int     g_cfgHudCompass = 0;     /* [Fixes] HudCompass (experimental, off by default: user 2026-12-07, the original look until all smoothing can go; docs/OPTIONS_SCREEN_SHARPNESS.md): the compass unsmoothed (hud_compass.inc) */
 static int     g_cfgThumbOnTop = 1;     /* [Fixes] ScrollThumbOnTop (experimental): the description's scroll thumb drawn over the game's black cover (thumb_cover.inc) */
+static int     g_cfgSharpCursor = 0;  /* [Fixes] SharpCursor: point-sampled cursor frames */
+static int     g_cfgOptionsScreen = 0;  /* [Fixes] OptionsScreen: sharp original Options controls */
 static int     g_cfgDialogBoxes = 1;    /* [Fixes] DialogBoxes (experimental): sharp quit/load boxes and button feedback */
 static int     g_cfgMenuTexels = 1;    /* [Fixes] MenuTexels (experimental): the menu screens' background tiles sample all their texels (hud_texels.inc) */
 static int     g_cfgFullColor = 0;    /* [Textures] FullColor (experimental): no DXT1 copies of the textures (texture_color.inc) */
@@ -445,6 +447,8 @@ static void init(void) {
         g_cfgMenuHudOrbs = (int)GetPrivateProfileIntA("Fixes", "MenuHudOrbs", 1, ini); /* experimental, on */
         g_cfgHudCompass = (int)GetPrivateProfileIntA("Fixes", "HudCompass", 0, ini);   /* experimental, off */
         g_cfgTextBufferFlush = (int)GetPrivateProfileIntA("Fixes", "LongText", 1, ini);   /* experimental, on */
+        g_cfgSharpCursor = (int)GetPrivateProfileIntA("Fixes", "SharpCursor", 0, ini);
+        g_cfgOptionsScreen = (int)GetPrivateProfileIntA("Fixes", "OptionsScreen", 0, ini);
         g_cfgDialogBoxes = (int)GetPrivateProfileIntA("Fixes", "DialogBoxes", 1, ini); /* experimental, on */
         g_cfgThumbOnTop = (int)GetPrivateProfileIntA("Fixes", "ScrollThumbOnTop", 1, ini); /* experimental, on */
         g_cfgTextSpacing = (int)GetPrivateProfileIntA("FontFixes", "WideTextLines", 1, ini); /* experimental, on */
@@ -514,6 +518,8 @@ static void init(void) {
             g_cfgHudCompass = 0;       /* the compass as the game draws it */
             g_cfgTextBufferFlush = 0;  /* the layout flushed only at the game's own RenderAllBuffers */
             g_cfgThumbOnTop = 0;       /* the scroll thumb under the game's black cover, as shipped */
+            g_cfgSharpCursor = 0;
+            g_cfgOptionsScreen = 0;
             g_cfgDialogBoxes = 0;      /* the quit/load dialog box as the game draws it */
             g_cfgTextSpacing = 0;      /* text letters each moved by their own centre, as the layout did before */
             g_cfgDragScroll = 0;       /* the description's scroll bar moves by the game's clicks only */
@@ -1700,7 +1706,24 @@ static void ui_draw_quad(DWORD bucket, DWORD mat, DWORD a3, const float* v6);
 #define UI_LIVE_CURSOR readable((const void*)EXE_CURSOR, 8)   /* tooltip anchor: the game's cursor this frame */
 static void sm_cursor(const float* e, DWORD bucket, DWORD mat, DWORD a3);   /* settings_menu.inc: the placed cursor, drawn again over the menu */
 #define UI_CURSOR_HOOK sm_cursor
+#define SC_AVAILABLE (g_fn[IDX_RenderAllBuffers] != 0)
 #define UI_MOUSE_SPEED ms_wanted()   /* mouse_speed.inc: the mouse hook is wanted for the speed too */
+/* Options value buttons are text-only controls (0x62C1DC). The text draw at
+ * 0x42636E lowers either selected index by one pixel unless flag 0x40 is set.
+ * Read only the selected records' original pixel bounds, never the text pointer. */
+static int os_value_rect(int which, int* rect) {
+    const int* ids = (const int*)0x6B8884;
+    const int* count = (const int*)0x357DBA0;
+    const DWORD* control;
+    int i, k;
+    if (!readable(ids, 8) || !readable(count, 4)) return 0;
+    i = ids[which];
+    if (i < 0 || i >= *count || i >= 128) return 0;
+    control = (const DWORD*)(0x3576864 + i * 0x94);
+    if (!readable(control, 20) || (control[0] & 0x47) != 3) return 0;
+    for (k = 0; k < 4; k++) rect[k] = (int)control[1+k];
+    return 1;
+}
 #include "ui_layout.inc"
 #include "text_box_hook.inc"    /* [FontFixes] DescriptionSpacing: the two line breakers and the box's per-line calls */
 /* live_settings.inc: is the part a live setting needs set up in this process? */
@@ -1957,6 +1980,14 @@ void __cdecl hook_pre(DWORD* frame) {
         if (idx == IDX_StartScene) ui_frame_start();
         else if (idx == IDX_RenderAllBuffers || idx == IDX_EndFrame || idx == IDX_EndScene) {
             ui_flush();
+            /* Only at a real draw boundary, never during an early text flush.
+             * Finish the other buckets before submitting the sharp pointer. */
+            if (g_scHave) {
+                typedef void (__cdecl *CursorPassFn)(void);
+                ((CursorPassFn)g_fn[IDX_RenderAllBuffers])();
+                tbf_pass_end();
+                sc_emit();
+            }
             tbf_pass_end();   /* text_buffer.inc: the renderer draws every buffer now */
             tb_pass_end();
             if (idx == IDX_EndFrame) ui_conv_end();

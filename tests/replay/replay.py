@@ -1903,7 +1903,7 @@ def wide_inventory_test(exe):
     for wa, PATCH, W, H, cap, hud in [(wa, p) + x for wa, p in ((5, PATCH), (6, CHAR), (7, ITEM), (8, TRADE)) for x in ((3840, 2160, 0, 2), (3840, 2160, 0, 0), (1920, 1080, 0, 2), (3440, 1440, 0, 2), (3440, 1440, 16 / 9, 2))]:
         what = f'screen {wa}, {W}x{H} cap {cap:.2f} HUD {hud}'; t, ty, L = H / 576, H / 512, W / 2 - 384 * H / 576
         q, b, _ = run(W, H, screen(W, H), cap=cap, hud=hud, wm=f'1 1 66\nWA {wa} {wa}')
-        if [x[0] for x in q] != ['F4'] * (6 + len(PATCH)): errs.append(f'{what}: drawn by us {[x[0] for x in q]}, expected 2 strips, {len(PATCH)} patches and 2 x 2 fill pieces (F4)'); continue
+        if [x[0] for x in q] != ['F4'] * (6 + len(PATCH)) + ['59']: errs.append(f'{what}: drawn by us {[x[0] for x in q]}, expected 2 strips, {len(PATCH)} patches and 2 x 2 fill pieces (F4)'); continue
         for g, (u, v, w, h, x, y) in zip(q[2:], PATCH):
             if not near(g[1][:4], (L + x * t, L + (x + w) * t, y * ty, (y + h) * ty), 0.1) or not near(g[1][4:], (u / 512, (u + w) / 512, v / 512, (v + h) / 512), 0.0002): errs.append(f'{what}: patch {g}, expected texels {x}, {y}')
         for k, (y, v) in enumerate(((431.333, 0), (455.778, 17))):
@@ -1912,6 +1912,9 @@ def wide_inventory_test(exe):
                 if not near(g[1][:4], (x + a * t, x + z * t, y * H / 480, (y + 15.556) * H / 480), 0.8 * t) or not near(g[1][4:], (0.5, (256 + z - a) / 512, (256 + v + r) / 512, (269.06 + v + r) / 512), 0.001): errs.append(f'{what}: fill {g}')
         for k, nm in ((6, 'health fill'), (7, 'mana fill'), (8, 'inventory orb'), (9, 'centre orb'), (10, 'portrait orb')):
             if b[k][1] - b[k][0] > 0.01: errs.append(f'{what}: the {nm} is still drawn by the game at {b[k]}')
+        if b[11][1]-b[11][0] > 0.01 or not near(q[-1][1][4:], (12/256,52/256,12/256,52/256),0.0002):
+            errs.append(f'{what}: compass not replaced with full texels')
+        b[11] = q[-1][1][:2]
         for k, x0, x1, nm in ((11, 36.833, 70, 'compass'), (12, 570, 600, 'item on the right orb')):
             m = L + (o2n((x0 + x1) * 0.6) - 128) * t; w = (b[k][1] - b[k][0])
             if abs((b[k][0] + b[k][1]) / 2 - m) > 0.6 or w < 20 * t: errs.append(f'{what}: {nm} at {b[k]}, expected centre {m:.1f}')
@@ -1924,7 +1927,7 @@ def wide_inventory_test(exe):
             if u + w > 256 and v + h > 256 and v < 256 + rows: errs.append(f'patch {(u, v, w, h)} lies under the fills')
             if y + h > 432 and y < 432 or u + w > 512 or v + h > 512: errs.append(f'patch {(u, v, w, h, x, y)}: outside')
     q = run(3840, 2160, screen(3840, 2160, 60, 0.0))[0]                  # 60 of 147: one piece, 108 texels; empty: none
-    if len(q) != 10 or abs((q[9][1][1] - q[9][1][0]) / 3.75 - 265 * 60 / 147) > 0.1: errs.append(f'short fill: {q[9:]}')
+    if len(q) != 11 or q[-1][0] != '59' or abs((q[9][1][1] - q[9][1][0]) / 3.75 - 265 * 60 / 147) > 0.1: errs.append(f'short fill: {q[9:]}')
     for what, kw in (('16:10', dict(W=1920, H=1200)), ('4:3', dict(W=1600, H=1200)), ('21:9 capped at 16:10', dict(W=3440, H=1440, cap=1.6)), ('WM 0', dict(W=3840, H=2160, wm='0 1 66\nWA 5 5')),
                      ('no art', dict(W=3840, H=2160, wm='1 1 66\nWA 5 0')), ('character screen, 16:10', dict(W=1920, H=1200, wm='1 1 66\nWA 6 6')), ('character screen, the inventory\'s art', dict(W=3840, H=2160, wm='1 1 66\nWA 6 5'))):
         q, b, _ = run(f=screen(kw['W'], kw['H']), **kw)
@@ -2356,13 +2359,26 @@ def compass_dialog_tests(exe):
     off, offq = run(['OT 1', 'HC 0'], g)
     if not flat(on[3]): errs.append(f'gameplay: compass not taken out: x {xr(on[3])}')
     if [h[0] for h in onq] != ['4A', '59']: errs.append(f'gameplay: drawn by us {[h[0] for h in onq]}, expected the orb top, then the compass (over it)')
-    elif not at(onq[1], off[3], (12, 51, 12, 51)): errs.append(f'gameplay: compass drawn at {onq[1][1:]}, expected where the game placed it, texels 12-51')
+    elif not at(onq[1], off[3], (12, 52, 12, 52)): errs.append(f'gameplay: compass drawn at {onq[1][1:]}, expected where the game placed it, texels 12-51')
     if not same(on, off, (2, 3)): errs.append('gameplay: other quads changed')
     nb, nq = run(['OT 0', 'HC 1'], g)
     if not flat(nb[3]) or [h[0] for h in nq] != ['59']: errs.append(f'gameplay with HudOrbTops=0: compass {xr(nb[3])}, drawn by us {[h[0] for h in nq]} (expected taken: the orb top is in the earlier pass)')
-    grown = ['F', 'b 004B686A 4A 6'] + c(0, 420, 213.333, 480, 0, 192, 255, 255) + ['b 004A9195 59 6'] + c(29.979, 411.533, 76.664, 473.78, 12, 12, 51, 51) + ['R', 'e']
-    gb, gq = run(['OT 1', 'HC 1'], grown)
-    if flat(gb[1]) or gq: errs.append('grown compass (animation) was taken')
+    import math
+    for angle in (0, 37, 45, 90, 162, 225, 309):
+        sn, cs = math.sin(math.radians(angle)), math.cos(math.radians(angle))
+        rotated = compass[:1]
+        for line in compass[1:]:
+            x,y,tail = line.split(' ',2)
+            dx,dy = float(x)-320, float(y)-1992
+            rotated.append(f'{320+cs*dx-sn*dy} {1992+sn*dx+cs*dy} {tail}')
+        frame = g[:-9] + rotated + ['R','e']
+        gb,gq = run(['OT 0','HC 1'],frame)
+        orig,_ = run(['OT 0','HC 0'],frame)
+        if not flat(gb[3]) or len(gq)!=1 or not at(gq[0],orig[3],(12,52,12,52)):
+            errs.append(f'compass at {angle} degrees: {gq}')
+    for wrong in [c(290,420,323,464,12,12,51,51), c(36,420,70,464,12,12,50,51)]:
+        gb,gq = run(['OT 0','HC 1'],g[:-8]+wrong+['R','e'])
+        if flat(gb[3]) or gq: errs.append('unrelated sprite taken as compass')
     # --- compass, inventory screen (six background tiles)
     m = ['F']
     for k, mat in enumerate(('66', '67', '68', '69', '6A', '6B')):
@@ -2371,7 +2387,7 @@ def compass_dialog_tests(exe):
     m += compass + ['R', 'e']
     mb, mq = run(['MO 1', 'HC 1'], m)
     mb0, _ = run(['MO 1', 'HC 0'], m)
-    if not flat(mb[6]) or [h[0] for h in mq] != ['59'] or (mq and not at(mq[0], mb0[6], (12, 51, 12, 51))):
+    if not flat(mb[6]) or [h[0] for h in mq] != ['59'] or (mq and not at(mq[0], mb0[6], (12, 52, 12, 52))):
         errs.append(f'inventory screen: compass {xr(mb[6])}, drawn by us {mq}')
     # --- dialog box: the save list, then the box in its own flush
     bg = ['F']
@@ -2409,6 +2425,21 @@ def compass_dialog_tests(exe):
         controls += ['b 004A9195 67 6'] + c(213.333,y,x,end,0,34,99,71)
     controls += ['b 004A9195 63 6'] + c(237.833,260.444,254.5,296.222,73,22,92,59)
     cursor = ['b 004A9195 52 6'] + c(331.5,250,336.833,257.111,0,0,31,31)
+    # SharpCursor: preserve placement and frame selection over a dialog and in play.
+    for mat,u,v in [('52',0,128),('52',224,32),('53',96,64),('54',32,0),('54',224,96),('59',0,0),('52',1,0)]:
+        ptr = [f'b 004A9195 {mat} 6'] + c(331.5,250,336.833,257.111,u,v,u+31,v+31)
+        for prefix in (['F'],bg+box):
+            frame = prefix+ptr+['R','e']
+            for size in (100,300):
+                cfg = ['DB 1',f'CSZ {size}']
+                orig,prior = run(cfg+['SC 0'],frame)
+                got,out = run(cfg+['SC 1'],frame)
+                if mat=='59' or u==1:
+                    if out!=prior or got!=orig: errs.append('SharpCursor changed unrelated sprite')
+                elif (not flat(got[-1]) or len(out)!=len(prior)+1 or out[:-1]!=prior or
+                      out[-1][0]!=mat or not at(out[-1],orig[-1],(u,u+32,v,v+32)) or
+                      max(abs(a-b)>0.0001 for a,b in zip(out[-1][5:],(u/256,(u+32)/256,v/256,(v+32)/256)))):
+                    errs.append(f'SharpCursor {mat} {u},{v} at {size}%: {out[-1:]}')
     scene = bg + controls + box + cursor + ['R','e']
     base, _ = run(['DB 0'], scene)
     moved, draws = run(['DB 1'], scene)
@@ -2418,6 +2449,55 @@ def compass_dialog_tests(exe):
         errs.append('options overlap selection or cursor changed')
     for h,k in zip(draws[:4],range(7,11)):
         if not at(h,base[k],(73,92,22,59) if k==10 else (0,99,34,71)): errs.append('options control moved')
+    # Options (10452, 27424). Source widths/heights include the missing final texel.
+    def options_test(game, down, row, overlay):
+        controls, expected = [], []
+        def control(mat,x,y,w,h,u,v,uw,vh):
+            controls.extend([f'b 004A9195 {mat} 6'] + c(x,y,x+w,y+h,u,v,u+uw-1,v+vh-1))
+            expected.append((mat,(u,u+uw,v,v+vh)))
+        def button(x,y,num):
+            control('64',x,y,91.667,35.625,74,178,110,38)
+            control('64' if down==num else '63',x+16.5,y+9.375,66.5 if num==3 else 56.667,16.875,
+                    94 if down==num else 120,188,68,18)
+        button(275,440.625,0)
+        for y in [31.778,71.111,110.444,150,191.111]:
+            control('67',213.333,y,82.5,32,0,34,100,38)
+        for j,x in enumerate([237.833,175,440]):
+            control('63',x,260.444+39.4*j,16.667,35.78,73,22,20,38)
+            control('69',161.5,270+39.4*j,9.333,16.83,194,32,12,18)
+            control('6B',468.167,270+39.4*j,9.333,16.83,50,32,12,18)
+        if game:
+            for j,x in enumerate([83.333,275,465]): button(x,384.375,j+1)
+        points = [(319,456),(125,404),(319,404),(510,404),(375,48),(255,48),(375,90),(375,126),(375,166),(375,207)]
+        text = [f'b 0042B0BC 50 {6*len(points)}']
+        for x,y in points: text += c(x,y,x+4,y+5,1,1,5,7)
+        seq = bg + controls + (box if overlay else []) + text + cursor + ['R','e']
+        sets = ['WM 0 0 66','WA 2 0','DB 1','OV 2075 152 475 134' if row else 'OV 0 0 0 0']
+        base, old = run(sets+['OS 0'],seq)
+        moved, out = run(sets+['OS 1'],seq)
+        n = len(expected)
+        if len(out) != n + (3 if overlay else 0) or (overlay and out[n:] != donq):
+            errs.append(f'options redraw count/order {len(out)} vs {n}, overlay {overlay}')
+        if not overlay and old: errs.append('options off still drew sprites')
+        for j,(mat,uv) in enumerate(expected):
+            if j>=len(out) or out[j][0]!=mat or not flat(moved[j+6]) or not at(out[j],base[6+j],uv):
+                errs.append(f'options sprite {j} expected {mat} {uv}')
+        if moved[-1]!=base[-1]: errs.append('options moved cursor')
+        for k,(a,b) in enumerate(zip(base[-2],moved[-2])):
+            target = (k//6==down or (row and k//6==4))
+            centre = (0,0,0,0,4.5,0,1.5,1.5,0.5,1.5)[k//6]
+            delta = centre + (3.5 if target else 0)
+            if abs(b[1]-a[1]-delta)>0.01 or a[0]!=b[0]:
+                errs.append(f'options label {k//6}, expected extra {delta}, got {b[1]-a[1]}')
+                break
+        if not game:
+            for wrong,group in [(1,controls),(2,controls[:-7])]:
+                _,z=run(['WM 0 0 66',f'WA {wrong} 0','OS 1'],bg+group+['R','e'])
+                if z: errs.append('options took wrong screen or partial group')
+    options_test(False,-1,True,False)
+    options_test(False,0,False,False)
+    for button_index in range(4): options_test(True,button_index,False,False)
+    options_test(True,-1,False,True)
     # Original sprite records from saved EBX. The game's draw material is C in both states.
     for left,right,mats in [('1E4CD48','1E4CD90','BBB'), ('1E4CD6C','1E4CD90','BCB'),
                             ('1E4CD48','1E4CDB4','BBC'), ('1E4CD90','1E4CD48','BCC')]:
@@ -2471,8 +2551,8 @@ def compass_dialog_tests(exe):
     gd = ['F', 'b 004B686A 4A 6'] + c(0, 420, 213.333, 480, 0, 192, 255, 255) + box + ['R', 'e']
     gdb, gdq = run(['DB 1'], gd)
     if gdq or flat(gdb[1]): errs.append('gameplay: the box was taken')
-    print(f"{'ok  ' if not errs else 'FAIL'} compass and dialog box (HudCompass=1, DialogBoxes=1): compass drawn again in the bottom tiles' bucket "
-          f"(gameplay, in its own pass, and inventory; grown: the game's); quit/load box drawn again in the background's bucket after overlapping options controls, "
+    print(f"{'ok  ' if not errs else 'FAIL'} compass and dialog box (HudCompass=1, DialogBoxes=1, OptionsScreen both layouts and label presses): compass drawn again in the bottom tiles' bucket "
+          f"(gameplay, in its own pass, and inventory; rotated: full texels); quit/load box drawn again in the background's bucket after overlapping options controls, "
           f"frame 256 x 192 and halves 127 x 72 on the frame grid, label presses scaled at 480-2160p; 0 = the game's"
           + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
     return 1 if errs else 0
@@ -3559,7 +3639,7 @@ def settings_menu_test(cc):
     wiring = ('#include "settings_menu.inc"' in main and 'sm_frame();' in main and '"MenuKey"' in main and 'g_cfgMenuKey = 0;' in main
               and 'sm_keyboard_state(d, cb, data)' in di and 'sm_keyboard_data(d, cbo, rg, n)' in di
               # C4 mouse: the placed cursor handed to the menu, the wheel hidden from the game in both DirectInput paths
-              and '#define UI_CURSOR_HOOK sm_cursor' in main and 'UI_CURSOR_HOOK(e,' in open(os.path.join(ROOT, 'src', 'ui_layout.inc'), encoding='utf-8').read()
+              and '#define UI_CURSOR_HOOK sm_cursor' in main and 'UI_CURSOR_HOOK(sharp ? g_scV : e, sharp ? 0 :' in open(os.path.join(ROOT, 'src', 'ui_layout.inc'), encoding='utf-8').read()
               and 'g_smWheel += ((int*)data)[2]; ((int*)data)[2] = 0;' in di and 'o[0] == 8) g_smWheel' in di
               # the scroll bar: drawn, the wheel used, the keys keep the selected row in view
               and '    sm_bar();' in open(os.path.join(ROOT, 'src', 'settings_menu.inc'), encoding='utf-8').read() and 'sm_scroll(g_smTop - 3 * k)' in open(os.path.join(ROOT, 'src', 'settings_menu.inc'), encoding='utf-8').read())
@@ -3855,7 +3935,7 @@ def stock_lists():
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Textures', 'FullColor'): 'g_cfgFullColor', ('Interface', 'WideMenus'): 'g_cfgWideMenus', ('Interface', 'CursorSize'): 'g_cfgCursor', ('Interface', 'MouseSpeed'): 'g_cfgMouseSpeed', ('Interface', 'MouseSpeedFollowsScreen'): 'g_cfgMouseFollow', ('Interface', 'CameraSpeed'): 'g_cfgCameraSpeed', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
-           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('FontFixes', 'JournalSpacing'): 'g_cfgJournalSpacing', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuTexels'): 'g_cfgMenuTexels', ('Fixes', 'MenuButtons'): 'g_cfgMenuButtons', ('Interface', 'ChoiceHighlight'): 'g_cfgChoiceHighlight', ('Fixes', 'ItemNumbers'): 'g_cfgItemNumbers', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Interface', 'MenuKey'): 'g_cfgMenuKey', ('Interface', 'Subtitles'): 'g_cfgSubtitles',
+           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('FontFixes', 'JournalSpacing'): 'g_cfgJournalSpacing', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuTexels'): 'g_cfgMenuTexels', ('Fixes', 'MenuButtons'): 'g_cfgMenuButtons', ('Interface', 'ChoiceHighlight'): 'g_cfgChoiceHighlight', ('Fixes', 'ItemNumbers'): 'g_cfgItemNumbers', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('Fixes', 'SharpCursor'): 'g_cfgSharpCursor', ('Fixes', 'OptionsScreen'): 'g_cfgOptionsScreen', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Interface', 'MenuKey'): 'g_cfgMenuKey', ('Interface', 'Subtitles'): 'g_cfgSubtitles',
            ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}

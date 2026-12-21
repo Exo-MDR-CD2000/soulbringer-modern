@@ -13,6 +13,8 @@ A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run we
 - **Widescreen** at the correct proportions (16:9, 16:10, 21:9…); the pre-rendered videos stay 4:3
 - **Widescreen menus** *(experimental)*: ten of the game's eleven full-screen menus fill a 16:9 screen (the map stays 4:3), and an unstretched **HUD** (five layouts, among them an experimental native 16:9 HUD)
 - **Larger, sharper text**: every font redrawn at high resolution, with fixes for letter spacing on wide screens
+- **Sharp animated cursors and compass** *(experimental, next release)*. Enable `SharpCursor` or `HudCompass` under `Fixes` in the launcher or F10 menu. Cursor size and the click position stay unchanged. The compass now stays sharp as it turns.
+- **Sharp Options controls** *(experimental, next release)*. Enable `OptionsScreen` under `Fixes` for sharp sliders and buttons, vertically aligned values and resolution-scaled press movement. All three experimental switches above default to off.
 - **Sharp Quit and Load confirmation boxes** *(experimental, next release)*. Pressing Yes or No dims its light and lowers the label. Enabled by default. Set `[Fixes] DialogBoxes=0` for the original appearance.
 - **Sharper HUD**, whole long item descriptions and a **draggable description scroll bar** *(experimental)*
 - **Clearer conversation replies** *(experimental)*: the chosen reply is underlined and pointed at by the game's own hand, the others dimmed

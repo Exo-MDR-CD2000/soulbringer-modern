@@ -1,6 +1,22 @@
-# Smoothed menu and HUD pieces: options screen, and sharp sampling everywhere (set aside)
+# Options controls, compass and cursor filtering
 
 **2026-12-20 update.** DialogBoxes now ships on by default. It redraws the overlapping options rows and knob before the box, selects the original released and pressed artwork independently, and scales each label press to screen height / 480. Session 27844 verified all three dialogs at 4K. HudCompass stays off by default. The general filtering proposals below remain on hold.
+
+## Implemented fixes (2026-12-21, unreleased)
+
+`OptionsScreen`, `HudCompass` and `SharpCursor` are independent live switches in `Fixes`. All default to 0. `DialogBoxes` defaults to 1. Stock disables all four. The general device-level proposal below remains deferred.
+
+- `src/options_screen.inc` checks the Options fingerprint, six tiles and complete 16- or 22-piece group. It restores the last texel, redraws once before the dialog and leaves hitboxes, slider travel and the stretched Quit width alone. The five right-side labels use the game's pressed indices. Bottom buttons use their selected face. Above 480p the renderer adds height / 480 minus the game's existing one pixel. At 2160p the five downward corrections are 4.5, 1.5, 1.5, 0.5 and 1.5 px in row order. These scale by height independently of press state. They are calibrated offsets, so exact centering at other resolutions or font sizes needs checking.
+- `src/hud_compass.inc` checks the pivot and UV corners on page 89. Rotating a square changes its bounds. The old fixed bounds excluded all 48 matching draws examined. The new code retains the placed vertices and samples [12,52) on each axis, after bar placement.
+- `src/ui_layout.inc` checks a 32 px square, bucket 2, materials 0x52 through 0x54 and all corners of a 32 px atlas cell. The renderer preserves animation, hotspot and CursorSize, then draws the cursor in its own sharp pass. See [renderer details](RENDERER_API.md). The layout skips 4:3 and narrower screens.
+
+## World captures
+
+Investigation only. No trail or character switches exist. Keep the cursor and compass fixes separate from world geometry.
+
+1. With FrameCapture enabled, use F11 from a fixed camera at rest, immediately after clicking a distant destination, then several times while the trail is visible. Compare the appearing and disappearing draws, positions, UVs, material and depth. Page 89 contains sparkles used elsewhere. Its presence alone cannot identify the trail.
+2. Capture player and NPC together in good light at normal and maximum zoom. Include a nearby enemy if available. Compare repeated poses with the source pages. The depth-sorted calls lack per-vertex details in current captures. Confirm sampler state and ownership before changing anything.
+3. Preserve occlusion, transparency, lighting and animation. A final overlay pass like SharpCursor would place world objects over foreground geometry. Do not change an entire bucket based on a UI observation.
 
 ## Original investigation (2026-12-07, historical)
 

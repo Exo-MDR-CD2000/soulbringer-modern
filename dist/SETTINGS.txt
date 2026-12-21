@@ -342,13 +342,14 @@ Every setting can be left out: the game then uses the default shown here.
                           or the inventory covers its price or count, the
                           number is drawn in front of the item. 0 = as the
                           game draws it (behind).
-  HudCompass = 0          EXPERIMENTAL, off by default: the compass at the bottom left of
-                          the HUD is drawn as sharp as the bar (the game
-                          smooths it: blurry next to it), in the game and
-                          on the inventory and character screens. While it
-                          briefly grows (its animation) it stays smooth.
-                          0 = as the game draws it (recommended: the
-                          rest of the menus stay smooth too).
+  HudCompass = 0          EXPERIMENTAL. 1 draws the rotating compass with sharp
+                          sampling in gameplay and on menu bars, including
+                          widescreen bars. 0 keeps the original smoothing.
+  SharpCursor = 0         EXPERIMENTAL. 1 removes smoothing from animated cursors
+                          in the widescreen layout. CursorSize still controls size.
+  OptionsScreen = 0       EXPERIMENTAL. 1 sharpens controls, aligns five values
+                          and scales pressed label movement with resolution.
+                          0 keeps the original controls (recommended while testing).
   DialogBoxes = 1         EXPERIMENTAL, recommended. Draws the Quit and Load
                           confirmation boxes sharp on the main menu, in-game
                           options and save list. Overlapping controls stay

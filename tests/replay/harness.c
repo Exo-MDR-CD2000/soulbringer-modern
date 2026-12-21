@@ -85,6 +85,13 @@ static int g_cfgMenuTexels = 1;    /* "MT <0|1>": [Fixes] MenuTexels (hud_texels
 static int g_cfgWideMenus = 1;     /* "WM <cfg> <texture ready> <slot of the main menu's top left tile, hex>": [Interface] WideMenus (wide_menus.inc) */
 static int g_cfgHudTexels = 1;     /* "HT <0|1>": [Fixes] HudTexels (hud_texels.inc) */
 static int g_cfgHudCompass = 0;    /* "HC <0|1>": [Fixes] HudCompass (hud_compass.inc); 0 so the older tests see the game's compass */
+static int g_cfgSharpCursor;
+static int g_cfgOptionsScreen, g_osTestRect[4];
+static int os_value_rect(int which, int* rect) {
+    if (which || !g_osTestRect[2]) return 0;
+    memcpy(rect, g_osTestRect, sizeof g_osTestRect);
+    return 1;
+}
 static int g_cfgDialogBoxes = 0;   /* "DB <0|1>": [Fixes] DialogBoxes (dialog_boxes.inc) */
 static int g_cfgThumbOnTop = 1;    /* "TO <0|1>": [Fixes] ScrollThumbOnTop (thumb_cover.inc) */
 static int g_cfgTextBufferFlush = 1;   /* "LT <0|1>": [Fixes] LongText (text_buffer.inc) */
@@ -261,6 +268,7 @@ static int fp_same(const unsigned char* a, const unsigned char* b) {
 
 /* the DirectInput mouse hook lives in the DLL; nothing is pressed offline */
 static DWORD g_diDown, g_diPress; static void* g_diDev; static void di_try_hook(void) {}
+#define SC_AVAILABLE 1
 #include "../../src/ui_layout.inc"
 
 #define MAXV 2000000
@@ -314,6 +322,10 @@ int main(void) {
         else if (!strcmp(t, "CU")) { unsigned m; if (scanf("%x %f %f %f %f", &m, &g_hCu[0], &g_hCu[1], &g_hCu[2], &g_hCu[3]) != 5) return 1; g_hCuMat = m; g_hCuOk = m != 0; }   /* the hyphen */
         else if (!strcmp(t, "MO")) { if (scanf("%d", &g_cfgMenuHudOrbs) != 1) return 1; }   /* [Fixes] MenuHudOrbs */
         else if (!strcmp(t, "HC")) { if (scanf("%d", &g_cfgHudCompass) != 1) return 1; }    /* [Fixes] HudCompass */
+        else if (!strcmp(t, "CSZ")) { if (scanf("%d", &g_cfgCursor) != 1) return 1; }
+        else if (!strcmp(t, "SC")) { if (scanf("%d", &g_cfgSharpCursor) != 1) return 1; }
+        else if (!strcmp(t, "OS")) { if (scanf("%d", &g_cfgOptionsScreen) != 1) return 1; }
+        else if (!strcmp(t, "OV")) { if (scanf("%d %d %d %d", g_osTestRect, g_osTestRect+1, g_osTestRect+2, g_osTestRect+3) != 4) return 1; }
         else if (!strcmp(t, "DBS")) { if (scanf("%x", &g_nextSprite) != 1) return 1; }
         else if (!strcmp(t, "DB")) { if (scanf("%d", &g_cfgDialogBoxes) != 1) return 1; }   /* [Fixes] DialogBoxes */
         else if (!strcmp(t, "TO")) { if (scanf("%d", &g_cfgThumbOnTop) != 1) return 1; }    /* [Fixes] ScrollThumbOnTop */
@@ -369,8 +381,8 @@ int main(void) {
         else if (t[0] == 'T') { if (scanf("%d", &g_cfgText) != 1) return 1; }
         else if (t[0] == 'L') { if (scanf("%d", &g_cfgLayout) != 1) return 1; }
         else if (t[0] == 'F') ui_frame_start();
-        else if (t[0] == 'R') { ui_flush(); if (simSize) sim_draw_all(); else tbf_pass_end(); }
-        else if (t[0] == 'e') { ui_flush(); if (simSize) sim_draw_all(); else tbf_pass_end(); ui_conv_end(); ts_frame_end(); bx_frame_end(); sd_frame_end(); }   /* EndFrame (and EndScene: the glyph notes cleared) */
+        else if (t[0] == 'R') { ui_flush(); sc_emit(); if (simSize) sim_draw_all(); else tbf_pass_end(); }
+        else if (t[0] == 'e') { ui_flush(); sc_emit(); if (simSize) sim_draw_all(); else tbf_pass_end(); ui_conv_end(); ts_frame_end(); bx_frame_end(); sd_frame_end(); }   /* EndFrame (and EndScene: the glyph notes cleared) */
         else if (t[0] == 'P') {
             float x, y; if (scanf("%f %f", &x, &y) != 2) return 1;
             printf("P %.4f\n", ui_hud_place(x, y, 1, 1));
@@ -675,7 +687,7 @@ int main(void) {
                 ((DWORD*)vb[nv+k])[4] = g_inColour;
             }
             memset(&p, 0, sizeof p);
-            p.v = vb[nv]; p.sprite = g_nextSprite; g_nextSprite = 0; p.n = n; p.caller = c; p.a1 = m; p.td = g_lastX; g_lastX = -1;
+            p.v = vb[nv]; p.a0 = c == C_SPRITE ? 2 : 0; p.sprite = g_nextSprite; g_nextSprite = 0; p.n = n; p.caller = c; p.a1 = m; p.td = g_lastX; g_lastX = -1;
             ui_record(&p);
             bufs[nb] = vb[nv]; ns[nb] = n; nb++; nv += n;
         }

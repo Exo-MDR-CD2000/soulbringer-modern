@@ -3597,3 +3597,19 @@ User: "choose version 0.3.0", then "Release 0.3.0".
 - Session 27844, screenshots 001-009. Main menu Quit, in-game Quit and Load each have released, Yes and No captures. Both labels moved 4.5 px in the renderer (5 visible pixel rows). The other label stayed identical. Both lights responded independently.
 - DialogBoxes defaults to 1 in the shipped INI, renderer, live settings and shared launcher/F10 table. Explicit 0 and Stock preserve the original behavior. HudCompass stays off. The replay harness retains its historical default for older recordings.
 - The test folder keeps DialogBoxes=1 and Log=1. FrameCapture returned to 0. The tested renderer remains installed. No build for the default change.
+
+## 2026-12-20 and 21 - Options controls and centered values
+
+- Sessions 10452 and 18644 supplied 78 main-menu and 10 in-game overlay frames for the control geometry. OptionsScreen keeps original control dimensions, including Quit, and draws before DialogBoxes. Session 26508 showed sharper controls. Session 23800 showed five visible rows of downward movement on all five settings at 4K.
+- After vertical correction, session 7544 had one released 3840 x 2160 frame. All five labels had 18 px above and below. Held states after centering, bottom buttons, slider ends and lower resolutions still need in-game checks. See [offsets](OPTIONS_SCREEN_SHARPNESS.md).
+
+## 2026-12-21 - Rotating compass and animated cursors
+
+- HudCompass now uses the compass pivot and atlas corners instead of fixed bounds. Session 15136 had nine 4K gameplay angles, with 77-79 distinct colours in the sampled disc versus 8,547 in an older filtered view. Wide menu replay passed. The user confirmed the result in play. No separate menu screenshots in that session.
+- SharpCursor uses a final point-sampled pass and passes the same corrected cursor to F10. At 4K and CursorSize=300, session 4168 covered arrows, skull and sword (1,124 visible texel samples). Session 19620 covered pentagram and both hand animations (5,673 samples). All samples were uniform 3 x 3 blocks. The earlier face-on pentagram had only 7 of 303 uniform blocks, now 303 of 303.
+- Targeted replay, settings menu, live reload, Stock and launcher smoke checks passed. The earlier full replay had four known font failures (places, menu, number, credits). No full rerun after the cursor change. F10 visibility and hotspot accuracy still need hands-on verification.
+- Installed test build SHA-1 prefixes: D3d7Lib.dll `9c6e2f4cd704` in all three locations and SoulbringerModern.exe `8e731d5de2b2`. Backups end in `.bak-20261221-134209-before-sharp-cursor`. See CLAUDE.md item 37 for settings.
+
+## 2026-12-21 - Movement trail and character textures, investigation only
+
+The 39 gameplay captures contain no isolated movement trail comparison. Sparkles on page 89 are a lead. The depth-sorted material sets include body-part artwork. No direct sampler measurement yet for either effect. [Next capture plan](OPTIONS_SCREEN_SHARPNESS.md#world-captures).

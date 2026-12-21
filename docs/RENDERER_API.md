@@ -178,3 +178,9 @@ The font slot's record `+0x50` points at list entry 3 (code 4), which confirms t
 ## Text quads with material 0 (2026-11-30)
 
 - In wrapped text (`0x432094` draw paragraph) the game adds a glyph for every **space**. A space's font record has **material 0** (no texture) and zero height, but the glyph flush (`0x42B024`) adds −1/32 and +1/32 to the corners (global offsets `0x3678450`…), so it reaches the renderer as a quad 1/16 px tall in its own text batch with material 0. Direct3D 7 samples pixel centres at integer coordinates, so the quad straddling a pixel row is drawn as a **1 px line** (as wide as the space: 4 px at the original size, 8 px at 200 %). Soulbringer Modern collapses such quads to zero area (`[Debug] HideSpaceQuads`, docs/TEXT_SPACE_LINES.md).
+
+## Sharp UI passes and world draws (2026-12-21)
+
+- `HudCompass` keeps the tile bucket across gameplay passes and submits the rotated compass after the bar and orbs. `OptionsScreen` submits the controls before `DialogBoxes`. Their atlas endpoints are exclusive after correction.
+- `SharpCursor` captures the placed `004A9195` quad before collapsing the original. At a real draw boundary, `RenderAllBuffers` finishes previous buckets and `tbf_pass_end` resets the counts. `sc_emit` submits the full frame in bucket 0 for the pending game draw. An early layout flush alone never triggers that extra pass. F10 gets the same corrected vertices and bucket for its panel redraw. The capture logs the original UVs and placed coordinates before collapse. Check the separate sharp cursor log and screenshot for output.
+- In 39 gameplay captures, `00552D40` submitted 1,452 `AddTriToOrderTable` calls with first argument 2, using pages that include character parts. Their exact actor mapping and filtering are unverified. `0042C76B` also draws page 89 effects in bucket 1. Neither is sufficient evidence to change an entire rendering bucket.

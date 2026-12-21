@@ -134,6 +134,10 @@ SETTINGS
                  character screen's - and + centred in their sockets);
                  ItemNumbers (experimental: 1 = prices and counts in
                  front of the items, not behind them);
+                 SharpCursor (experimental, off) sharpens animated pointers
+                 at the existing CursorSize in the widescreen layout.
+                 OptionsScreen (experimental, off) sharpens Options controls
+                 and scales text movement when pressed.
                  HudCompass (experimental, off: 1 = the
                  compass as sharp as the bar); DialogBoxes (experimental, on by
                  default) sharpens Quit and Load boxes. Pressing a button

@@ -4,7 +4,12 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 
 ## Unreleased
 
+### New features
+- **Sharp cursor** (SharpCursor, experimental, off by default). Draws the full animated cursor frames without smoothing.
+- **Sharp options screen** (OptionsScreen, experimental, off by default). Redraws the controls with full texels, adjusts vertical alignment of the five values and scales press movement with resolution.
+
 ### Fixes
+- **Rotating compass** (`HudCompass`, experimental, off by default). Samples all 40 x 40 texels as the compass turns, including on widescreen menu bars.
 - **Sharp confirmation boxes** (DialogBoxes, experimental) are now on by default for Quit from the main menu or in-game options and for Load. The buttons align with the frame. Pressing a choice dims its blue light and lowers its label in proportion to screen height. Existing explicit settings are preserved.
 
 ## 0.3.0 (2026-12-20)

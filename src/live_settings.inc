@@ -43,6 +43,8 @@ static const LsInt ls_ints[] = {
     { "Fixes",     "ItemNumbers",            1,  0,   1, &g_cfgItemNumbers,     LS_UI    },
     { "Fixes",     "HudCompass",             0,  0,   1, &g_cfgHudCompass,      LS_UI    },
     { "Fixes",     "LongText",               1,  0,   1, &g_cfgTextBufferFlush, LS_UI    },
+    { "Fixes",     "SharpCursor",          0,  0,   1, &g_cfgSharpCursor,   LS_UI    },
+    { "Fixes",     "OptionsScreen",          0,  0,   1, &g_cfgOptionsScreen,   LS_UI    },
     { "Fixes",     "DialogBoxes",            1,  0,   1, &g_cfgDialogBoxes,     LS_UI    },
     { "Fixes",     "ScrollThumbOnTop",       1,  0,   1, &g_cfgThumbOnTop,      LS_UI    },
     { "Debug",     "HudMouse",               1,  0,   1, &g_cfgHudMouse,        LS_UI    },
