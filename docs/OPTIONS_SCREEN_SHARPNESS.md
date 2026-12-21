@@ -1,6 +1,10 @@
 # Smoothed menu and HUD pieces: options screen, and sharp sampling everywhere (set aside)
 
-Written 2026-12-07 (user: write it up and put it aside). **Nothing built.** Build only when the user asks. Sections 1-5: a fix for the options screen alone; section 6: the alternative, turning the smoothing off at the source for every menu and HUD piece (preferred if it is ever built).
+**2026-12-20 update.** DialogBoxes now ships on by default. It redraws the overlapping options rows and knob before the box, selects the original released and pressed artwork independently, and scales each label press to screen height / 480. Session 27844 verified all three dialogs at 4K. HudCompass stays off by default. The general filtering proposals below remain on hold.
+
+## Original investigation (2026-12-07, historical)
+
+The following sections describe the original implementation and proposals. Sections 1-5: a fix for the options screen alone; section 6: the alternative, turning the smoothing off at the source for every menu and HUD piece (preferred if it is ever built).
 
 **Decision (user, 2026-12-07):** `[Fixes] HudCompass` and `[Fixes] DialogBoxes` ship **off** (0): moving single pieces between layers cannot make every piece sharp (the in-game quit box stays smoothed), so the original look is kept until the smoothing can be removed completely (section 6). The two fixes stay in the code, off, until then.
 

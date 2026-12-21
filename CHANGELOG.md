@@ -2,6 +2,11 @@
 
 Each version lists its changes by category: **New features**, **Fixes**, **Changes** (behaviour or settings that work differently), **Bundled software**, **Developer tools**, **Build and tests**, and **Known issues**. Setting names are those of the current `SoulbringerModern.ini`; the names used by 0.2.0 development builds before 2026-11-28 are mapped in [docs/DEVLOG.md](docs/DEVLOG.md) (2026-11-28, "settings file simplified").
 
+## Unreleased
+
+### Fixes
+- **Sharp confirmation boxes** (DialogBoxes, experimental) are now on by default for Quit from the main menu or in-game options and for Load. The buttons align with the frame. Pressing a choice dims its blue light and lowers its label in proportion to screen height. Existing explicit settings are preserved.
+
 ## 0.3.0 (2026-12-20)
 
 ### New features

@@ -33,7 +33,7 @@
 static DWORD g_barBucket, g_barMat, g_barA3; static int g_barHave, g_barsDone, g_capped;
 static float g_barU, g_barV;
 
-typedef struct { float* v; int n; DWORD caller; DWORD mat; DWORD bucket, a3; int grp; float x0, x1, y0, y1; int cap; } UiBuf;
+typedef struct { float* v; int n; DWORD caller; DWORD mat; DWORD bucket, a3; int grp; float x0, x1, y0, y1; int cap; DWORD sprite; } UiBuf;
 #define MAXUI 4096
 static UiBuf g_ui[MAXUI];
 static int   g_nui;
@@ -100,7 +100,7 @@ static void ui_record(const Pending* p) {
     tbf_guard(v, p->n, p->a0, p->a1);   /* text_buffer.inc: nothing of ours moved twice after the renderer restarted a buffer */
     if (g_nui < MAXUI) {
         UiBuf* b = &g_ui[g_nui++];
-        b->v = v; b->n = p->n; b->caller = p->caller; b->mat = p->a1; b->bucket = p->a0; b->a3 = p->a3;
+        b->v = v; b->n = p->n; b->caller = p->caller; b->mat = p->a1; b->bucket = p->a0; b->a3 = p->a3; b->sprite = p->sprite;
         b->cap = (g_capturing && g_ncap > 0 && g_cap[g_ncap - 1].vp == p->v) ? g_ncap - 1 : -1;
     }
 }
@@ -912,6 +912,7 @@ static void ui_flush(void) {
                 if (wide && how == 2 && ot_take(&g_ui[i], e)) { ui_note(&g_ui[i], 'W', 'O'); g_dMoved++; continue; }   /* orb_tops.inc */
                 if (menu && !cursor) wm_bar_shift(c, e, 6); /* wide_menus.inc: on the extended bar */
                 if (menu && !cursor && !tsp) wm_page_shift(e, 6);   /* wide_menus.inc: with its part of a 16:9 menu drawn in pieces (text the text code placed: there) */
+                if (menu && c == C_TEXT) db_label(e, ax, bx, ay, by);
                 if (menu && c == C_TEXT) in_text(e);        /* item_numbers.inc: in front of the item it meets */
                 if (menu && cursor) wm_cursor(e);          /* wide_menus.inc: at the real mouse, also over the strips */
                 if (menu) wm_note(&g_ui[i], e);             /* wide_menus.inc: the background tiles, as placed */
@@ -919,7 +920,6 @@ static void ui_flush(void) {
                 if (menu && mo_keep(e, &g_ui[i])) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }   /* menu_orbs.inc */
                 if (menu && mb_keep(e, &g_ui[i])) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }   /* menu_buttons.inc */
                 if (hc_keep(e, &g_ui[i])) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }           /* hud_compass.inc */
-                if (db_keep(e, &g_ui[i])) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }           /* dialog_boxes.inc */
                 if (tc_keep(e)) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }                     /* thumb_cover.inc */
                 if (!wide && ot_keep(e)) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }      /* orb_tops.inc: in the bar's bucket */
                 ui_note(&g_ui[i], how_char(how, menu), cursor ? 'C' : rigid ? 'G' : 'S');

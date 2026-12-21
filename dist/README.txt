@@ -135,8 +135,9 @@ SETTINGS
                  ItemNumbers (experimental: 1 = prices and counts in
                  front of the items, not behind them);
                  HudCompass (experimental, off: 1 = the
-                 compass as sharp as the bar); DialogBoxes (experimental, off:
-                 1 = the quit/load box as sharp as the screen behind it)
+                 compass as sharp as the bar); DialogBoxes (experimental, on by
+                 default) sharpens Quit and Load boxes. Pressing a button
+                 dims its light and lowers its label.
     [Debug]      Log (developer log in SoulbringerModern\logs, leave at 0;
                  with Log=1 F11 saves a screenshot to the Screenshots
                  folder; FrameCapture=1 adds frame captures, FontDump=1

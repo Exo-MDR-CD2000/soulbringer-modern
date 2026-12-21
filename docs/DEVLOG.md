@@ -3572,3 +3572,28 @@ User: "choose version 0.3.0", then "Release 0.3.0".
 - **Prepared** (`0dbf426`): `SBM_VERSION` 0.3.0, CHANGELOG `## 0.3.0 (2026-12-20)`, `docs/release-notes/0.3.0.md`, README "Latest release" and the feature line "Widescreen menus" (ten of eleven, the map still 4:3) replacing "Menus at their original 4:3 shape", the temporary `subtitles trace:` log removed (`src/subtitles.inc`), KNOWN_CRASHES #8 (Windows' `DWM8And16BitMitigation`) with a README troubleshooting line. The release workflow now appends the SHA-256 of the zip, `SoulbringerModern.exe`, `SoulbringerModern/D3d7Lib.dll` and `SoulbringerModern/sbm_display.asi` to the notes (hand-written numbers could not match the workflow's own build).
 - **Released:** `main` fast-forwarded to `launcher-exe` (45 commits, `0dbf426`), tag `v0.3.0` pushed; the workflow (run 50601420733, 2 min) published it as Latest. The downloaded zip matches the notes (zip `eb6986578be7...`, launcher `29cba04d1661...`). Git Bash's `unzip` fails on this zip ("SoulbringerModern exists but is not directory") although its entries are normal (78, forward slashes); Python's `zipfile` and Windows extract it.
 - **Test folder** updated from the release zip (backups `.bak-2026-12-20-before-0.3.0`): `D3d7Lib.dll` `ab8fdf9c310a` (three places), `SoulbringerModern.exe` `7ad3d4a54573`, `sbm_display.asi` `ccf3f1d9d772`, the four text/script files; art unchanged (identical); its ini kept (no `ChoiceHighlight`, `MenuKey`, `Preset` keys: defaults).
+
+## 2026-12-20 - Sharp Quit and Load dialogs from all three screens (in-game check pending)
+
+- Session 27424, F11 captures 1-5 at 3840 x 2160. Capture 3 has 22 earlier options sprites. Only rows 22/24/26 and music knob 28 overlap the dialog at this volume. Keep them visible through transparent edges.
+- DialogBoxes (still off by default and with Stock) collects matching controls until the complete frame and two button sprites are placed. It submits those controls in order then the three original materials in the sharp tile bucket. Buttons start at frame row 120 (1046.25 px). Unknown overlaps and incomplete groups keep original rendering.
+- Replay caught the last row at x=296.5 on the original tolerance boundary. Both observed row widths now match. Dialog replay passed and the harness submitted B/C/C for all five captured tile and sprite layouts, preceded by 67/67/67/63 for capture 3. Full replay with game data failed the same four font checks on unchanged 88e48a8 and this build (font places, menu, numbers, credits).
+- Test install only. Three renderer copies SHA-1 cb29c9ef4cade54dc5c097ed9a9dd2ee0d8bd43d, DialogBoxes=1, FrameCapture=1, backups .bak-20261220-181237-before-dialog-boxes. Verify actual layering and pressed states in game.
+
+## 2026-12-20 - DialogBoxes button textures (in-game verification pending)
+
+- Sessions 8844 (on) and 7136 (off) showed the same blue lights and the original one-pixel label shift on press. In SoulbringeVCnoeax.exe, 0x67B0C1 assigns qd (C) to all four choice records. qu (B) is the frame.
+- For the recognized dialog, use the sprite record in saved EBX at AddTri (caller 0x4A9195). Map released Yes 0x1E4CD48 and No 0x1E4CD90 to B only on redraw. Keep C for pressed 0x1E4CD6C and 0x1E4CDB4 and for unknown records. No game memory patch or text displacement change. Look for "dialog buttons" in the log.
+- Replay with simulated sprite identities passed the dialog tests for both choices, options controls and disabled mode. Same four font failures as baseline 88e48a8. Three test copies SHA-1 9ea0ee3a519ef0c5efd499980f7171663ab64f25 with backups .bak-20261220-183606-before-dialog-states. DialogBoxes=1 and FrameCapture=1 in the test folder.
+
+## 2026-12-20 - Resolution-scaled confirmation labels
+
+- Session 10636 confirmed independent button materials, plus the game's one-pixel movement. DialogBoxes now adds screen height / 480 minus the original pixel to the pressed label only. The total at 2160p is 4.5 pixels. The final visible movement depends on rasterization.
+- Match a complete box, an explicit pressed sprite and text in that button's original canvas bounds. Adjust only the glyph vertices after placement. Leave hit areas, textures and released text unchanged.
+- Dialog replay passed from 480p to 2160p for both buttons, earlier and mixed text, incomplete boxes and disabled mode. Same four font failures as baseline. Three test renderer copies SHA-1 db4fde38756394cf70bb0097ae1253f70b8c2267, backups .bak-20261220-184344-before-dialog-labels. Test settings unchanged. In-game check pending.
+
+## 2026-12-20 - DialogBoxes checked at 4K and enabled by default
+
+- Session 27844, screenshots 001-009. Main menu Quit, in-game Quit and Load each have released, Yes and No captures. Both labels moved 4.5 px in the renderer (5 visible pixel rows). The other label stayed identical. Both lights responded independently.
+- DialogBoxes defaults to 1 in the shipped INI, renderer, live settings and shared launcher/F10 table. Explicit 0 and Stock preserve the original behavior. HudCompass stays off. The replay harness retains its historical default for older recordings.
+- The test folder keeps DialogBoxes=1 and Log=1. FrameCapture returned to 0. The tested renderer remains installed. No build for the default change.

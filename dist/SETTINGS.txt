@@ -349,16 +349,13 @@ Every setting can be left out: the game then uses the default shown here.
                           briefly grows (its animation) it stays smooth.
                           0 = as the game draws it (recommended: the
                           rest of the menus stay smooth too).
-  DialogBoxes = 0         EXPERIMENTAL, off by default: the yes/no box ("Quit the game?",
-                          "Load this game?") is drawn as sharp as the
-                          screen behind it (the game smooths it) and shows
-                          all of its pixels (the game leaves out its last
-                          row and column), on the main menu and the save
-                          list. From the in-game options it stays as the
-                          game draws it (the options screen's own pieces
-                          are drawn with it and would cover it). 0 = as
-                          the game draws it (recommended, for the same
-                          look from both places).
+  DialogBoxes = 1         EXPERIMENTAL, recommended. Draws the Quit and Load
+                          confirmation boxes sharp on the main menu, in-game
+                          options and save list. Overlapping controls stay
+                          behind the box. Pressing Yes or No dims its blue
+                          light and lowers its label by one pixel per 480
+                          lines of screen height (4.5 pixels at 2160p).
+                          0 restores the original smoothing and feedback.
   ScrollThumbOnTop = 1    EXPERIMENTAL: the item description's scroll
                           thumb no longer vanishes behind a black box one
                           line down (a slip in the original game). 0 = as

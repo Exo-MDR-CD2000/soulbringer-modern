@@ -41,7 +41,7 @@
  *          BC <hex>                    the colour word of the vertices that follow (default 0)
  *          MO <0|1>                    [Fixes] MenuHudOrbs: the bottom bar's orbs on menu screens unsmoothed (menu_orbs.inc; default 1)
  *          HC <0|1>                    [Fixes] HudCompass: the compass unsmoothed (hud_compass.inc; default 0, as in the DLL)
- *          DB <0|1>                    [Fixes] DialogBoxes: the quit/load dialog box unsmoothed (dialog_boxes.inc; default 0, as in the DLL)
+ *          DB <0|1>                    [Fixes] DialogBoxes: the quit/load dialog box unsmoothed (dialog_boxes.inc; harness defaults to 0 for historical captures, DLL defaults to 1)
  *          MT <0|1>                  [Fixes] MenuTexels: menu background tiles sample all their texels (hud_texels.inc; default 1)
  *          HT <0|1>                  [Fixes] HudTexels: HUD tiles sample all their texels (hud_texels.inc; default 1)
  *          UV <0|1>                  B blocks print "x y u v" (u, v in texels of 256) instead of "x y"
@@ -124,7 +124,7 @@ static void ui_draw_quad(DWORD bucket, DWORD mat, DWORD a3, const float* v6) {
     }
 }
 static int g_capturing = 0, g_capReq = 0, g_marker = 0, g_ncap = 0;
-typedef struct { const float* v; int n; void* s; DWORD caller; int idx; DWORD a0, a1, a2, a3; int td; } Pending;
+typedef struct { const float* v; int n; void* s; DWORD caller; int idx; DWORD a0, a1, a2, a3; int td; DWORD sprite; } Pending;
 typedef struct { const float* vp; float ax0, ax1, ay0, ay1; char how, kind; } Cap;
 static Cap g_cap[1];
 typedef struct { int x, y; } POINT_;
@@ -138,6 +138,7 @@ static int g_harnessLog = 0;     /* "G 1": run the debug-log code too, printing 
 /* text decoding (text_decode.inc) with stand-ins for Windows file reading */
 typedef void* HANDLE;
 static int readable(const void* p, DWORD n) { (void)p; (void)n; return 1; }
+static unsigned g_nextSprite; /* DBS <hex> supplies the next sprite record (saved EBX) */
 static int g_lastX = -1;      /* decoded batch handed to the next B draw (as hook_pre/hook_post do) */
 static HANDLE CreateFileA(const char* p, DWORD a, DWORD b, void* c, DWORD d, DWORD e, void* f) {
     FILE* fp = fopen(p, "rb"); (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; return fp ? (HANDLE)fp : (HANDLE)-1; }
@@ -313,6 +314,7 @@ int main(void) {
         else if (!strcmp(t, "CU")) { unsigned m; if (scanf("%x %f %f %f %f", &m, &g_hCu[0], &g_hCu[1], &g_hCu[2], &g_hCu[3]) != 5) return 1; g_hCuMat = m; g_hCuOk = m != 0; }   /* the hyphen */
         else if (!strcmp(t, "MO")) { if (scanf("%d", &g_cfgMenuHudOrbs) != 1) return 1; }   /* [Fixes] MenuHudOrbs */
         else if (!strcmp(t, "HC")) { if (scanf("%d", &g_cfgHudCompass) != 1) return 1; }    /* [Fixes] HudCompass */
+        else if (!strcmp(t, "DBS")) { if (scanf("%x", &g_nextSprite) != 1) return 1; }
         else if (!strcmp(t, "DB")) { if (scanf("%d", &g_cfgDialogBoxes) != 1) return 1; }   /* [Fixes] DialogBoxes */
         else if (!strcmp(t, "TO")) { if (scanf("%d", &g_cfgThumbOnTop) != 1) return 1; }    /* [Fixes] ScrollThumbOnTop */
         else if (!strcmp(t, "MT")) { if (scanf("%d", &g_cfgMenuTexels) != 1) return 1; }   /* [Fixes] MenuTexels */
@@ -663,7 +665,7 @@ int main(void) {
                 }
                 simUsed[sl] += n;
                 memset(&p, 0, sizeof p);
-                p.v = dst; p.n = n; p.caller = c; p.a1 = m; p.td = g_lastX; g_lastX = -1;
+                p.v = dst; p.sprite = g_nextSprite; g_nextSprite = 0; p.n = n; p.caller = c; p.a1 = m; p.td = g_lastX; g_lastX = -1;
                 ui_record(&p);
                 continue;                                        /* what is drawn is printed by sim_draw (DR) */
             }
@@ -673,7 +675,7 @@ int main(void) {
                 ((DWORD*)vb[nv+k])[4] = g_inColour;
             }
             memset(&p, 0, sizeof p);
-            p.v = vb[nv]; p.n = n; p.caller = c; p.a1 = m; p.td = g_lastX; g_lastX = -1;
+            p.v = vb[nv]; p.sprite = g_nextSprite; g_nextSprite = 0; p.n = n; p.caller = c; p.a1 = m; p.td = g_lastX; g_lastX = -1;
             ui_record(&p);
             bufs[nb] = vb[nv]; ns[nb] = n; nb++; nv += n;
         }

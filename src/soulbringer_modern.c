@@ -119,7 +119,7 @@ static int     g_cfgMenuHudOrbs = 1;    /* [Fixes] MenuHudOrbs (experimental): t
 static int     g_cfgTextBufferFlush = 1; /* [Fixes] LongText (experimental, 2026-12-07): the layout flushed before the renderer draws a full vertex buffer early, so long text (item descriptions at 4K) is placed whole (text_buffer.inc) */
 static int     g_cfgHudCompass = 0;     /* [Fixes] HudCompass (experimental, off by default: user 2026-12-07, the original look until all smoothing can go; docs/OPTIONS_SCREEN_SHARPNESS.md): the compass unsmoothed (hud_compass.inc) */
 static int     g_cfgThumbOnTop = 1;     /* [Fixes] ScrollThumbOnTop (experimental): the description's scroll thumb drawn over the game's black cover (thumb_cover.inc) */
-static int     g_cfgDialogBoxes = 0;    /* [Fixes] DialogBoxes (experimental, off by default, as HudCompass): the quit/load dialog box unsmoothed, full texels (dialog_boxes.inc) */
+static int     g_cfgDialogBoxes = 1;    /* [Fixes] DialogBoxes (experimental): sharp quit/load boxes and button feedback */
 static int     g_cfgMenuTexels = 1;    /* [Fixes] MenuTexels (experimental): the menu screens' background tiles sample all their texels (hud_texels.inc) */
 static int     g_cfgFullColor = 0;    /* [Textures] FullColor (experimental): no DXT1 copies of the textures (texture_color.inc) */
 static int     g_cfgWideMenus = 1;     /* [Interface] WideMenus (experimental): full-screen menus in 16:9 where the art is there (wide_menus.inc) */
@@ -445,7 +445,7 @@ static void init(void) {
         g_cfgMenuHudOrbs = (int)GetPrivateProfileIntA("Fixes", "MenuHudOrbs", 1, ini); /* experimental, on */
         g_cfgHudCompass = (int)GetPrivateProfileIntA("Fixes", "HudCompass", 0, ini);   /* experimental, off */
         g_cfgTextBufferFlush = (int)GetPrivateProfileIntA("Fixes", "LongText", 1, ini);   /* experimental, on */
-        g_cfgDialogBoxes = (int)GetPrivateProfileIntA("Fixes", "DialogBoxes", 0, ini); /* experimental, off */
+        g_cfgDialogBoxes = (int)GetPrivateProfileIntA("Fixes", "DialogBoxes", 1, ini); /* experimental, on */
         g_cfgThumbOnTop = (int)GetPrivateProfileIntA("Fixes", "ScrollThumbOnTop", 1, ini); /* experimental, on */
         g_cfgTextSpacing = (int)GetPrivateProfileIntA("FontFixes", "WideTextLines", 1, ini); /* experimental, on */
         g_cfgDescSpacing = (int)GetPrivateProfileIntA("FontFixes", "DescriptionSpacing", 1, ini); /* experimental, on */
@@ -667,7 +667,7 @@ static Stat* stat_for(int idx, DWORD caller) {
 
 /* vertex buffers handed out by Add* calls, read at the next renderer call
    (by then the game has finished writing them) */
-typedef struct { const float* v; int n; Stat* s; DWORD caller; int idx; DWORD a0, a1, a2, a3; int td; } Pending;   /* td: decoded text batch or -1 */
+typedef struct { const float* v; int n; Stat* s; DWORD caller; int idx; DWORD a0, a1, a2, a3; int td; DWORD sprite; } Pending;   /* td: decoded text batch or -1 */
 #include "text_decode.inc"
 #include "text_scale.inc"
 #include "text_baseline.inc"  /* [FontFixes] EvenLetterHeights (experimental): one baseline and one scale for every glyph of a scaled font */
@@ -1883,7 +1883,7 @@ __attribute__((noinline)) static void dump_capture(void) {
 
 /* ---------------------------------------------------------------- hooks */
 
-typedef struct { DWORD ret; int idx; DWORD args[4]; Stat* s; int td; } Frame;
+typedef struct { DWORD ret; int idx; DWORD args[4]; Stat* s; int td; DWORD sprite; } Frame;
 #define MAXDEPTH 32
 static Frame g_stack[MAXDEPTH];
 static int   g_depth;
@@ -1968,6 +1968,7 @@ void __cdecl hook_pre(DWORD* frame) {
         if (g_uiOn && idx == IDX_AddTri && g_depth < MAXDEPTH) {
             Frame* f = &g_stack[g_depth++];
             f->ret = caller; f->idx = idx; f->s = 0; f->td = -1;
+            f->sprite = caller == C_SPRITE && g_cfgDialogBoxes ? frame[-5] : 0;   /* saved EBX, see dialog_boxes.inc */
             f->args[0] = a[0]; f->args[1] = a[1]; f->args[2] = a[2]; f->args[3] = a[3];
             frame[1] = (DWORD)post_thunk;
         }
@@ -2022,6 +2023,7 @@ void __cdecl hook_pre(DWORD* frame) {
     if (g_post[idx] && g_depth < MAXDEPTH) {
         Frame* f = &g_stack[g_depth++];
         f->ret = caller; f->idx = idx; f->s = s; f->td = g_tdCur;
+        f->sprite = idx == IDX_AddTri && caller == C_SPRITE && g_cfgDialogBoxes ? frame[-5] : 0;
         f->args[0] = a[0]; f->args[1] = a[1]; f->args[2] = a[2]; f->args[3] = a[3];
         frame[1] = (DWORD)post_thunk;
     }
@@ -2038,6 +2040,7 @@ DWORD __cdecl hook_post(DWORD retval) {
         g_pend[g_npend].caller = f->ret; g_pend[g_npend].idx = f->idx;
         g_pend[g_npend].a0 = f->args[0]; g_pend[g_npend].a1 = f->args[1]; g_pend[g_npend].a2 = f->args[2]; g_pend[g_npend].a3 = f->args[3];
         g_pend[g_npend].td = f->td;
+        g_pend[g_npend].sprite = f->sprite;
         g_npend++;
     }
     return f->ret;

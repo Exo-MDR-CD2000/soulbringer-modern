@@ -2323,8 +2323,8 @@ def compass_dialog_tests(exe):
     as the game drew it. Dialog box (sessions 872 / 16796): the save list's six tiles in one flush,
     then the box in a flush of its own: frame (B, 255 x 191 texels in 256 x 192) and two halves (C, 126 x 71
     in 127 x 72); with DB 1 all three taken out and drawn again where the game placed them, frame first,
-    full texels; DB 0, a gameplay frame, a sprite inside the box's place without the frame, or the in-game
-    options pass (its own sprites before the box, session 6180 capture 14): untouched."""
+    full texels. Options controls behind the box move first (session 27424). Unknown and incomplete
+    groups, gameplay and DB 0 stay untouched."""
     W, H = 3840, 2160
     sx, sy = W / 640, H / 480
     def c(x0, y0, x1, y1, u0, v0, u1, v1):
@@ -2390,7 +2390,11 @@ def compass_dialog_tests(exe):
     if [h[0] for h in donq] != [w for w, _ in want]: errs.append(f'dialog: drawn by us {[h[0] for h in donq]}, expected B, C, C')
     else:
         for h, (_, t), k in zip(donq, want, (6, 7, 8)):
-            if not at(h, doff[k], t): errs.append(f'dialog {h[0]}: {h[1:]}, expected where the game placed it with texels {t}')
+            expected = doff[k]
+            if k != 6:
+                top, bottom = yr(doff[6])
+                expected = [(x, top + (bottom-top)*120/192 if y < bottom-1 else y, u, v) for x,y,u,v in expected]
+            if not at(h, expected, t): errs.append(f'dialog {h[0]}: {h[1:]}, expected frame grid with texels {t}')
     if not same(don, doff, (6, 7, 8)): errs.append('dialog: the background changed')
     # a sprite inside the box's place without the frame, and a gameplay frame: untouched
     lone = bg + ['R'] + box[7:] + ['R', 'e']
@@ -2399,13 +2403,77 @@ def compass_dialog_tests(exe):
     # the in-game options: the screen's own sprites (a row) before the box in the same pass, the cursor after
     opt = bg + ['b 004A9195 67 6'] + c(213.333, 150, 295.833, 181.778, 0, 0, 98, 37) + box + ['b 004A9195 52 6'] + c(331.5, 303.333, 336.833, 310.444, 0, 0, 31, 31) + ['R', 'e']
     ob, oq = run(['DB 1'], opt)
-    if oq or any(flat(ob[k]) for k in (7, 8, 9)): errs.append(f'in-game options (a row sprite before the box): the box was taken ({[h[0] for h in oq]})')
+    if oq or any(flat(ob[k]) for k in (7, 8, 9)): errs.append('unknown overlapping sprite changed')
+    controls = []
+    for y, end, x in [(31.778,65.556,295.833),(110.444,142.444,295.833),(150,181.778,295.833),(191.111,220.222,296.5)]:
+        controls += ['b 004A9195 67 6'] + c(213.333,y,x,end,0,34,99,71)
+    controls += ['b 004A9195 63 6'] + c(237.833,260.444,254.5,296.222,73,22,92,59)
+    cursor = ['b 004A9195 52 6'] + c(331.5,250,336.833,257.111,0,0,31,31)
+    scene = bg + controls + box + cursor + ['R','e']
+    base, _ = run(['DB 0'], scene)
+    moved, draws = run(['DB 1'], scene)
+    if [h[0] for h in draws] != ['67','67','67','63','B','C','C'] or draws[4:] != donq:
+        errs.append(f'options draw order or dialog grid: {draws}')
+    if not same(moved, base, range(7,14)) or not all(flat(moved[k]) for k in range(7,14)):
+        errs.append('options overlap selection or cursor changed')
+    for h,k in zip(draws[:4],range(7,11)):
+        if not at(h,base[k],(73,92,22,59) if k==10 else (0,99,34,71)): errs.append('options control moved')
+    # Original sprite records from saved EBX. The game's draw material is C in both states.
+    for left,right,mats in [('1E4CD48','1E4CD90','BBB'), ('1E4CD6C','1E4CD90','BCB'),
+                            ('1E4CD48','1E4CDB4','BBC'), ('1E4CD90','1E4CD48','BCC')]:
+        tagged = box[:7] + ['DBS '+left] + box[7:14] + ['DBS '+right] + box[14:]
+        for earlier in ([],controls):
+            scene = bg + earlier + tagged + cursor + ['R','e']
+            before, offdraws = run(['DB 0'],scene)
+            after, ondraws = run(['DB 1'],scene)
+            if offdraws or not same(before, base if earlier else run(['DB 0'],bg+box+cursor+['R','e'])[0]):
+                errs.append('disabled dialog changed')
+            if ondraws[-3:] != [[m]+q[1:] for m,q in zip(mats,donq)]:
+                errs.append(f'dialog button states {left}/{right}: {ondraws}')
+    # Same call order as the captures. Mix both labels, prompt and unrelated text in a
+    # single glyph batch. The pressed glyph arrives with the game's one pixel included.
+    def dialog_labels(width, height):
+        nonlocal W, H, sx, sy
+        W, H, sx, sy = width, height, width/640, height/480
+        tiles = ['F']
+        for k in range(6):
+            x, y = (k%3)*640/3, (k//3)*240
+            tiles += [f'b 004B686A {0x66+k:X} 6'] + c(x,y,x+640/3,y+240,0,0,255,255)
+        frame = ['b 004A9195 B 6'] + c(640/3,120,1280/3,300,0,0,255,191)
+        def sample(pressed, enabled, complete=True):
+            left = '1E4CD6C' if pressed == 1 else '1E4CD48'
+            right = '1E4CDB4' if pressed == 2 else '1E4CD90'
+            group = frame + ['DBS '+left, 'b 004A9195 C 6'] + c(640/3,232.5,319.167,300,0,120,126,191)
+            if complete:
+                group += ['DBS '+right, 'b 004A9195 C 6'] + c(320.833,232.5,1280/3,300,129,120,255,191)
+            glyphs = ['b 0042B0BC 51 24']
+            for part,x,y in [(1,260,260),(2,380,260),(0,320,170),(0,150,260)]:
+                y += (part != 0 and part == pressed)/sy
+                glyphs += c(x,y,x+5,y+8,1,1,5,7)
+            blocks, _ = run([f'DB {enabled}'], tiles+glyphs+group+glyphs+['R','e'])
+            return blocks[6], blocks[-1]
+        for enabled,complete in [(1,True),(0,True),(1,False)]:
+            resting = sample(0,enabled,complete)
+            for pressed in (1,2):
+                samples = sample(pressed,enabled,complete)
+                for batch in (0,1):
+                    for k,(a,b) in enumerate(zip(resting[batch],samples[batch])):
+                        dy = (sy if enabled and complete and batch else 1) if k//6+1 == pressed else 0
+                        if abs(b[1]-a[1]-dy) > 0.01 or b[0] != a[0] or b[2:] != a[2:]:
+                            errs.append(f'dialog {height}p DB {enabled} complete {complete} batch {batch} button {pressed} vertex {k}: {a} -> {b}, expected dy {dy}')
+                            break
+    for width,height in [(854,480),(1280,720),(1920,1080),(2560,1440),(3840,2160)]:
+        dialog_labels(width,height)
+    for partial in ([],box[:7],box[:14]):
+        scene = bg + controls + partial + ['R','e']
+        untouched, draws = run(['DB 1'], scene)
+        if draws or not same(untouched,run(['DB 0'],scene)[0]): errs.append('partial dialog changed')
     gd = ['F', 'b 004B686A 4A 6'] + c(0, 420, 213.333, 480, 0, 192, 255, 255) + box + ['R', 'e']
     gdb, gdq = run(['DB 1'], gd)
     if gdq or flat(gdb[1]): errs.append('gameplay: the box was taken')
     print(f"{'ok  ' if not errs else 'FAIL'} compass and dialog box (HudCompass=1, DialogBoxes=1): compass drawn again in the bottom tiles' bucket "
-          f"(gameplay, in its own pass, and inventory; grown: the game's); quit/load box drawn again in the background's bucket when first in its pass (in-game options: the game's), "
-          f"frame 256 x 192 and halves 127 x 72 texels where the game placed them; 0 = the game's"
+          f"(gameplay, in its own pass, and inventory; grown: the game's); quit/load box drawn again in the background's bucket after overlapping options controls, "
+          f"frame 256 x 192 and halves 127 x 72 on the frame grid, label presses scaled at 480-2160p; 0 = the game's"
           + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
     return 1 if errs else 0
 
