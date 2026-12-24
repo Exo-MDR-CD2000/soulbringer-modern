@@ -184,3 +184,21 @@ The font slot's record `+0x50` points at list entry 3 (code 4), which confirms t
 - `HudCompass` keeps the tile bucket across gameplay passes and submits the rotated compass after the bar and orbs. `OptionsScreen` submits the controls before `DialogBoxes`. Their atlas endpoints are exclusive after correction.
 - `SharpCursor` captures the placed `004A9195` quad before collapsing the original. At a real draw boundary, `RenderAllBuffers` finishes previous buckets and `tbf_pass_end` resets the counts. `sc_emit` submits the full frame in bucket 0 for the pending game draw. An early layout flush alone never triggers that extra pass. F10 gets the same corrected vertices and bucket for its panel redraw. The capture logs the original UVs and placed coordinates before collapse. Check the separate sharp cursor log and screenshot for output.
 - In 39 gameplay captures, `00552D40` submitted 1,452 `AddTriToOrderTable` calls with first argument 2, using pages that include character parts. Their exact actor mapping and filtering are unverified. `0042C76B` also draws page 89 effects in bucket 1. Neither is sufficient evidence to change an entire rendering bucket.
+
+## World frame diagnostics (2026-12-21)
+
+The AddTri caller 0042C76B is shared. Validate the parent E8 target 0042C730 before reporting its return address. The sorted path at 00552D40 allocates by material and commits in reverse at 00553283. Pair each returned buffer with its commit and read six 32-byte vertices per quad before forwarding. The parent calls 00552C50. A batch is one submission group, not a verified actor ID.
+
+During capture the proxy temporarily redirects verified calls at original DLL RVAs 3C8F, 3FB7, 9616, A69A and B1EA. It calls C5A0 first, then reads stage zero with IDirect3DDevice7::GetTextureStageState (slot 36, states 17/16/18 for min/mag/mip). Bucket comes from the state table at RVA 786C0 with stride 950 hex. Only 9616 supplies sortedMat from ESI+8. Elsewhere zero means unavailable. HRESULTs follow the same order, FFFFFFFF if no getter. Capture limits are 512 filter samples and 1024 sorted quads. Check skipped and droppedQuads. EndScene restores the calls and explicit unload retries restoration.
+
+## Experimental character magnification (2026-12-21)
+
+Session 4168 at 15:45 recorded 59 frames. Parent 004F98FF submitted the character batches. Slot m is stored as m+1 in the sorted entry (+8), whose vertex pointer (+18 hex) advances by 96 bytes per triangle. Matching by frame and material accounted for 6216 character triangles. Another 1216 sorted entries used unrelated materials.
+
+With either character switch on, the proxy retains the 9616 call hook between captures and redirects the common sorted completion call at 9BC3. It verifies the game buffer store at 00552D45 and reads the buffer for each recognized commit at 00553283. Only bucket 2 entries matching a committed material and triangle address are eligible, once per triangle. Slots 37-3B hex are player candidates and 22-35 hex NPC candidates. Unknowns keep the game state. Stage-zero MAGFILTER is changed from linear to point and restored at completion. Filter captures sample after the override. The original MINFILTER, mip, depth and blend states remain in place. Switching both off removes the character hooks at the next scene. Explicit unload restores them too.
+
+## Movement trail (experimental, confirmed in play 2026-12-24)
+
+Session 32624 showed that the callback at 005B5195 did not identify the visible path. No game callback is patched now. At CommitTri 0042CB02, require bucket 1, material 59 hex, two triangles and parent 005D8619. The finished quad ends at the pointer in 034FA314. Check the 15-texel sparkle cells and world rhw. Match a directional progression of at least four consecutive animation columns with compact groups of six to ten particles. Reject rings, isolated particles and outliers. Very short, crowded or sharply curved paths may remain smooth.
+
+Split only matched vertex ranges in their original batch. Save and restore stage-zero magnification per run. Capture counters distinguish eligible candidates from matches and successful draws. No overlay or changes to particle storage.

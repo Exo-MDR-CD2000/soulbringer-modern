@@ -12,11 +12,19 @@
 
 ## World captures
 
-Investigation only. No trail or character switches exist. Keep the cursor and compass fixes separate from world geometry.
+SharpPlayer and SharpNPCs are independent experimental Fixes switches, off by default. The character options were verified in session 19944. SharpMovementTrail is a separate experimental switch, off by default. The maintainer confirmed the fix in play on 2026-12-24 without new screenshots. For future regression checks, compare a new click with isolated sparkles and spells in the same scene. Check the movement trail line for candidates, matched quads, successful sharp draws, restored runs, errors and pending ranges. The earlier bucket sample precedes these per-run changes. Keep the cursor and compass fixes separate from world geometry.
 
 1. With FrameCapture enabled, use F11 from a fixed camera at rest, immediately after clicking a distant destination, then several times while the trail is visible. Compare the appearing and disappearing draws, positions, UVs, material and depth. Page 89 contains sparkles used elsewhere. Its presence alone cannot identify the trail.
 2. Capture player and NPC together in good light at normal and maximum zoom. Include a nearby enemy if available. Compare repeated poses with the source pages. The depth-sorted calls lack per-vertex details in current captures. Confirm sampler state and ownership before changing anything.
 3. Preserve occlusion, transparency, lighting and animation. A final overlay pass like SharpCursor would place world objects over foreground geometry. Do not change an entire bucket based on a UI observation.
+
+### Reading world diagnostics
+
+Use the existing Log=1 and FrameCapture=1. Compare the numbered calls and their indented details with the matching screenshot. No new switch is required.
+
+- For 0042C76B, group the page 0x59 sprites by particle parent (return address, zero if unverified). Compare the curved trail with isolated sparkles at rest and unrelated spells. Session 15008 had both on the same page.
+- For 00552D40, group by batch and parent. Match each quad's screen bounds to the actor and its UVs to the artwork. In session 15008 materials 0x37 through 0x3B accounted for 24 triangles in all 75 captures. The other observed materials, 0x22 through 0x35, disappeared in 19 outdoor frames. These are leads for comparison across equipment, locations and NPCs. No actor names are inferred from slot numbers.
+- Read filter rows in application order. Use only successful HRESULTs. For min and mag, 1 means point and 2 means linear. A bucket reading describes the state after application. It does not establish that every sprite reached the screen or that a downstream wrapper preserved the state.
 
 ## Original investigation (2026-12-07, historical)
 

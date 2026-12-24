@@ -134,6 +134,10 @@ SETTINGS
                  character screen's - and + centred in their sockets);
                  ItemNumbers (experimental: 1 = prices and counts in
                  front of the items, not behind them);
+                 SharpMovementTrail (experimental, off) sharpens new movement
+                 paths independently of the cursor and character settings.
+                 SharpPlayer and SharpNPCs (experimental, both off)
+                 sharpen enlarged player and NPC textures independently.
                  SharpCursor (experimental, off) sharpens animated pointers
                  at the existing CursorSize in the widescreen layout.
                  OptionsScreen (experimental, off) sharpens Options controls

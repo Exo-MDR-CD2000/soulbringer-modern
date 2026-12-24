@@ -3613,3 +3613,19 @@ User: "choose version 0.3.0", then "Release 0.3.0".
 ## 2026-12-21 - Movement trail and character textures, investigation only
 
 The 39 gameplay captures contain no isolated movement trail comparison. Sparkles on page 89 are a lead. The depth-sorted material sets include body-part artwork. No direct sampler measurement yet for either effect. [Next capture plan](OPTIONS_SCREEN_SHARPNESS.md#world-captures).
+
+## 2026-12-21 - World diagnostics in existing frame captures
+
+Session 15008 showed shared sparkles and repeating character material groups. Added validated parent return addresses, per-batch sorted quad bounds and UVs, and stage-zero filter queries after renderer state application. No filtering changes. See [capture notes](OPTIONS_SCREEN_SHARPNESS.md#reading-world-diagnostics). Source review only. Build, replay and live checks pending by request.
+
+## 2026-12-21 - SharpPlayer and SharpNPCs, source only
+
+The diagnostic renderer 34a93c73b2fe was deployed to all three test paths with backups ending .bak-20261221-153229-before-world-diagnostics. The 15:45 session 4168 had 7809 successful linear min/mag samples and no dropped quads. Player and NPC geometry matched the screenshots. The two new experimental switches target enlarged character textures independently. Both are off by default and under Stock. The movement trail is unchanged. Stock source checks passed. No character build, deployment or in-game verification yet.
+
+## 2026-12-21 - Independent movement trail option
+
+Session 19944 verified the character settings across four combinations. The shared particle parent 005D8619 also appears on unrelated sprites. SharpMovementTrail targets the 64-particle emitter and tracks its quads through mixed batches. It defaults to 0 and Stock disables it. No build or live trail check requested yet.
+
+## 2026-12-24 - Movement trail recognition
+
+Session 32624 showed zero matches with the callback check enabled despite a 54-sprite directional trail. The attribution of 005B5195 was unsupported. Replaced that check and its game patch with per-batch spatial and animation matching. A model matched the 54 and 64 sprites in the two directional examples and rejected all nine session 16700 captures. The revised renderer (SHA-1 prefix 0736799233cf) was built and verified in all three test locations. Backups end in .bak-20261224-150249-before-trail-matcher. The maintainer confirmed the visible fix in play and closed the issue. No new screenshots were taken, so isolation of overlapping effects remains supported by the earlier model only.

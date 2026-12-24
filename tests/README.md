@@ -400,3 +400,17 @@ Offline (2026-12-04): a test package built into `build/release_test/` (the publi
 ## Unreleased UI checks (2026-12-21)
 
 `compass_dialog_tests` covers rotated compass placement, complete Options groups, dialog overlap, all five value offsets, press movement and SharpCursor on pages 82-84 at 100% and 300% over gameplay and a dialog. `SC` toggles the cursor in replay and `CSZ` sets its size. `wide_inventory_test` checks compass placement on wide bars. The harness checks submitted geometry and UVs. Verify actual filtering, visibility and animation in game. At 300% each opaque cursor texel should occupy a uniform 3 x 3 block. See [capture results](../docs/DEVLOG.md) and [next checks](../docs/OPTIONS_SCREEN_SHARPNESS.md#world-captures).
+
+## World frame logging (manual, after an authorized build)
+
+Compare Log=0, Log=1 with FrameCapture=0, and a marked capture with both enabled. Only the last should produce world diagnostics. Check the same scene before, during and after a capture for unchanged rendering. Follow [world comparisons](../docs/OPTIONS_SCREEN_SHARPNESS.md#reading-world-diagnostics). Verify nonzero validated parents, reverse commits matched to their Add rows, screen bounds on the right actor, successful min/mag/mip queries, and no dropped samples. Repeat captures to check resets. Verify original calls after EndScene and explicit unload. Replay alone cannot validate the live device or x86 stack.
+
+## SharpPlayer and SharpNPCs
+
+After an authorized build, compare a stationary player and NPC together at normal and maximum zoom. Check both off, each alone, both on, then both off again via F10. Repeat with Log=0 and with frame capture. For eligible sorted entries expect mag=1 only for enabled groups and min=2 throughout. Subtract one from sortedMat to compare with the submitted material. Check neighboring draws, movement particles, transparency, foreground occlusion, equipment changes, other NPCs and Stock. Confirm capture completion leaves enabled switches working and explicit unload restores both calls.
+
+## SharpMovementTrail (manual after an authorized build)
+
+Compare off and on at a fixed camera. Click a fresh destination each time. Include isolated room sparkles, a concurrent spell, snow, a short click and repeated distant clicks. Check only the path changes, including behind foreground objects. Verify matched and sharpQuads are positive during movement, restoredRuns is positive and errors and pending are zero. Dual passes may double sharpQuads. Check idle captures after the path fades have zero matches. Repeat with Log=0, SharpCursor and character options changed independently, Stock, toggling off mid-path and explicit unload.
+
+For the revised matcher, use session 32624 frames 1 and 2 as directional examples and 16700 frames 1 through 9 as negative controls. Check candidates separately from matched and sharpQuads. Verify overlapping unselected particles retain linear filtering and no game particle callbacks change.

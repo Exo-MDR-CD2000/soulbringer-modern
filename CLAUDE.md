@@ -375,3 +375,7 @@ The ini is organised by area: `[Display]`, `[Interface]`, `[Text]` (one section 
     - Test folder `C:\Users\ExoJag\Documents\Soulbringer-new-test-files` has all four enabled, `CursorSize=300`, `FrameCapture=1` and `Log=1`. Leave capture enabled for the next investigation. Latest renderer `9c6e2f4cd704` and launcher `8e731d5de2b2`. No need to reinstall.
     - Verified at 4K: five released Options values centered, scaled presses before centering, rotating gameplay compass and six sharp cursor types. User confirmed compass. Deferred: lower-resolution Options alignment and held states after centering, F10 cursor visibility and click accuracy. Map V1 remains deferred. Other open work from item 36 remains.
     - **Next focus:** identify the movement trail, then player and NPC filtering. Check for captures newer than session 19620. Ask for missing comparison shots per the capture plan. No world changes implemented or authorized. Page 89 sparkles and `00552D40` depth-sorted calls are leads only. Do not assume UI sampling rules apply to the world.
+
+38. **World filtering update (2026-12-24).**
+    - Supersedes the next focus in item 37. SharpMovementTrail is complete by maintainer confirmation in play, without new screenshots. No follow-up captures requested. Installed test renderer SHA-1 prefix 0736799233cf.
+    - SharpPlayer and SharpNPCs were verified independently in session 19944. All three settings remain experimental and off by default. See docs/DEVLOG.md for the capture evidence and limits.

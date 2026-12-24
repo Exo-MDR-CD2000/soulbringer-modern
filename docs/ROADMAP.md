@@ -198,7 +198,11 @@ DX7 mode crashes in `ai.dll` with or without the mod (KNOWN_CRASHES #1); DX6 ran
   - [x] **OptionsScreen** (2026-12-21). Sharp controls and scaled presses. Five released values centered in session 7544 at 4K.
   - [ ] **Options follow-up**. Check held labels after centering, bottom buttons and slider ends. Compare FHD and QHD at their text presets.
   - [x] **SharpCursor** (2026-12-21). Six cursor types checked at 4K and 300%. Verify F10 overlay visibility and click accuracy in play. These three switches ship off.
-  - [ ] **Movement trail and character filtering**. Identify each draw and confirm filtering before choosing a fix. See [capture plan](OPTIONS_SCREEN_SHARPNESS.md#world-captures).
+  - [x] Extend frame capture with world diagnostics. In-game verification pending.
+  - [x] Add independent experimental SharpPlayer and SharpNPCs switches, both off.
+  - [ ] Verify character filtering with all four combinations, equipment changes and other locations.
+  - [x] Implement SharpMovementTrail as a separate default-off option.
+  - [x] **Movement trail**. The maintainer confirmed the revised matcher fixed the visible trail in play on 2026-12-24. See [capture plan](OPTIONS_SCREEN_SHARPNESS.md#world-captures).
   - [x] **DialogBoxes** (2026-12-20). Enabled by default after 4K checks on both Quit screens and Load. Session 27844 confirmed independent lights, 4.5 px label displacement and stationary unpressed labels. Stock disables the fix.
   - [ ] **General menu and HUD filtering** remains deferred. The targeted fixes above cover the original Options investigation. See [section 6](OPTIONS_SCREEN_SHARPNESS.md) for the separate device-level proposal.
 - [ ] **HUD fade** (user's idea, 2026-12-06; plan: [`HUD_FADE_PLAN.md`](HUD_FADE_PLAN.md); **plan only, build when the user says so**): in gameplay the HUD turns partly see-through while the mouse is away from it and solid again when the mouse is over it; or hidden completely as a second option (`HudFade=0`). Phases: 0 logging (vertex colours in frame captures, blend state of the HUD's materials), 1 test switch at a fixed opacity with screenshots, 2 the feature (`[Interface] HudFade`), 3 polish

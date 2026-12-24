@@ -8,7 +8,7 @@
 
 static int g_cfgCursor = 100, g_cfgMouseSpeed = 100, g_cfgMouseFollow = 0, g_cfgCameraSpeed = 100, g_cfgDragScroll = 1, g_cfgDragMargin = 8, g_cfgHideSpaceQuads = 1, g_cfgTextSpacing = 1,
            g_cfgDescSpacing = 1, g_cfgJournalSpacing = 1, g_cfgHudOrbTops = 1, g_cfgHudTexels = 1, g_cfgMenuTexels = 1, g_cfgWideMenus = 1, g_cfgMenuHudOrbs = 1, g_cfgMenuButtons = 1, g_cfgChoiceHighlight = 1, g_cfgItemNumbers = 1, g_cfgHudCompass = 0,
-           g_cfgTextBufferFlush = 1, g_cfgSharpCursor = 0, g_cfgOptionsScreen = 0, g_cfgDialogBoxes = 1, g_cfgThumbOnTop = 1, g_cfgHudMouse = 1,
+           g_cfgTextBufferFlush = 1, g_cfgSharpCursor = 0, g_cfgSharpMovementTrail = 0, g_cfgSharpPlayer = 0, g_cfgSharpNPCs = 0, g_cfgOptionsScreen = 0, g_cfgDialogBoxes = 1, g_cfgThumbOnTop = 1, g_cfgHudMouse = 1,
            g_cfgHud = 2, g_cfgWideBar = 1, g_cfgStock = 0;
 static float g_cfgMaxAspect = 0;
 static char g_log[8192];
@@ -53,6 +53,24 @@ int main(void) {
     ini(0, 0, 0, 0);
     n = ls_apply(ri, rs);
     CHECK(n == 0 && g_lsLater == 0, "an ini with the defaults changes nothing (%d, %d)", n, g_lsLater);
+
+    ini("Fixes.SharpPlayer=1", 0, 0, 0);
+    CHECK(ls_apply(ri, rs) == 1 && g_cfgSharpPlayer && !g_cfgSharpNPCs, "player only");
+    ini("Fixes.SharpNPCs=1", 0, 0, 0);
+    CHECK(ls_apply(ri, rs) == 2 && !g_cfgSharpPlayer && g_cfgSharpNPCs, "NPCs only");
+    ini("Fixes.SharpPlayer=1", "Fixes.SharpNPCs=1", 0, 0);
+    CHECK(ls_apply(ri, rs) == 1 && g_cfgSharpPlayer && g_cfgSharpNPCs, "both groups");
+    ini(0, 0, 0, 0);
+    CHECK(ls_apply(ri, rs) == 2 && !g_cfgSharpPlayer && !g_cfgSharpNPCs, "restore smoothing");
+
+    ini("Fixes.SharpMovementTrail=1", 0, 0, 0);
+    CHECK(ls_apply(ri, rs) == 1 && g_cfgSharpMovementTrail && !g_cfgSharpCursor &&
+          !g_cfgSharpPlayer && !g_cfgSharpNPCs, "movement trail alone");
+    ini("Fixes.SharpMovementTrail=1", "Fixes.SharpCursor=1", "Fixes.SharpPlayer=1", "Fixes.SharpNPCs=1");
+    CHECK(ls_apply(ri, rs) == 3 && g_cfgSharpMovementTrail && g_cfgSharpCursor &&
+          g_cfgSharpPlayer && g_cfgSharpNPCs, "trail with other sharp options");
+    ini(0, 0, 0, 0);
+    CHECK(ls_apply(ri, rs) == 4 && !g_cfgSharpMovementTrail, "trail defaults off");
 
     /* live changes, clamped */
     ini("Interface.CursorSize=900", "Fixes.HudCompass=1", "Interface.Hud=center", "Display.MaxAspect=16:9");

@@ -119,6 +119,9 @@ static int     g_cfgMenuHudOrbs = 1;    /* [Fixes] MenuHudOrbs (experimental): t
 static int     g_cfgTextBufferFlush = 1; /* [Fixes] LongText (experimental, 2026-12-07): the layout flushed before the renderer draws a full vertex buffer early, so long text (item descriptions at 4K) is placed whole (text_buffer.inc) */
 static int     g_cfgHudCompass = 0;     /* [Fixes] HudCompass (experimental, off by default: user 2026-12-07, the original look until all smoothing can go; docs/OPTIONS_SCREEN_SHARPNESS.md): the compass unsmoothed (hud_compass.inc) */
 static int     g_cfgThumbOnTop = 1;     /* [Fixes] ScrollThumbOnTop (experimental): the description's scroll thumb drawn over the game's black cover (thumb_cover.inc) */
+static int     g_cfgSharpNPCs = 0;
+static int     g_cfgSharpMovementTrail = 0;
+static int     g_cfgSharpPlayer = 0;
 static int     g_cfgSharpCursor = 0;  /* [Fixes] SharpCursor: point-sampled cursor frames */
 static int     g_cfgOptionsScreen = 0;  /* [Fixes] OptionsScreen: sharp original Options controls */
 static int     g_cfgDialogBoxes = 1;    /* [Fixes] DialogBoxes (experimental): sharp quit/load boxes and button feedback */
@@ -447,6 +450,9 @@ static void init(void) {
         g_cfgMenuHudOrbs = (int)GetPrivateProfileIntA("Fixes", "MenuHudOrbs", 1, ini); /* experimental, on */
         g_cfgHudCompass = (int)GetPrivateProfileIntA("Fixes", "HudCompass", 0, ini);   /* experimental, off */
         g_cfgTextBufferFlush = (int)GetPrivateProfileIntA("Fixes", "LongText", 1, ini);   /* experimental, on */
+        g_cfgSharpNPCs = (int)GetPrivateProfileIntA("Fixes", "SharpNPCs", 0, ini);
+        g_cfgSharpMovementTrail = (int)GetPrivateProfileIntA("Fixes", "SharpMovementTrail", 0, ini);
+        g_cfgSharpPlayer = (int)GetPrivateProfileIntA("Fixes", "SharpPlayer", 0, ini);
         g_cfgSharpCursor = (int)GetPrivateProfileIntA("Fixes", "SharpCursor", 0, ini);
         g_cfgOptionsScreen = (int)GetPrivateProfileIntA("Fixes", "OptionsScreen", 0, ini);
         g_cfgDialogBoxes = (int)GetPrivateProfileIntA("Fixes", "DialogBoxes", 1, ini); /* experimental, on */
@@ -518,6 +524,9 @@ static void init(void) {
             g_cfgHudCompass = 0;       /* the compass as the game draws it */
             g_cfgTextBufferFlush = 0;  /* the layout flushed only at the game's own RenderAllBuffers */
             g_cfgThumbOnTop = 0;       /* the scroll thumb under the game's black cover, as shipped */
+            g_cfgSharpNPCs = 0;
+            g_cfgSharpMovementTrail = 0;
+            g_cfgSharpPlayer = 0;
             g_cfgSharpCursor = 0;
             g_cfgOptionsScreen = 0;
             g_cfgDialogBoxes = 0;      /* the quit/load dialog box as the game draws it */
@@ -673,7 +682,7 @@ static Stat* stat_for(int idx, DWORD caller) {
 
 /* vertex buffers handed out by Add* calls, read at the next renderer call
    (by then the game has finished writing them) */
-typedef struct { const float* v; int n; Stat* s; DWORD caller; int idx; DWORD a0, a1, a2, a3; int td; DWORD sprite; } Pending;   /* td: decoded text batch or -1 */
+typedef struct { const float* v; int n; Stat* s; DWORD caller; int idx; DWORD a0, a1, a2, a3; int td; DWORD sprite, parent; } Pending;   /* td: decoded text batch or -1 */
 #include "text_decode.inc"
 #include "text_scale.inc"
 #include "text_baseline.inc"  /* [FontFixes] EvenLetterHeights (experimental): one baseline and one scale for every glyph of a scaled font */
@@ -1623,6 +1632,7 @@ typedef struct {
     const float* vp;                /* vertex pointer, to link UI decisions */
     float ax0, ax1, ay0, ay1;       /* bounds after the UI layout */
     char how, kind;                 /* layout decision, see dump_capture */
+    DWORD parent, batch, firstQuad, quads;
 } Cap;
 static Cap   g_cap[MAXCAP];
 static int   g_ncap, g_capturing, g_capReq, g_capDropped;
@@ -1641,20 +1651,13 @@ static void cap_call(DWORD caller, int idx, DWORD a0, DWORD a1, DWORD a2) {
     c->caller = caller; c->idx = idx; c->a0 = a0; c->a1 = a1; c->a2 = a2; c->text = -1;
 }
 
-static void cap_verts(const Pending* p) {
-    Cap* c; int k;
-    const float* v = p->v;
-    if (!g_capturing) return;
-    if (g_ncap >= MAXCAP) { g_capDropped++; return; }
-    c = &g_cap[g_ncap++];
-    memset(c, 0, sizeof(*c));
-    c->caller = p->caller; c->idx = p->idx; c->a0 = p->a0; c->a1 = p->a1; c->a2 = p->a2; c->n = p->n; c->text = -1;
-    c->vp = p->v; c->how = 0; c->kind = 0;
+static void cap_bounds(Cap* c, const float* v, int n) {
+    int k;
     c->minx = c->miny = c->minz = c->minw = 1e30f;
     c->maxx = c->maxy = c->maxz = c->maxw = -1e30f;
     c->minu = c->minv = 1e30f; c->maxu = c->maxv = -1e30f;
-    c->col = p->n > 0 ? ((const DWORD*)v)[4] : 0;
-    for (k = 0; k < p->n; k++) {
+    c->col = n > 0 ? ((const DWORD*)v)[4] : 0;
+    for (k = 0; k < n; k++) {
         float x = v[k*8], y = v[k*8+1], z = v[k*8+2], w = v[k*8+3], tu = v[k*8+6], tv = v[k*8+7];
         if (tu == tu && tv == tv && tu < 1e6f && tu > -1e6f && tv < 1e6f && tv > -1e6f) {
             if (tu < c->minu) c->minu = tu; if (tu > c->maxu) c->maxu = tu;
@@ -1666,6 +1669,21 @@ static void cap_verts(const Pending* p) {
         if (z == z) { if (z < c->minz) c->minz = z; if (z > c->maxz) c->maxz = z; }
         if (w == w) { if (w < c->minw) c->minw = w; if (w > c->maxw) c->maxw = w; }
     }
+}
+
+#include "world_capture.inc"
+
+static void cap_verts(const Pending* p) {
+    Cap* c; int k;
+    const float* v = p->v;
+    if (!g_capturing) return;
+    if (g_ncap >= MAXCAP) { g_capDropped++; return; }
+    c = &g_cap[g_ncap++];
+    memset(c, 0, sizeof(*c));
+    c->caller = p->caller; c->idx = p->idx; c->a0 = p->a0; c->a1 = p->a1; c->a2 = p->a2; c->n = p->n; c->text = -1;
+    c->vp = p->v; c->how = 0; c->kind = 0;
+    c->parent = p->parent;
+    cap_bounds(c, v, p->n);
     if (p->caller == TEXT_CALLER && g_ntext < MAXTEXT) {
         int q, nq = p->n / 6;
         c->text = g_ntext;
@@ -1875,6 +1893,7 @@ __attribute__((noinline)) static void dump_capture(void) {
         Cap* c = &g_cap[i];
         if (!c->n) {
             LOG("%4d %-22s %08X  %08X %08X %08X\r\n", i, g_names[c->idx], c->caller, c->a0, c->a1, c->a2);
+            if (c->batch) wd_detail(c);
             continue;
         }
         LOG("%4d %-22s %08X  b=%X m=%-4X n=%-5d x %s..%s y %s..%s [%s..%s, %s..%s] z %s..%s rhw %s..%s uv %s..%s, %s..%s col %08X\r\n",
@@ -1883,6 +1902,7 @@ __attribute__((noinline)) static void dump_capture(void) {
             ftoa(c->minx * sx, f[4]), ftoa(c->maxx * sx, f[5]), ftoa(c->miny * sy, f[6]), ftoa(c->maxy * sy, f[7]),
             ftoa(c->minz, f[8]), ftoa(c->maxz, f[9]), ftoa(c->minw, f[10]), ftoa(c->maxw, f[11]),
             ftoa(c->minu, f[12]), ftoa(c->maxu, f[13]), ftoa(c->minv, f[14]), ftoa(c->maxv, f[15]), c->col);
+        if (c->caller == 0x42c76b) wd_detail(c);
         if (c->how)
             LOG("        layout %c%c -> x %s..%s y %s..%s [%s..%s, %s..%s]\r\n", c->how, c->kind,
                 ftoa(c->ax0, f[0]), ftoa(c->ax1, f[1]), ftoa(c->ay0, f[2]), ftoa(c->ay1, f[3]),
@@ -1899,6 +1919,7 @@ __attribute__((noinline)) static void dump_capture(void) {
         }
         if ((i & 63) == 63) flush();
     }
+    wd_dump();
     LOG("%%%%%%%%%%%%%%%% END FRAME CAPTURE %d %%%%%%%%%%%%%%%%\r\n\r\n", g_marker);
     flush();
     g_ncap = 0; g_ntext = 0; g_capDropped = 0;
@@ -1906,7 +1927,7 @@ __attribute__((noinline)) static void dump_capture(void) {
 
 /* ---------------------------------------------------------------- hooks */
 
-typedef struct { DWORD ret; int idx; DWORD args[4]; Stat* s; int td; DWORD sprite; } Frame;
+typedef struct { DWORD ret; int idx; DWORD args[4]; Stat* s; int td; DWORD sprite, parent; } Frame;
 #define MAXDEPTH 32
 static Frame g_stack[MAXDEPTH];
 static int   g_depth;
@@ -1942,8 +1963,15 @@ void __cdecl hook_pre(DWORD* frame) {
 
     if (!g_inited) init();
     frame[0] = (DWORD)g_fn[idx];
-    if (!g_cfgLog && !g_uiOn && !g_fpgK && !g_tlOn && !g_cfgDeviceLog && !g_cfgFullColor && idx != IDX_Detect) return;   /* nothing to do: pure pass-through (Detect: device_list.inc) */
+    if (!g_cfgLog && !g_uiOn && !g_fpgK && !g_tlOn && !g_cfgDeviceLog && !g_cfgFullColor && idx != IDX_Detect &&
+        !mt_active && !g_cfgSharpMovementTrail && !ch_active && !g_cfgSharpPlayer && !g_cfgSharpNPCs) {
+        if (idx == IDX_EndFrame && GetCurrentThreadId() == g_mainThread) ls_poll();
+        return;
+    }
     if (GetCurrentThreadId() != g_mainThread) return;   /* pass through untouched */
+    if (idx == IDX_StartScene && g_lsIni[0]) { ch_scene(); mt_scene(); }
+    if (mt_active && idx == IDX_CommitTri && caller == 0x42cb02) mt_commit(frame);
+    if (ch_active && idx == IDX_CommitTriToOrderTable && caller == 0x553283) ch_commit(frame);
     if (idx == IDX_Detect && g_depth < MAXDEPTH) {      /* device_list.inc (always) and device_log.inc: Detect's results after the call */
         Frame* f = &g_stack[g_depth++];
         f->ret = caller; f->idx = idx; f->s = 0; f->td = -1;
@@ -1998,7 +2026,7 @@ void __cdecl hook_pre(DWORD* frame) {
     if (!g_cfgLog) {                                    /* release mode: only track AddTri buffers */
         if (g_uiOn && idx == IDX_AddTri && g_depth < MAXDEPTH) {
             Frame* f = &g_stack[g_depth++];
-            f->ret = caller; f->idx = idx; f->s = 0; f->td = -1;
+            f->ret = caller; f->idx = idx; f->s = 0; f->td = -1; f->parent = 0;
             f->sprite = caller == C_SPRITE && g_cfgDialogBoxes ? frame[-5] : 0;   /* saved EBX, see dialog_boxes.inc */
             f->args[0] = a[0]; f->args[1] = a[1]; f->args[2] = a[2]; f->args[3] = a[3];
             frame[1] = (DWORD)post_thunk;
@@ -2011,11 +2039,13 @@ void __cdecl hook_pre(DWORD* frame) {
     if (idx == IDX_StartScene) shot_frame();           /* the previous frame is on screen now */
     if (idx == IDX_StartScene && g_capReq) {
         g_capReq = 0;
-        if (g_cfgCapture) { g_capturing = 1; g_ncap = 0; g_ntext = 0; g_capDropped = 0; }
+        if (g_cfgCapture) { g_capturing = 1; g_ncap = 0; g_ntext = 0; g_capDropped = 0; wd_start(); }
         else shot_capture_done();                       /* FrameCapture=0: no capture; a screenshot is taken at the next frame */
     }
-    if (idx == IDX_EndScene && g_capturing) { cap_call(caller, idx, a[0], a[1], a[2]); g_capturing = 0; dump_capture(); shot_capture_done(); }
+    if (idx == IDX_EndScene && g_capturing) { cap_call(caller, idx, a[0], a[1], a[2]); g_capturing = 0; wd_stop(); dump_capture(); shot_capture_done(); }
     if (g_capturing && (!g_post[idx] || vcount(idx, a) == 0)) cap_call(caller, idx, a[0], a[1], a[2]);
+    if (g_capturing && (idx == IDX_AddTriToOrderTable || idx == IDX_CommitTriToOrderTable))
+        wd_character(idx, caller, frame);
 
     if (g_firstCalls[idx] < 6 || idx == IDX_OpenMode || idx == IDX_SelectDevice || idx == IDX_Initialise || idx == IDX_CloseMode) {
         g_firstCalls[idx]++;
@@ -2054,6 +2084,7 @@ void __cdecl hook_pre(DWORD* frame) {
     if (g_post[idx] && g_depth < MAXDEPTH) {
         Frame* f = &g_stack[g_depth++];
         f->ret = caller; f->idx = idx; f->s = s; f->td = g_tdCur;
+        f->parent = g_capturing && idx == IDX_AddTri && caller == 0x42c76b ? wd_parent(frame, 0x34, 0x42c730) : 0;
         f->sprite = idx == IDX_AddTri && caller == C_SPRITE && g_cfgDialogBoxes ? frame[-5] : 0;
         f->args[0] = a[0]; f->args[1] = a[1]; f->args[2] = a[2]; f->args[3] = a[3];
         frame[1] = (DWORD)post_thunk;
@@ -2063,6 +2094,9 @@ void __cdecl hook_pre(DWORD* frame) {
 DWORD __cdecl hook_post(DWORD retval) {
     Frame* f = &g_stack[--g_depth];
     if (f->idx == IDX_Detect) { if (g_cfgDeviceLog) dl_end(retval); dv_end(); }   /* device_log.inc, device_list.inc */
+    if (g_capturing && f->idx == IDX_AddTriToOrderTable && f->ret == 0x552d40 &&
+        f->args[0] == 2 && f->args[1] < 60 && wd_add[f->args[1]])
+        wd_buffer[f->args[1]] = (const float*)retval;
     int n = vcount(f->idx, f->args);
     if (n > 0 && g_npend < MAXPEND) {
         g_pend[g_npend].v = (const float*)retval;
@@ -2072,6 +2106,7 @@ DWORD __cdecl hook_post(DWORD retval) {
         g_pend[g_npend].a0 = f->args[0]; g_pend[g_npend].a1 = f->args[1]; g_pend[g_npend].a2 = f->args[2]; g_pend[g_npend].a3 = f->args[3];
         g_pend[g_npend].td = f->td;
         g_pend[g_npend].sprite = f->sprite;
+        g_pend[g_npend].parent = g_cfgLog ? f->parent : 0;
         g_npend++;
     }
     return f->ret;
@@ -2113,7 +2148,7 @@ BOOL WINAPI DllMain(HMODULE h, DWORD reason, void* r) {
        calling into this DLL after it's unloaded. At process exit (r != NULL)
        nothing runs any more and memory may already be gone: leave it. */
     if (reason == 0) di_unhook();   /* the vtable lives in dinput.dll: never leave it pointing at this DLL */
-    if (reason == 0 && r == 0) { restore_widescreen(); af_restore(); sub_uninstall(); tx_uninstall(); bh_uninstall(); }
+    if (reason == 0 && r == 0) { mt_stop(); ch_stop(); wd_stop(); restore_widescreen(); af_restore(); sub_uninstall(); tx_uninstall(); bh_uninstall(); }
     if (reason == 0 && g_inited) tl_unload();       /* texture counts, classes and memory; closes the dump index */
     if (reason == 0) { if (g_inited && g_cfgLog) { fp_summary(); tb_summary(); dump_window("unload"); LOG("\r\nunloading\r\n"); flush(); if (g_log != (HANDLE)-1) { CloseHandle(g_log); g_log = (HANDLE)-1; } } }
     return 1;

@@ -345,6 +345,12 @@ Every setting can be left out: the game then uses the default shown here.
   HudCompass = 0          EXPERIMENTAL. 1 draws the rotating compass with sharp
                           sampling in gameplay and on menu bars, including
                           widescreen bars. 0 keeps the original smoothing.
+  SharpMovementTrail = 0  EXPERIMENTAL. 1 sharpens new movement trails.
+                          Click a destination after enabling it. Leave at 0
+                          for the original smoothing. Independent of SharpCursor.
+  SharpPlayer = 0         EXPERIMENTAL. 1 sharpens enlarged player textures.
+  SharpNPCs = 0           EXPERIMENTAL. 1 sharpens enlarged NPC textures.
+                          Both apply live. Leave off for original smoothing.
   SharpCursor = 0         EXPERIMENTAL. 1 removes smoothing from animated cursors
                           in the widescreen layout. CursorSize still controls size.
   OptionsScreen = 0       EXPERIMENTAL. 1 sharpens controls, aligns five values
