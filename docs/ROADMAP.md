@@ -198,9 +198,9 @@ DX7 mode crashes in `ai.dll` with or without the mod (KNOWN_CRASHES #1); DX6 ran
   - [x] **OptionsScreen** (2026-12-21). Sharp controls and scaled presses. Five released values centered in session 7544 at 4K.
   - [ ] **Options follow-up**. Check held labels after centering, bottom buttons and slider ends. Compare FHD and QHD at their text presets.
   - [x] **SharpCursor** (2026-12-21). Six cursor types checked at 4K and 300%. Verify F10 overlay visibility and click accuracy in play. These three switches ship off.
-  - [x] Extend frame capture with world diagnostics. In-game verification pending.
+  - [x] Extend frame capture with world diagnostics. Session 4168 confirmed character geometry and filtering samples.
   - [x] Add independent experimental SharpPlayer and SharpNPCs switches, both off.
-  - [ ] Verify character filtering with all four combinations, equipment changes and other locations.
+  - [ ] Verify character filtering after equipment changes and in other locations. Session 19944 covered all four switch combinations.
   - [x] Implement SharpMovementTrail as a separate default-off option.
   - [x] **Movement trail**. The maintainer confirmed the revised matcher fixed the visible trail in play on 2026-12-24. See [capture plan](OPTIONS_SCREEN_SHARPNESS.md#world-captures).
   - [x] **DialogBoxes** (2026-12-20). Enabled by default after 4K checks on both Quit screens and Load. Session 27844 confirmed independent lights, 4.5 px label displacement and stationary unpressed labels. Stock disables the fix.
