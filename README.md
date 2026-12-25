@@ -64,6 +64,12 @@ The defaults suit 16:9 screens. Press **F10** in the game, use the launcher's ta
 
 **HD textures** are not included. With the [HD Textures pack](https://www.nexusmods.com/soulbringer/mods/2) by HelloKittyDeathMachine, copy its `hd` and `hd_b16` folders (not its DLLs) into `HDTextures` in the game folder. The first visit to an area is slower while textures are cached. Options are under `[Textures]`; to make your own pack, see [docs/OWN_TEXTURE_PACK_PLAN.md](docs/OWN_TEXTURE_PACK_PLAN.md).
 
+## Languages
+
+- **Text and subtitles**: the GOG and Steam releases include the game's text in English, French, German, Italian, Spanish and Dutch. Choose one with `[Interface] Subtitles`.
+- **Voices (dubs)**: the GOG and Steam releases have English voices only. Their `data\wavs\vo` folder also has empty folders for the five other languages. The mod includes no voices. If you own a retail copy in another language, copy its `data\wavs\vo\<language>` folder into your game and choose it with `[Interface] Voices`; any line the folder lacks plays in English. Use the same language for Subtitles, so the subtitles match what is spoken.
+- **Tested so far**: of the other languages' dubs, only the Spanish retail one.
+
 ## Troubleshooting
 
 - **Virus scanner flags `SoulbringerModern.exe`:** it is unsigned, starts only the game and has no network access. Compare its SHA-256 with the release notes.
