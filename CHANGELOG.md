@@ -5,6 +5,7 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 ## Unreleased
 
 ### New features
+- **HUD that hides** (`[Interface] HudFade`, experimental, off by default, live; "HUD when mouse is away" on the Interface page of the launcher and F10 menu). Hidden: in play the bottom bar and action column hide while the mouse is away, so more of the world shows, and come back at once when the mouse moves over them; they hide again 0.3 s after it leaves. Tooltips, messages and the cursor stay. A see-through HUD is planned.
 - **Sharp movement trail**. SharpMovementTrail (experimental, off by default) sharpens newly created movement paths independently of the cursor and characters.
 - **Sharp player and NPC textures**. SharpPlayer and SharpNPCs independently remove smoothing when enlarging recognized character textures. Both experimental options default to off and apply live under Fixes.
 - **Sharp cursor** (SharpCursor, experimental, off by default). Draws the full animated cursor frames without smoothing.

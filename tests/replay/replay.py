@@ -2388,7 +2388,52 @@ def hud_fade_test(exe):
     m += ['b 004A9195 4A 6'] + c(27.5, 405.938, 78.333, 420, 33/256, 177/256, 93/256, 191/256) + ['R', 'e']
     a, _ = run(0, 0, 0, m); b2, _ = run(100, 0, 0, m)
     if a != b2: errs.append('HudFadeTest=0: a menu frame changed')
-    print(f"{'ok  ' if not errs else 'FAIL'} hud fade (phase 1H): HudFadeTest=0 hides column, bar, orb tops, compass, fills, labels and models, and our own HUD quads (right and extended); cursor, quest message, world text and menus kept; 100 and 50 change nothing")
+    # --- [Interface] HudFade=0 (phase 2H): hidden while the mouse is away, shown at once over the HUD, hidden 300 ms after
+    small = ['b 004B686A 4A 6'] + c(0, 420, 213.333, 480, 0, 192/256, 1, 1) + ['b 004B686A 49 6'] + c(536.667, 0, 640, 240, 132/256, 0, 1, 1)
+    def seq(hfd, steps, extra=()):
+        """steps: (ms, ('C', x, y) | ('D', dx, dy) | None, 'g' gameplay | 'm' menu); one frame each; returns, per frame, (bar hidden, column hidden)"""
+        inp = [f'S {W} {H}', 'H 2', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', 'w 0', 'OT 1', 'HC 1', f'HFD {hfd}'] + list(extra)
+        kinds = []
+        for ms, mouse, kind in steps:
+            inp.append(f'HFT {ms}')
+            if mouse and mouse[0] == 'C': inp.append(f'C {mouse[1]} {mouse[2]}')
+            if mouse and mouse[0] == 'D': inp.append(f'D {mouse[1]} {mouse[2]} 0 0')
+            if kind == 'm':
+                fr = ['F']
+                for k, mat in enumerate(('66', '67', '68', '69', '6A', '6B')):
+                    x0 = (k % 3) * 213.333; y0 = (k // 3) * 240
+                    fr += [f'b 004B686A {mat} 6'] + c(x0, y0, x0 + 213.333, y0 + 240, 0, 0, 1, 1)
+                inp += fr + ['R']
+            else: inp += ['F'] + small + ['R']
+            kinds.append(kind)
+        out = subprocess.run([exe], input='\n'.join(inp + ['e']) + '\n', capture_output=True, text=True).stdout.split('\n')
+        blocks, i = [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); blocks.append([tuple(map(float, l.split()[:2])) for l in out[i + 1:i + 1 + n]]); i += n + 1
+            else: i += 1
+        res, at = [], 0
+        for kind in kinds:
+            if kind == 'm': res.append(None); at += 6
+            else: res.append((flat(blocks[at]), flat(blocks[at + 1]))); at += 2
+        return res
+    world, column, near_bar = ('C', 1000, 800), ('C', 3700, 500), ('C', 2000, 1805)
+    steps = [(1000, world, 'g'), (1010, column, 'g'), (1200, world, 'g'), (1320, None, 'g'), (1400, near_bar, 'g'), (1800, world, 'g'),
+             (2000, None, 'm'), (2100, world, 'g'), (2420, None, 'g')]
+    want = [True, False, False, True, False, True, None, False, True]
+    r = seq(0, steps)
+    got = [None if x is None else x[0] for x in r]
+    if got != want: errs.append(f'HudFade=0: hidden per frame {got}, expected {want} (away, over the column, 190 ms after, 310 ms after, near the bar, away, menu, after the menu, 320 ms after)')
+    if any(x is not None and x[0] != x[1] for x in r): errs.append(f'HudFade=0: bar and column not hidden together: {r}')
+    for v in (100, 50):
+        if any(x and (x[0] or x[1]) for x in seq(v, steps)): errs.append(f'HudFade={v}: the HUD was hidden')
+    # the real mouse of HudMouse: over the drawn column while the game's cursor is elsewhere
+    r = seq(0, [(1000, ('C', 1000, 800), 'g'), (1500, ('D', 2700, -300), 'g')])
+    if [x[0] for x in r] != [True, False]: errs.append(f'HudFade=0 with HudMouse: {r} (expected hidden, then shown when the real mouse is over the column)')
+    # Stock-like: Layout=0 never hides
+    r = seq(0, [(1000, world, 'g')], ['L 0'])
+    if r[0][0]: errs.append('HudFade=0 with Layout=0: hidden')
+    print(f"{'ok  ' if not errs else 'FAIL'} hud fade: HudFadeTest=0 hides column, bar, orb tops, compass, fills, labels and models, and our own HUD quads (right and extended); cursor, quest message, world text and menus kept; 100 and 50 change nothing; HudFade=0 hides while the mouse is away, shows at once over or near the HUD (game cursor and HudMouse), hides 300 ms after, shows after a menu; 100/50 and Layout=0 never hide")
     for e in errs: print('       ' + e)
     return 1 if errs else 0
 
@@ -4026,7 +4071,7 @@ def stock_lists():
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Textures', 'FullColor'): 'g_cfgFullColor', ('Interface', 'WideMenus'): 'g_cfgWideMenus', ('Interface', 'CursorSize'): 'g_cfgCursor', ('Interface', 'MouseSpeed'): 'g_cfgMouseSpeed', ('Interface', 'MouseSpeedFollowsScreen'): 'g_cfgMouseFollow', ('Interface', 'CameraSpeed'): 'g_cfgCameraSpeed', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
-           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('FontFixes', 'JournalSpacing'): 'g_cfgJournalSpacing', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuTexels'): 'g_cfgMenuTexels', ('Fixes', 'MenuButtons'): 'g_cfgMenuButtons', ('Interface', 'ChoiceHighlight'): 'g_cfgChoiceHighlight', ('Fixes', 'ItemNumbers'): 'g_cfgItemNumbers', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Debug', 'HudFadeTest'): 'g_cfgHudFadeTest', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('Fixes', 'SharpCursor'): 'g_cfgSharpCursor', ('Fixes', 'SharpMovementTrail'): 'g_cfgSharpMovementTrail', ('Fixes', 'SharpPlayer'): 'g_cfgSharpPlayer', ('Fixes', 'SharpNPCs'): 'g_cfgSharpNPCs', ('Fixes', 'TextureEdges'): 'g_cfgTextureEdges', ('Fixes', 'OptionsScreen'): 'g_cfgOptionsScreen', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Interface', 'MenuKey'): 'g_cfgMenuKey', ('Interface', 'Subtitles'): 'g_cfgSubtitles',
+           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('FontFixes', 'JournalSpacing'): 'g_cfgJournalSpacing', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuTexels'): 'g_cfgMenuTexels', ('Fixes', 'MenuButtons'): 'g_cfgMenuButtons', ('Interface', 'ChoiceHighlight'): 'g_cfgChoiceHighlight', ('Fixes', 'ItemNumbers'): 'g_cfgItemNumbers', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Debug', 'HudFadeTest'): 'g_cfgHudFadeTest', ('Interface', 'HudFade'): 'g_cfgHudFade', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('Fixes', 'SharpCursor'): 'g_cfgSharpCursor', ('Fixes', 'SharpMovementTrail'): 'g_cfgSharpMovementTrail', ('Fixes', 'SharpPlayer'): 'g_cfgSharpPlayer', ('Fixes', 'SharpNPCs'): 'g_cfgSharpNPCs', ('Fixes', 'TextureEdges'): 'g_cfgTextureEdges', ('Fixes', 'OptionsScreen'): 'g_cfgOptionsScreen', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Interface', 'MenuKey'): 'g_cfgMenuKey', ('Interface', 'Subtitles'): 'g_cfgSubtitles',
            ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
