@@ -202,3 +202,7 @@ With either character switch on, the proxy retains the 9616 call hook between ca
 Session 32624 showed that the callback at 005B5195 did not identify the visible path. No game callback is patched now. At CommitTri 0042CB02, require bucket 1, material 59 hex, two triangles and parent 005D8619. The finished quad ends at the pointer in 034FA314. Check the 15-texel sparkle cells and world rhw. Match a directional progression of at least four consecutive animation columns with compact groups of six to ten particles. Reject rings, isolated particles and outliers. Very short, crowded or sharply curved paths may remain smooth.
 
 Split only matched vertex ranges in their original batch. Save and restore stage-zero magnification per run. Capture counters distinguish eligible candidates from matches and successful draws. No overlay or changes to particle storage.
+
+## Texture address modes (2026-12-24)
+
+The game asks per material whether a texture repeats. `D3d7Lib_orig` turns material bits 2 (U) and 1 (V) into `D3DTSS_ADDRESSU`/`ADDRESSV` (stage states 13/14) through a two-entry table at RVA `204A0` = { 3 CLAMP, 1 WRAP }, read at RVA `CB18` and `CB3D` (`mov ecx, [ecx*4 + table]`, bytes `8B 0C 8D`). It calls `SetTextureStageState` only for bits that changed. 450 captures (354,674 draws) have no textured draw with coordinates outside 0..1. `[Fixes] TextureEdges` writes 3 into the WRAP entry and puts 1 back when off and at unload (`src/texture_edges.inc`).

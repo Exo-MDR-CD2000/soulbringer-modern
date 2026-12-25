@@ -14,6 +14,7 @@ A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run we
 - **Widescreen menus** *(experimental)*: ten of the game's eleven full-screen menus fill a 16:9 screen (the map stays 4:3), and an unstretched **HUD** (five layouts, among them an experimental native 16:9 HUD)
 - **Larger, sharper text**: every font redrawn at high resolution, with fixes for letter spacing on wide screens
 - **Movement trail** *(experimental, next release)*. Enable SharpMovementTrail under Fixes in the launcher or F10, then click a destination. It defaults to off and works independently of SharpCursor.
+- **Clean texture edges** *(experimental, next release)*. Enable `TextureEdges` under `Fixes` to remove thin lines along the edges of some world textures, such as the ropes beside the start bridge. Off by default.
 - **Character textures** *(experimental, next release)*. Under `Fixes` in the launcher or F10, enable `SharpPlayer` or `SharpNPCs` to sharpen enlarged textures independently. Both default to off.
 - **Sharp animated cursors and compass** *(experimental, next release)*. Enable `SharpCursor` or `HudCompass` under `Fixes` in the launcher or F10 menu. Cursor size and the click position stay unchanged. The compass now stays sharp as it turns.
 - **Sharp Options controls** *(experimental, next release)*. Enable `OptionsScreen` under `Fixes` for sharp sliders and buttons, vertically aligned values and resolution-scaled press movement. All three experimental switches above default to off.
@@ -54,7 +55,7 @@ Don't set a Windows compatibility mode on the game's exe.
 
 The mod comes preconfigured for 16:9 screens; on other screens the defaults work too, but you may want to adjust the HUD and text size.
 
-Press **F10** in the game *(experimental)* to open the settings menu: tabs Graphics, Interface, Text, Font fixes, Fixes, Textures, Sound and About, with keyboard and mouse. Each change is saved at once; settings marked "next start" apply when the game starts again. The Graphics tab also changes DXWrapper's anti-aliasing, anisotropic filtering, v-sync and FPS counter in `dxwrapper.ini`.
+Press **F10** in the game *(experimental)* to open the settings menu: tabs Graphics, Interface, Text, Font fixes, Fixes, HUD fixes, Textures, Sound and About, with keyboard and mouse. Each change is saved at once; settings marked "next start" apply when the game starts again. The Graphics tab also changes DXWrapper's anti-aliasing, anisotropic filtering, v-sync and FPS counter in `dxwrapper.ini`.
 
 Or edit **`SoulbringerModern.ini`** in the game folder; every option is explained inside, and `SETTINGS.txt` lists each one with its default. Most experimental settings are on by default and can be turned off one by one. The ones you're most likely to change:
 

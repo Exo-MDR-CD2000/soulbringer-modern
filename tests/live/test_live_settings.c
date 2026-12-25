@@ -8,7 +8,7 @@
 
 static int g_cfgCursor = 100, g_cfgMouseSpeed = 100, g_cfgMouseFollow = 0, g_cfgCameraSpeed = 100, g_cfgDragScroll = 1, g_cfgDragMargin = 8, g_cfgHideSpaceQuads = 1, g_cfgTextSpacing = 1,
            g_cfgDescSpacing = 1, g_cfgJournalSpacing = 1, g_cfgHudOrbTops = 1, g_cfgHudTexels = 1, g_cfgMenuTexels = 1, g_cfgWideMenus = 1, g_cfgMenuHudOrbs = 1, g_cfgMenuButtons = 1, g_cfgChoiceHighlight = 1, g_cfgItemNumbers = 1, g_cfgHudCompass = 0,
-           g_cfgTextBufferFlush = 1, g_cfgSharpCursor = 0, g_cfgSharpMovementTrail = 0, g_cfgSharpPlayer = 0, g_cfgSharpNPCs = 0, g_cfgOptionsScreen = 0, g_cfgDialogBoxes = 1, g_cfgThumbOnTop = 1, g_cfgHudMouse = 1,
+           g_cfgTextBufferFlush = 1, g_cfgSharpCursor = 0, g_cfgSharpMovementTrail = 0, g_cfgTextureEdges = 0, g_cfgSharpPlayer = 0, g_cfgSharpNPCs = 0, g_cfgOptionsScreen = 0, g_cfgDialogBoxes = 1, g_cfgThumbOnTop = 1, g_cfgHudMouse = 1,
            g_cfgHud = 2, g_cfgWideBar = 1, g_cfgStock = 0;
 static float g_cfgMaxAspect = 0;
 static char g_log[8192];
@@ -71,6 +71,10 @@ int main(void) {
           g_cfgSharpPlayer && g_cfgSharpNPCs, "trail with other sharp options");
     ini(0, 0, 0, 0);
     CHECK(ls_apply(ri, rs) == 4 && !g_cfgSharpMovementTrail, "trail defaults off");
+    ini("Fixes.TextureEdges=1", 0, 0, 0);
+    CHECK(ls_apply(ri, rs) == 1 && g_cfgTextureEdges, "texture edges on");
+    ini(0, 0, 0, 0);
+    CHECK(ls_apply(ri, rs) == 1 && !g_cfgTextureEdges, "texture edges default off");
 
     /* live changes, clamped */
     ini("Interface.CursorSize=900", "Fixes.HudCompass=1", "Interface.Hud=center", "Display.MaxAspect=16:9");

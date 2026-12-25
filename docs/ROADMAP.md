@@ -202,6 +202,7 @@ DX7 mode crashes in `ai.dll` with or without the mod (KNOWN_CRASHES #1); DX6 ran
   - [x] Add independent experimental SharpPlayer and SharpNPCs switches, both off.
   - [ ] Verify character filtering after equipment changes and in other locations. Session 19944 covered all four switch combinations.
   - [x] Implement SharpMovementTrail as a separate default-off option.
+  - [x] **TextureEdges** (2026-12-24, off by default). Clamp instead of wrap at texture page edges. The bridge rope lines are gone (sessions 30424 vs 25140, confirmed by the user). Still to watch: other scenes for anything that should have repeated.
   - [x] **Movement trail**. The maintainer confirmed the revised matcher fixed the visible trail in play on 2026-12-24. See [capture plan](OPTIONS_SCREEN_SHARPNESS.md#world-captures).
   - [x] **DialogBoxes** (2026-12-20). Enabled by default after 4K checks on both Quit screens and Load. Session 27844 confirmed independent lights, 4.5 px label displacement and stationary unpressed labels. Stock disables the fix.
   - [ ] **General menu and HUD filtering** remains deferred. The targeted fixes above cover the original Options investigation. See [section 6](OPTIONS_SCREEN_SHARPNESS.md) for the separate device-level proposal.

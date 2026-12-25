@@ -11,6 +11,10 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 - **Sharp options screen** (OptionsScreen, experimental, off by default). Redraws the controls with full texels, adjusts vertical alignment of the five values and scales press movement with resolution.
 
 ### Fixes
+- **Clean texture edges** (`TextureEdges`, experimental, off by default, live). Removes thin lines along world pictures that sit at the edge of their texture page, such as the grey line on the ropes beside the start bridge. The renderer's "repeat" texture mode is replaced with "stop at the edge"; no captured scene repeats a texture.
+- **Shorter setting descriptions.** Each setting's comment in `SoulbringerModern.ini` (which the F10 menu shows) is now one or two lines, so most menu pages are drawn at full size instead of blurring when a long description is selected. Full details stay in `SETTINGS.txt`.
+- **The F10 menu's Fixes page is split in two**: Fixes (game and world fixes) and HUD fixes, so neither page is drawn smaller and blurry. The menu now keeps only the tab names in view in its texture. The launcher has the same two tabs.
+- **Every setting shows a description**, also with a `SoulbringerModern.ini` from an older version: settings newer than the player's ini take their description from `SoulbringerModern\default_settings.ini`, a copy of the shipped ini.
 - **Rotating compass** (`HudCompass`, experimental, off by default). Samples all 40 x 40 texels as the compass turns, including on widescreen menu bars.
 - **Sharp confirmation boxes** (DialogBoxes, experimental) are now on by default for Quit from the main menu or in-game options and for Load. The buttons align with the frame. Pressing a choice dims its blue light and lowers its label in proportion to screen height. Existing explicit settings are preserved.
 

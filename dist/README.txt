@@ -78,7 +78,7 @@ SETTINGS
   SETTINGS.txt lists every setting (this mod's, DXWrapper's and the
   launcher's) with its default and what we recommend.
   F10 in the game (experimental) opens the settings menu: tabs Graphics,
-  Interface, Text, Font fixes, Fixes, Textures, Sound and About. Changes
+  Interface, Text, Font fixes, Fixes, HUD fixes, Textures, Sound and About. Changes
   are saved at once; "next start" ones apply when the game starts again.
   The Graphics tab also writes DXWrapper's anti-aliasing, anisotropic
   filtering, v-sync and FPS counter to dxwrapper.ini.
@@ -134,6 +134,8 @@ SETTINGS
                  character screen's - and + centred in their sockets);
                  ItemNumbers (experimental: 1 = prices and counts in
                  front of the items, not behind them);
+                 TextureEdges (experimental, off) removes thin lines along
+                 the edges of some world textures.
                  SharpMovementTrail (experimental, off) sharpens new movement
                  paths independently of the cursor and character settings.
                  SharpPlayer and SharpNPCs (experimental, both off)

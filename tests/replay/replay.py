@@ -3626,6 +3626,16 @@ def live_settings_test(cc):
     if not wiring: print('       the DLL does not watch the ini (ls_watch / ls_poll / include missing)')
     return 0 if ok and wiring else 1
 
+def default_descriptions_ok():
+    """2026-12-24: a player's ini from an older version lacks newer keys' descriptions; the menu and the launcher then
+    read them from SoulbringerModern\\default_settings.ini, the shipped ini packed by make_release.sh."""
+    rel = open(os.path.join(ROOT, 'make_release.sh'), encoding='utf-8').read()
+    sm = open(os.path.join(ROOT, 'src', 'settings_menu.inc'), encoding='utf-8').read()
+    lp = open(os.path.join(ROOT, 'src', 'launcher', 'launcher_pages.inc'), encoding='utf-8').read()
+    return ('cp dist/SoulbringerModern.ini "$OUT/SoulbringerModern/default_settings.ini"' in rel
+            and 'SoulbringerModern\\\\default_settings.ini' in sm and 'if (!sm_desc_file(g_lsIni, &d' in sm
+            and 'SoulbringerModern\\\\default_settings.ini' in lp and 'f ? g_descD : g_descT' in lp)
+
 def settings_menu_test(cc):
     """src/settings_menu.inc, plain-C part: the size a row shows (its own, else what it follows), steps clamped 50-600,
     held keys repeating; and the DLL draws it at EndFrame, hides the game's input while open, and turns it off under Stock."""
@@ -3634,6 +3644,8 @@ def settings_menu_test(cc):
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(ROOT, 'tests', 'menu', 'test_settings_menu.c'), '-I' + os.path.join(ROOT, 'src')])
     r = subprocess.run([exe, os.path.join(ROOT, 'dist', 'SoulbringerModern.ini')], capture_output=True, text=True)   # the shipped ini: every row has a description (C2)
     ok = r.returncode == 0 and 'SETTINGS MENU PASSED' in r.stdout and len(ts_table()) <= 32   # SM_ROWS: more than the 18 in view scroll (the scroll bar, 2026-12-16)
+    if not default_descriptions_ok():
+        ok = False; print('       descriptions: no fallback to SoulbringerModern\\default_settings.ini (make_release.sh, sm_info_desc, lp_describe)')
     main = open(os.path.join(ROOT, 'src', 'soulbringer_modern.c'), encoding='utf-8').read()
     di = open(os.path.join(ROOT, 'src', 'dinput_mouse.inc'), encoding='utf-8').read()
     wiring = ('#include "settings_menu.inc"' in main and 'sm_frame();' in main and '"MenuKey"' in main and 'g_cfgMenuKey = 0;' in main
@@ -3725,7 +3737,7 @@ def settings_menu_test(cc):
         if f'"{key}"' in sm: bad.append(f'{key} offered in the menu (required by the game or the mod: never)')
     pages = re.findall(r'SM_PAGE\("([^"]+)"|\{\s*"(Text)",\s*0,\s*0\s*\}', sm)
     order = [a or b for a, b in pages]
-    if order != ['Graphics', 'Interface', 'Text', 'Font fixes', 'Fixes', 'Textures', 'Sound', 'About']: bad.append(f'tab order {order} (user, 2026-12-11: Graphics, Interface, Text, Font fixes, Fixes, Textures, Sound, About)')
+    if order != ['Graphics', 'Interface', 'Text', 'Font fixes', 'Fixes', 'HUD fixes', 'Textures', 'Sound', 'About']: bad.append(f'tab order {order} (user, 2026-12-11: Graphics, Interface, Text, Font fixes, Fixes, Textures, Sound, About; 2026-12-24: Fixes split, HUD fixes after it)')
     table = bool(rows) and not bad
     print(('ok   ' if ok and wiring and table else 'FAIL ') + f'settings menu: [Interface] MenuKey (F10) panel; pages from one table ({len(rows)} rows, {nlive} live, {len(rows) - nlive} next start, {len(xrows)} in dxwrapper.ini, + the [Text] sizes; sliders, switches, choices, headings), sliding tab strip, steps per row, key repeat; drawn at EndFrame, game input hidden while open, off under Stock')
     if not ok: print(r.stdout, r.stderr)
@@ -3935,7 +3947,7 @@ def stock_lists():
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Textures', 'FullColor'): 'g_cfgFullColor', ('Interface', 'WideMenus'): 'g_cfgWideMenus', ('Interface', 'CursorSize'): 'g_cfgCursor', ('Interface', 'MouseSpeed'): 'g_cfgMouseSpeed', ('Interface', 'MouseSpeedFollowsScreen'): 'g_cfgMouseFollow', ('Interface', 'CameraSpeed'): 'g_cfgCameraSpeed', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
-           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('FontFixes', 'JournalSpacing'): 'g_cfgJournalSpacing', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuTexels'): 'g_cfgMenuTexels', ('Fixes', 'MenuButtons'): 'g_cfgMenuButtons', ('Interface', 'ChoiceHighlight'): 'g_cfgChoiceHighlight', ('Fixes', 'ItemNumbers'): 'g_cfgItemNumbers', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('Fixes', 'SharpCursor'): 'g_cfgSharpCursor', ('Fixes', 'SharpMovementTrail'): 'g_cfgSharpMovementTrail', ('Fixes', 'SharpPlayer'): 'g_cfgSharpPlayer', ('Fixes', 'SharpNPCs'): 'g_cfgSharpNPCs', ('Fixes', 'OptionsScreen'): 'g_cfgOptionsScreen', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Interface', 'MenuKey'): 'g_cfgMenuKey', ('Interface', 'Subtitles'): 'g_cfgSubtitles',
+           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('FontFixes', 'JournalSpacing'): 'g_cfgJournalSpacing', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuTexels'): 'g_cfgMenuTexels', ('Fixes', 'MenuButtons'): 'g_cfgMenuButtons', ('Interface', 'ChoiceHighlight'): 'g_cfgChoiceHighlight', ('Fixes', 'ItemNumbers'): 'g_cfgItemNumbers', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('Fixes', 'SharpCursor'): 'g_cfgSharpCursor', ('Fixes', 'SharpMovementTrail'): 'g_cfgSharpMovementTrail', ('Fixes', 'SharpPlayer'): 'g_cfgSharpPlayer', ('Fixes', 'SharpNPCs'): 'g_cfgSharpNPCs', ('Fixes', 'TextureEdges'): 'g_cfgTextureEdges', ('Fixes', 'OptionsScreen'): 'g_cfgOptionsScreen', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Interface', 'MenuKey'): 'g_cfgMenuKey', ('Interface', 'Subtitles'): 'g_cfgSubtitles',
            ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}

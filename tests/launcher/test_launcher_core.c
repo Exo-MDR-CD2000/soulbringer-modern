@@ -165,7 +165,7 @@ int main(int argc, char **argv) {
             }
             if (lp_is_text_page(p)) text = p;
         }
-        CHECK(tabs == 7, "7 settings tabs (all but About), got %d", tabs);
+        CHECK(tabs == 8, "8 settings tabs (all but About), got %d", tabs);
         CHECK(text >= 0 && lp_rows(text, rw, LP_MAXROWS) == ST_NTEXT + LP_SIZE0 && rw[4].depth == 2 && rw[1].depth == 0 && rw[4].par == 3, "Text page: the sizes as a tree");
         CHECK(lp_tval(lp_tpos(0)) == 0 && lp_tval(lp_tpos(50)) == 50 && lp_tval(lp_tpos(600)) == 600 && lp_tval(lp_tpos(155)) == 160 && lp_tpos(600) == LP_TPOS_MAX, "text slider positions");
         CHECK(rw[LP_PRESET].kind == 'c' && rw[LP_PRESET].hi == TP_CUSTOM && !strcmp(rw[LP_PRESET].key, "Preset"), "the presets over the sizes");

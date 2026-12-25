@@ -71,7 +71,7 @@ Rough size: phases 1-2 small (build plumbing, testing), phase 3 medium (reverse 
 
 ## 6. Risks and open questions
 
-- **Text sharpness in DX6:** UCyborg's ReadMe reports blurry text in DX6 (texel alignment); the launcher has a `TexelCenter` option (currently 0). Our HD fonts may hide it; to check in phase 1.
+- **Text sharpness in DX6:** UCyborg's ReadMe reports blurry text in DX6 (texel alignment); the launcher's `TexelCenter` option does nothing (DEVLOG 2026-12-24: never read; captures identical at 0 and 1). Our HD fonts may hide it; to check in phase 1.
 - **DX6 on the user's 4K monitor through DDrawCompat:** session 27124 ran at the same mode index as DX7 (`OpenMode` mode 39); to confirm 3840×2160 and v-sync in phase 1.
 - **Texture formats and sizes under Direct3D 6:** A8R8G8B8 for the font pages, 1024² surfaces, DXT1: unknown until phase 3.
 - **Crash-free is one 18-minute session so far.** Phase 1 and 6 are long sessions on purpose; renderlog can stay installed beside the proxy for its crash records.

@@ -414,3 +414,7 @@ After an authorized build, compare a stationary player and NPC together at norma
 Compare off and on at a fixed camera. Click a fresh destination each time. Include isolated room sparkles, a concurrent spell, snow, a short click and repeated distant clicks. Check only the path changes, including behind foreground objects. Verify matched and sharpQuads are positive during movement, restoredRuns is positive and errors and pending are zero. Dual passes may double sharpQuads. Check idle captures after the path fades have zero matches. Repeat with Log=0, SharpCursor and character options changed independently, Stock, toggling off mid-path and explicit unload.
 
 For the revised matcher, use session 32624 frames 1 and 2 as directional examples and 16700 frames 1 through 9 as negative controls. Check candidates separately from matched and sharpQuads. Verify overlapping unselected particles retain linear filtering and no game particle callbacks change.
+
+## TextureEdges (manual after an authorized build)
+
+Look at the opening scene's bridge ropes with TextureEdges=0 and 1: the thin grey line along the ropes' top edges should go with 1. Toggle it through F10 and give materials a moment to change; the renderer sends the address mode only when a material's bits change. With Log=1 expect `texture edges: on` and, after switching off, `texture edges: off`. Walk a few areas looking for textures that should have repeated (stretched last row or column instead). Check Stock and unload.

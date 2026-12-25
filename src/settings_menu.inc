@@ -649,30 +649,41 @@ static void sm_dxw_path(void) {
     if (f == (HANDLE)-1) { LOG("settings menu: no dxwrapper.ini in the game folder - the DXWrapper rows change nothing\r\n"); g_smDxw[0] = 0; return; }
     CloseHandle(f);
 }
-/* the description of [sec] key from the comments in the player's ini (sm_desc_line), shown as text
-   (sm_desc_text; a choice: the line of its value); empty when the ini has none */
+/* the comment block above [sec] key in the ini file at path (sm_desc_line); 0 when the file has no
+   such key or nothing above it */
+static int sm_desc_file(const char* path, SmDesc* d, const char* sec, const char* key) {
+    char buf[512], line[400];
+    HANDLE f; DWORD got; int ln = 0, k;
+    sm_desc_begin(d, sec, key);
+    f = CreateFileA(path, 0x80000000 /*GENERIC_READ*/, 3, 0, 3 /*OPEN_EXISTING*/, 0x80, 0);
+    if (f == (HANDLE)-1) return 0;
+    while (!d->found && ReadFile(f, buf, sizeof buf, &got, 0) && got) {
+        for (k = 0; k < (int)got && !d->found; k++) {
+            if (buf[k] == '\n') { sm_desc_line(d, line, ln); ln = 0; }
+            else if (ln < (int)sizeof line) line[ln++] = buf[k];
+        }
+    }
+    if (!d->found && ln) sm_desc_line(d, line, ln);
+    CloseHandle(f);
+    return d->found && d->cur[0];
+}
+/* the description of [sec] key from the comments in the player's ini, shown as text (sm_desc_text; a
+   choice: the line of its value). An ini from an older version lacks newer keys, and a key the menu
+   added has no comment (2026-12-24): then SoulbringerModern\default_settings.ini, the shipped ini as
+   it came in the zip. Empty when neither has one. */
 static __attribute__((noinline)) void sm_info_desc(int i, char* out, int n) {
     static SmDesc d;
-    char buf[512], line[400], v[24], sh[40];
-    HANDLE f; DWORD got; int ln = 0, k;
+    char v[24], sh[40], def[640];
     out[0] = 0;
     if (g_smDesc[i]) {           /* a row with its own description (DXWrapper's: its file has none) */
         if (g_smKind[i] == 'c' && g_smVal[i] >= 0 && sm_opt(g_smOpts[i], g_smVal[i], v, sizeof v, sh, sizeof sh)) sm_desc_text(g_smDesc[i], g_smKey[i], v, sh, out, n);
         else sm_desc_text(g_smDesc[i], g_smKey[i], 0, 0, out, n);
         return;
     }
-    sm_desc_begin(&d, g_smSec[i], g_smKey[i]);
-    f = CreateFileA(g_lsIni, 0x80000000 /*GENERIC_READ*/, 3, 0, 3 /*OPEN_EXISTING*/, 0x80, 0);
-    if (f == (HANDLE)-1) return;
-    while (!d.found && ReadFile(f, buf, sizeof buf, &got, 0) && got) {
-        for (k = 0; k < (int)got && !d.found; k++) {
-            if (buf[k] == '\n') { sm_desc_line(&d, line, ln); ln = 0; }
-            else if (ln < (int)sizeof line) line[ln++] = buf[k];
-        }
+    if (!sm_desc_file(g_lsIni, &d, g_smSec[i], g_smKey[i])) {
+        wsprintfA(def, "%sSoulbringerModern\\default_settings.ini", g_dir);
+        if (!sm_desc_file(def, &d, g_smSec[i], g_smKey[i])) return;
     }
-    if (!d.found && ln) sm_desc_line(&d, line, ln);
-    CloseHandle(f);
-    if (!d.found) return;
     if (g_smKind[i] == 'c' && g_smVal[i] >= 0 && sm_opt(g_smOpts[i], g_smVal[i], v, sizeof v, sh, sizeof sh)) sm_desc_text(d.cur, g_smKey[i], v, sh, out, n);
     else sm_desc_text(d.cur, g_smKey[i], 0, 0, out, n);
 }
@@ -888,7 +899,12 @@ static SmPack g_smPackG;
 static int sm_render_page_strips(float s, SmPack* pk) {
     char t[64];
     int i, ok = 1;
-    for (i = 0; ok && i < SM_NPAGES; i++) ok = sm_strip(&g_smCu, (int)((i == g_smPage ? 42 : 38) * s + 0.5f), sm_pages[i].name, pk, &g_smTab[i]);
+    {   /* only the tabs in view (2026-12-24: all nine names took the room of a page's row); the window
+           moves only with the page, and every page change draws the page's strips again */
+        int shown = SM_NPAGES < SM_TABS_SHOWN ? SM_NPAGES : SM_TABS_SHOWN, w = sm_tab_win(g_smPage, g_smWin, SM_NPAGES, shown);
+        for (i = 0; i < SM_NPAGES; i++) g_smTab[i].w = 0;
+        for (i = w; ok && i < w + shown; i++) ok = sm_strip(&g_smCu, (int)((i == g_smPage ? 42 : 38) * s + 0.5f), sm_pages[i].name, pk, &g_smTab[i]);
+    }
     for (i = 0; ok && i < g_smN; i++) {
         char kd = g_smKind[i];
         if (g_smLab[i]) { int k; for (k = 0; g_smLab[i][k] && k < (int)sizeof t - 1; k++) t[k] = g_smLab[i][k]; t[k] = 0; }

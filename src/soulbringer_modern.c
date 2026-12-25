@@ -121,6 +121,7 @@ static int     g_cfgHudCompass = 0;     /* [Fixes] HudCompass (experimental, off
 static int     g_cfgThumbOnTop = 1;     /* [Fixes] ScrollThumbOnTop (experimental): the description's scroll thumb drawn over the game's black cover (thumb_cover.inc) */
 static int     g_cfgSharpNPCs = 0;
 static int     g_cfgSharpMovementTrail = 0;
+static int     g_cfgTextureEdges = 0;  /* [Fixes] TextureEdges (experimental): wrapped textures clamped at the page edge (texture_edges.inc) */
 static int     g_cfgSharpPlayer = 0;
 static int     g_cfgSharpCursor = 0;  /* [Fixes] SharpCursor: point-sampled cursor frames */
 static int     g_cfgOptionsScreen = 0;  /* [Fixes] OptionsScreen: sharp original Options controls */
@@ -452,6 +453,7 @@ static void init(void) {
         g_cfgTextBufferFlush = (int)GetPrivateProfileIntA("Fixes", "LongText", 1, ini);   /* experimental, on */
         g_cfgSharpNPCs = (int)GetPrivateProfileIntA("Fixes", "SharpNPCs", 0, ini);
         g_cfgSharpMovementTrail = (int)GetPrivateProfileIntA("Fixes", "SharpMovementTrail", 0, ini);
+        g_cfgTextureEdges = (int)GetPrivateProfileIntA("Fixes", "TextureEdges", 0, ini);   /* experimental, off */
         g_cfgSharpPlayer = (int)GetPrivateProfileIntA("Fixes", "SharpPlayer", 0, ini);
         g_cfgSharpCursor = (int)GetPrivateProfileIntA("Fixes", "SharpCursor", 0, ini);
         g_cfgOptionsScreen = (int)GetPrivateProfileIntA("Fixes", "OptionsScreen", 0, ini);
@@ -526,6 +528,7 @@ static void init(void) {
             g_cfgThumbOnTop = 0;       /* the scroll thumb under the game's black cover, as shipped */
             g_cfgSharpNPCs = 0;
             g_cfgSharpMovementTrail = 0;
+            g_cfgTextureEdges = 0;     /* textures wrap where the game asks, as shipped */
             g_cfgSharpPlayer = 0;
             g_cfgSharpCursor = 0;
             g_cfgOptionsScreen = 0;
@@ -1672,6 +1675,7 @@ static void cap_bounds(Cap* c, const float* v, int n) {
 }
 
 #include "world_capture.inc"
+#include "texture_edges.inc"  /* [Fixes] TextureEdges */
 
 static void cap_verts(const Pending* p) {
     Cap* c; int k;
@@ -1964,12 +1968,13 @@ void __cdecl hook_pre(DWORD* frame) {
     if (!g_inited) init();
     frame[0] = (DWORD)g_fn[idx];
     if (!g_cfgLog && !g_uiOn && !g_fpgK && !g_tlOn && !g_cfgDeviceLog && !g_cfgFullColor && idx != IDX_Detect &&
-        !mt_active && !g_cfgSharpMovementTrail && !ch_active && !g_cfgSharpPlayer && !g_cfgSharpNPCs) {
+        !mt_active && !g_cfgSharpMovementTrail && !ch_active && !g_cfgSharpPlayer && !g_cfgSharpNPCs &&
+        !te_active && !g_cfgTextureEdges) {
         if (idx == IDX_EndFrame && GetCurrentThreadId() == g_mainThread) ls_poll();
         return;
     }
     if (GetCurrentThreadId() != g_mainThread) return;   /* pass through untouched */
-    if (idx == IDX_StartScene && g_lsIni[0]) { ch_scene(); mt_scene(); }
+    if (idx == IDX_StartScene && g_lsIni[0]) { ch_scene(); mt_scene(); te_scene(); }
     if (mt_active && idx == IDX_CommitTri && caller == 0x42cb02) mt_commit(frame);
     if (ch_active && idx == IDX_CommitTriToOrderTable && caller == 0x553283) ch_commit(frame);
     if (idx == IDX_Detect && g_depth < MAXDEPTH) {      /* device_list.inc (always) and device_log.inc: Detect's results after the call */
@@ -2148,7 +2153,7 @@ BOOL WINAPI DllMain(HMODULE h, DWORD reason, void* r) {
        calling into this DLL after it's unloaded. At process exit (r != NULL)
        nothing runs any more and memory may already be gone: leave it. */
     if (reason == 0) di_unhook();   /* the vtable lives in dinput.dll: never leave it pointing at this DLL */
-    if (reason == 0 && r == 0) { mt_stop(); ch_stop(); wd_stop(); restore_widescreen(); af_restore(); sub_uninstall(); tx_uninstall(); bh_uninstall(); }
+    if (reason == 0 && r == 0) { mt_stop(); ch_stop(); te_stop_ex(0); wd_stop(); restore_widescreen(); af_restore(); sub_uninstall(); tx_uninstall(); bh_uninstall(); }
     if (reason == 0 && g_inited) tl_unload();       /* texture counts, classes and memory; closes the dump index */
     if (reason == 0) { if (g_inited && g_cfgLog) { fp_summary(); tb_summary(); dump_window("unload"); LOG("\r\nunloading\r\n"); flush(); if (g_log != (HANDLE)-1) { CloseHandle(g_log); g_log = (HANDLE)-1; } } }
     return 1;

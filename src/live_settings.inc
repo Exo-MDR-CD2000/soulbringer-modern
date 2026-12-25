@@ -44,6 +44,7 @@ static const LsInt ls_ints[] = {
     { "Fixes",     "HudCompass",             0,  0,   1, &g_cfgHudCompass,      LS_UI    },
     { "Fixes",     "LongText",               1,  0,   1, &g_cfgTextBufferFlush, LS_UI    },
     { "Fixes",     "SharpMovementTrail",   0,  0,   1, &g_cfgSharpMovementTrail, LS_ANY },
+    { "Fixes",     "TextureEdges",         0,  0,   1, &g_cfgTextureEdges,  LS_ANY   },
     { "Fixes",     "SharpPlayer",          0,  0,   1, &g_cfgSharpPlayer,   LS_ANY   },
     { "Fixes",     "SharpNPCs",            0,  0,   1, &g_cfgSharpNPCs,     LS_ANY   },
     { "Fixes",     "SharpCursor",          0,  0,   1, &g_cfgSharpCursor,   LS_UI    },

@@ -9,6 +9,7 @@
 #   SoulbringerModern/sbm_display.asi  the display module ([Display] Mode borderless/windowed, no resolution
 #                                      switches); install.bat copies it into scripts\ where DXWrapper loads it
 #   HDTextures/README.txt          HD textures: extract an HD texture pack into this folder
+#   SoulbringerModern/default_settings.ini  the shipped ini again: descriptions an older player ini lacks (F10 menu, launcher)
 #   SoulbringerModern/textures_interface.txt  HD textures: the hashes of the menu/HUD textures ([Textures] Interface)
 #   SoulbringerModern/hud/          the extended HUD's bar art ([Interface] Hud=extended): tpage_wide_A/B.b16, tpage77_wide.b16, README.txt
 #   SoulbringerModern/menus/        the widescreen menus' art ([Interface] WideMenus): every page in dist/menus, README.txt
@@ -44,6 +45,7 @@ mkdir -p "$OUT/SoulbringerModern/dxwrapper"
 cp third_party/dxwrapper/ddraw.dll third_party/dxwrapper/dxwrapper.dll third_party/dxwrapper/License.txt third_party/dxwrapper/README.md "$OUT/SoulbringerModern/dxwrapper/"
 sed 's/\r*$/\r/' third_party/dxwrapper/dxwrapper.ini > "$OUT/SoulbringerModern/dxwrapper/dxwrapper.ini"   # CRLF, like the game's other ini files
 cp dist/install.bat dist/uninstall.bat dist/SoulbringerModern.ini "$OUT/"
+cp dist/SoulbringerModern.ini "$OUT/SoulbringerModern/default_settings.ini"   # the settings' descriptions an older player ini lacks (F10 menu, launcher; 2026-12-24)
 cp build/SoulbringerModern.exe "$OUT/"   # the launcher (user, 2026-12-19: in the release)
 mkdir -p "$OUT/HDTextures"   # HD textures: the folder a texture pack is extracted into (texture_log.inc tl_find_pack)
 sed 's/\r*$/\r/' dist/HDTextures/README.txt > "$OUT/HDTextures/README.txt"   # CRLF, like README.txt

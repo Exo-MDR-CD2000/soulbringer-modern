@@ -273,6 +273,15 @@ static const SmRowDef sm_rows_fixes[] = {
     SM_SW("Fixes", "PathfindingFix",   "Pathfinding fix", 1, SM_EXP),
     SM_SW("Fixes", "LongText",         "Long text", 1, SM_EXP),
     SM_SW("Fixes", "ScrollThumbOnTop", "Scroll thumb on top", 1, SM_EXP),
+    SM_HEAD("World"),
+    SM_SW("Fixes", "TextureEdges",     "Clean texture edges", 0, SM_EXP),
+    SM_SW("Fixes", "SharpMovementTrail", "Sharp movement trail", 0, SM_EXP),
+    SM_SW("Fixes", "SharpPlayer",      "Sharp player", 0, SM_EXP),
+    SM_SW("Fixes", "SharpNPCs",        "Sharp NPCs", 0, SM_EXP),
+};
+/* the HUD and menu screens' fixes (2026-12-24: one Fixes page of 20 rows did not fit the menu's
+   texture at full size, so its text blurred; split in two) */
+static const SmRowDef sm_rows_hudfixes[] = {
     SM_HEAD("HUD"),
     SM_SW("Fixes", "HudOrbTops",       "Sharp orb tops", 1, SM_EXP),
     SM_SW("Fixes", "HudTexels",        "HUD pixels lined up", 1, SM_EXP),
@@ -281,13 +290,9 @@ static const SmRowDef sm_rows_fixes[] = {
     SM_SW("Fixes", "MenuButtons",      "Centred stat buttons", 1, SM_EXP),
     SM_SW("Fixes", "ItemNumbers",      "Item numbers in front", 1, SM_EXP),
     SM_SW("Fixes", "HudCompass",       "Sharp compass", 0, SM_EXP),
-    SM_SW("Fixes", "SharpMovementTrail", "Sharp movement trail", 0, SM_EXP),
     SM_SW("Fixes", "SharpCursor",    "Sharp cursor", 0, SM_EXP),
     SM_SW("Fixes", "OptionsScreen",    "Sharp options screen", 0, SM_EXP),
     SM_SW("Fixes", "DialogBoxes",      "Sharp dialog boxes", 1, SM_EXP),
-    SM_HEAD("Characters"),
-    SM_SW("Fixes", "SharpPlayer",      "Sharp player", 0, SM_EXP),
-    SM_SW("Fixes", "SharpNPCs",        "Sharp NPCs", 0, SM_EXP),
 };
 /* M2d D1 (LAUNCHER_PLAN 12.12): read at the game's texture creation (texture_hd.inc th_config), so all
    "next start"; ranges as th_config clamps them; PackDir (a folder path) is not offered */
@@ -339,6 +344,7 @@ static const SmPage sm_pages[] = {
     { "Text", 0, 0 },
     SM_PAGE("Font fixes", sm_rows_fontfixes),
     SM_PAGE("Fixes", sm_rows_fixes),
+    SM_PAGE("HUD fixes", sm_rows_hudfixes),
     SM_PAGE("Textures", sm_rows_textures),
     SM_PAGE("Sound", sm_rows_sound),
     SM_PAGE("About", sm_rows_about),

@@ -3629,3 +3629,79 @@ Session 19944 verified the character settings across four combinations. The shar
 ## 2026-12-24 - Movement trail recognition
 
 Session 32624 showed zero matches with the callback check enabled despite a 54-sprite directional trail. The attribution of 005B5195 was unsupported. Replaced that check and its game patch with per-batch spatial and animation matching. A model matched the 54 and 64 sprites in the two directional examples and rejected all nine session 16700 captures. The revised renderer (SHA-1 prefix 0736799233cf) was built and verified in all three test locations. Backups end in .bak-20261224-150249-before-trail-matcher. The maintainer confirmed the visible fix in play and closed the issue. No new screenshots were taken, so isolation of overlapping effects remains supported by the earlier model only.
+
+
+## 2026-12-24 - The launcher's Texel Alignment is a dead setting
+
+**User:** does the original launcher's Texel Alignment (`TexelCenter`) still work, and is the blurry text UCyborg describes (non-standard texture coordinates for text, for drivers with "alternate pixel centers"; blurry in DX6 and DX7) a DX6/DX7, wrapper or `patch.dll` matter?
+
+- **Static:** the value's address `0x34FA13C` occurs once in `SoulbringeVC.exe` and `SoulbringeVCnoeax.exe` (the store at `0x493A71` after the `devopt.ini` read) and in none of `D3d6Lib`, the original `D3d7Lib`, `sft8lib` or `patch.dll`. Its neighbours `Device` (`0x34FA134`) and `GraphicsMode` (`0x34FA138`) occur 4 times each (read, saved back to `devopt.ini`, used by the screen set-up); `TexelCenter` is not even saved back.
+- **In game (4K, DXWrapper, same renderer `0736799233cf`):** session 18280 with `TexelCenter=1` in `LauncherConfig.ini`, session 10512 with `0`, F11 on the main menu and the inventory. Main menu capture: all 42 calls identical, including the 10 text batches. Inventory: every call identical except the turning 3D model, the cursor, one bar's length and a tooltip shown only in run 1 (mouse position). The text quads' corners sit 1/32 px outside the integer position (`.969`/`.031`) with both values.
+- **Conclusion:** `TexelCenter` changes no position or texture coordinate at the capture's precision (3 decimals; a half texel on a 256 page is 0.002, which would have changed the last digit on many of the ~170 identical quads). The game's text offsets are fixed, not driven by the launcher. A wrapper passes the game's coordinates through unchanged, so the blur is the game's own; the next step is tracing where the text offsets (`0x3678450`...) are set. `LauncherConfig.ini` restored to `TexelCenter=0` (identical to the backup `.bak-2026-12-24-before-texelcenter-test`).
+
+
+## 2026-12-24 - Thin dark lines beside the start bridge: the game's own
+
+**User:** thin dark lines on both sides of the bridge to shore in the opening scene (screenshots `SBM_18576_001`, `SBM_15852_001`-`006`, 4K, DXWrapper, `[Textures] World=0`).
+
+- **Measured (SBM_15852_004):** 1-2 px wide, about half the snow's brightness (65 against 123), straight to within a pixel over 430 px from the left lantern post down to the right (screen slope 0.33), across snow texels about 10 px wide. Not in any texture: it ignores the texel grid and the bumps of the ground. DXWrapper `AntiAliasing=0`.
+- **Capture 4 of session 15852** (complete, 5222 calls): no single draw's bounds lie along the line (checked `AddTri` and the 32 depth-sorted draws), so if it is a rope it is batched with other geometry.
+- **Stock=1** (session 16028, 12 shots): the user still sees the lines. With the HD pack already off, the original game draws them; none of our features cause them. The user also saw them with DDrawCompat. Open: a rope or wire in the scene, or a seam in the scene's geometry. Test ini restored (`Stock=0`, backup `.bak-2026-12-24-before-stock-line-test`).
+
+- **Found (capture 4 of session 15852):** the line is the top edge of the icicle ropes between the posts. Each rope is one flat quad (two triangles, caller `0055950E`, bucket 2, material `0E`, drawn in two passes); the left one's top-left corner is (1464.8, 666.6), the next one's (1716.1, 749.6), both on the measured line (slope 0.330). The rope hangs inside the quad; the quad's top edge runs straight from post to post.
+- **The texture** (session 4640, `TextureDump=1`): slot 0E is `cd442f0b44af6e4d`, 8-bit 256x256 (palette `4f9f83c8`): two rope pictures at the top (u 0..0.496 v 0..0.164 and u 0.516..0.992 v 0..0.246), lantern and chain pieces, the shack's wall in the lower half. Rows 0 and 1 are index 0 (transparent black): **the line is not in the art.** Row 255 is the wall's bottom edge, opaque dark grey (mean 83, 82, 75).
+- **Cause:** the quads' top edge is at v = 0.000; with smoothing and wrapped texture addressing the pixels along it blend in row 255 from the opposite edge of the page, so a thin, partly opaque grey band shows. A texel alignment problem of the world art (in the original game too: Stock=1 shows it).
+- **Possible fix (not built):** for these rope draws, pull the edge coordinates half a texel inward (or clamp addressing for them), under its own `[Fixes]` switch. Test ini restored (`TextureLog=0`, `TextureDump=0`, backup `.bak-2026-12-24-before-texture-dump`); the dump stays in the test folder (game art, never committed).
+
+
+## 2026-12-24 - World texture misalignments sorted by cause (session 31548)
+
+**User:** 20 shots (`SBM_31548_001`-`020`, 4K, cursor on each spot): tavern floors and beams, town walls and a roof, the gatehouse.
+
+- **Page edge bleed** (the bridge ropes, above): in the bridge capture none of 2573 world draws repeats a texture (all UVs within 0..1) and 1030 touch a page edge, so clamped addressing for world draws looks safe and would remove every bleed of that kind. Thin light or dark lines along floor and carpet edges (shots 4-5) are candidates, unchecked.
+- **The models' own texture layout** (shots 10, 13; checked in their captures): neighbouring triangles take different cells of the page (roof, capture 13: `0048EA4B` m 18, uv u 0.621..0.742 next to 0.254..0.371; wall, capture 10: m A, u 0.500..0.633 next to 0.625..0.746), so mortar lines and roof tiles jump at triangle edges. In the original data; not a sampling fault, no universal fix. Likely the same for the floor planks (1-3) and the gate's bricks (17-19), by eye.
+- **Lighting per triangle** (shots 9-11, capture 10): neighbouring wall triangles have different vertex colours (`FF808080`, `FF404040`, `FF000000`), so brightness steps along the diagonals. The game's lighting, not texels.
+- **Low-resolution textures close to the camera** (beams, shots 6-8): magnified original art.
+
+## 2026-12-24 - TextureEdges: clamp at the page edge (built, not yet seen in game)
+
+- **Where the mode is set:** the original renderer's material state code (`D3d7Lib_orig` around RVA `CA00`-`CB50`) maps material bit 2 to `ADDRESSU` and bit 1 to `ADDRESSV` through the table at RVA `204A0` = { 3 CLAMP, 1 WRAP }. Each stage state is sent only when the bits differ from the previous material's.
+- **Is WRAP ever needed?** All 35 logs with captures in the test folder: 450 captures, 354,674 draws, two outside 0..1, both untextured space quads (`0042B0BC`, b=3, m=0). So the game never relies on repeating.
+- **Fix:** `[Fixes] TextureEdges` (experimental, default 0, live, Stock off) writes CLAMP into the table's WRAP entry. One word in the renderer's data section; no code patched. Checked first: the table's two values and both readers' bytes and addresses. Put back when switched off and at unload. `src/texture_edges.inc`; F10/launcher row "Clean texture edges" on the Fixes page.
+- **Tests:** build, launcher smoke ALL PASSED; live settings test extended. Replay: everything passes except the settings menu check "page Fixes fits": the page has 20 rows for 18 in view. It already failed at HEAD `6a2b75c` with 19 rows (the sharpness rows added there); the new row makes it 20.
+- **Installed:** `D3d7Lib.dll` `fa92ef9aa522` in all three places (backups `.bak-2026-12-24-before-texture-edges`), test ini `TextureEdges=1`.
+- **Expected limits:** fixes only bleed from the far side of the page (cause 1 of the sorted shots). The models' UV layout, per-triangle lighting and magnified low-resolution art (causes 2-4) are unchanged. With bilinear filtering a picture that stops exactly at the page edge now repeats its last texel row instead of blending the opposite one.
+- **First in-game test (session 5488): no change.** The log shows the table switched on and off each time, but the rope lines stayed (capture 4: the line is exactly the top, v = 0, edge of the rope quad `0055950E` m E, uv 0..0.496 / 0..0.164). Cause: the renderer sends ADDRESSU/V only when a material's bits differ from the last one's, and the world's materials all ask for WRAP, so it was sent once at start-up and the patched table was never read again. The renderer sets no address render states (no `SetRenderState` 3/44/45 anywhere).
+- **Rebuilt:** the switch also sets the device's current ADDRESSU/ADDRESSV of stages 0 and 1 to CLAMP (`IDirect3DDevice7` Get/SetTextureStageState at the renderer's device), checked at every scene start; the values from before are put back when switched off (at unload only the table). Log lines `texture edges: stage N ADDRESSU was 1, set CLAMP`. Installed `D3d7Lib.dll` `c93857e6f83b` (three places).
+- **Confirmed in game (sessions 25140 previous renderer `0736799233cf`, 30424 fix on, 14 shots each from matching angles):** the rope lines are gone; the user: the fix is working fine. A suspected shift of the poles was the camera: no pair had an identical camera (pair 4: the scene about 30 px further left), and the game's texture coordinates for poles and ropes were identical in both sessions' captures. The only pole difference is the tip's top texel (v = 0 is the page edge), not visible at normal size.
+
+## 2026-12-24 - The Fixes page scrolls; rows regrouped
+
+- The settings menu check "page Fixes fits" had failed since `6a2b75c` (19 rows, then 20 with TextureEdges, for 18 in view). Nothing was out of reach: since 2026-12-16 every table page with more than `SM_VIS` rows gets the scroll bar, and its placement is tested for every length up to `SM_ROWS` (32). The check was older than the scroll bar: it now asks for at most `SM_ROWS` rows (`tests/menu/test_settings_menu.c`).
+- Fixes page regrouped: heading "Characters" is now "World", with TextureEdges and SharpMovementTrail moved under it (from Game and HUD), then SharpPlayer and SharpNPCs. 20 rows, scrolls by 2. Same order in the launcher's Fixes tab.
+- Replay ALL PASSED, launcher smoke ALL PASSED. Installed `D3d7Lib.dll` `deb68738d576` (three places), `SoulbringerModern.exe` `a300db05f3ba` (backup `.bak-2026-12-24-before-fixes-page`).
+
+## 2026-12-24 - Shorter setting descriptions for the F10 menu
+
+- Cause of the blur (user's screenshots, session 25672): when a page's text does not fit the menu texture's 784 text rows at full size, the menu draws it again at 90 % or 80 % (`sm_render_do`). A second texture would cost about 10 MB (the renderer only makes square surfaces), so the user declined it and asked for shorter descriptions instead.
+- Every description the menu shows (the comment above each key in `dist/SoulbringerModern.ini`) was rewritten to one or two wrapped lines, at most about 120 characters. The details now live only in `dist/SETTINGS.txt` (MenuKey's keys, the window files, DSOAL's file names, MaxSize's note about the Nexus pack). Keys and values are unchanged.
+- Checked with a simulation of the menu's packer (same strip sizes and first-fit shelves, the real fonts, 4K): before, Interface (12 rows), Font fixes (HideSpaceQuads), Textures (MaxSize, DiskCache) and every Fixes row needed the smaller sizes. After: every row on every page fits at full size except the Fixes page.
+- **The Fixes page still does not fit**: its 20 labels and headings alone fill the texture (772 of 784 rows) before any description. Splitting it into two pages (Game + World, 9 rows; HUD, 11 rows) fits (613 and 684 rows), but one more tab strip pushes Interface over unless only the five tabs in view are packed (then Interface 761). Not built; the user decides.
+- The test folder's ini got the same comments (values unchanged, checked; backup `SoulbringerModern.ini.bak-2026-12-24-before-short-descriptions`). No rebuild needed: the menu reads the comments from the player's ini. Replay ALL PASSED.
+
+## 2026-12-24 - Fixes page split; only the tabs in view packed
+
+- The user chose to split the Fixes page (it could not fit at full size whatever its descriptions said). Now two pages: **Fixes** (Game: PathfindingFix, LongText, ScrollThumbOnTop; World: TextureEdges, SharpMovementTrail, SharpPlayer, SharpNPCs; 9 rows) and **HUD fixes** (HUD: the ten HUD and menu switches in their old order; 11 rows), `sm_rows_hudfixes` after `sm_rows_fixes` in `sm_pages`.
+- `sm_render_page_strips` packs only the five tab names in view (`sm_tab_win`, the same window `sm_tabs` draws); the rest get width 0. The window moves only with the page (Q/E, PageUp/PageDown, the arrows and tab clicks all go through `sm_page`), and every page change draws the page's strips again, so the names in view are always packed. Without this the ninth tab name pushed Interface over.
+- Row order matters to the first-fit packer: the HUD rows in a compass-and-cursor-first order or under a longer heading needed 755 rows, in the old order 684. Kept the old order and heading "HUD".
+- Simulated at 4K with the short descriptions, every selection: Graphics 580, Interface 761, Font fixes 761, Fixes 613, HUD fixes 684, Textures 690, Sound 326 of 784 rows: all at full size. Text and About not simulated (they only gain from fewer tab names).
+- Tests: replay tab order and the launcher core's tab count (8 settings tabs) updated. Replay ALL PASSED, launcher smoke ALL PASSED. The launcher gets the HUD fixes tab in its list too (same table).
+- Installed `D3d7Lib.dll` `f464f5d203a3` (three places; backups `.bak-2026-12-24-before-fixes-split`) and `SoulbringerModern.exe` `5bfa2d98eff1` (backup the same). To check in game: no "text drawn at N %" line in the log while paging and hovering every row.
+
+## 2026-12-24 - Every setting has a description: the shipped ini as a fallback
+
+- User: the split worked ("that seems to have worked"); then: make sure every setting has a description.
+- Checked all 70 rows that read their description from the ini (every page's settings, the Text page's 21 keys with Preset; DXWrapper and About rows carry their own). The shipped `dist/SoulbringerModern.ini` has text for all of them. The test folder's ini (kept from older installs, as `install.bat` keeps a player's ini) lacks `ChoiceHighlight`, `MenuKey` and `Preset` entirely, so those rows showed no description; a key the menu or launcher adds to an ini also gets no comment. Every player who upgrades sees the same.
+- Fix: the zip carries the shipped ini a second time as `SoulbringerModern\default_settings.ini` (`make_release.sh`). The F10 menu (`sm_desc_file`, `sm_info_desc`) and the launcher (`lp_describe`, `g_descD`) take a row's description from the player's ini and, when it has none, from that file. Nothing is kept in memory by the DLL (read on hover, as before); the launcher reads it once at start.
+- Choice rows whose options have no line of their own (MaxAspect ratios, MenuKey, Subtitles, MaxSize, DXWrapper's) show the whole description: not empty, left as is.
+- Replay checks the wiring (`default_descriptions_ok`). Replay ALL PASSED, launcher smoke ALL PASSED. Installed `D3d7Lib.dll` `3d05dfbc81d0` (three places), `SoulbringerModern.exe` `602cef946f9e` (backups `.bak-2026-12-24-before-default-descriptions`), `SoulbringerModern\default_settings.ini` = `dist/SoulbringerModern.ini` (`c9b54e72e05d`). With it, 70 of 70 rows have text in the test folder, three from the fallback.

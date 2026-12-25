@@ -38,6 +38,9 @@ static int     g_dirty, g_quiet;        /* changes not yet written; timer ticks 
 static char    g_dxw[320];              /* <folder>\dxwrapper.ini */
 static char   *g_descT;                 /* SoulbringerModern.ini as read at start: the descriptions */
 static int     g_descN;
+static char   *g_descD;                 /* SoulbringerModern\default_settings.ini (the shipped ini): the
+                                           descriptions an older ini lacks (2026-12-24) */
+static int     g_descDN;
 static RECT    g_at;                    /* where the tabs go (layout() tells lp_tab, also on Play) */
 static int     g_hasF[2];               /* the files exist (SoulbringerModern.ini, dxwrapper.ini) */
 
@@ -239,12 +242,17 @@ static void lp_describe(int i) {
     if (r->desc) {
         if (r->kind == 'c' && sm_opt(r->opts, g->val[i], v, sizeof v, sh, sizeof sh)) sm_desc_text(r->desc, r->key, v, sh, out, sizeof out);
         else sm_desc_text(r->desc, r->key, 0, 0, out, sizeof out);
-    } else if (g_descT) {
-        int a = 0, b;
-        sm_desc_begin(&d, r->sec, r->key);
-        for (b = 0; b <= g_descN && !d.found; b++)
-            if (b == g_descN || g_descT[b] == '\n') { sm_desc_line(&d, g_descT + a, b - a); a = b + 1; }
-        if (d.found) {
+    } else {
+        int f, a, b;
+        for (f = 0; f < 2; f++) {          /* the player's ini, then the shipped one */
+            const char *t = f ? g_descD : g_descT; int tn = f ? g_descDN : g_descN;
+            if (!t) continue;
+            sm_desc_begin(&d, r->sec, r->key);
+            for (a = 0, b = 0; b <= tn && !d.found; b++)
+                if (b == tn || t[b] == '\n') { sm_desc_line(&d, t + a, b - a); a = b + 1; }
+            if (d.found && d.cur[0]) break;
+        }
+        if (f < 2) {
             if (r->kind == 'c' && sm_opt(r->opts, g->val[i], v, sizeof v, sh, sizeof sh)) sm_desc_text(d.cur, r->key, v, sh, out, sizeof out);
             else sm_desc_text(d.cur, r->key, 0, 0, out, sizeof out);
         }
@@ -407,6 +415,11 @@ static void lp_init(void) {
     wsprintfA(g_dxw, "%sdxwrapper.ini", g_dir);
     g_hasF[0] = exists(g_ini); g_hasF[1] = exists(g_dxw);
     if (g_hasF[0]) g_descT = file_read(g_ini, &g_descN, 0);
+    {
+        char p[340];
+        wsprintfA(p, "%sSoulbringerModern\\default_settings.ini", g_dir);
+        if (exists(p)) g_descD = file_read(p, &g_descDN, 0);
+    }
     memset(&wc, 0, sizeof wc);
     wc.cbSize = sizeof wc;
     wc.proc = lp_proc;

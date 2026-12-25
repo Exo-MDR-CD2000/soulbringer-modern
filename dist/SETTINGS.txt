@@ -153,7 +153,7 @@ Every setting can be left out: the game then uses the default shown here.
                           0 = only the game's own small shift to the right.
   MenuKey = F10           EXPERIMENTAL: opens and closes the in-game
                           settings menu (pages Graphics, Interface, Text,
-                          Font fixes, Fixes, Textures, Sound, About; Q/E or
+                          Font fixes, Fixes, HUD fixes, Textures, Sound, About; Q/E or
                           PageUp/PageDown change page, Up/Down select,
                           Left/Right change, Shift: 1,
                           Enter = switch / next choice, Delete = follow,
@@ -367,6 +367,11 @@ Every setting can be left out: the game then uses the default shown here.
                           thumb no longer vanishes behind a black box one
                           line down (a slip in the original game). 0 = as
                           the game draws it.
+
+  TextureEdges = 0        EXPERIMENTAL: 1 removes thin lines along the
+                          edges of world pictures that sit at the edge of
+                          their texture page (e.g. the ropes by the start
+                          bridge). 0 = the original look.
 
 [Debug]  for troubleshooting and development: leave as shipped for play
   Stock = 0               1 = every enhancement off: the game as shipped
