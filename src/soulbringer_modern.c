@@ -304,6 +304,7 @@ static int tx_live(int (*ri)(const char* sec, const char* key, int def), void (*
 static void tx_uninstall(void);
 
 #include "subtitles.inc"  /* [Interface] Subtitles: the game's text in another language */
+#include "voices.inc"     /* [Interface] Voices: the spoken lines from another language's folder (VOICE_LANGUAGE_PLAN) */
 #include "ai_fix.inc"     /* [Fixes] PathfindingFix: GOG's pathfinding hooks in ai.dll undone (experimental) */
 #include "live_settings.inc"   /* the ini read again while the game runs: per-frame settings change live (LAUNCHER_PLAN 12.3) */
 
@@ -441,6 +442,9 @@ static void init(void) {
         GetPrivateProfileStringA("Interface", "Subtitles", "english", t, 16, ini);   /* subtitles.inc (LAUNCHER_PLAN 13) */
         g_cfgSubtitles = sub_lang_find(t);
         if (g_cfgSubtitles < 0) { LOG("subtitles: [Interface] Subtitles=%s unknown: the game's own language\r\n", t); g_cfgSubtitles = 0; }
+        GetPrivateProfileStringA("Interface", "Voices", "english", t, 16, ini);   /* voices.inc (VOICE_LANGUAGE_PLAN) */
+        g_cfgVoices = sub_lang_find(t);
+        if (g_cfgVoices < 0) { LOG("voices: [Interface] Voices=%s unknown: English voices\r\n", t); g_cfgVoices = 0; }
         g_cfgStock = (int)GetPrivateProfileIntA("Debug", "Stock", 0, ini);
         /* troubleshooting switches, on by default (not in the shipped ini's main sections) */
         g_cfgTextHook = (int)GetPrivateProfileIntA("Debug", "TextHook", 1, ini);
@@ -529,6 +533,7 @@ static void init(void) {
             g_cfgBrightness = 0;       /* the game's own F2/F3 (fast, no limits, nothing shown) */
             g_cfgMenuKey = 0;          /* the settings menu: drawn over the game, it writes the ini */
             g_cfgSubtitles = 0;        /* the game's text in its own language */
+            g_cfgVoices = 0;           /* the game's own voices */
             g_cfgPathFix = 0;          /* GOG's pathfinding hooks are part of the game as shipped */
             g_cfgHudOrbTops = 0;       /* the orb tops as the game draws them */
             g_cfgHudTexels = 0;        /* the HUD tiles' texture coordinates as the game sets them */
@@ -630,6 +635,7 @@ static void init(void) {
             apply_widescreen();
             af_apply();
             sub_install(dir);         /* subtitles.inc: [Interface] Subtitles */
+            vo_install(dir);          /* voices.inc: [Interface] Voices (after the subtitles: it shares their hooks) */
             tx_install();
             g_uiOn = g_cfgLayout || g_cfgMaxAspect > 0;
             if (g_uiOn) bh_install(); /* text_box_hook.inc: [FontFixes] DescriptionSpacing (needs the layout or the aspect cap) */
@@ -2208,7 +2214,7 @@ BOOL WINAPI DllMain(HMODULE h, DWORD reason, void* r) {
        calling into this DLL after it's unloaded. At process exit (r != NULL)
        nothing runs any more and memory may already be gone: leave it. */
     if (reason == 0) di_unhook();   /* the vtable lives in dinput.dll: never leave it pointing at this DLL */
-    if (reason == 0 && r == 0) { mt_stop(); ch_stop(); te_stop_ex(0); wd_stop(); restore_widescreen(); af_restore(); sub_uninstall(); tx_uninstall(); bh_uninstall(); br_unhook(); }
+    if (reason == 0 && r == 0) { mt_stop(); ch_stop(); te_stop_ex(0); wd_stop(); restore_widescreen(); af_restore(); vo_uninstall(); sub_uninstall(); tx_uninstall(); bh_uninstall(); br_unhook(); }
     if (reason == 0 && g_inited) tl_unload();       /* texture counts, classes and memory; closes the dump index */
     if (reason == 0) { if (g_inited && g_cfgLog) { fp_summary(); tb_summary(); dump_window("unload"); LOG("\r\nunloading\r\n"); flush(); if (g_log != (HANDLE)-1) { CloseHandle(g_log); g_log = (HANDLE)-1; } } }
     return 1;

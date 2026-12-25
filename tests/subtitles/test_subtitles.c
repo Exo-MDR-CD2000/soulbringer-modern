@@ -15,6 +15,7 @@ static int g_cfgLog;
 #define SUB_CORE_ONLY
 #endif
 #include "subtitles.inc"
+#include "voices.inc"
 
 static int fails;
 #define CHECK(c, what) do { if (!(c)) { printf("FAIL %s\n", what); fails++; } } while (0)
@@ -37,6 +38,18 @@ int main(void) {
     CHECK(!sub_lang_map("lang\\english\\f_obj.uni", 1, o, 12, 0), "too long for the output: left alone");
     CHECK(sub_cache_path("C:\\G\\", 4, "s_obj.ppu", o, sizeof o) && strcmp(o, "C:\\G\\SoulbringerModern\\lang\\spanish\\s_obj.ppu") == 0, "our copies' place");
     CHECK(sub_is_ppu("x\\s_obj.PPU") && !sub_is_ppu("s_obj.uni"), "index files");
+    /* voices.inc: which paths are voice files, the same file in another folder, the take letter */
+    {   int b, n;
+        CHECK(vo_is_voice("C:\\G\\data\\wavs\\vo\\english\\ad0001a.wav", &b, &n) && b == 10 && n == 26, "voices: a voice file, where wavs\\ and its name start");
+        CHECK(vo_is_voice("data/WAVS/vo/English/AT0003A.WAV", &b, &n) && b == 5, "voices: case and / ignored");
+        CHECK(!vo_is_voice("data\\wavs\\vo\\spanish\\ad0001a.wav", &b, &n) && !vo_is_voice("data\\wavs\\BOW1.WAV", &b, &n)
+              && !vo_is_voice("data\\wavs\\vo\\english\\sub\\x0001a.wav", &b, &n) && !vo_is_voice("data\\wavs\\vo\\english\\a.txt", &b, &n)
+              && !vo_is_voice("data\\xwavs\\vo\\english\\ad0001a.wav", &b, &n), "voices: only files right in vo\\english, .wav");
+        vo_is_voice("C:\\G\\data\\wavs\\vo\\english\\ad0001a.wav", &b, &n);
+        CHECK(vo_in_folder("C:\\G\\data\\wavs\\vo\\english\\ad0001a.wav", b, n, "spanish", o, sizeof o) && strcmp(o, "C:\\G\\data\\wavs\\vo\\spanish\\ad0001a.wav") == 0, "voices: the dub's file");
+        CHECK(!vo_in_folder("C:\\G\\data\\wavs\\vo\\english\\ad0001a.wav", b, n, "spanish", o, 20), "voices: too long: none");
+        CHECK(vo_take_at("x\\ad0011d.wav") == 8 && vo_take_at("x\\AT0003A.WAV") == 8 && vo_take_at("x\\ad00119.wav") == -1, "voices: the take letter");
+    }
 #ifdef SUB_IAT_TEST
     {   /* a game folder in the temp folder; the first byte says whose file it is */
         char d[MAX_PATH], p[MAX_PATH + 80]; HANDLE h; DWORD got; char c; WIN32_FIND_DATAA fd;
@@ -70,6 +83,49 @@ int main(void) {
         CHECK(FIRST("lang\\english\\english_wavs_stage1.uni") == 'W', "IAT: the spoken lines' text in French");
         CHECK(FIRST("lang\\english\\e_obj.uni") == 'E', "IAT: other files as they are");
         CHECK(sub_hooks_install(), "IAT: a second install changes nothing");
+        /* voices: English ad0001a ag0002b, Spanish ad0001a ad0011d (first byte E / S) */
+        {   static const char* const vf[] = { "wavs\\vo\\english\\ad0001a.wav", "E", "wavs\\vo\\english\\ag0002b.wav", "E",
+                                              "wavs\\vo\\spanish\\ad0001a.wav", "S", "wavs\\vo\\spanish\\AD0011D.WAV", "S" };
+            sprintf(p, "%swavs", d); CreateDirectoryA(p, 0); sprintf(p, "%swavs\\vo", d); CreateDirectoryA(p, 0);
+            sprintf(p, "%swavs\\vo\\english", d); CreateDirectoryA(p, 0); sprintf(p, "%swavs\\vo\\spanish", d); CreateDirectoryA(p, 0);
+            for (i = 0; i < 8; i += 2) WRITE1(vf[i], vf[i + 1]);
+            strcpy(g_voDir, d);
+            sub_voice_hook = vo_resolve;
+            g_cfgVoices = 4;                                 /* spanish */
+            CHECK(FIRST("wavs\\vo\\english\\ad0001a.wav") == 'S', "IAT voices: the dub's line");
+            CHECK(FIRST("wavs\\vo\\english\\ag0002b.wav") == 'E', "IAT voices: a line the dub lacks: English");
+            CHECK(FIRST("wavs\\vo\\english\\ad0011b.wav") == 'S', "IAT voices: a take neither has: the dub's other take");
+            CHECK(FIRST("wavs\\vo\\english\\ag0002c.wav") == 'E', "IAT voices: ... else English's other take");
+            CHECK(FIRST("wavs\\vo\\english\\zz0001a.wav") == 0, "IAT voices: a line found nowhere stays missing");
+            sprintf(p, "%swavs\\vo\\english\\ad0001a.wav", d);
+            CHECK(GetFileAttributesA(p) != INVALID_FILE_ATTRIBUTES, "IAT voices: GetFileAttributesA answered too");
+            g_cfgVoices = 0;                                 /* English voices with another language's list */
+            CHECK(FIRST("wavs\\vo\\english\\ad0001a.wav") == 'E', "IAT voices: Voices=english: English");
+            CHECK(FIRST("wavs\\vo\\english\\ag0002c.wav") == 'E', "IAT voices: Voices=english: another English take");
+            CHECK(FIRST("wavs\\vo\\english\\ad0011b.wav") == 0, "IAT voices: Voices=english: never the dub's folder");
+            CHECK(WRITE1("wavs\\vo\\english\\new0001a.wav", "N") && FIRST("wavs\\vo\\english\\new0001a.wav") == 'N', "IAT voices: writes as asked");
+            /* as the game plays a line: the voice folder made current, the bare name opened */
+            CHECK(vo_scd_install() && vo_scd_slot, "IAT voices: SetCurrentDirectoryA taken");
+            g_cfgVoices = 4;
+            {   char cur[MAX_PATH];
+                GetCurrentDirectoryA(MAX_PATH, cur);
+                #define BARE(name) (h = CreateFileA(name, GENERIC_READ, 1, 0, OPEN_EXISTING, 0, 0), c = 0, \
+                                    (h != INVALID_HANDLE_VALUE ? (ReadFile(h, &c, 1, &got, 0), CloseHandle(h)) : 0), c)
+                sprintf(p, "%swavs\\vo\\english\\", d);
+                CHECK(SetCurrentDirectoryA(p) && g_voCwd[0], "IAT voices: in the voice folder (noted)");
+                CHECK(BARE("ad0001a.wav") == 'S', "IAT voices: bare name inside the folder: the dub's line");
+                CHECK(BARE("ag0002b.wav") == 'E', "IAT voices: bare name the dub lacks: English");
+                CHECK(BARE("ad0011b.wav") == 'S', "IAT voices: bare name, a take neither has: the dub's other take");
+                CHECK(BARE("zz0001a.wav") == 0, "IAT voices: bare name found nowhere stays missing");
+                sprintf(p, "%swavs", d);
+                CHECK(SetCurrentDirectoryA(p) && !g_voCwd[0], "IAT voices: another folder: no longer noted");
+                CHECK(BARE("ad0001a.wav") == 0, "IAT voices: bare names elsewhere as they are");
+                SetCurrentDirectoryA(cur);
+            }
+            vo_scd_uninstall();
+            CHECK(!vo_scd_slot, "IAT voices: SetCurrentDirectoryA put back");
+            sub_voice_hook = 0;
+        }
         sub_hooks_uninstall();
         CHECK(!sub_slot[0] && FIRST("lang\\english\\f_obj.uni") == 0, "IAT: put back: the name as it is (no such English file)");
         printf("subtitles: the DLL part checked on 32-bit Windows\n");

@@ -115,6 +115,7 @@ static void**  sub_slot[3];                    /* the exe's import slots, while 
 static void*   sub_was[3];
 static char*   sub_letter;                     /* the game's own language letter (its string), while changed */
 static volatile long g_subN, g_subW, g_subMiss;
+static int   (*sub_voice_hook)(const char* name, char* out, int max);   /* voices.inc ([Interface] Voices): a voice file answered first */
 
 /* the file to use for a name the game asks for: 1 = out, 0 = the name as it is */
 static int sub_resolve(const char* name, int write, char* out, int max) {
@@ -151,6 +152,7 @@ static int sub_resolve(const char* name, int write, char* out, int max) {
 static HANDLE WINAPI sub_cfa(const char* name, DWORD acc, DWORD share, void* sa, DWORD disp, DWORD fl, HANDLE tmpl) {
     char to[700];
     int write = (acc & 0x40000000 /*GENERIC_WRITE*/) || disp == 1 /*CREATE_NEW*/ || disp == 2 /*CREATE_ALWAYS*/ || disp == 5 /*TRUNCATE_EXISTING*/;
+    if (!write && sub_voice_hook && sub_voice_hook(name, to, sizeof to)) return sub_cfa_o(to, acc, share, sa, disp, fl, tmpl);
     if (sub_resolve(name, write, to, sizeof to)) {
         if (!write && ++g_subN <= 40 && g_cfgLog) LOG("subtitles: %s -> %s\r\n", name, to);
         return sub_cfa_o(to, acc, share, sa, disp, fl, tmpl);
@@ -159,11 +161,11 @@ static HANDLE WINAPI sub_cfa(const char* name, DWORD acc, DWORD share, void* sa,
 }
 static HANDLE WINAPI sub_fff(const char* name, void* data) {
     char to[700];
-    return sub_fff_o(sub_resolve(name, 0, to, sizeof to) ? to : name, data);
+    return sub_fff_o(((sub_voice_hook && sub_voice_hook(name, to, sizeof to)) || sub_resolve(name, 0, to, sizeof to)) ? to : name, data);
 }
 static DWORD WINAPI sub_gfa(const char* name) {
     char to[700];
-    return sub_gfa_o(sub_resolve(name, 0, to, sizeof to) ? to : name);
+    return sub_gfa_o(((sub_voice_hook && sub_voice_hook(name, to, sizeof to)) || sub_resolve(name, 0, to, sizeof to)) ? to : name);
 }
 
 /* an exe's import slot of KERNEL32!<fn>, found by name (or by value without import names) */

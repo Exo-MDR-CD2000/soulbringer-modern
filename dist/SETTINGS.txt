@@ -187,9 +187,16 @@ Every setting can be left out: the game then uses the default shown here.
                           in SoulbringerModern.ini.
                           F1-F12; 0 = no menu.
   Subtitles = english     the language of all the game's text (menus,
-                          items, subtitles); voices and keys stay English:
+                          items, subtitles); voices (Voices, below) and
+                          keys stay English:
                           english, french, german, italian, spanish, dutch.
                           Next start; every display mode.
+  Voices = english        the language of the spoken lines: english, french,
+                          german, italian, spanish, dutch. The game has only
+                          English voices: copy data\wavs\vo\<language> from
+                          your own retail copy (the mod includes none).
+                          Lines the folder lacks stay English. Best with
+                          the same Subtitles language. Next start.
 
 [Text]  sizes in percent of the game's own (50-600): 100 = the game's
         original text size, 200 = twice as large; 0 = follow the level

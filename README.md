@@ -14,6 +14,7 @@ A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run we
 - **Widescreen menus** *(experimental)*: ten of the eleven full-screen menus fill 16:9 (the map stays 4:3), and an unstretched **HUD** in five layouts, including a native 16:9 HUD
 - **Larger, sharper text**: every font redrawn at high resolution, with letter-spacing fixes
 - **Its own launcher** *(experimental)*: `SoulbringerModern.exe` picks monitor, resolution and display mode, shows every setting and checks the install; its Saves tab deletes saves (the game itself cannot)
+- **Voices in another language** *(experimental)*: play a retail copy's French, German, Italian, Spanish or Dutch voices (copy them in yourself; `[Interface] Voices`)
 - **In-game settings menu** on **F10** *(experimental)*: most changes apply at once
 - **Subtitle language**: all the game's text and subtitles in English, French, German, Italian, Spanish or Dutch while the voices stay English (`[Interface] Subtitles`)
 - **Mouse and camera speed** for large screens

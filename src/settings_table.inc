@@ -255,6 +255,7 @@ static const SmRowDef sm_rows_interface[] = {
     SM_CH("Interface", "MenuKey",        "Menu key", 10, SM_EXP, "0=Off|F1|F2|F3|F4|F5|F6|F7|F8|F9|F10|F11|F12"),
     SM_HEAD("Language"),
     SM_CH("Interface", "Subtitles",      "Subtitles", 0, 0, "english=English|french=French|german=German|italian=Italian|spanish=Spanish|dutch=Dutch"),   /* the display module reads it (LAUNCHER_PLAN 13) */
+    SM_CH("Interface", "Voices",         "Voices", 0, 0, "english=English|french=French|german=German|italian=Italian|spanish=Spanish|dutch=Dutch"),   /* voices.inc */
 };
 static const SmRowDef sm_rows_fontfixes[] = {
     SM_HEAD("All fonts"),

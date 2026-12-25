@@ -1,6 +1,6 @@
 # Voice language plan (dubs)
 
-**Status (2026-12-18): plan only, the user's request. Build nothing until the user says so.**
+**Status (2026-12-18): plan only, the user's request. Build nothing until the user says so.** 2026-12-25: V0 done with the user's Spanish dub (section 1b); **V1 and V2 built** (`src/voices.inc`, the Sound page row), installed in the test folder; **user-confirmed in game** ("Spanish voices play", after the `SetCurrentDirectoryA` fix: the game enters the voice folder and opens bare names).
 
 Goal (user, 2026-12-18): proper support for Soulbringer's other official dubs (French, German, Italian, Spanish,
 Dutch: the retail releases) and for unofficial (fan-made) dubs. The digital release (GOG/Steam) has only the English
@@ -32,9 +32,41 @@ the best the mod can offer.
   (`voice1.wav`, `voice2.wav`, combat shouts). One video: `data\intro.bik`. Whether the retail releases changed
   any of these (a localised intro video, for instance) is unknown.
 
+## 1b. The Spanish retail dub (V0, 2026-12-25)
+
+The user's Spanish dub folder (`soulbringer-github\Spanish Dub\spanish`, outside the repo: never commit it), read
+only and compared with the test folder's English voices and `data\lang\*\*_wavs_stage1.uni`:
+- **1,272 files, 416 MB, all `.wav`, one flat folder** (the game's layout; names in mixed case, e.g. `AT0003a.wav`,
+  which Windows ignores).
+- **Format as English:** PCM mono 16-bit, 22,050 Hz, except 6 files at 44,100 Hz (`Gfm001a`, `Gfm003a`-`Gfm005a`,
+  `Gfm098a`, `Gfm099a`); whether the game plays those at the right speed is to check in game. Sizes: median 0.94 of
+  the English line's (0.20-4.70).
+- **Names:** 1,243 shared with the 1,265 English files; 29 only in Spanish (`ad0011d`, `daer02b`, `el0007b`,
+  `pi0007c`, `po0010b`, ...), 22 only in English (`ag0002b`, `ghex01c`, ..., `test.wav`). The variants differ in the
+  last letters (the same line recorded as another take).
+- **The voice names come from the language's subtitle list, not the script:** no voice name is in the scripts or
+  the exe as text (only `test`); each `<language>_wavs_stage1.uni` is `(name.wav) "line"`. The GOG copy's
+  `spanish_wavs_stage1.uni` (1,430 entries) names **every one of the 1,272 dub files** (and 158 unvoiced, e.g.
+  `tx*`); `english_wavs_stage1.uni` names 1,264 of the 1,265 English files. So the game most likely plays the names
+  of the list it loaded (to confirm with a `voices trace` log).
+- **Consequences:** (1) `Voices=spanish` with `Subtitles=spanish` (the subtitle redirect already swaps
+  `english_wavs_stage1.uni` for `spanish_wavs_stage1.uni`): every Spanish line found. (2) `Voices=spanish` with
+  English subtitles: the English list's names: 1,243 Spanish, 21 lines in English (fallback), 29 Spanish takes unused.
+  (3) Already today, `Subtitles=spanish` with English voices asks `vo\english` for the 29 Spanish-only names: those
+  lines are probably silent (none exists in English); a fallback to the English take of the same line (same name
+  but the last letter) would fix it, to check with the trace.
+- **The user's portable Spanish copy** (`soulbringer-github\Soulbringer Spanish copy`, read only; the user: its dub came
+  from a **retail** copy; there are no official GOG or Steam editions with other dubs): GOG's game with `lang.dat` =
+  `spanish s` and the same 1,272 voices in `data\wavs\vo\spanish`. 13,460 files byte for byte GOG's (scripts, `.uni`
+  text, `intro.bik`, music); different only `lang.dat`, rebuilt `.ppu` indexes, saves, `soul.opt`, `devopt.ini`, its
+  own `ddraw.dll` and `D3d7Lib.dll`, and the three exes in 11 PE header bytes (checksum and header fields; code
+  identical). So a retail dub needs nothing but its voice folder; the retail game played it with its own language's
+  list, which is what `Subtitles` = `Voices` gives.
+- **Still open:** the trace in game (`voices:` lines, Log=1: which file the game opens per line).
+
 ## 2. Design
 
-- **Setting `[Sound] Voices`**, next start, default `english` (nothing changed):
+- **Setting `[Interface] Voices`**, next start, default `english` (nothing changed):
   - the five official languages, and **any other folder name** under `data\wavs\vo\` for an unofficial dub (for
     example `Voices=czech` with the files in `data\wavs\vo\czech\`); separate from `[Interface] Subtitles`, so any
     mix works (Spanish voices with English subtitles, and the other way round);
@@ -62,7 +94,7 @@ the best the mod can offer.
   ones? same format (PCM 22,050 Hz mono 16-bit, or other)? which lines are missing or extra? Also from the mod: a
   `voices trace` log (like `subtitles trace`) of the voice files the game opens and when, to confirm they go
   through `CreateFileA` every time (and are not kept open or packed).
-- **V1, the redirect:** `[Sound] Voices`, the per-file answer with English fallback, logs; tests: the name
+- **V1, the redirect:** `[Interface] Voices`, the per-file answer with English fallback, logs; tests: the name
   mapping in plain C, the 32-bit import test with made-up WAV files (dub file used, missing file falls back,
   English untouched, put back at unload), replay wiring and Stock.
 - **V2, settings rows:** the Sound page row (launcher and F10), "not installed" detection, unofficial folders.
