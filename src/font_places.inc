@@ -297,8 +297,12 @@ static const TsKey ts_key[] = {
                 0x66569A, 0x665A36, 0x665DBA,       /* quit dialog after the main menu's Quit: "Quit the game?", Yes, No */
                 0x6549BF, 0x654D5D, 0x6550E3,       /* the same dialog after the in-game options menu's Quit */
                 0x65EA05, 0x65ED6A, 0x65F0C3 } },   /* the load dialog: "Load this game?", Yes, No (2026-12-07) */
-    /* 4 */ { "Text", "SaveList", 2, -1, 2, "save / load list: save names, level, date",
-              { 0x64575F, 0x6459B6, 0x645C73, 0x645EEC } },
+    /* 4 */ { "Text", "SaveList", 2, -1, 2, "save / load list: save names, level, date, the name being typed",
+              { 0x64575F, 0x6459B6, 0x645C73, 0x645EEC,
+                0x660017 } },                     /* the save name being typed: the text entry box (0x674ED0, from
+                                                       0x660071) takes magc as its first argument; until 2026-12-24 it
+                                                       followed Menus, so it was small while typing and the right size
+                                                       only in the list afterwards (session 15852) */
     /* 5 */ { "Text", "Options", 2, -1, 3, "options menu (fixed rows: too large cuts text off)",
               { 0x4471BB, 0x64EF68, 0x670921, 0x424CE8, 0x664658, 0x65DEF8, 0x449448 } },   /* 670921: a pool of 200 text objects made once at start
                                                       (0x6708A0, from 0x67B27B); the options menu takes values, Always Run

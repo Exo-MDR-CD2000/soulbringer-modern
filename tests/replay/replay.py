@@ -1016,6 +1016,12 @@ def place_groups_tests(exe):
     trade = {a: size5.get(a) for a in (0x443D38, 0x67B4E9, 0x43580B, 0x424765, 0x42478B, 0x4247B1, 0x648250, 0x63F1E2)}
     if set(trade.values()) != {300}:
         errs.append(f'trade window and item description: {[(hex(a), v) for a, v in trade.items()]}, expected all 300')
+    # the save name being typed (the entry box's font, place 660017) has the save list's size, not the Menus kind's
+    # (2026-12-24: it was small while typing and the right size only in the list afterwards)
+    _, _, _, size6, _ = run({'Text/SaveList': 300})
+    sl = {a: size6.get(a) for a in (0x64575F, 0x6459B6, 0x645C73, 0x645EEC, 0x660017)}
+    if set(sl.values()) != {300}:
+        errs.append(f'save list and the save name entry: {[(hex(a), v) for a, v in sl.items()]}, expected all 300')
     # the menu screens' tooltips (42C23E, 42F01E, 43BB1F: "Back", "Compass", "Ring") follow Tooltips, not
     # Screens (until 2026-12-07 an item "Labels" under Screens drew them smaller than the gameplay tooltips)
     _, ik4, it4, size4, _ = run({'Text/Screens': 250, 'Text/Tooltips': 300})
@@ -2782,6 +2788,8 @@ def text_spacing_log_test(exe):
     long_ = run_of(700, 548, 100)                                             # 2000 px: a one-line paragraph
     save1, save2 = run_of(964, 800, 25), run_of(964, 850, 19)                 # a list lined up on x 964
     entry = run_of(1389, 358, 6) + [(1513.969, 352.969, 12.063, 39.063)]      # a text entry ("Combo1" being renamed): letters, the taller cursor
+    savename = run_of(964, 950, 10)                                           # the save name being typed: its box 1911 px wide (session 20908)
+    ENTRIES = ('Combo1', 'savename')
     # (word, object, rect, glyphs, anchor or None = kept, verdict with WideTextLines=1)
     mobjs = [('Strength', '1E4B100', (300, 97, 467, 126), strength, 383.5, 'moved as one line'),
              ('Strength2', '1E4B300', (800, 397, 967, 466), wrapped, None, 'kept: wrapped text'),
@@ -2789,13 +2797,14 @@ def text_spacing_log_test(exe):
              ('Ferryman', '1E4B500', (700, 548, 2700, 574), long_, None, 'kept: one long line'),
              ('firstsave', '1E4B600', (964, 801, 1464, 827), save1, 964.0, 'moved as one line'),
              ('gotmessed', '1E4B700', (964, 851, 1344, 877), save2, 964.0, 'moved as one line'),
-             ('Combo1', '1E4B800', (1389, 358, 1900, 400), entry, 1389.0, 'moved as one line')]   # its box's rect: by its left edge
+             ('Combo1', '1E4B800', (1389, 358, 1900, 400), entry, 1389.0, 'moved as one line'),   # its box's rect: by its left edge
+             ('savename', '1E4B900', (964, 950, 2875, 1035), savename, 964.0, 'moved as one line')]   # wider than a third of the screen, still no paragraph
     menu = ['F']
     for k, m in enumerate(('66', '67', '68', '69', '6A', '6B')):
         x0 = (k % 3) * 213.333; y0 = (k // 3) * 240
         menu += [f'b 004B686A {m} 6'] + tile(x0, y0, x0 + 213.333, y0 + 240)
     mglyphs = sum((g for w, o, r, g, A, v in mobjs), [])
-    menu += sum(((['TE 1'] if w == 'Combo1' else []) + tg(o, r, w, g) + (['TE 0'] if w == 'Combo1' else []) for w, o, r, g, A, v in mobjs), [])
+    menu += sum(((['TE 1'] if w in ENTRIES else []) + tg(o, r, w, g) + (['TE 0'] if w in ENTRIES else []) for w, o, r, g, A, v in mobjs), [])
     menu += [f'b 0042B0BC 50 {6 * len(mglyphs)}'] + sum((quad(*g) for g in mglyphs), []) + ['R', 'e']
     bash = {'4F': [(3473.969, 473.969, 20.063, 28.063), (3522.969, 473.969, 23.063, 28.063)],
             '50': [(3496.969, 473.969, 23.063, 25.063), (3548.969, 475.969, 20.063, 23.063)]}
@@ -2825,7 +2834,7 @@ def text_spacing_log_test(exe):
     r = lambda x: 960 + 0.75 * x            # map_right at 4K
     gobjs = [('Bash', '2130000', None, sorted(bash['4F'] + bash['50']), 3520.0, 'moved as one line')]
     for name, frame, hud, objs, order, f, ntext in (
-            ('menu', menu, 1, mobjs, [(g, A, -7 if w == 'Combo1' else 0) for w, o, rr, gg, A, v in mobjs for g in gg], m, 1),   # an entry starts 7 px left
+            ('menu', menu, 1, mobjs, [(g, A, -7 if w in ENTRIES else 0) for w, o, rr, gg, A, v in mobjs for g in gg], m, 1),   # an entry starts 7 px left
             ('HUD', game, 2, gobjs, [(g, 3520.0, 0) for g in bash['4F'] + bash['50']], r, 2)):
         for ts in (1, 0):
             out1, lines = run(frame, hud, 1, ts)
@@ -2837,7 +2846,7 @@ def text_spacing_log_test(exe):
                 hit = [l for l in lines if f'"{word}"' in l]
                 if len(hit) != 1: errs.append(f'{word}: {len(hit)} log lines, expected 1: {lines}'); continue
                 today = (min(f(x + w / 2) - w / 2 for x, y, w, h in g), max(f(x + w / 2) + w / 2 for x, y, w, h in g))
-                nd = -7 if word == 'Combo1' else 0
+                nd = -7 if word in ENTRIES else 0
                 fix = (f(A) + nd + g[0][0] - A, f(A) + nd + g[-1][0] + g[-1][2] - A) if A is not None else today
                 for key, want in (('each glyph by its centre', today), ('the line by its anchor', fix), ('game', (g[0][0], g[-1][0] + g[-1][2]))):
                     got = nums(hit[0], key)
@@ -2856,7 +2865,7 @@ def text_spacing_log_test(exe):
                 bad = [(k, a, b) for k, (a, b) in enumerate(zip(got, want)) if abs(a - b) > 0.02][:6]
                 errs.append(f'{name}, WideTextLines={ts}: {len(got)} glyphs drawn, {len(want)} expected; first differences (glyph, got, expected) {bad}')
     print(f"{'ok  ' if not errs else 'FAIL'} text spacing (WideTextLines): one-line text moved as one line by its rect's centre (\"Strength\" menu, \"Bash\" HUD "
-          f"column on two font pages, a line with a low full stop) or by the left edge it shares with another text (a save list) or a text entry box's left edge (a combo being renamed); kept as before: "
+          f"column on two font pages, a line with a low full stop) or by the left edge it shares with another text (a save list) or a text entry box's left edge (a combo being renamed, a save name in its wide box); kept as before: "
           f"WideTextLines=0, two-line text, one line wider than a third of the screen; log lines; drawing unchanged by the log"
           + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
     return 1 if errs else 0

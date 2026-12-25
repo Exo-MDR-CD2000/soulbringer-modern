@@ -152,8 +152,10 @@ static int ts_one_line(TsObj* o) {
     if (top < bot) o->line = 1;
     return o->line == 1;
 }
-/* a one-line paragraph: wider than a third of the screen (labels are at most about an eighth) */
-static int ts_long(const TsObj* o) { return (float)(o->r - o->l) * 3.0f > g_W; }
+/* a one-line paragraph: wider than a third of the screen (labels are at most about an eighth). Never a text entry:
+   the save name's box is 1911 px wide at 4K, and kept as a paragraph its letters were squeezed to x0.75 while
+   typed (session 20908, 2026-12-24); an entry grows from its left edge and ts_fit keeps it inside its box */
+static int ts_long(const TsObj* o) { return !o->edit && (float)(o->r - o->l) * 3.0f > g_W; }
 /* a journal text inside its page moves as one block, wrapped or long too ([FontFixes] JournalSpacing) */
 static int ts_journal(const TsObj* o) { return jr_block(o->kind, o->r - o->l); }
 static int ts_movable(TsObj* o) { return ts_journal(o) || (ts_one_line(o) && !ts_long(o)); }
