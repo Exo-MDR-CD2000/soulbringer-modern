@@ -2,7 +2,7 @@
 
 Each version lists its changes by category: **New features**, **Fixes**, **Changes** (behaviour or settings that work differently), **Bundled software**, **Developer tools**, **Build and tests**, and **Known issues**. Setting names are those of the current `SoulbringerModern.ini`; the names used by 0.2.0 development builds before 2026-11-28 are mapped in [docs/DEVLOG.md](docs/DEVLOG.md) (2026-11-28, "settings file simplified").
 
-## Unreleased
+## 0.3.1 (2026-12-25)
 
 ### New features
 - **Voices in another language** (`[Interface] Voices`, next start; the "Voices" row under Language on the Interface page of the launcher and F10 menu, below Subtitles). The GOG and Steam releases have only English voices; copy `data\wavs\vo\<language>` from your own retail copy (French, German, Italian, Spanish or Dutch; the mod includes no voices) and choose it. Each line plays from that folder when it has it, else in English. Best with the same `[Interface] Subtitles` language, whose list names the dub's own takes. When neither language has the exact take a line names, another take of the same line plays instead of silence (this also helps foreign subtitles with English voices). Off under `[Debug] Stock`.

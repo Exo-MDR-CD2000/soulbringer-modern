@@ -3796,6 +3796,11 @@ Session 32624 showed zero matches with the callback check enabled despite a 54-s
 - **Tests:** `tests/eax/test_brightness.c` (replay "brightness"); live settings, settings menu and stock tests updated; suite all passed (253).
 - **Installed:** `D3d7Lib.dll` `74fd63df1318` (three places), launcher `2bf8352c505c`, `default_settings.ini` `1182ba026fd4`; backups `.bak-2026-12-24-before-brightness`. First game test (session 27032): the keys gradual, the F10 slider works, but no band: log "the band could not be drawn". The digits strip (12 glyphs with gaps) did not fit beside "Brightness" from x 512 (the unit test had made-up widths). Now the strips start at x 16, the EAX message's own place: the band ends that message, and if the message draws after the band's first drawing (it waits up to 5 s at the start) the band's strips are drawn again; `en_render` back to clearing all of rows 0-95; a log line for each part that fails. Installed `D3d7Lib.dll` `56a76b52a813`.
 
+## 2026-12-25: 0.3.1 prepared
+
+- **User:** "push these changes to main. we will also bump up the version number and prepare for a new release"; version **0.3.1** chosen (0.4.0 offered).
+- `SBM_VERSION` 0.3.1, CHANGELOG `## 0.3.1 (2026-12-25)` (was Unreleased), `docs/release-notes/0.3.1.md`, README "Latest release", ROADMAP. `main` fast-forwarded to `launcher-exe`. **Not tagged**: pushing `v0.3.1` publishes the release (workflow); the user decides when.
+
 ## 2026-12-25: the main menu's copyright line in other languages
 
 - **User:** with Spanish the copyright line has no © and is tightly packed; "widen the line ... and keep the text", or at least extend it further to the left than the base game.
