@@ -2475,7 +2475,83 @@ def hud_fade_test(exe):
         for k in (0, 1, 6):
             if rng(b100[k]) not in got: errs.append(f'see-through {name}: buffer {k} copied to another place ({rng(b100[k])} not in {sorted(got)[:4]}...)')
         if any(h[1] != 'FF808080' for h in h100): errs.append(f'see-through {name}: HudFadeTest=100 changed our quads\' alpha')
-    print(f"{'ok  ' if not errs else 'FAIL'} hud fade: HudFadeTest=0 hides column, bar, orb tops, compass, fills, labels and models, and our own HUD quads (right and extended); cursor, quest message, world text and menus kept; 100 changes nothing; HudFade: solid at once over or near the HUD (game cursor and HudMouse) and after a menu, 300 ms after leaving it fades over 400 ms to HudFade (0 hidden, 50 half); 100 and Layout=0 always solid; HudFadeTest=50: early HUD quads copied, collapsed and drawn at half alpha in the late pass at their places (right and extended), the late pass's HUD text scaled in place, cursor and world text kept")
+    # --- overlapping layers (plan U4, section 4c (a)): the depth pre-pass in the pass before the late one ('RP' = after RenderAllBuffers
+    # from 005EF44C): every copy once at alpha 4 at its layer's depth (ranked by the game's depth, nearer = higher, equal = later higher),
+    # the late copies at that depth - G/2; none with HudFadeLayers=0, a device without the depth test, the HUD solid or hidden
+    Z0, G = 2.4e-4, 4.8e-7
+    near = hud[:1] + [l.replace(' 0.0001 ', ' 0.00005 ') for l in hud[1:7]] + hud[7:]   # the first column tile nearer than every other layer
+    def runp(hf, wide, extra=(), body=hud, passes=('RP',)):
+        fr = ['BC FF808080', 'F'] + body + ['R'] + pass2 + ['R'] + list(passes) + late + ['RL', 'e']
+        inp = [f'S {W} {H}', 'H 2', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', f'w {wide}', 'OT 1', 'HC 1', f'HF {hf}', 'HA 1', 'UV 3'] + list(extra) + fr
+        out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+        return [l.split()[1:] for l in out if l.startswith('HA ')]
+    for wide in (0, 1):
+        name = 'extended' if wide else 'right'
+        ha = runp(50, wide)
+        pre = [h for h in ha if h[1] == '04808080']
+        fin = [h for h in ha if h[1] == '7F808080']
+        if len(pre) < 8 or len(pre) != len(fin): errs.append(f'layers {name}: {len(pre)} pre-pass quads, {len(fin)} late copies (expected one each per copy, at least 8)'); continue
+        zs = sorted(float(h[6]) for h in pre)
+        if abs(zs[-1] - Z0) > 1e-9 or any(abs((b - a) - G) > 1e-10 for a, b in zip(zs, zs[1:])): errs.append(f'layers {name}: pre-pass depths not Z0 - r*G: {zs[:3]}...{zs[-2:]}')
+        key = lambda h: (h[0], h[2], h[3], h[4], h[5])
+        zpre = {key(h): float(h[6]) for h in pre}
+        for h in fin:
+            if key(h) not in zpre: errs.append(f'layers {name}: a late copy without its pre-pass quad: {h}'); break
+            if abs(float(h[6]) - (zpre[key(h)] - G / 2)) > 1e-10: errs.append(f'layers {name}: late copy {h[0]} at z {h[6]}, expected its pre-pass depth - G/2'); break
+        # equal game depth: the later copy is the higher layer (the compass, material 59, over the bar and column)
+        comp = [zpre[k] for k in zpre if k[0] == '59']
+        tiles = [zpre[k] for k in zpre if k[0] in ('49', '4A', 'F3')]
+        if not comp or not tiles or min(comp) >= min(tiles): errs.append(f'layers {name}: the compass is not above the tiles (compass {comp}, tiles {tiles[:3]})')
+        # the nearer game depth wins over the order: the first column tile drawn nearer than every other layer becomes the top layer
+        ha2 = runp(50, wide, body=near)
+        pre2 = {key(h): float(h[6]) for h in ha2 if h[1] == '04808080'}
+        col = [z for k, z in pre2.items() if k[0] == '49' and float(k[3]) < 1100]   # key = (material, x0, x1, y0, y1): the upper column tile
+        if not col or min(col) != min(pre2.values()): errs.append(f'layers {name}: the nearest game layer (the column tile at z 0.00005) is not the top layer')
+        for extra, why in ((['HL 0'], 'HudFadeLayers=0'), (['HZ 0'], 'no depth test on the device')):
+            ha3 = runp(50, wide, extra)
+            if any(h[1] == '04808080' for h in ha3): errs.append(f'layers {name}, {why}: a pre-pass was drawn')
+            if any(h[1] == '7F808080' and abs(float(h[6]) - 0.0001) > 1e-9 for h in ha3): errs.append(f'layers {name}, {why}: late copies not at their own depth')
+        if any(h[1] == '04808080' for h in runp(100, wide) + runp(0, wide)): errs.append(f'layers {name}: a pre-pass with the HUD solid or hidden')
+        ha4 = runp(50, wide, passes=())
+        if any(h[1] == '04808080' for h in ha4) or any(h[1] == '7F808080' and abs(float(h[6]) - 0.0001) > 1e-9 for h in ha4): errs.append(f'layers {name}: without the pre-pass the late copies changed')
+    # --- solid in combat (plan section 4d (C)): while the enemy's gauge is drawn and 3 s after it, and 3 s after the player's
+    # health or mana fill gets shorter, the HUD counts as "mouse over it"; then the usual 300 ms delay and 400 ms fade
+    def fills(hp, mp, enemy):
+        f = []
+        if hp: f += ['b 004B686A 4D 6'] + c(162.667, 431.333, 162.667 + hp, 446.889, 0, 0, hp / 256, 13.06 / 256)
+        if mp: f += ['b 004B686A 4D 6'] + c(162.667, 455.778, 162.667 + mp, 471.333, 0, 17 / 256, mp / 256, 30 / 256)
+        if enemy: f += ['b 004B686A 4D 6'] + c(355.167, 455.778, 355.167 + enemy, 471.333, 0, 0, enemy / 256, 13.06 / 256)
+        return f
+    def seqc(hfd, steps, wide=0):
+        inp = [f'S {W} {H}', 'H 2', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', f'w {wide}', 'OT 1', 'HC 1', 'UV 3', f'HFD {hfd}', 'C 1000 800']
+        for ms, hp, mp, en in steps:
+            inp += [f'HFT {ms}', 'F'] + small + fills(hp, mp, en) + ['RL']
+        out = subprocess.run([exe], input='\n'.join(inp + ['e']) + '\n', capture_output=True, text=True).stdout.split('\n')
+        blocks, i = [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); blocks.append([l.split() for l in out[i + 1:i + 1 + n]]); i += n + 1
+            else: i += 1
+        res, at = [], 0
+        for ms, hp, mp, en in steps:
+            b = blocks[at + 1]   # the column tile (the bar tile is taken by the extended bar)
+            a = int(b[0][2], 16) >> 24
+            res.append('H' if len({(p[0], p[1]) for p in b}) == 1 else 'S' if a == 0xFF else a)
+            at += 2 + sum(1 for x in (hp, mp, en) if x)
+        return res
+    fade = lambda t: 255 * (100 - 50 * (t - 300) // 400) // 100
+    # the fills come after the HUD in a frame (pass 2), so a sign shows from the next frame on
+    steps = [(1000, 118, 140, 0), (1100, 118, 140, 0), (1200, 100, 140, 0), (1250, 100, 140, 0), (3000, 100, 140, 0), (4150, 100, 140, 0), (4300, 100, 140, 0), (4700, 100, 140, 0), (5200, 100, 140, 0),
+             (6000, 100, 140, 147), (6050, 100, 140, 147), (8000, 100, 140, 90), (8500, 100, 140, 0), (11400, 100, 140, 0), (12000, 100, 140, 0), (12100, 100, 120, 0), (12150, 100, 120, 0),
+             (16000, 130, 120, 0), (16100, 140, 147, 0)]
+    want = [127, 127, 127, 'S', 'S', 'S', 'S', fade(4700 - 4150), 127, 127, 'S', 'S', 'S', 127, 127, 127, 'S', 127, 127]
+    for wide in (0, 1):
+        got = seqc(50, steps, wide)
+        if got != want: errs.append(f'combat ({"extended" if wide else "right"}): per frame {got}, expected {want} (first fills, health down, held 3 s, delay, fade, enemy gauge, held 3 s, mana down, health and mana up)')
+    got = seqc(0, steps[:4])
+    if got != ['H', 'H', 'H', 'S']: errs.append(f'combat, HudFade=0: {got} (expected hidden, then shown when health goes down)')
+    if any(x != 'S' for x in seqc(100, steps)): errs.append('combat, HudFade=100: the HUD was not solid')
+    print(f"{'ok  ' if not errs else 'FAIL'} hud fade: HudFadeTest=0 hides column, bar, orb tops, compass, fills, labels and models, and our own HUD quads (right and extended); cursor, quest message, world text and menus kept; 100 changes nothing; HudFade: solid at once over or near the HUD (game cursor and HudMouse) and after a menu, 300 ms after leaving it fades over 400 ms to HudFade (0 hidden, 50 half); 100 and Layout=0 always solid; HudFadeTest=50: early HUD quads copied, collapsed and drawn at half alpha in the late pass at their places (right and extended), the late pass's HUD text scaled in place, cursor and world text kept; overlapping layers: a depth pre-pass at alpha 4 in the pass before the late one, one depth per layer ranked by the game's depth (later on ties), late copies half a step nearer; none with HudFadeLayers=0, without the depth test, solid or hidden, or without that pass; combat: solid while the enemy's gauge is drawn and 3 s after it or after health or mana goes down, then the delay and fade (right and extended)")
     for e in errs: print('       ' + e)
     return 1 if errs else 0
 
@@ -4123,7 +4199,7 @@ def stock_lists():
                    ('Display', 'Mode'): ('display/sbm_display.c', '"Stock", 0, ini) == 1) return;'),   # the display module does nothing under Stock
                    ('Display', 'Monitor'): ('display/sbm_display.c', '"Stock", 0, ini) == 1) return;')}   # read after that return (LAUNCHER_PLAN E5)
     # only matter while a feature Stock switches off is on
-    FOLLOW = {('Interface', 'Hud'), ('Interface', 'DragGrabMargin'), ('Text', 'Preset'), ('Fonts', 'All'), ('FontFixes', 'MenuQTail'), ('Debug', 'FontPageScale'), ('Textures', 'CacheMB'), ('Textures', 'Compress'), ('Textures', 'DiskCache'), ('Textures', 'MaxSize'),
+    FOLLOW = {('Interface', 'Hud'), ('Debug', 'HudFadeLayers'), ('Interface', 'DragGrabMargin'), ('Text', 'Preset'), ('Fonts', 'All'), ('FontFixes', 'MenuQTail'), ('Debug', 'FontPageScale'), ('Textures', 'CacheMB'), ('Textures', 'Compress'), ('Textures', 'DiskCache'), ('Textures', 'MaxSize'),
               ('Textures', 'ReserveMB'), ('Textures', 'PackDir'),
               ('Launcher', 'Device'), ('Launcher', 'GraphicsMode')}   # [Launcher]: GOG's LauncherConfig.ini, read only in windowed mode (2c)
     # record or measure only: nothing on screen changes

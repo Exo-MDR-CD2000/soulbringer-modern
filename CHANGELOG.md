@@ -5,7 +5,7 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 ## Unreleased
 
 ### New features
-- **HUD that fades or hides** (`[Interface] HudFade`, experimental, off by default, live; the "HUD when mouse is away" slider on the Interface page of the launcher and F10 menu). In play the bottom bar and action column turn see-through at the chosen opacity (0 = hidden) while the mouse is away, so more of the world shows, and solid at once when the mouse moves over them; 0.3 s after it leaves they fade back over 0.4 s. Tooltips, messages and the cursor stay solid. Known limit: where HUD pieces overlap (the compass on its orb) the see-through HUD is less transparent.
+- **HUD that fades or hides** (`[Interface] HudFade`, experimental, off by default, live; the "HUD when mouse is away" slider on the Interface page of the launcher and F10 menu). In play the bottom bar and action column turn see-through at the chosen opacity (0 = hidden) while the mouse is away, so more of the world shows, and solid at once when the mouse moves over them; 0.3 s after it leaves they fade back over 0.4 s. In a fight (an enemy's health gauge on the bar, or the player losing health or mana) the HUD stays solid until 3 s after. Tooltips, messages and the cursor stay solid. Where HUD pieces overlap (the compass on its orb) only the top piece is blended, so the whole HUD is evenly see-through.
 - **Sharp movement trail**. SharpMovementTrail (experimental, off by default) sharpens newly created movement paths independently of the cursor and characters.
 - **Sharp player and NPC textures**. SharpPlayer and SharpNPCs independently remove smoothing when enlarging recognized character textures. Both experimental options default to off and apply live under Fixes.
 - **Sharp cursor** (SharpCursor, experimental, off by default). Draws the full animated cursor frames without smoothing.
@@ -22,6 +22,7 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 
 ### Developer tools
 - `[Debug] HudFadeTest` (developer test for the HUD fade, not in the shipped ini, off with Stock): 0 hides the whole HUD in gameplay, 1-99 draws it see-through at that percent, without the mouse logic. Capture code `H`.
+- `[Debug] HudFadeLayers` (developer test, default 1, not in the shipped ini; 2026-12-24, checked in game): where see-through HUD pieces overlap (the compass on its orb), only the top piece is blended, through a depth pre-pass; 0 blends each piece on its own, as before.
 - Frame captures now include particle callers, character batch geometry and Direct3D 7 filter readings for world buckets 1 and 2.
 
 ## 0.3.0 (2026-12-20)

@@ -118,6 +118,7 @@ static int     g_cfgItemNumbers = 1;    /* [Fixes] ItemNumbers (experimental): p
 static int     g_cfgMenuHudOrbs = 1;    /* [Fixes] MenuHudOrbs (experimental): the bottom bar's orbs on menu screens unsmoothed (menu_orbs.inc) */
 static int     g_cfgTextBufferFlush = 1; /* [Fixes] LongText (experimental, 2026-12-07): the layout flushed before the renderer draws a full vertex buffer early, so long text (item descriptions at 4K) is placed whole (text_buffer.inc) */
 static int     g_cfgHudFade = 100;      /* [Interface] HudFade (experimental, live; 2026-12-24, HUD fade phase 2H): the HUD's opacity while the mouse is away (hud_fade.inc): 100 = always solid, 0 = hidden, 1-99 = see-through */
+static int     g_cfgHudFadeLayers = 1;  /* [Debug] HudFadeLayers (developer only, not in the shipped ini; 2026-12-24, plan U4/4c (a)): 1 = the see-through HUD's overlapping layers blended once (depth pre-pass, hud_fade.inc); 0 = each layer on its own */
 static int     g_cfgHudFadeTest = 100;  /* [Debug] HudFadeTest (developer only, not in the shipped ini; 2026-12-24, HUD fade phase 1H): 0 = the HUD hidden in gameplay (hud_fade.inc); 100 = off */
 static int     g_cfgHudCompass = 0;     /* [Fixes] HudCompass (experimental, off by default: user 2026-12-07, the original look until all smoothing can go; docs/OPTIONS_SCREEN_SHARPNESS.md): the compass unsmoothed (hud_compass.inc) */
 static int     g_cfgThumbOnTop = 1;     /* [Fixes] ScrollThumbOnTop (experimental): the description's scroll thumb drawn over the game's black cover (thumb_cover.inc) */
@@ -443,6 +444,7 @@ static void init(void) {
         g_cfgTextHook = (int)GetPrivateProfileIntA("Debug", "TextHook", 1, ini);
         g_cfgHudMouse = (int)GetPrivateProfileIntA("Debug", "HudMouse", 1, ini);
         g_cfgHudFadeTest = (int)GetPrivateProfileIntA("Debug", "HudFadeTest", 100, ini);   /* developer: 0 hides the HUD (docs/HUD_FADE_PLAN.md phase 1H) */
+        g_cfgHudFadeLayers = (int)GetPrivateProfileIntA("Debug", "HudFadeLayers", 1, ini);   /* developer: 0 = see-through layers blended one by one (plan 4c) */
         g_cfgFontPlaces = (int)GetPrivateProfileIntA("Debug", "FontPlaces", 0, ini);
         g_cfgHideSpaceQuads = (int)GetPrivateProfileIntA("FontFixes", "HideSpaceQuads", 1, ini);   /* [FontFixes] since 2026-12-07 (before: [Fixes], from 2026-12-05 [Debug]; old places not read) */
         g_cfgHudOrbTops = (int)GetPrivateProfileIntA("Fixes", "HudOrbTops", 1, ini);   /* experimental, on */
@@ -1733,6 +1735,29 @@ static void ui_draw_quad(DWORD bucket, DWORD mat, DWORD a3, const float* v6);
 #include "mouse_speed.inc"      /* [Interface] MouseSpeed: the cursor's movement scaled in di_get_state */
 #include "dinput_mouse.inc"
 #define UI_LIVE_CURSOR readable((const void*)EXE_CURSOR, 8)   /* tooltip anchor: the game's cursor this frame */
+/* hud_fade.inc's depth pre-pass (plan 4c (a)) needs the device's depth test on and LESS or LESSEQUAL: read now with
+   IDirect3DDevice7::GetRenderState (vtable 21; device at D3d7Lib_orig + 0x21FC8, as world_capture.inc). With Log=1
+   the states the pre-pass relies on are logged once, and again when the answer changes. */
+static int g_hfDevLogged = -1;
+static int hf_depth_ok(void) {
+    typedef long (WINAPI *GetRs)(void*, DWORD, DWORD*);
+    static const DWORD st[] = { 7, 14, 23, 15, 25, 24, 27, 19, 20, 52 };   /* ZENABLE ZWRITEENABLE ZFUNC ALPHATESTENABLE ALPHAFUNC ALPHAREF ALPHABLENDENABLE SRCBLEND DESTBLEND STENCILENABLE */
+    DWORD v[10]; long hr = -1; int k, ok;
+    void* dev = g_orig ? (void*)fp_gv((DWORD)g_orig + 0x21fc8) : 0;
+    GetRs get = readable(dev, 4) && readable(*(void**)dev, 0x58) ? (GetRs)(*(void***)dev)[21] : 0;
+    for (k = 0; k < 10; k++) { v[k] = 0xFFFFFFFFu; if (get) hr = get(dev, st[k], &v[k]); if (hr < 0) break; }
+    ok = get && hr >= 0 && v[0] == 1 && (v[2] == 2 || v[2] == 4);
+    if (g_cfgLog && ok != g_hfDevLogged) {
+        g_hfDevLogged = ok;
+        LOG("hud fade: device state before the pre-pass: ZENABLE=%u ZWRITEENABLE=%u ZFUNC=%u ALPHATESTENABLE=%u ALPHAFUNC=%u ALPHAREF=%u ALPHABLENDENABLE=%u SRCBLEND=%u DESTBLEND=%u STENCILENABLE=%u (hr %08X): %s\r\n",
+            v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9], (unsigned)hr,
+            ok ? "overlapping layers blended once (depth pre-pass)" : "no depth pre-pass, layers blended one by one (needs ZENABLE=1 and ZFUNC 2 LESS or 4 LESSEQUAL)");
+    }
+    return ok;
+}
+#define HF_DEPTH_OK() hf_depth_ok()
+#define HF_COMBAT_LOG(on, why) do { if (g_cfgLog) LOG("hud fade: %s\r\n", (on) ? ((why) == 1 ? "combat: the enemy's gauge is shown (HUD solid)" : (why) == 2 ? "combat: health went down (HUD solid)" : "combat: mana went down (HUD solid)") : "combat over (3 s without the enemy's gauge or a loss of health or mana)"); } while (0)   /* hud_fade.inc */
+#define HF_PRE_CALLER 0x005EF44Cu      /* RenderAllBuffers of the empty pass between the last world pass and the late one (session 22212 capture 1) */
 #define HF_LOG(over) do { if (g_cfgLog) LOG("hud fade: mouse %s the HUD\r\n", (over) ? "over" : "away from"); } while (0)   /* hud_fade.inc, HudFade=0 */
 static void sm_cursor(const float* e, DWORD bucket, DWORD mat, DWORD a3);   /* settings_menu.inc: the placed cursor, drawn again over the menu */
 #define UI_CURSOR_HOOK sm_cursor
@@ -2023,10 +2048,17 @@ void __cdecl hook_pre(DWORD* frame) {
             int late = (idx == IDX_RenderAllBuffers && caller == HF_LATE_CALLER) || (idx == IDX_EndFrame && g_hfN);   /* hud_fade.inc: the pass after the world (EndFrame if it was not seen) */
             if (late) hf_late_begin();
             ui_flush();
+            if (idx == IDX_RenderAllBuffers && caller == HF_PRE_CALLER && hf_pre_wanted()) {   /* hud_fade.inc: the depth pre-pass in a pass of its own */
+                typedef void (__cdecl *PrePassFn)(void);
+                ((PrePassFn)g_fn[IDX_RenderAllBuffers])();   /* whatever the game queued for this pass is drawn first */
+                tbf_pass_end();
+                hf_prepass();                                 /* drawn by the game's own call, after this hook */
+            }
             if (late) hf_late_emit();           /* hud_fade.inc: the see-through HUD's copies, drawn in this pass */
             if (late && g_cfgLog && g_hfPct && !(g_hfLogged & (idx == IDX_EndFrame ? 2 : 1))) {
                 g_hfLogged |= idx == IDX_EndFrame ? 2 : 1;
-                LOG("hud fade: see-through HUD at %d%%, drawn again %s\r\n", g_hfPct, idx == IDX_EndFrame ? "at EndFrame (the late pass was not seen)" : "in the late pass (RenderAllBuffers from 005EFB36)");
+                LOG("hud fade: see-through HUD at %d%%, drawn again %s, %s\r\n", g_hfPct, idx == IDX_EndFrame ? "at EndFrame (the late pass was not seen)" : "in the late pass (RenderAllBuffers from 005EFB36)",
+                    g_hfPre ? "overlapping layers blended once (depth pre-pass after RenderAllBuffers from 005EF44C)" : g_cfgHudFadeLayers ? "each layer on its own (no depth pre-pass this frame)" : "each layer on its own ([Debug] HudFadeLayers=0)");
             }
             /* Only at a real draw boundary, never during an early text flush.
              * Finish the other buckets before submitting the sharp pointer. */

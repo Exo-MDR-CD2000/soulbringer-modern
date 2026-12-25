@@ -88,6 +88,9 @@ static unsigned g_hfNow;            /* "HFT <ms>": the clock hud_fade.inc reads 
 #define HF_TICKS() g_hfNow
 static int g_cfgHudFade = 100;     /* "HFD <percent>": [Interface] HudFade (hud_fade.inc); 0 = hidden while the mouse is away */
 static int g_cfgHudFadeTest = 100; /* "HF <percent>": [Debug] HudFadeTest (hud_fade.inc); 0 = the HUD hidden */
+static int g_cfgHudFadeLayers = 1; /* "HL <0|1>": [Debug] HudFadeLayers (hud_fade.inc): the depth pre-pass */
+static int g_hfDepthOk = 1;        /* "HZ <0|1>": the device's depth test as the pre-pass needs it (the DLL reads it) */
+#define HF_DEPTH_OK() g_hfDepthOk
 static int g_cfgHudCompass = 0;    /* "HC <0|1>": [Fixes] HudCompass (hud_compass.inc); 0 so the older tests see the game's compass */
 static int g_cfgSharpCursor;
 static int g_cfgOptionsScreen, g_osTestRect[4];
@@ -130,7 +133,7 @@ static void ui_draw_quad(DWORD bucket, DWORD mat, DWORD a3, const float* v6) {
     if (g_barsLen < (int)sizeof(g_barsOut) - 200) g_barsLen += sprintf(g_barsOut + g_barsLen, "HQ %X %.2f %.2f %.2f %.2f %.5f %.5f %.5f %.5f\n",
         (unsigned)mat, m[0][0], m[0][1], m[1][0], m[1][1], m[2][0], m[2][1], m[3][0], m[3][1]);
     if (g_printHA && g_barsLen < (int)sizeof(g_barsOut) - 200)
-        g_barsLen += sprintf(g_barsOut + g_barsLen, "HA %X %08X %.2f %.2f %.2f %.2f\n", (unsigned)mat, (unsigned)((const DWORD*)v6)[4], m[0][0], m[0][1], m[1][0], m[1][1]);
+        g_barsLen += sprintf(g_barsOut + g_barsLen, "HA %X %08X %.2f %.2f %.2f %.2f %.9g\n", (unsigned)mat, (unsigned)((const DWORD*)v6)[4], m[0][0], m[0][1], m[1][0], m[1][1], v6[2]);   /* + z of vertex 0 */
     if (g_printHV && g_barsLen < (int)sizeof(g_barsOut) - 600) {
         g_barsLen += sprintf(g_barsOut + g_barsLen, "HV %u %X", (unsigned)bucket, (unsigned)mat);
         for (k = 0; k < 6; k++) g_barsLen += sprintf(g_barsOut + g_barsLen, " %.3f %.3f %.3f %.3f", v6[k*8], v6[k*8+1], v6[k*8+6] * 256.0f, v6[k*8+7] * 256.0f);
@@ -332,6 +335,8 @@ int main(void) {
         else if (!strcmp(t, "HFD")) { if (scanf("%d", &g_cfgHudFade) != 1) return 1; }   /* [Interface] HudFade */
         else if (!strcmp(t, "HFT")) { if (scanf("%u", &g_hfNow) != 1) return 1; }   /* the clock */
         else if (!strcmp(t, "HF")) { if (scanf("%d", &g_cfgHudFadeTest) != 1) return 1; }   /* [Debug] HudFadeTest */
+        else if (!strcmp(t, "HL")) { if (scanf("%d", &g_cfgHudFadeLayers) != 1) return 1; }   /* [Debug] HudFadeLayers */
+        else if (!strcmp(t, "HZ")) { if (scanf("%d", &g_hfDepthOk) != 1) return 1; }
         else if (!strcmp(t, "HC")) { if (scanf("%d", &g_cfgHudCompass) != 1) return 1; }    /* [Fixes] HudCompass */
         else if (!strcmp(t, "CSZ")) { if (scanf("%d", &g_cfgCursor) != 1) return 1; }
         else if (!strcmp(t, "SC")) { if (scanf("%d", &g_cfgSharpCursor) != 1) return 1; }
@@ -392,6 +397,7 @@ int main(void) {
         else if (t[0] == 'T') { if (scanf("%d", &g_cfgText) != 1) return 1; }
         else if (t[0] == 'L') { if (scanf("%d", &g_cfgLayout) != 1) return 1; }
         else if (t[0] == 'F') ui_frame_start();
+        else if (!strcmp(t, "RP")) { ui_flush(); if (hf_pre_wanted()) { tbf_pass_end(); hf_prepass(); } sc_emit(); if (simSize) sim_draw_all(); else tbf_pass_end(); }   /* the pass before the late one: the depth pre-pass (hud_fade.inc) */
         else if (!strcmp(t, "RL")) { hf_late_begin(); ui_flush(); hf_late_emit(); sc_emit(); if (simSize) sim_draw_all(); else tbf_pass_end(); }   /* the late pass (hud_fade.inc) */
         else if (t[0] == 'R') { ui_flush(); sc_emit(); if (simSize) sim_draw_all(); else tbf_pass_end(); }
         else if (t[0] == 'e') { ui_flush(); sc_emit(); if (simSize) sim_draw_all(); else tbf_pass_end(); ui_conv_end(); ts_frame_end(); bx_frame_end(); sd_frame_end(); }   /* EndFrame (and EndScene: the glyph notes cleared) */

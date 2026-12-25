@@ -121,10 +121,10 @@ Every setting can be left out: the game then uses the default shown here.
                           shows: 0 = hidden, e.g. 50 = half see-through.
                           It turns solid at once when the mouse moves
                           over it; 0.3 s after the mouse leaves it fades
-                          back over 0.4 s. Tooltips, messages and the
-                          cursor stay solid. 100 = always solid.
-                          Where HUD pieces overlap (the compass on its
-                          orb) the see-through HUD is less transparent.
+                          back over 0.4 s. In a fight (an enemy's gauge
+                          on the bar, or health or mana going down) it
+                          stays solid until 3 s after. Tooltips, messages
+                          and the cursor stay solid. 100 = always solid.
   WideMenus = 1           EXPERIMENTAL: full-screen menus fill a 16:9
                           screen instead of standing between black bars.
                           So far the main menu, the options, the loading

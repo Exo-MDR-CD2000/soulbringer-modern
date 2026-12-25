@@ -206,3 +206,10 @@ Split only matched vertex ranges in their original batch. Save and restore stage
 ## Texture address modes (2026-12-24)
 
 The game asks per material whether a texture repeats. `D3d7Lib_orig` turns material bits 2 (U) and 1 (V) into `D3DTSS_ADDRESSU`/`ADDRESSV` (stage states 13/14) through a two-entry table at RVA `204A0` = { 3 CLAMP, 1 WRAP }, read at RVA `CB18` and `CB3D` (`mov ecx, [ecx*4 + table]`, bytes `8B 0C 8D`). It calls `SetTextureStageState` only for bits that changed. 450 captures (354,674 draws) have no textured draw with coordinates outside 0..1. `[Fixes] TextureEdges` writes 3 into the WRAP entry and puts 1 back when off and at unload (`src/texture_edges.inc`).
+
+## Depth and blend state (2026-12-24, HUD fade)
+
+- **Depth buffer:** DXWrapper (`Dd7to9`) reports `Found depth stencil surface: D3DFMT_D24S8` (its log in the game folder): 24-bit depth (one step about 6e-8 of the 0..1 range) and an 8-bit stencil, unused by the game.
+- **Device state read in gameplay** (`IDirect3DDevice7::GetRenderState`, vtable 21, device at `D3d7Lib_orig` + `0x21FC8`; read after the last world pass, session 9020): `ZENABLE=1`, `ZWRITEENABLE=1`, `ZFUNC=4` (LESSEQUAL), `ALPHATESTENABLE=1`, `ALPHAFUNC=5` (GREATER), `ALPHAREF=0`, `ALPHABLENDENABLE=1`, `SRCBLEND=5` / `DESTBLEND=6` (SRCALPHA / INVSRCALPHA), `STENCILENABLE=0`. So fully transparent texels draw nothing and write no depth, and 2D quads (z = 1.526e-5 * d) hold back the world drawn later by depth alone.
+- **Pre-transformed vertices:** z is the depth written (0..1, no W-buffer); a proxy can put its own quads at any depth between the 2D UI (at most 1.51e-4) and the world (0.02 and more).
+- **Gameplay passes after the world** (session 22212 capture 1): `RenderAllBuffers` from `005EF21A` (last world), `005EF44C` (empty), `005EFB36` (tooltip box bucket 4, the column's text bucket 3), `005EFC6A`, then the cursor alone before `EndFrame`. The proxy may call `RenderAllBuffers` itself to end a pass (`SharpCursor`, the HUD fade's pre-pass).

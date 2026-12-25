@@ -418,3 +418,7 @@ For the revised matcher, use session 32624 frames 1 and 2 as directional example
 ## TextureEdges (manual after an authorized build)
 
 Look at the opening scene's bridge ropes with TextureEdges=0 and 1: the thin grey line along the ropes' top edges should go with 1. Toggle it through F10 and give materials a moment to change; the renderer sends the address mode only when a material's bits change. With Log=1 expect `texture edges: on` and, after switching off, `texture edges: off`. Walk a few areas looking for textures that should have repeated (stretched last row or column instead). Check Stock and unload.
+
+## HUD fade (`[Interface] HudFade`, replay test "hud fade")
+
+The replay test covers hiding (`HudFadeTest=0`), the timed fade, see-through copies in the late pass (harness `RL`), the depth pre-pass for overlapping layers (harness `RP` = the pass before the late one, `HL` = `[Debug] HudFadeLayers`, `HZ` = the device's depth test as the DLL reads it, `HA` lines end in the quad's z), and solid in combat (gauge fills in the frame: the enemy's gauge, health or mana going down; one frame late). In game: at `HudFade=50` the compass on its orb as see-through as the rest (`HudFadeLayers=0` for comparison, read at start); with `Log=1` one `hud fade: device state before the pre-pass` line and `hud fade: combat ...` lines in a fight.

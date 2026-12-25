@@ -914,6 +914,7 @@ static void ui_flush(void) {
             hc_fix(&g_ui[i], e, ax, bx, ay, by);         /* hud_compass.inc: the compass */
             if (!os_control(i)) db_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* dialog_boxes.inc: the quit/load dialog box */
             tc_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* thumb_cover.inc: the black cover in the scroll track */
+            if (!menu && wh_is_fill(&g_ui[i], ax, bx, ay, by)) hf_fill(ax, bx, ay);   /* hud_fade.inc: enemy gauge, health and mana: signs of a fight */
             if (wide && wh_take(&g_ui[i], e, ax, bx, ay, by)) { ui_note(&g_ui[i], 'W', 'S'); g_dMoved++; continue; }   /* drawn again by wh_emit */
             if (menu && wm_take_fill(&g_ui[i], e, ax, bx, ay, by)) { ui_note(&g_ui[i], 'W', 'S'); g_dMoved++; continue; }   /* wide_menus.inc: drawn again over the extended bar */
             if (menu && wm_fade(c, n, ax, bx, ay, by)) { ui_note(&g_ui[i], '-', 'S'); continue; }   /* wide_menus.inc: the fade covers the strips too */
