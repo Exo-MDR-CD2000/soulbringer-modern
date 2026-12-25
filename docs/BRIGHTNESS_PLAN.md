@@ -39,4 +39,4 @@ The game has brightness keys (F2 darker, F3 brighter) but shows nothing when the
 - The band: first mockup G3 (moon, sun, small orange tag), now L (below); the level keeps the room of "300 %" so the band never moves as the level changes. It ends the EAX message if that is still showing (same place).
 - First game test: no band (the digits did not fit from x 512); strips moved to x 16, the EAX message's place.
 - 2026-12-25: band seen in game; user: "another mockup without the sun symbols and an enlarged percentage value" -> V4 J (larger tag), K (pale Uncial level), L (large orange level, no box); **chose L**, built (`d6a2383bc2b0`); user: "that works now".
-- With PathfindingFix off the game's own routine may not run at all; ours does not depend on it (not yet tried in game with it off).
+- With PathfindingFix off the game's own routine may not run at all; ours does not depend on it (not yet tried in game with it off). User, 2026-12-25: "the pathfinding fix is required to restore the gamma control settings" (the game's own keys); every game log so far ran with it on.
