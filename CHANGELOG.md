@@ -20,6 +20,7 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 - **Sharp confirmation boxes** (DialogBoxes, experimental) are now on by default for Quit from the main menu or in-game options and for Load. The buttons align with the frame. Pressing a choice dims its blue light and lowers its label in proportion to screen height. Existing explicit settings are preserved.
 
 ### Developer tools
+- `[Debug] HudFadeTest=0` (developer test for the planned HUD fade, not in the shipped ini, off with Stock) hides the whole HUD in gameplay so the world shows where it was; the cursor, tooltips and messages stay. Capture code `H`.
 - Frame captures now include particle callers, character batch geometry and Direct3D 7 filter readings for world buckets 1 and 2.
 
 ## 0.3.0 (2026-12-20)

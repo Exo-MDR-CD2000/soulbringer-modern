@@ -117,6 +117,7 @@ static int     g_cfgMenuButtons = 1;    /* [Fixes] MenuButtons (experimental): t
 static int     g_cfgItemNumbers = 1;    /* [Fixes] ItemNumbers (experimental): prices and counts in front of the 3D items (item_numbers.inc) */
 static int     g_cfgMenuHudOrbs = 1;    /* [Fixes] MenuHudOrbs (experimental): the bottom bar's orbs on menu screens unsmoothed (menu_orbs.inc) */
 static int     g_cfgTextBufferFlush = 1; /* [Fixes] LongText (experimental, 2026-12-07): the layout flushed before the renderer draws a full vertex buffer early, so long text (item descriptions at 4K) is placed whole (text_buffer.inc) */
+static int     g_cfgHudFadeTest = 100;  /* [Debug] HudFadeTest (developer only, not in the shipped ini; 2026-12-24, HUD fade phase 1H): 0 = the HUD hidden in gameplay (hud_fade.inc); 100 = off */
 static int     g_cfgHudCompass = 0;     /* [Fixes] HudCompass (experimental, off by default: user 2026-12-07, the original look until all smoothing can go; docs/OPTIONS_SCREEN_SHARPNESS.md): the compass unsmoothed (hud_compass.inc) */
 static int     g_cfgThumbOnTop = 1;     /* [Fixes] ScrollThumbOnTop (experimental): the description's scroll thumb drawn over the game's black cover (thumb_cover.inc) */
 static int     g_cfgSharpNPCs = 0;
@@ -440,6 +441,7 @@ static void init(void) {
         /* troubleshooting switches, on by default (not in the shipped ini's main sections) */
         g_cfgTextHook = (int)GetPrivateProfileIntA("Debug", "TextHook", 1, ini);
         g_cfgHudMouse = (int)GetPrivateProfileIntA("Debug", "HudMouse", 1, ini);
+        g_cfgHudFadeTest = (int)GetPrivateProfileIntA("Debug", "HudFadeTest", 100, ini);   /* developer: 0 hides the HUD (docs/HUD_FADE_PLAN.md phase 1H) */
         g_cfgFontPlaces = (int)GetPrivateProfileIntA("Debug", "FontPlaces", 0, ini);
         g_cfgHideSpaceQuads = (int)GetPrivateProfileIntA("FontFixes", "HideSpaceQuads", 1, ini);   /* [FontFixes] since 2026-12-07 (before: [Fixes], from 2026-12-05 [Debug]; old places not read) */
         g_cfgHudOrbTops = (int)GetPrivateProfileIntA("Fixes", "HudOrbTops", 1, ini);   /* experimental, on */
@@ -509,6 +511,7 @@ static void init(void) {
             g_cfgWide = 0; g_cfgLayout = 0; g_cfgMaxAspect = 0; g_cfgCursor = 100;
             g_cfgMouseSpeed = 100; g_cfgMouseFollow = 0; g_cfgCameraSpeed = 100;   /* the cursor and camera move by the mouse counts, as shipped */
             g_cfgWideBar = 0;          /* the widescreen bar is drawn from a texture of our own */
+            g_cfgHudFadeTest = 100;    /* the HUD as the game draws it */
             g_cfgFullColor = 0;        /* the game's own compressed textures */
             g_cfgWideMenus = 0;        /* the menus' side strips too */
             g_cfgHudMouse = 0; g_cfgTextHook = 0; g_cfgFontPlaces = 0; g_cfgHideSpaceQuads = 0; g_cfgUiFont = 0; g_cfgNumFont = 0; g_cfgCredFont = 0; g_cfgMenuFont = 0; g_cfgNameFont = 0; g_cfgTipFont = 3; g_cfgJournalFont = 3;
@@ -591,6 +594,7 @@ static void init(void) {
     LOG("process: %s\r\n", exe);
     if (g_log != (HANDLE)-1 && SetFilePointer(g_log, 0, 0, 2 /*FILE_END*/) < 600) si_log_specs();   /* PC specs once per log: at its first load */
     if (g_cfgWarnLen) LOG("settings: not understood, the default is used instead:%s\r\n", g_cfgWarn);
+    if (g_cfgHudFadeTest == 0) LOG("hud fade: [Debug] HudFadeTest=0: the HUD is hidden in gameplay (test switch, docs/HUD_FADE_PLAN.md phase 1H; capture code H)\r\n");
     if (g_cfgOldIni) LOG("settings: this SoulbringerModern.ini is from an earlier development build ([UI] section): its [UI] keys are not read any more, defaults are used; replace it with the shipped one (DEVLOG 2026-11-28 maps the old keys)\r\n");
 
     wsprintfA(tmp, "%sD3d7Lib_orig.dll", dir);
@@ -1892,7 +1896,7 @@ __attribute__((noinline)) static void dump_capture(void) {
     float sx = 640.0f / (W > 0 ? W : 640.0f), sy = 480.0f / (H > 0 ? H : 480.0f);
     LOG("\r\n%%%%%%%%%%%%%%%% FRAME CAPTURE %d: %d calls%s, screen %d x %d, fingerprint %08X, %s. Units: screen px, [canvas 640x480] %%%%%%%%%%%%%%%%\r\n",
         g_marker, g_ncap, g_capDropped ? " (TRUNCATED)" : "", *EXE_SCREEN_W, *EXE_SCREEN_H, g_curSig, g_mode == 1 ? "menu" : "game");
-    LOG("layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouched, * mixed;  S stretched, G rigid, C cursor, D 3D model, Z space quad hidden, W widescreen bar (taken out, drawn again from slot F3)\r\n");
+    LOG("layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouched, * mixed;  S stretched, G rigid, C cursor, D 3D model, Z space quad hidden, H HUD hidden (HudFadeTest), W widescreen bar (taken out, drawn again from slot F3)\r\n");
     for (i = 0; i < g_ncap; i++) {
         Cap* c = &g_cap[i];
         if (!c->n) {

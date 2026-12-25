@@ -84,6 +84,7 @@ static float jr_title_ratio(void) { return g_hJrRatio; }
 static int g_cfgMenuTexels = 1;    /* "MT <0|1>": [Fixes] MenuTexels (hud_texels.inc) */
 static int g_cfgWideMenus = 1;     /* "WM <cfg> <texture ready> <slot of the main menu's top left tile, hex>": [Interface] WideMenus (wide_menus.inc) */
 static int g_cfgHudTexels = 1;     /* "HT <0|1>": [Fixes] HudTexels (hud_texels.inc) */
+static int g_cfgHudFadeTest = 100; /* "HF <percent>": [Debug] HudFadeTest (hud_fade.inc); 0 = the HUD hidden */
 static int g_cfgHudCompass = 0;    /* "HC <0|1>": [Fixes] HudCompass (hud_compass.inc); 0 so the older tests see the game's compass */
 static int g_cfgSharpCursor;
 static int g_cfgOptionsScreen, g_osTestRect[4];
@@ -321,6 +322,7 @@ int main(void) {
         else if (!strcmp(t, "CL")) { if (scanf("%d", &g_cfgChoiceHighlight) != 1) return 1; }   /* [Interface] ChoiceHighlight */
         else if (!strcmp(t, "CU")) { unsigned m; if (scanf("%x %f %f %f %f", &m, &g_hCu[0], &g_hCu[1], &g_hCu[2], &g_hCu[3]) != 5) return 1; g_hCuMat = m; g_hCuOk = m != 0; }   /* the hyphen */
         else if (!strcmp(t, "MO")) { if (scanf("%d", &g_cfgMenuHudOrbs) != 1) return 1; }   /* [Fixes] MenuHudOrbs */
+        else if (!strcmp(t, "HF")) { if (scanf("%d", &g_cfgHudFadeTest) != 1) return 1; }   /* [Debug] HudFadeTest */
         else if (!strcmp(t, "HC")) { if (scanf("%d", &g_cfgHudCompass) != 1) return 1; }    /* [Fixes] HudCompass */
         else if (!strcmp(t, "CSZ")) { if (scanf("%d", &g_cfgCursor) != 1) return 1; }
         else if (!strcmp(t, "SC")) { if (scanf("%d", &g_cfgSharpCursor) != 1) return 1; }

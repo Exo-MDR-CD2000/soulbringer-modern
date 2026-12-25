@@ -2322,6 +2322,76 @@ def thumb_cover_test(exe):
     return 1 if errs else 0
 
 
+def hud_fade_test(exe):
+    """[Debug] HudFadeTest (hud_fade.inc; HUD fade phase 1H, docs/HUD_FADE_PLAN.md, 2026-12-24): 0 hides the HUD
+    in gameplay: every quad of the column and the bar (tiles, orb tops, compass, gauge fills, a column label,
+    a column 3D model) collapsed, our own HUD quads (extended bar and fills, orb tops, sharp compass) not drawn.
+    Kept: the cursor (also over the column), the quest message box and text, a glyph in the world, menus.
+    100 (and 1-99 for now) changes nothing; Hud=right and Hud=extended."""
+    W, H = 3840, 2160
+    sx, sy = W / 640, H / 480
+    def q(x0, y0, x1, y1, u0=0.0, v0=0.0, u1=0.1, v1=0.1, rhw='0.99999'):
+        pts = ((x0, y0, u0, v0), (x1, y0, u1, v0), (x1, y1, u1, v1), (x0, y0, u0, v0), (x1, y1, u1, v1), (x0, y1, u0, v1))
+        return [f'{x} {y} 0.0001 {rhw} {u} {v}' for x, y, u, v in pts]
+    def c(x0, y0, x1, y1, *uv): return q(x0 * sx, y0 * sy, x1 * sx, y1 * sy, *uv)
+    hud = ['b 004B686A 49 6'] + c(536.667, 0, 640, 240, 132/256, 0, 1, 1)                      # 0 column tiles
+    hud += ['b 004B686A 49 6'] + c(536.667, 240, 640, 420, 0, 0, 123/256, 191/256)              # 1
+    hud += ['b 004B686A 4A 6'] + c(0, 420, 213.333, 480, 0, 192/256, 1, 1)                      # 2-4 bar tiles
+    hud += ['b 004B686A 4A 6'] + c(213.333, 420, 426.667, 480, 0, 96/256, 1, 160/256)
+    hud += ['b 004B686A 4A 6'] + c(426.667, 420, 640, 480, 0, 16/256, 1, 80/256)
+    hud += ['b 004A9195 4A 6'] + c(27.5, 405.938, 78.333, 420, 33/256, 177/256, 93/256, 191/256)   # 5 orb top
+    hud += ['b 0042B0BC 50 6'] + c(560, 100, 566, 108)                                          # 6 column label glyph
+    hud += ['b 0048EA4B 3D 3'] + [f'{x * sx} {y * sy} 0.0001 0.3333 0.1 0.1' for x, y in ((583, 23), (600, 29), (585, 25))]   # 7 column model
+    keep = ['b 004A9195 54 6'] + q(1000, 800, 1032, 832)                                         # 8 cursor in the world
+    keep += ['B 00456ABD 4D 6'] + [l.rsplit(' ', 2)[0] for l in q(1722, 1755, 2119, 1837)]       # 9 quest message box
+    keep += ['b 0042B0BC 4F 6'] + q(1741, 1775, 1800, 1814)                                      # 10 its text
+    keep += ['b 0042B0BC 50 6'] + q(1500, 900, 1520, 930)                                        # 11 a glyph in the world
+    pass2 = ['b 004A9195 59 6'] + c(36.833, 420.5, 70, 464.722, 12/256, 12/256, 51/256, 51/256)  # 12 compass
+    pass2 += ['b 004B686A 4D 6'] + c(162.667, 431.333, 261.667, 446.889, 0, 0, 118/256, 13.06/256)   # 13 health fill
+    frame = ['F'] + hud + keep + ['R'] + pass2 + ['R', 'e']
+    def run(hf, wide, hc=1, f=frame):
+        inp = [f'S {W} {H}', 'H 2', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', f'w {wide}', 'OT 1', f'HC {hc}', f'HF {hf}'] + f
+        out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+        blocks, hq, i = [], [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); blocks.append([tuple(map(float, l.split()[:2])) for l in out[i + 1:i + 1 + n]]); i += n + 1
+            else:
+                if out[i].startswith('HQ '): hq.append(out[i].split()[1])
+                i += 1
+        return blocks, hq
+    def flat(b): return len(set(b)) == 1
+    errs = []
+    for wide in (0, 1):
+        name = 'extended' if wide else 'right'
+        on, onq = run(100, wide)
+        hid, hidq = run(0, wide)
+        if len(hid) != 14: errs.append(f'{name}: {len(hid)} buffers'); continue
+        for k in (0, 1, 2, 3, 4, 5, 6, 7, 12, 13):
+            if not flat(hid[k]): errs.append(f'{name}, HudFadeTest=0: HUD buffer {k} still drawn')
+        for k in (8, 9, 10, 11):
+            if hid[k] != on[k]: errs.append(f'{name}, HudFadeTest=0: buffer {k} (cursor, quest message, world glyph) changed')
+        if hidq: errs.append(f'{name}, HudFadeTest=0: our HUD quads still drawn: {hidq}')
+        if not onq: errs.append(f'{name}, HudFadeTest=100: our HUD quads (orb top, compass{", bar" if wide else ""}) missing: the test frame is wrong')
+        if any(flat(b) for k, b in enumerate(on) if k in (0, 1, 6, 7, 8, 11)): errs.append(f'{name}, HudFadeTest=100: a quad was collapsed')
+        mid, midq = run(50, wide)
+        if mid != on or midq != onq: errs.append(f'{name}, HudFadeTest=50: changed (the fade test is not built: must be off)')
+    # the cursor over the column stays
+    over = ['F'] + hud + ['b 004A9195 54 6'] + q(3500, 300, 3532, 332) + ['R', 'e']
+    b, _ = run(0, 1, 0, over)
+    if flat(b[8]): errs.append('HudFadeTest=0: the cursor over the column was hidden')
+    # menus: the six background tiles and a sprite on them stay
+    m = ['F']
+    for k, mat in enumerate(('66', '67', '68', '69', '6A', '6B')):
+        x0 = (k % 3) * 213.333; y0 = (k // 3) * 240
+        m += [f'b 004B686A {mat} 6'] + c(x0, y0, x0 + 213.333, y0 + 240, 0, 0, 1, 1)
+    m += ['b 004A9195 4A 6'] + c(27.5, 405.938, 78.333, 420, 33/256, 177/256, 93/256, 191/256) + ['R', 'e']
+    a, _ = run(0, 0, 0, m); b2, _ = run(100, 0, 0, m)
+    if a != b2: errs.append('HudFadeTest=0: a menu frame changed')
+    print(f"{'ok  ' if not errs else 'FAIL'} hud fade (phase 1H): HudFadeTest=0 hides column, bar, orb tops, compass, fills, labels and models, and our own HUD quads (right and extended); cursor, quest message, world text and menus kept; 100 and 50 change nothing")
+    for e in errs: print('       ' + e)
+    return 1 if errs else 0
+
 def compass_dialog_tests(exe):
     """[Fixes] HudCompass (hud_compass.inc) and [Fixes] DialogBoxes (dialog_boxes.inc), experimental (user,
     2026-12-07): the game draws both as smoothed sprites. Compass (texture slot 59, texels 12-51, canvas
@@ -3956,7 +4026,7 @@ def stock_lists():
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Textures', 'FullColor'): 'g_cfgFullColor', ('Interface', 'WideMenus'): 'g_cfgWideMenus', ('Interface', 'CursorSize'): 'g_cfgCursor', ('Interface', 'MouseSpeed'): 'g_cfgMouseSpeed', ('Interface', 'MouseSpeedFollowsScreen'): 'g_cfgMouseFollow', ('Interface', 'CameraSpeed'): 'g_cfgCameraSpeed', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
-           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('FontFixes', 'JournalSpacing'): 'g_cfgJournalSpacing', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuTexels'): 'g_cfgMenuTexels', ('Fixes', 'MenuButtons'): 'g_cfgMenuButtons', ('Interface', 'ChoiceHighlight'): 'g_cfgChoiceHighlight', ('Fixes', 'ItemNumbers'): 'g_cfgItemNumbers', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('Fixes', 'SharpCursor'): 'g_cfgSharpCursor', ('Fixes', 'SharpMovementTrail'): 'g_cfgSharpMovementTrail', ('Fixes', 'SharpPlayer'): 'g_cfgSharpPlayer', ('Fixes', 'SharpNPCs'): 'g_cfgSharpNPCs', ('Fixes', 'TextureEdges'): 'g_cfgTextureEdges', ('Fixes', 'OptionsScreen'): 'g_cfgOptionsScreen', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Interface', 'MenuKey'): 'g_cfgMenuKey', ('Interface', 'Subtitles'): 'g_cfgSubtitles',
+           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('FontFixes', 'JournalSpacing'): 'g_cfgJournalSpacing', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuTexels'): 'g_cfgMenuTexels', ('Fixes', 'MenuButtons'): 'g_cfgMenuButtons', ('Interface', 'ChoiceHighlight'): 'g_cfgChoiceHighlight', ('Fixes', 'ItemNumbers'): 'g_cfgItemNumbers', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Debug', 'HudFadeTest'): 'g_cfgHudFadeTest', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('Fixes', 'SharpCursor'): 'g_cfgSharpCursor', ('Fixes', 'SharpMovementTrail'): 'g_cfgSharpMovementTrail', ('Fixes', 'SharpPlayer'): 'g_cfgSharpPlayer', ('Fixes', 'SharpNPCs'): 'g_cfgSharpNPCs', ('Fixes', 'TextureEdges'): 'g_cfgTextureEdges', ('Fixes', 'OptionsScreen'): 'g_cfgOptionsScreen', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Interface', 'MenuKey'): 'g_cfgMenuKey', ('Interface', 'Subtitles'): 'g_cfgSubtitles',
            ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
@@ -4129,7 +4199,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_journal_test(exe) + wide_spell_test(exe) + choice_highlight_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + spell_orb_test(exe) + menu_buttons_test(exe) + item_numbers_test(exe) + compass_dialog_tests(exe) + long_text_test(exe) + description_spacing_test(exe) + journal_text_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + entry_fit_test(exe) + entry_box_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + subtitles_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_journal_test(exe) + wide_spell_test(exe) + choice_highlight_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + spell_orb_test(exe) + menu_buttons_test(exe) + item_numbers_test(exe) + compass_dialog_tests(exe) + hud_fade_test(exe) + long_text_test(exe) + description_spacing_test(exe) + journal_text_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + entry_fit_test(exe) + entry_box_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + subtitles_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

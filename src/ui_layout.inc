@@ -378,6 +378,7 @@ static char how_char(int how, int menu) { return how == 0 ? '-' : how == 2 ? 'R'
    stack count (DEVLOG 2026-11-24). Each model is therefore also scaled about
    its centre by the local slope of the mapping it is moved by (4H/3W in the
    pillarboxed menus; 1 where nothing is narrowed, e.g. the stretched HUD). */
+#include "hud_fade.inc"         /* [Debug] HudFadeTest (developer): the HUD hidden (HUD fade phase 1H) */
 #include "item_numbers.inc"     /* [Fixes] ItemNumbers (experimental): prices and counts in front of the 3D items */
 static int ui_find(int i) { while (g_ui[i].grp != i) i = g_ui[i].grp = g_ui[g_ui[i].grp].grp; return i; }
 
@@ -415,6 +416,7 @@ static void ui_models(int menu, int col, int bar) {
         UiBuf* r; int how; float dx;
         if (g_ui[i].grp < 0) continue;
         r = &g_ui[ui_find(i)];
+        if (!menu && hf_hide(g_ui[i].v, g_ui[i].n, r->x0, r->y0, r->y1, col, bar)) { ui_note(&g_ui[i], '-', 'H'); continue; }   /* hud_fade.inc */
         how = ui_how(r->x0, r->x1, r->y0, r->y1, menu, col, bar);
         if (how && g_uiOn) {
             float cx = (r->x0 + r->x1) * 0.5f, cy = (r->y0 + r->y1) * 0.5f;
@@ -716,6 +718,7 @@ static void ui_flush(void) {
         g_whState = wide;
     }
 
+    hf_begin(menu, conv, street);                  /* hud_fade.inc: [Debug] HudFadeTest=0 hides the HUD */
     ui_models(menu, col, bar);
 
     /* Tooltip boxes drawn next to the cursor, and the text inside them, belong
@@ -870,7 +873,12 @@ static void ui_flush(void) {
         if (v[3] <= 0.99f) continue;               /* UI 3D model: done by ui_models */
         if (!g_uiOn) { ui_note(&g_ui[i], '-', '-'); continue; }   /* logging only */
         if (n % 6) {                               /* not quads: whole buffer is one element */
-            int how = ui_place(v, n, 1, 0, menu, col, bar);
+            int how;
+            {   float x0 = 1e30f, y0 = 1e30f, y1 = -1e30f; int k;
+                for (k = 0; k < n; k++) { if (v[k*8] < x0) x0 = v[k*8]; if (v[k*8+1] < y0) y0 = v[k*8+1]; if (v[k*8+1] > y1) y1 = v[k*8+1]; }
+                if (hf_hide(v, n, x0, y0, y1, col, bar)) { ui_note(&g_ui[i], '-', 'H'); continue; }   /* hud_fade.inc */
+            }
+            how = ui_place(v, n, 1, 0, menu, col, bar);
             if (wide && how == 2) wh_shift(&g_ui[i], v, n, 0);
             if (menu) wm_bar_shift(c, v, n);
             ui_note(&g_ui[i], how_char(how, menu), 'G');
@@ -944,6 +952,7 @@ static void ui_flush(void) {
                     continue;
                 }
             }
+            if (!cursor && hf_hide(e, 6, ax, ay, by, col, bar)) { ui_note(&g_ui[i], '-', 'H'); continue; }   /* hud_fade.inc: tooltips and messages are kept above */
             /* gameplay cursor: never anchored, it follows the real mouse
                (the world is picked at the true mouse position) */
             {
@@ -987,6 +996,7 @@ static void ui_flush(void) {
             g_dMoved++; if (cursor) g_dCursor++;
         }
     }
+    if (g_hfHide) { g_whBarHave = 0; g_whNFill = 0; g_otN = 0; g_otBarHave = 0; g_hcHave = 0; }   /* hud_fade.inc: our HUD quads (bar, fills, orb tops, compass) dropped */
     if (wide) wh_emit();                           /* the widescreen bar and its fills, after the flush's quads */
     wm_emit();                                     /* 16:9 menus (wide_menus.inc): strips and patches, over the background tiles only */
     cu_emit(conv || street);                       /* the chosen conversation reply highlighted (choice_highlight.inc) */
