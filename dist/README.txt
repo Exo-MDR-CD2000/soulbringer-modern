@@ -21,7 +21,8 @@ INSTALL
      finds the game's DirectX 7 renderer and your native resolution by
      itself. It chooses the monitor, resolution and display mode, shows the
      mod's settings in tabs, checks the install, and starts the game with
-     Play.
+     Play. Its Saves tab deletes saves, which the game cannot (the files
+     are moved to SoulbringerModern\deleted_saves, not erased).
   4. With EAX working, "EAX 2.0 on" (tagged DSOAL) shows for 5 seconds.
   5. GOG Galaxy and Steam start the game's own launcher: to start ours from
      them, add SoulbringerModern.exe as another executable (GOG Galaxy: the
@@ -91,7 +92,12 @@ SETTINGS
     [Interface]  Layout (1 = menus at 4:3 with black bars, HUD re-placed),
                  Hud (split | right | extended | center | stretched),
                  WideMenus (experimental: 1 = some menus in 16:9),
-                 CursorSize, MouseSpeed (percent; 200 suits 4K), CameraSpeed
+                 CursorSize, MouseSpeed (percent; 200 suits 4K), CameraSpeed,
+                 Subtitles (the language of all the game's text), Voices
+                 (the language of the spoken lines: the game has only
+                 English voices; copy data\wavs\vo\<language> from your
+                 own retail copy, e.g. data\wavs\vo\spanish, then choose
+                 it; lines the folder lacks stay English)
     [Text]       Size = size of all text in percent (default 100, the
                  game's own; raise it for your screen: 200 suits 4K), and
                  optional sizes by category (Menus, Screens, Game) and

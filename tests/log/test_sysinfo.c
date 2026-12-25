@@ -18,14 +18,14 @@ static const char* m(const char* in) {
 
 int main(void) {
     char small[12];
-    si_set_name(0, "ExoJag");
-    si_set_name(1, "exojag");          /* the same name again: ignored */
+    si_set_name(0, "Wanderer");
+    si_set_name(1, "wanderer");          /* the same name again: ignored */
     si_set_name(2, "DESKTOP-AB12CD");
     CHECK(si_name[1][0] == 0, "duplicate name ignored");
 
     /* paths under \Users\ */
-    CHECK(!strcmp(m("proxy:   C:\\Users\\ExoJag\\Documents\\Soulbringer\\D3d7Lib.dll\r\n"),
-                  "proxy:   C:\\Users\\<user>\\Documents\\Soulbringer\\D3d7Lib.dll\r\n"), "profile path: %s", m("proxy:   C:\\Users\\ExoJag\\Documents\\x"));
+    CHECK(!strcmp(m("proxy:   C:\\Users\\Wanderer\\Documents\\Soulbringer\\D3d7Lib.dll\r\n"),
+                  "proxy:   C:\\Users\\<user>\\Documents\\Soulbringer\\D3d7Lib.dll\r\n"), "profile path: %s", m("proxy:   C:\\Users\\Wanderer\\Documents\\x"));
     CHECK(!strcmp(m("D:\\users\\Someone Else\\Games\\x.log"), "D:\\users\\<user>\\Games\\x.log"), "another user, with a space: %s", m("D:\\users\\Someone Else\\Games\\x.log"));
     CHECK(!strcmp(m("C:/Users/Bob/OneDrive/game"), "C:/Users/<user>/OneDrive/game"), "forward slashes: %s", m("C:/Users/Bob/OneDrive/game"));
     CHECK(!strcmp(m("C:\\Documents and Settings\\Al\\My Documents"), "C:\\Documents and Settings\\<user>\\My Documents"), "XP profile: %s", m("C:\\Documents and Settings\\Al\\My Documents"));
@@ -34,13 +34,13 @@ int main(void) {
     CHECK(!strcmp(m("folder users\\ here"), "folder users\\ here"), "not a profile path");
 
     /* names as whole words anywhere */
-    CHECK(!strcmp(m("E:\\exojag-games\\Soulbringer"), "E:\\<user>-games\\Soulbringer"), "user name in another folder: %s", m("E:\\exojag-games\\Soulbringer"));
+    CHECK(!strcmp(m("E:\\wanderer-games\\Soulbringer"), "E:\\<user>-games\\Soulbringer"), "user name in another folder: %s", m("E:\\wanderer-games\\Soulbringer"));
     CHECK(!strcmp(m("\\\\DESKTOP-AB12CD\\share\\game"), "\\\\<pc>\\share\\game"), "computer name: %s", m("\\\\DESKTOP-AB12CD\\share\\game"));
-    CHECK(!strcmp(m("ExoJagged ExoJag2 xExoJag"), "ExoJagged ExoJag2 xExoJag"), "only whole words: %s", m("ExoJagged ExoJag2 xExoJag"));
+    CHECK(!strcmp(m("Wandererged Wanderer2 xWanderer"), "Wandererged Wanderer2 xWanderer"), "only whole words: %s", m("Wandererged Wanderer2 xWanderer"));
     CHECK(!strcmp(m("ALL PASSED, texture 1B7917AA"), "ALL PASSED, texture 1B7917AA"), "ordinary text untouched");
 
     /* no overflow */
-    si_mask("C:\\Users\\ExoJag\\Documents\\long", small, sizeof small);
+    si_mask("C:\\Users\\Wanderer\\Documents\\long", small, sizeof small);
     CHECK(strlen(small) == sizeof small - 1, "cut at the buffer: %s", small);
 
     /* short names are not hidden (they would match ordinary words) */

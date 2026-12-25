@@ -1,6 +1,6 @@
 # Voice language plan (dubs)
 
-**Status (2026-12-18): plan only, the user's request. Build nothing until the user says so.** 2026-12-25: V0 done with the user's Spanish dub (section 1b); **V1 and V2 built** (`src/voices.inc`, the Sound page row), installed in the test folder; **user-confirmed in game** ("Spanish voices play", after the `SetCurrentDirectoryA` fix: the game enters the voice folder and opens bare names).
+**Status (2026-12-25): V0-V2 built and user-confirmed (`3349dd0`); later phases only when the user says so.** Written 2026-12-18 (the user's request). 2026-12-25: V0 done with the user's Spanish dub (section 1b); **V1 and V2 built** (`src/voices.inc`, the Sound page row), installed in the test folder; **user-confirmed in game** ("Spanish voices play", after the `SetCurrentDirectoryA` fix: the game enters the voice folder and opens bare names).
 
 Goal (user, 2026-12-18): proper support for Soulbringer's other official dubs (French, German, Italian, Spanish,
 Dutch: the retail releases) and for unofficial (fan-made) dubs. The digital release (GOG/Steam) has only the English

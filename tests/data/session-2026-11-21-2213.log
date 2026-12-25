@@ -2,9 +2,9 @@
 
 ******** Soulbringer Modern 0.2.0-dev - DLL load, tick 108901062 ********
 time:    2026-11-21 22:13:25
-proxy:   C:\Users\ExoJag\Documents\soulbringer-testfiles\D3d7Lib.dll
-process: C:\Users\ExoJag\Documents\soulbringer-testfiles\SoulbringeVCnoeax.exe
-original: C:\Users\ExoJag\Documents\soulbringer-testfiles\D3d7Lib_orig.dll
+proxy:   C:\Users\<user>\Documents\soulbringer-testfiles\D3d7Lib.dll
+process: C:\Users\<user>\Documents\soulbringer-testfiles\SoulbringeVCnoeax.exe
+original: C:\Users\<user>\Documents\soulbringer-testfiles\D3d7Lib_orig.dll
 widescreen: Hor+ patch applied at 004DC5CD
 aspect cap: none
 ui layout: on (cursor scale 200%, text scale 200%, HUD mouse on, HUD right)
@@ -22,9 +22,9 @@ unloading
 
 ******** Soulbringer Modern 0.2.0-dev - DLL load, tick 108901093 ********
 time:    2026-11-21 22:13:25
-proxy:   C:\Users\ExoJag\Documents\soulbringer-testfiles\D3d7Lib.dll
-process: C:\Users\ExoJag\Documents\soulbringer-testfiles\SoulbringeVCnoeax.exe
-original: C:\Users\ExoJag\Documents\soulbringer-testfiles\D3d7Lib_orig.dll
+proxy:   C:\Users\<user>\Documents\soulbringer-testfiles\D3d7Lib.dll
+process: C:\Users\<user>\Documents\soulbringer-testfiles\SoulbringeVCnoeax.exe
+original: C:\Users\<user>\Documents\soulbringer-testfiles\D3d7Lib_orig.dll
 widescreen: Hor+ patch applied at 004DC5CD
 aspect cap: none
 ui layout: on (cursor scale 200%, text scale 200%, HUD mouse on, HUD right)
@@ -13614,7 +13614,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
 3595 EndScene               005EF8E5  00000000 172650D0 0202F636
 %%%%%%%% END FRAME CAPTURE 11 %%%%%%%%
 
-event: screenshot 1 (capture 11) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_23036_001.bmp  3840x2160 from screen, game frame 9162
+event: screenshot 1 (capture 11) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_23036_001.bmp  3840x2160 from screen, game frame 9162
 
 ===== window end (timer)  t=30015 ms  frames=0  total frames=0  marker=11 =====
 exe screen globals: width=3840 height=2160
@@ -17280,7 +17280,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
 3479 EndScene               005EF8E5  00000000 172650D0 0202F636
 %%%%%%%% END FRAME CAPTURE 12 %%%%%%%%
 
-event: screenshot 2 (capture 12) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_23036_002.bmp  3840x2160 from screen, game frame 10054
+event: screenshot 2 (capture 12) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_23036_002.bmp  3840x2160 from screen, game frame 10054
 event: screen 1D5EAE24 stable (game, 12 UI parts, frame 10172), seen before
 event: click R (di)  cursor (2074.000,1683.000) [canvas 345.667,374.000] world  os (2076,1685)  screen 1D5EAE24 game frame 10263
         under cursor: world 0050E8F1 m=0  (1781.233,1538.199)..(2215.382,1818.091)
@@ -26409,7 +26409,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
 3219 EndScene               005EF8E5  00000000 172650D0 0202F636
 %%%%%%%% END FRAME CAPTURE 15 %%%%%%%%
 
-event: screenshot 3 (capture 15) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_23036_003.bmp  3840x2160 from screen, game frame 11405
+event: screenshot 3 (capture 15) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_23036_003.bmp  3840x2160 from screen, game frame 11405
 event: screen 1D5EAE24 stable (game, 12 UI parts, frame 11488), seen before
         under cursor: world 0043B4F1 m=2  (1785.382,1645.893)..(2247.627,1922.398)
         under cursor: world 0043B4F1 m=4  (1893.604,1866.188)..(2446.071,2235.837)

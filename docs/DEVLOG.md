@@ -2620,7 +2620,7 @@ Both with the pre-release test build `530c90a20699` (logs say 0.2.2; its LongTex
 
 ## 2026-12-09: new test folder: the game closed at start (KNOWN_CRASHES #6)
 
-- New clean test folder `C:\Users\ExoJag\Documents\Soulbringer-new-test-files` (0.2.6 installed; the old `soulbringer-testfiles` is gone). The game closed right after Play: the launcher's `Device=12`/`11` (a DX7 device on the 1080p side monitor) made GOG's `patch.dll` wrap DirectDraw and open the window there, and DXWrapper created an 8320x2160 device on adapter 2; crash in `dxwrapper.dll` + `0x18F427`. `Device=13` (DX7 on the 4K primary) starts fine (user). Display logs: `SoulbringerModern\logs\2026-12-09_12-5*_display.log`.
+- New clean test folder `C:\Users\<user>\Documents\Soulbringer-new-test-files` (0.2.6 installed; the old `soulbringer-testfiles` is gone). The game closed right after Play: the launcher's `Device=12`/`11` (a DX7 device on the 1080p side monitor) made GOG's `patch.dll` wrap DirectDraw and open the window there, and DXWrapper created an 8320x2160 device on adapter 2; crash in `dxwrapper.dll` + `0x18F427`. `Device=13` (DX7 on the 4K primary) starts fine (user). Display logs: `SoulbringerModern\logs\2026-12-09_12-5*_display.log`.
 - Test folder change: `[Debug] DisplayLog=1` in both copies of `SoulbringerModern.ini` (backups `SoulbringerModern.ini.bak-2026-12-09-logging`).
 
 ## 2026-12-09: live settings (LAUNCHER_PLAN phase M0; branch `launcher`)

@@ -16,7 +16,7 @@ A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run we
 - **Its own launcher** *(experimental)*: `SoulbringerModern.exe` picks monitor, resolution and display mode, shows every setting and checks the install; its Saves tab deletes saves (the game itself cannot)
 - **Voices in another language** *(experimental)*: play a retail copy's French, German, Italian, Spanish or Dutch voices (copy them in yourself; `[Interface] Voices`)
 - **In-game settings menu** on **F10** *(experimental)*: most changes apply at once
-- **Subtitle language**: all the game's text and subtitles in English, French, German, Italian, Spanish or Dutch while the voices stay English (`[Interface] Subtitles`)
+- **Subtitle language**: all the game's text and subtitles in English, French, German, Italian, Spanish or Dutch (`[Interface] Subtitles`); the voices are English unless you add a retail dub (Voices, above)
 - **Mouse and camera speed** for large screens
 - **EAX audio** through the bundled [DSOAL](https://github.com/kcat/dsoal)
 - **HD textures** *(in testing)* from a texture pack you add; **full color textures** *(experimental, off)*

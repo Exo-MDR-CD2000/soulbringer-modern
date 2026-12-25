@@ -35,7 +35,7 @@ Each menu background is six 256x256 A1R5G5B5 tiles in `data\` (`<name>*.b16`, wi
 
 ## 4. Where the work lives (private)
 
-`C:\Users\ExoJag\Documents\Soulbringer-new-test-files\Widescreen_Prototypes\` (the test folder), one `<Screen>_16x9_private\` folder per screen, one subfolder per version (a change makes a new version; earlier ones stay as they were); `README.txt` there is the index and marks the current version of each screen. The scripts (`make_*.py`, `screen_b16_tool.py`, `make_outpaint_source.py`) are next to their outputs. **Made from the game's own textures: not in the repo until the feature is built**; the finished art is to ship (section 8, Q1).
+`C:\Users\<user>\Documents\Soulbringer-new-test-files\Widescreen_Prototypes\` (the test folder), one `<Screen>_16x9_private\` folder per screen, one subfolder per version (a change makes a new version; earlier ones stay as they were); `README.txt` there is the index and marks the current version of each screen. The scripts (`make_*.py`, `screen_b16_tool.py`, `make_outpaint_source.py`) are next to their outputs. **Made from the game's own textures: not in the repo until the feature is built**; the finished art is to ship (section 8, Q1).
 
 ## 5. The spell book (worked example, 2026-12-14)
 

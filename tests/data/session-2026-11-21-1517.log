@@ -2,9 +2,9 @@
 
 ******** Soulbringer Modern 0.2.0-dev - DLL load, tick 83953734 ********
 time:    2026-11-21 15:17:38
-proxy:   C:\Users\ExoJag\Documents\soulbringer-testfiles\D3d7Lib.dll
-process: C:\Users\ExoJag\Documents\soulbringer-testfiles\SoulbringeVCnoeax.exe
-original: C:\Users\ExoJag\Documents\soulbringer-testfiles\D3d7Lib_orig.dll
+proxy:   C:\Users\<user>\Documents\soulbringer-testfiles\D3d7Lib.dll
+process: C:\Users\<user>\Documents\soulbringer-testfiles\SoulbringeVCnoeax.exe
+original: C:\Users\<user>\Documents\soulbringer-testfiles\D3d7Lib_orig.dll
 widescreen: Hor+ patch applied at 004DC5CD
 aspect cap: none
 ui layout: on (cursor scale 200%, HUD split)
@@ -21,9 +21,9 @@ unloading
 
 ******** Soulbringer Modern 0.2.0-dev - DLL load, tick 83953765 ********
 time:    2026-11-21 15:17:38
-proxy:   C:\Users\ExoJag\Documents\soulbringer-testfiles\D3d7Lib.dll
-process: C:\Users\ExoJag\Documents\soulbringer-testfiles\SoulbringeVCnoeax.exe
-original: C:\Users\ExoJag\Documents\soulbringer-testfiles\D3d7Lib_orig.dll
+proxy:   C:\Users\<user>\Documents\soulbringer-testfiles\D3d7Lib.dll
+process: C:\Users\<user>\Documents\soulbringer-testfiles\SoulbringeVCnoeax.exe
+original: C:\Users\<user>\Documents\soulbringer-testfiles\D3d7Lib_orig.dll
 widescreen: Hor+ patch applied at 004DC5CD
 aspect cap: none
 ui layout: on (cursor scale 200%, HUD split)

@@ -2,9 +2,9 @@
 
 ******** Soulbringer Modern 0.2.0-dev - DLL load, tick 87223500 ********
 time:    2026-11-21 16:12:07
-proxy:   C:\Users\ExoJag\Documents\soulbringer-testfiles\D3d7Lib.dll
-process: C:\Users\ExoJag\Documents\soulbringer-testfiles\SoulbringeVCnoeax.exe
-original: C:\Users\ExoJag\Documents\soulbringer-testfiles\D3d7Lib_orig.dll
+proxy:   C:\Users\<user>\Documents\soulbringer-testfiles\D3d7Lib.dll
+process: C:\Users\<user>\Documents\soulbringer-testfiles\SoulbringeVCnoeax.exe
+original: C:\Users\<user>\Documents\soulbringer-testfiles\D3d7Lib_orig.dll
 widescreen: Hor+ patch applied at 004DC5CD
 aspect cap: none
 ui layout: on (cursor scale 200%, HUD split)
@@ -21,9 +21,9 @@ unloading
 
 ******** Soulbringer Modern 0.2.0-dev - DLL load, tick 87223531 ********
 time:    2026-11-21 16:12:07
-proxy:   C:\Users\ExoJag\Documents\soulbringer-testfiles\D3d7Lib.dll
-process: C:\Users\ExoJag\Documents\soulbringer-testfiles\SoulbringeVCnoeax.exe
-original: C:\Users\ExoJag\Documents\soulbringer-testfiles\D3d7Lib_orig.dll
+proxy:   C:\Users\<user>\Documents\soulbringer-testfiles\D3d7Lib.dll
+process: C:\Users\<user>\Documents\soulbringer-testfiles\SoulbringeVCnoeax.exe
+original: C:\Users\<user>\Documents\soulbringer-testfiles\D3d7Lib_orig.dll
 widescreen: Hor+ patch applied at 004DC5CD
 aspect cap: none
 ui layout: on (cursor scale 200%, HUD split)
@@ -5812,7 +5812,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
 1821 EndScene               005EF8E5  00000000 172650D0 0202F636
 %%%%%%%% END FRAME CAPTURE 6 %%%%%%%%
 
-event: screenshot 1 (capture 6) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_10964_001.bmp  3840x2160 from screen, game frame 420
+event: screenshot 1 (capture 6) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_10964_001.bmp  3840x2160 from screen, game frame 420
 event: screen 1D5EAE24 stable (game, 12 UI parts, frame 779), seen before
 event: screen DDF6947E stable (game, 13 UI parts, frame 810), seen before
 
@@ -7707,7 +7707,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
 1829 EndScene               005EF8E5  00000000 172650D0 0202F636
 %%%%%%%% END FRAME CAPTURE 7 %%%%%%%%
 
-event: screenshot 2 (capture 7) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_10964_002.bmp  3840x2160 from screen, game frame 847
+event: screenshot 2 (capture 7) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_10964_002.bmp  3840x2160 from screen, game frame 847
 event: screen 1D5EAE24 stable (game, 12 UI parts, frame 993), seen before
 event: screen DDF6947E stable (game, 13 UI parts, frame 1011), seen before
 
@@ -9578,7 +9578,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
 1803 EndScene               005EF8E5  00000000 172650D0 0202F636
 %%%%%%%% END FRAME CAPTURE 8 %%%%%%%%
 
-event: screenshot 3 (capture 8) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_10964_003.bmp  3840x2160 from screen, game frame 1079
+event: screenshot 3 (capture 8) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_10964_003.bmp  3840x2160 from screen, game frame 1079
 event: screen DDF6947E stable (game, 13 UI parts, frame 1112), seen before
 
 ######## MARKER 9 (screenshot 4) ########
@@ -11454,7 +11454,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
 1809 EndScene               005EF8E5  00000000 172650D0 0202F636
 %%%%%%%% END FRAME CAPTURE 9 %%%%%%%%
 
-event: screenshot 4 (capture 9) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_10964_004.bmp  3840x2160 from screen, game frame 1157
+event: screenshot 4 (capture 9) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_10964_004.bmp  3840x2160 from screen, game frame 1157
 event: screen DDF6947E stable (game, 13 UI parts, frame 1207), seen before
 
 ######## MARKER 10 (screenshot 5) ########
@@ -13352,7 +13352,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
 1833 EndScene               005EF8E5  00000000 172650D0 0202F636
 %%%%%%%% END FRAME CAPTURE 10 %%%%%%%%
 
-event: screenshot 5 (capture 10) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_10964_005.bmp  3840x2160 from screen, game frame 1259
+event: screenshot 5 (capture 10) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_10964_005.bmp  3840x2160 from screen, game frame 1259
 event: screen DDF6947E stable (game, 13 UI parts, frame 1276), seen before
 
 ######## MARKER 11 (screenshot 6) ########
@@ -15220,7 +15220,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
 1805 EndScene               005EF8E5  00000000 172650D0 0202F636
 %%%%%%%% END FRAME CAPTURE 11 %%%%%%%%
 
-event: screenshot 6 (capture 11) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_10964_006.bmp  3840x2160 from screen, game frame 1333
+event: screenshot 6 (capture 11) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_10964_006.bmp  3840x2160 from screen, game frame 1333
 event: screen DDF6947E stable (game, 13 UI parts, frame 1372), seen before
 
 ######## MARKER 12 (screenshot 7) ########
@@ -17090,7 +17090,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
 1805 EndScene               005EF8E5  00000000 172650D0 0202F636
 %%%%%%%% END FRAME CAPTURE 12 %%%%%%%%
 
-event: screenshot 7 (capture 12) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_10964_007.bmp  3840x2160 from screen, game frame 1393
+event: screenshot 7 (capture 12) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_10964_007.bmp  3840x2160 from screen, game frame 1393
 event: screen DDF6947E stable (game, 13 UI parts, frame 1417), seen before
 event: screen 1D5EAE24 stable (game, 12 UI parts, frame 1428), seen before
 event: screen 1D5EAE24 stable (game, 12 UI parts, frame 1455), seen before
@@ -18985,7 +18985,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
 1823 EndScene               005EF8E5  00000000 172650D0 0202F636
 %%%%%%%% END FRAME CAPTURE 13 %%%%%%%%
 
-event: screenshot 8 (capture 13) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_10964_008.bmp  3840x2160 from screen, game frame 1590
+event: screenshot 8 (capture 13) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_10964_008.bmp  3840x2160 from screen, game frame 1590
 event: screen 1D5EAE24 stable (game, 12 UI parts, frame 1624), seen before
 event: screen DDF6947E stable (game, 13 UI parts, frame 1685), seen before
 
@@ -21514,7 +21514,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
   55 EndScene               0043A794  0000000F 00000005 000002E0
 %%%%%%%% END FRAME CAPTURE 21 %%%%%%%%
 
-event: screenshot 9 (capture 21) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_10964_009.bmp  3840x2160 from screen, game frame 3115
+event: screenshot 9 (capture 21) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_10964_009.bmp  3840x2160 from screen, game frame 3115
 
 ######## MARKER 22 (screenshot 10) ########
 
@@ -21611,7 +21611,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
   55 EndScene               0043A794  0000000F 00000005 000002E0
 %%%%%%%% END FRAME CAPTURE 22 %%%%%%%%
 
-event: screenshot 10 (capture 22) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_10964_010.bmp  3840x2160 from screen, game frame 3198
+event: screenshot 10 (capture 22) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_10964_010.bmp  3840x2160 from screen, game frame 3198
 event: screen 68F2B936 stable (menu, 16 UI parts, frame 3231), seen before
 event: screen 1D3C0D22 stable (menu, 18 UI parts, frame 3274), seen before
 event: click L (di)  cursor (1858.000,2032.000) [canvas 309.667,451.556] menu  os (2025,863)  screen 1D3C0D22 menu frame 3368
@@ -25457,7 +25457,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
 1813 EndScene               005EF8E5  00000000 172650D0 0202F636
 %%%%%%%% END FRAME CAPTURE 24 %%%%%%%%
 
-event: screenshot 11 (capture 24) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_10964_011.bmp  3840x2160 from screen, game frame 3657
+event: screenshot 11 (capture 24) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_10964_011.bmp  3840x2160 from screen, game frame 3657
 event: screen 1D5EAE24 stable (game, 12 UI parts, frame 3694), seen before
 event: screen 1D5EAE24 stable (game, 12 UI parts, frame 3705), seen before
 event: screen 3828E415 stable (game, 13 UI parts, frame 3728), seen before
@@ -27347,7 +27347,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
 1823 EndScene               005EF8E5  00000000 172650D0 0202F636
 %%%%%%%% END FRAME CAPTURE 25 %%%%%%%%
 
-event: screenshot 12 (capture 25) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_10964_012.bmp  3840x2160 from screen, game frame 3765
+event: screenshot 12 (capture 25) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_10964_012.bmp  3840x2160 from screen, game frame 3765
 event: screen 1D5EAE24 stable (game, 12 UI parts, frame 3803), seen before
 event: click R (di)  cursor (870.000,1162.000) [canvas 145.000,258.222] world  os (872,1164)  screen 1D5EAE24 game frame 3825
         under cursor: world 0043B4F1 m=C  (620.035,1031.655)..(944.541,1274.046)
@@ -29263,7 +29263,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
 1807 EndScene               005EF8E5  00000000 172650D0 0202F636
 %%%%%%%% END FRAME CAPTURE 26 %%%%%%%%
 
-event: screenshot 13 (capture 26) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_10964_013.bmp  3840x2160 from screen, game frame 4445
+event: screenshot 13 (capture 26) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_10964_013.bmp  3840x2160 from screen, game frame 4445
 event: screen 1D5EAE24 stable (game, 12 UI parts, frame 4460), seen before
 event: screen 3828E415 stable (game, 13 UI parts, frame 4474), seen before
 
@@ -31134,7 +31134,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
 1807 EndScene               005EF8E5  00000000 172650D0 0202F636
 %%%%%%%% END FRAME CAPTURE 27 %%%%%%%%
 
-event: screenshot 14 (capture 27) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_10964_014.bmp  3840x2160 from screen, game frame 4502
+event: screenshot 14 (capture 27) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_10964_014.bmp  3840x2160 from screen, game frame 4502
 event: screen 1D5EAE24 stable (game, 12 UI parts, frame 4514), seen before
 event: click R (di)  cursor (1385.000,1474.000) [canvas 230.833,327.556] world  os (1387,1476)  screen 1D5EAE24 game frame 4517
         under cursor: world 0050ED97 m=14  (1273.687,1364.557)..(1514.568,1690.224)
@@ -33070,7 +33070,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
 1857 EndScene               005EF8E5  00000000 172650D0 0202F636
 %%%%%%%% END FRAME CAPTURE 28 %%%%%%%%
 
-event: screenshot 15 (capture 28) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_10964_015.bmp  3840x2160 from screen, game frame 4856
+event: screenshot 15 (capture 28) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_10964_015.bmp  3840x2160 from screen, game frame 4856
 event: screen 1D5EAE24 stable (game, 12 UI parts, frame 4870), seen before
 event: click R (di)  cursor (458.000,1778.000) [canvas 76.333,395.111] world  os (460,1780)  screen 1D5EAE24 game frame 4874
         under cursor: world 0043B4F1 m=14  (283.150,1550.459)..(628.113,1848.128)
@@ -34977,7 +34977,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
 1831 EndScene               005EF8E5  00000000 172650D0 0202F636
 %%%%%%%% END FRAME CAPTURE 29 %%%%%%%%
 
-event: screenshot 16 (capture 29) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_10964_016.bmp  3840x2160 from screen, game frame 5100
+event: screenshot 16 (capture 29) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_10964_016.bmp  3840x2160 from screen, game frame 5100
 event: screen 3828E415 stable (game, 13 UI parts, frame 5112), seen before
 
 ######## MARKER 30 (screenshot 17) ########
@@ -36887,7 +36887,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
 1847 EndScene               005EF8E5  00000000 172650D0 0202F636
 %%%%%%%% END FRAME CAPTURE 30 %%%%%%%%
 
-event: screenshot 17 (capture 30) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_10964_017.bmp  3840x2160 from screen, game frame 5191
+event: screenshot 17 (capture 30) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_10964_017.bmp  3840x2160 from screen, game frame 5191
 event: click R (di)  cursor (754.000,1487.000) [canvas 125.667,330.444] world  os (756,1489)  screen 1D5EAE24 game frame 5209
         under cursor: world 0043B4F1 m=14  (389.793,1386.239)..(804.296,1642.449)
         under cursor: world 0043B4F1 m=14  (634.843,1443.984)..(1046.758,1716.157)
@@ -42364,7 +42364,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
 1777 EndScene               005EF8E5  2D55AB40 00000001 00000002
 %%%%%%%% END FRAME CAPTURE 33 %%%%%%%%
 
-event: screenshot 18 (capture 33) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_10964_018.bmp  3840x2160 from screen, game frame 5696
+event: screenshot 18 (capture 33) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_10964_018.bmp  3840x2160 from screen, game frame 5696
 event: screen D6E55196 stable (game, 7 UI parts, frame 7073), seen before
 
 ===== window end (timer)  t=30015 ms  frames=0  total frames=0  marker=33 =====
@@ -44212,7 +44212,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
 1755 EndScene               005EF8E5  00000005 2CDF1F10 00000002
 %%%%%%%% END FRAME CAPTURE 34 %%%%%%%%
 
-event: screenshot 19 (capture 34) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_10964_019.bmp  3840x2160 from screen, game frame 7766
+event: screenshot 19 (capture 34) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_10964_019.bmp  3840x2160 from screen, game frame 7766
 event: click L (di)  cursor (84.000,2.000) [canvas 14.000,0.444] world  os (756,1489)  screen D6E55196 game frame 7799
         on label "gTc"  box (11.000,-4.000)..(133.000,44.000)
         aim: drawn world  -> game point (84.000,2.000) [canvas 14.000,0.444]  game hit-tests (84.000,2.000) as world  miss 0.000 px

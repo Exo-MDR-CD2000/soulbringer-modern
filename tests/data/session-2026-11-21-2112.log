@@ -2,9 +2,9 @@
 
 ******** Soulbringer Modern 0.2.0-dev - DLL load, tick 105253890 ********
 time:    2026-11-21 21:12:38
-proxy:   C:\Users\ExoJag\Documents\soulbringer-testfiles\D3d7Lib.dll
-process: C:\Users\ExoJag\Documents\soulbringer-testfiles\SoulbringeVCnoeax.exe
-original: C:\Users\ExoJag\Documents\soulbringer-testfiles\D3d7Lib_orig.dll
+proxy:   C:\Users\<user>\Documents\soulbringer-testfiles\D3d7Lib.dll
+process: C:\Users\<user>\Documents\soulbringer-testfiles\SoulbringeVCnoeax.exe
+original: C:\Users\<user>\Documents\soulbringer-testfiles\D3d7Lib_orig.dll
 widescreen: Hor+ patch applied at 004DC5CD
 aspect cap: none
 ui layout: on (cursor scale 200%, text scale 200%, HUD mouse on, HUD split)
@@ -21,9 +21,9 @@ unloading
 
 ******** Soulbringer Modern 0.2.0-dev - DLL load, tick 105253921 ********
 time:    2026-11-21 21:12:38
-proxy:   C:\Users\ExoJag\Documents\soulbringer-testfiles\D3d7Lib.dll
-process: C:\Users\ExoJag\Documents\soulbringer-testfiles\SoulbringeVCnoeax.exe
-original: C:\Users\ExoJag\Documents\soulbringer-testfiles\D3d7Lib_orig.dll
+proxy:   C:\Users\<user>\Documents\soulbringer-testfiles\D3d7Lib.dll
+process: C:\Users\<user>\Documents\soulbringer-testfiles\SoulbringeVCnoeax.exe
+original: C:\Users\<user>\Documents\soulbringer-testfiles\D3d7Lib_orig.dll
 widescreen: Hor+ patch applied at 004DC5CD
 aspect cap: none
 ui layout: on (cursor scale 200%, text scale 200%, HUD mouse on, HUD split)
@@ -8002,7 +8002,7 @@ layout codes: M menu pillarbox, B bottom-center HUD, R right-edge HUD, - untouch
 1829 EndScene               005EF8E5  00000000 172650D0 0202F636
 %%%%%%%% END FRAME CAPTURE 7 %%%%%%%%
 
-event: screenshot 1 (capture 7) saved C:\Users\ExoJag\Documents\soulbringer-testfiles\Screenshots\SBM_26696_001.bmp  3840x2160 from screen, game frame 3342
+event: screenshot 1 (capture 7) saved C:\Users\<user>\Documents\soulbringer-testfiles\Screenshots\SBM_26696_001.bmp  3840x2160 from screen, game frame 3342
 event: screen DDF6947E stable (game, 13 UI parts, frame 3388), seen before
 event: screen 1D5EAE24 stable (game, 12 UI parts, frame 3401), seen before
 event: screen DDF6947E stable (game, 13 UI parts, frame 3413), seen before
