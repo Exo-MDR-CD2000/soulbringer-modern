@@ -560,6 +560,18 @@ static void wh_shift(const UiBuf* b, float* e, int n, int cursor) {
 
 #include "journal_text.inc"     /* [FontFixes] JournalSpacing (experimental): journal text wrapped at its page's width, the game's letter pitch kept */
 #include "text_spacing.inc"     /* [FontFixes] WideTextLines (experimental): one-line text keeps the game's letter pitch */
+/* move a glyph of a line of text that ts_place moved as one piece (text_spacing.inc) along the wide bar by its line's anchor
+   (g_tsLineX), not by its own centre: the enemy gauge is 1.8 times longer there, and moved each by its centre the enemy's
+   name was spread to 1.8 times its spacing ("B R I G A N D", session 28528, 2026-12-24) */
+static void wh_line(float* e, int n, int cursor) {
+    float y0 = 1e30f, y1 = -1e30f, dx;
+    int k;
+    for (k = 0; k < n; k++) { float y = e[k*8+1]; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (cursor || (y0 + y1) * 0.5f / g_s < 405.0f) return;
+    dx = wh_fwd(g_tsLineX) - g_tsLineX;
+    for (k = 0; k < n; k++) e[k*8] += dx;
+}
+
 #include "text_box.inc"         /* [FontFixes] DescriptionSpacing (experimental): item descriptions wrapped at their width on screen, lines moved by the box's left edge */
 #include "scroll_drag.inc"      /* [Interface] DragScrollBar (experimental): the item description's scroll bar dragged with the mouse */
 #include "orb_tops.inc"         /* [Fixes] HudOrbTops (experimental): the orb tops drawn from the wide bar's art */
@@ -712,6 +724,7 @@ static void ui_flush(void) {
     if (!conv) g_convSide = 0;
     street = !menu && g_cfgLayout && g_uiOn && g_strHave && g_sigFrame - g_strFrame <= CONV_HOLD_FRAMES;
     wide = !menu && wh_active();
+    g_tsHud = !menu && bar;                         /* text_spacing.inc: the enemy's name on the bar */
     if (g_cfgLog && g_cfgWideBar && !menu && bar && wide != g_whState) {
         char f[4][32];
         if (wide) LOG("widehud: drawn: bar x %s..%s, %s px per texel (the game's bar began at %s)\r\n", ftoa(g_whLn, f[0]), ftoa(g_capR, f[1]), ftoa(g_whT, f[2]), ftoa(g_whL0, f[3]));
@@ -962,17 +975,20 @@ static void ui_flush(void) {
             /* gameplay cursor: never anchored, it follows the real mouse
                (the world is picked at the true mouse position) */
             {
-                int free = !menu && cursor, how, tsp = 0;
+                int free = !menu && cursor, how, tsp = 0, tsl = 0;
                 if (free && (g_hmDX != 0.0f || g_hmDY != 0.0f)) {        /* drawn at the real mouse */
                     int k3; for (k3 = 0; k3 < 6; k3++) { e[k3*8] += g_hmDX; e[k3*8+1] += g_hmDY; }
                 }
                 {   /* text_spacing.inc ([FontFixes] WideTextLines): one-line text moved as one line, the game's pitch kept */
                     int th = c == C_TEXT ? ui_how(ax, bx, ay, by, menu, free ? 0 : col, free ? 0 : bar) : 0;
                     if (c == C_TEXT) ts_quad(ax, bx, ay, by, th);
-                    tsp = c == C_TEXT && (bx_place(e, ax, bx, ay, by, th) || ts_place(e, ax, ay, th));
+                    tsp = c == C_TEXT && (bx_place(e, ax, bx, ay, by, th) || (tsl = ts_place(e, ax, ay, th)));
                     how = tsp ? th : ui_place(e, 6, rigid, cursor, menu, free ? 0 : col, free ? 0 : bar);
                 }
-                if (wide && how == 2) wh_shift(&g_ui[i], e, 6, cursor);   /* on the widescreen bar */
+                if (wide && how == 2) {                     /* on the widescreen bar */
+                    if (tsl) wh_line(e, 6, cursor);         /* a line of text (the enemy's name): as one piece, its spacing kept */
+                    else wh_shift(&g_ui[i], e, 6, cursor);
+                }
                 if (wide && how == 2 && ot_take(&g_ui[i], e)) { ui_note(&g_ui[i], 'W', 'O'); g_dMoved++; continue; }   /* orb_tops.inc */
                 if (menu && !cursor) wm_bar_shift(c, e, 6); /* wide_menus.inc: on the extended bar */
                 if (menu && !cursor && !tsp) wm_page_shift(e, 6);   /* wide_menus.inc: with its part of a 16:9 menu drawn in pieces (text the text code placed: there) */

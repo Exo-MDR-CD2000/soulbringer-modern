@@ -72,6 +72,8 @@ static float g_tsBoxL, g_tsBoxR;
 static int   g_tsBoxOn;
 static float g_tsRoom;                 /* set by the DLL before ts_note: the glyph is a HUD column label, in a slot this wide
                                           (canvas units, 640 = the screen); 0 = not one (2026-12-18: player-made combo names) */
+static int g_tsHud;                    /* set by ui_flush: this flush is gameplay with the bottom bar (not a menu) */
+static float g_tsLineX;                /* set by ts_place: screen x of the anchor of the line it last moved (before the wide bar) */
 
 static unsigned tsp_key(int x, int y) { return ((unsigned)x * 73856093u ^ (unsigned)y * 19349663u) & (TS_HASH - 1); }
 
@@ -158,6 +160,7 @@ static int ts_one_line(TsObj* o) {
 static int ts_long(const TsObj* o) { return !o->edit && (float)(o->r - o->l) * 3.0f > g_W; }
 /* a journal text inside its page moves as one block, wrapped or long too ([FontFixes] JournalSpacing) */
 static int ts_journal(const TsObj* o) { return jr_block(o->kind, o->r - o->l); }
+static int ts_enemy(const TsObj* o);
 static int ts_movable(TsObj* o) { return ts_journal(o) || (ts_one_line(o) && !ts_long(o)); }
 /* the anchor: the rect's left (right) edge when another text object of this frame shares it (a list
    lined up on that edge), else its centre; chosen once per flush */
@@ -165,6 +168,7 @@ static int ts_anchor_kind(TsObj* o) {
     int i;
     if (o->anch) return o->anch;
     o->anch = 'c';
+    if (ts_enemy(o)) return o->anch;                            /* the enemy's name: centred on its box */
     if (o->edit) return o->anch = 'l';                          /* a text entry: it grows to the right from the box's left edge */
     if (ts_journal(o)) return o->anch = o->kind == JR_ENTRY ? 'l' : 'c';
     for (i = 0; i < g_tsNO; i++) {
@@ -180,6 +184,21 @@ static float ts_anchor(TsObj* o) {
     return k == 'l' ? (float)o->l : k == 'r' ? (float)o->r : (o->l + o->r) * 0.5f;
 }
 
+/* the enemy's name on the bottom bar ("Brigand", the upper row of the enemy gauge; HudLabels size): centred on its box,
+   across and up and down (user, 2026-12-24: "spacing and centering"). The game puts it about 1 canvas unit left of the box's
+   centre and 1.7 low (session 28528 at 4K: 4 px left with Hud=right, 10 px with Hud=extended, 8 px low in both). The box is
+   the enemy fill's frame: bar texels 426-573 (canvas 355.0-477.5), centre texel 499.5 = canvas 416.25 (measured 499.2 and
+   499.6); its black inside y 1937-2008 at 4K (middle 1973). Up and down by its glyph cells' middle (ts_mid): for "Brigand"
+   (16xY, 300 %) 1.5 px below its letters' middle (ts_mid 1981, letters 1969-1989: 1979.5), so ts_mid goes to 1974.5 */
+#define TS_ENEMY_CX 416.25f            /* canvas x of the name box's centre */
+#define TS_ENEMY_CY 438.78f            /* canvas y for its ts_mid (1974.5 at 4K) */
+static float ts_mid(const TsObj* o);
+static int ts_enemy(const TsObj* o) {
+    float cx, cy;
+    if (!g_tsHud || o->edit || o->room > 0.0f || o->kind) return 0;
+    cx = (o->l + o->r) * 0.5f * 640.0f / g_W; cy = ts_mid(o) * 480.0f / g_H;
+    return cx > 355.0f && cx < 477.5f && cy > 428.0f && cy < 448.0f;
+}
 /* the line's vertical middle (game y): an entry shrinks about it, so it stays in the middle of its box */
 static float ts_mid(const TsObj* o) {
     /* of the letters only: the cursor is taller, so with it the middle moved 1 px each time it blinked (session 20792) */
@@ -215,6 +234,7 @@ static float ts_nudge_y(const TsObj* o) {
         if (o->align == 0) dy += 100.0f / 9.0f * g_H / 480.0f;
         return dy;
     }
+    if (ts_enemy(o)) return TS_ENEMY_CY * g_H / 480.0f - ts_mid(o);
     return (o->room <= 0.0f ? 0.0f : o->slot == 1 ? 7.0f : 2.0f) * g_H / 2160.0f;
 }
 /* a glyph of a combo name in the name box or a HUD column slot is never a tooltip's own text: under the name's tooltip
@@ -270,6 +290,7 @@ static float ts_dx(const TsObj* o, int how, float A) {
         if (o->xr <= A) return (g_tsBoxL + g_tsBoxR) * 0.5f - A;   /* no letters, only the cursor: see ts_dxq */
         return (g_tsBoxL + g_tsBoxR) * 0.5f - w * 0.5f - A;
     }
+    if (ts_enemy(o)) return ui_map(how, TS_ENEMY_CX * g_W / 640.0f) - A;   /* its centre (its anchor, ts_anchor_kind) on the box's centre */
     return ui_map(how, A) - A + ts_nudge(o);
 }
 /* an empty name in the sharp box (only the cursor, no letters to measure; it stayed at the box's left edge, session 15308
@@ -308,11 +329,13 @@ static int ts_place(float* e, float ax, float ay, int how) {
             c = (x0 + x1) * 0.5f;
             for (k = 0; k < 6; k++) { e[k*8] = A + dx + (c - A) * s + (e[k*8] - c) * gs; e[k*8+1] = ym + (e[k*8+1] - ym) * gs + ts_nudge_y(o); }
             g_tsO[g_tsG[g].o].moved++; g_tsMovedN++;
+            g_tsLineX = A + dx;
             return 1;
         }
     }
     for (k = 0; k < 6; k++) { e[k*8] += dx; e[k*8+1] += ts_nudge_y(o); }
     g_tsO[g_tsG[g].o].moved++; g_tsMovedN++;
+    g_tsLineX = A + dx;
     return 1;
 }
 

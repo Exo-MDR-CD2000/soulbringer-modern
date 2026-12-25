@@ -1362,6 +1362,84 @@ def wide_bar_tests(exe):
           + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
     return 1 if errs else 0
 
+def enemy_name_test(exe):
+    """The enemy's name on the bottom bar (text_spacing.inc ts_enemy, ui_layout.inc wh_line; 2026-12-24): "Brigand" as in
+    session 28528 capture 1 (4K, 16xY at HudLabels 300 %, seven glyphs on one font page, in one batch with nothing else
+    here). With WideTextLines=1 it is moved as one line, the game's letter pitch kept, its centre on the name box's centre
+    (bar texel 499.5 = canvas 416.25) and its glyph cells' middle at canvas 438.78, with Hud=right and with Hud=extended
+    (where it moved each letter by its own centre along the 1.8 times longer enemy gauge: "B R I G A N D"). With
+    WideTextLines=0 nothing of this applies (each glyph by its centre, as before)."""
+    W, H = 3840, 2160
+    sx, sy = W / 640, H / 480
+    def tile(x0, y0, x1, y1, u0=0.0, v0=0.0, u1=0.0, v1=0.0):
+        pts = ((x0, y0, u0, v0), (x1, y0, u1, v0), (x1, y1, u1, v1), (x0, y0, u0, v0), (x1, y1, u1, v1), (x0, y1, u0, v1))
+        return [f'{x * sx} {y * sy} 0.0001 0.99999 {u} {v}' for x, y, u, v in pts]
+    def quad(x, y, w, h):
+        pts = ((x, y), (x + w, y), (x + w, y + h), (x, y), (x + w, y + h), (x, y + h))
+        return [f'{a} {b} 0 1 0.5 0.5' for a, b in pts]
+    rect = (2409, 1954, 2571, 2002)
+    glyphs = [(2408.969, 1962.969, 24.063, 33.063), (2432.969, 1965.969, 24.063, 30.063), (2456.969, 1965.969, 12.063, 27.063),
+              (2468.969, 1962.969, 27.063, 33.063), (2495.969, 1962.969, 27.063, 30.063), (2522.969, 1965.969, 24.063, 30.063),
+              (2546.969, 1962.969, 23.063, 33.063)]
+    f = ['F', 'b 004B686A 49 6'] + tile(536.667, 0, 640, 240, 132/256, 0, 1, 1)
+    f += ['b 004B686A 4A 6'] + tile(0, 420, 213.333, 480, 0, 192/256, 1, 1)
+    f += ['b 004B686A 4A 6'] + tile(213.333, 420, 426.667, 480, 0, 96/256, 1, 160/256)
+    f += ['b 004B686A 4A 6'] + tile(426.667, 420, 640, 480, 0, 16/256, 1, 80/256)
+    f += [f'TG 4553CDE0 {rect[0]} {rect[1]} {rect[2]} {rect[3]} 0 {round(x + 0.031)} {round(y + 0.031)} {round(h)} Brigand' for x, y, w, h in glyphs]
+    f += [f'b 0042B0BC 50 {6 * len(glyphs)}'] + sum((quad(*g) for g in glyphs), []) + ['R', 'e']
+    def run(wide, ts):
+        inp = [f'S {W} {H}', 'H 2', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', f'w {wide}', 'OT 0', f'TS {ts}'] + f
+        out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+        blocks, i = [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); blocks.append([tuple(map(float, l.split()[:2])) for l in out[i + 1:i + 1 + n]]); i += n + 1
+            else:
+                i += 1
+        text = [b for b in blocks if len(b) == 6 * len(glyphs)]
+        if not text: return None
+        b = text[-1]
+        return [(min(p[0] for p in b[6 * k:6 * k + 6]), min(p[1] for p in b[6 * k:6 * k + 6])) for k in range(len(glyphs))]
+    def wh_fwd(X):                                  # wide_hud.inc's bar map at 4K (Hud=right's bar starts at 960, 3.75 px per texel)
+        ko = (0, 173, 195, 342, 426, 573, 594, 768); kn = (0, 173, 206, 471, 553, 818, 850, 1024)
+        o = (X - 960) / 3.75
+        for i in range(1, 8):
+            if o <= ko[i]: return (kn[i - 1] + (o - ko[i - 1]) * (kn[i] - kn[i - 1]) / (ko[i] - ko[i - 1])) * 3.75
+        return (kn[7] + o - ko[7]) * 3.75
+    errs = []
+    right = lambda x: 960 + 0.75 * x                # map_right at 4K
+    centre = (rect[0] + rect[2]) / 2
+    box = right(416.25 * sx)                        # the name box's centre with Hud=right: 2833.125
+    mid = (min(round(y + 0.031) for x, y, w, h in glyphs) + max(round(y + 0.031) for x, y, w, h in glyphs) + 33) / 2   # ts_mid: 1981
+    dy = 438.78 * sy - mid
+    for wide in (0, 1):
+        name = 'extended' if wide else 'right'
+        got = run(wide, 1)
+        to = wh_fwd(box) if wide else box
+        want = [(x + to - centre, y + dy) for x, y, w, h in glyphs]
+        if got is None: errs.append(f'{name}: the name not drawn'); continue
+        bad = [(k, tuple(round(v, 2) for v in a), tuple(round(v, 2) for v in b)) for k, (a, b) in enumerate(zip(got, want))
+               if abs(a[0] - b[0]) > 0.02 or abs(a[1] - b[1]) > 0.02]
+        if bad: errs.append(f'{name}: glyphs (k, got, expected) {bad[:3]}')
+        pitch = [round(got[k + 1][0] - got[k][0], 2) for k in range(len(got) - 1)]
+        gp = [round(glyphs[k + 1][0] - glyphs[k][0], 2) for k in range(len(glyphs) - 1)]
+        if pitch != gp: errs.append(f'{name}: letter pitch {pitch}, expected the game\'s {gp}')
+        c = (got[0][0] + got[-1][0] + glyphs[-1][2]) / 2 - (glyphs[0][0] + glyphs[-1][0] + glyphs[-1][2]) / 2 + centre   # its rect's centre, drawn
+        if abs(c - to) > 0.02: errs.append(f'{name}: centre {c:.2f}, expected the box\'s {to:.2f}')
+        # WideTextLines=0: each glyph by its own centre, nothing centred or raised
+        off = run(wide, 0)
+        if off is None: errs.append(f'{name}, WideTextLines=0: the name not drawn'); continue
+        def own(x, w):
+            X = right(x + w / 2)
+            return (wh_fwd(X) if wide else X) - w / 2
+        want0 = [(own(x, w), y) for x, y, w, h in glyphs]
+        if any(abs(a[0] - b[0]) > 0.05 or abs(a[1] - b[1]) > 0.02 for a, b in zip(off, want0)):
+            errs.append(f'{name}, WideTextLines=0: {[tuple(round(v, 2) for v in a) for a in off[:3]]}, expected {[tuple(round(v, 2) for v in b) for b in want0[:3]]}')
+    print(f"{'ok  ' if not errs else 'FAIL'} enemy name: \"Brigand\" (session 28528) moved as one line, the game's pitch kept, centred on its box "
+          f"and its middle at canvas 438.78, with Hud=right and Hud=extended; WideTextLines=0 as before"
+          + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
+    return 1 if errs else 0
+
 def hud_texels_test(exe):
     """[Fixes] HudTexels (hud_texels.inc, experimental): a gameplay frame at 4K, Hud=right, with the HUD tiles'
     texture coordinates as the game sets them (session 8816 capture 4: each tile samples one texel less than
@@ -4377,7 +4455,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_journal_test(exe) + wide_spell_test(exe) + choice_highlight_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + spell_orb_test(exe) + menu_buttons_test(exe) + item_numbers_test(exe) + compass_dialog_tests(exe) + hud_fade_test(exe) + long_text_test(exe) + description_spacing_test(exe) + journal_text_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + entry_fit_test(exe) + entry_box_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + subtitles_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + enemy_name_test(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_journal_test(exe) + wide_spell_test(exe) + choice_highlight_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + spell_orb_test(exe) + menu_buttons_test(exe) + item_numbers_test(exe) + compass_dialog_tests(exe) + hud_fade_test(exe) + long_text_test(exe) + description_spacing_test(exe) + journal_text_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + entry_fit_test(exe) + entry_box_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + mouse_speed_test(cc) + subtitles_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)
