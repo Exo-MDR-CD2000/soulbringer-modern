@@ -33,6 +33,7 @@ static const LsInt ls_ints[] = {
     { "Interface", "ChoiceHighlight",        1,  0,   1, &g_cfgChoiceHighlight, LS_UI    },
     { "Interface", "HudOpacity",           100,  0, 100, &g_cfgHudOpacity,      LS_UI    },
     { "Interface", "HudFadeTime",          100, 25, 400, &g_cfgHudFadeTime,     LS_UI    },
+    { "Display",   "Brightness",           100, 10, 300, &g_cfgBrightness,      LS_ANY   },
     { "FontFixes", "HideSpaceQuads",         1,  0,   1, &g_cfgHideSpaceQuads,  LS_UI    },
     { "FontFixes", "WideTextLines",          1,  0,   1, &g_cfgTextSpacing,     LS_UI    },
     { "FontFixes", "DescriptionSpacing",     1,  0,   1, &g_cfgDescSpacing,     LS_WRAP  },

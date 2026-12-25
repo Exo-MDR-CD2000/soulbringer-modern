@@ -86,7 +86,8 @@ SETTINGS
     [Display]    Widescreen (1 = native widescreen), MaxAspect (0 = no limit,
                  or a cap such as 16:9 / 21:9), Mode (borderless, windowed
                  or exclusive), Monitor (empty = the main monitor, or a
-                 name such as DISPLAY2)
+                 name such as DISPLAY2), Brightness (10-300 %; in the game
+                 F2 darker, F3 brighter)
     [Interface]  Layout (1 = menus at 4:3 with black bars, HUD re-placed),
                  Hud (split | right | extended | center | stretched),
                  WideMenus (experimental: 1 = some menus in 16:9),

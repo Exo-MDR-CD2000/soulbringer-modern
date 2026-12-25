@@ -231,7 +231,7 @@ static void en_gradient(void) {
 static __attribute__((noinline)) int en_render(void) {
     char up[700], tp[700]; FrCtx cu, ct; int au, at, x, y, ok;
     if (!fr_load()) return 0;
-    memset(g_enPix, 0, EN_SIDE * EN_TEXT_H * 4);   /* the message's rows only: the settings menu has rows 96 and down */
+    memset(g_enPix, 0, EN_SIDE * EN_TEXT_H * 4);   /* the message's rows only: the settings menu has rows 96 and down (brightness.inc draws its strips here again after) */
     en_gradient();
     for (y = 0; y < 8; y++) for (x = 0; x < 8; x++) g_enPix[y * EN_SIDE + EN_WHITE_X + x] = 0xFFFFFFFFu;
     wsprintfA(up, "%sSoulbringerModern\\fonts\\SoulbringerUncial-Regular.ttf", g_dir);
@@ -251,7 +251,7 @@ static __attribute__((noinline)) int en_render(void) {
 
 /* every renderer call (main thread), before it is forwarded */
 static void en_hook(int idx, const DWORD* a, DWORD caller) {
-    if (!g_cfgEaxNotice && !g_cfgMenuKey) return;     /* the slot also serves the settings menu */
+    if (!g_cfgEaxNotice && !g_cfgMenuKey && !g_cfgBrightness) return;     /* the slot also serves the settings menu and the brightness band */
     if (idx == IDX_CreateTexture && a[0] == 0x4E && !g_enHaveDesc && readable((const void*)a[1], 0x40)) {   /* the game's font page descriptor, as a template */
         int i; for (i = 0; i < 16; i++) g_enDesc[i] = ((const DWORD*)a[1])[i];
         g_enDesc[1] = g_enDesc[2] = EN_SIDE; g_enDesc[3] = 1; g_enDesc[4] = FPG_FORMAT_A8R8G8B8;

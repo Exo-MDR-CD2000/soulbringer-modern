@@ -242,6 +242,7 @@ static const SmRowDef sm_rows_interface[] = {
     SM_SL("Interface", "HudOpacity",     "HUD opacity", 0, 100, 100, 10, '%', SM_EXP),   /* while the mouse is away: 100 solid, 0 hidden (HUD_FADE_PLAN 2H/2F) */
     SM_SL("Interface", "HudFadeTime",    "HUD fade time", 25, 400, 100, 25, '%', SM_EXP),   /* the delay and fade, percent of 0.3 s + 0.4 s (HUD_FADE_PLAN phase 3) */
     SM_CH("Display", "MaxAspect",      "Widest shape", 0, 0, "0=No limit|16:9|16:10|21:9|32:9"),
+    SM_SL("Display", "Brightness",     "Brightness", 10, 300, 100, 5, '%', 0),   /* also F2 / F3 in the game (brightness.inc) */
     SM_HEAD("Mouse"),
     SM_SL("Interface", "CursorSize",     "Cursor size", 50, 600, 100, 10, '%', 0),
     SM_SL("Interface", "MouseSpeed",     "Mouse speed", 10, 800, 100, 10, '%', 0),

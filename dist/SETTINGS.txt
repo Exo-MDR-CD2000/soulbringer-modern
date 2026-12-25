@@ -17,7 +17,7 @@ Files:
                           needed with SoulbringerModern.exe
 Changes take effect the next time the game starts. Exception: while the
 game runs, SoulbringerModern.ini is checked once a second, and these
-change at once when you save it: [Display] MaxAspect, [Interface] Hud,
+change at once when you save it: [Display] MaxAspect, Brightness, [Interface] Hud,
 WideMenus, CursorSize, MouseSpeed, MouseSpeedFollowsScreen, CameraSpeed, DragScrollBar,
 DragGrabMargin, ChoiceHighlight, HudOpacity, HudFadeTime, [FontFixes] HideSpaceQuads,
 WideTextLines, DescriptionSpacing, JournalSpacing, and the [Fixes] switches except
@@ -102,6 +102,11 @@ Every setting can be left out: the game then uses the default shown here.
                           the main monitor. Every Mode; needs LoadPlugins = 1.
                           In exclusive the monitor must offer the chosen
                           resolution, else the main monitor is used.
+  Brightness = 100        the picture's brightness, 10-300 %; 100 = the
+                          game's own. In the game F2 is darker and F3
+                          brighter (the game's own keys): a press moves 5 %,
+                          held they keep going; a band at the top shows the
+                          level. The keys write it here, so it is kept.
 
 [Interface]
   Layout = 1              1 = menus and full screens at their original 4:3

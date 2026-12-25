@@ -146,6 +146,7 @@ static int     g_cfgTextSpacing = 1;   /* [FontFixes] WideTextLines (experimenta
 static int     g_cfgHudOrbTops = 1;     /* [Fixes] HudOrbTops (experimental): the orb tops 1:1 on the bar's texels; with Hud=extended from the wide bar's art (orb_tops.inc) */
 static int     g_cfgHideSpaceQuads = 1; /* [FontFixes] HideSpaceQuads: collapse the game's space quads (material-0 text, 1 px lines; docs/TEXT_SPACE_LINES.md) */
 static int     g_cfgMenuKey = 0x79; /* [Interface] MenuKey: the in-game settings menu (settings_menu.inc), VK code, default F10, 0 = off */
+static int     g_cfgBrightness = 100; /* [Display] Brightness: the game's F2/F3 level, 10-300 % (0 = off: Stock; brightness.inc) */
 static int     g_cfgEaxNotice = 5; /* [Sound] EaxNotice: seconds the message whether EAX is on stays (1-60, 0 = off; eax_notice.inc) */
 static int     g_cfgTexLog, g_cfgTexDump; /* [Debug] TextureLog, TextureDump: HD textures phase 0 (texture_log.inc) */
 static void    tl_config(const char* ini);   /* texture_log.inc */
@@ -475,6 +476,8 @@ static void init(void) {
         g_cfgTextBaseline = (int)GetPrivateProfileIntA("FontFixes", "EvenLetterHeights", 1, ini); /* experimental, on */
         g_cfgTextFontSpacing = (int)GetPrivateProfileIntA("FontFixes", "NamesTooltipsSpacing", 1, ini); /* experimental, on */
         g_cfgFontPageScale = (int)GetPrivateProfileIntA("Debug", "FontPageScale", 0, ini);
+        g_cfgBrightness = (int)GetPrivateProfileIntA("Display", "Brightness", 100, ini);   /* brightness.inc: live, written by the F2/F3 keys */
+        if (g_cfgBrightness < 10) g_cfgBrightness = 10; if (g_cfgBrightness > 300) g_cfgBrightness = 300;   /* as live_settings.inc (0 only from Stock) */
         g_cfgEaxNotice = (int)GetPrivateProfileIntA("Sound", "EaxNotice", 5, ini);   /* seconds, 0 = off; 2026-12-08 (user): was 1 = 10 s */
         g_cfgPathFix = (int)GetPrivateProfileIntA("Fixes", "PathfindingFix", 1, ini);   /* experimental: on by default since 2026-12-08 (user); [Fixes] since 2026-12-05 ([Debug] no longer read since 2026-12-07) */
         tl_config(ini);            /* TextureLog, TextureDump */
@@ -523,6 +526,7 @@ static void init(void) {
             g_cfgWideMenus = 0;        /* the menus' side strips too */
             g_cfgHudMouse = 0; g_cfgTextHook = 0; g_cfgFontPlaces = 0; g_cfgHideSpaceQuads = 0; g_cfgUiFont = 0; g_cfgNumFont = 0; g_cfgCredFont = 0; g_cfgMenuFont = 0; g_cfgNameFont = 0; g_cfgTipFont = 3; g_cfgJournalFont = 3;
             g_cfgEaxNotice = 0;        /* the EAX message is drawn from a texture of our own */
+            g_cfgBrightness = 0;       /* the game's own F2/F3 (fast, no limits, nothing shown) */
             g_cfgMenuKey = 0;          /* the settings menu: drawn over the game, it writes the ini */
             g_cfgSubtitles = 0;        /* the game's text in its own language */
             g_cfgPathFix = 0;          /* GOG's pathfinding hooks are part of the game as shipped */
@@ -1990,6 +1994,7 @@ static int g_tdCur = -1;     /* decoded batch of the AddTri being called */
 #include "text_font_spacing.inc" /* [FontFixes] NamesTooltipsSpacing (experimental): even gaps in the text fonts */
 #include "eax_notice.inc"
 #include "settings_menu.inc"   /* the in-game settings menu ([Interface] MenuKey, LAUNCHER_PLAN 12.5): EN_SLOT, g_enPix */
+#include "brightness.inc"      /* [Display] Brightness: the F2/F3 keys with a band (EN_SLOT, the menu's slider art) */
 #include "wide_hud_dll.inc"
 #include "wide_menus_dll.inc"  /* [Interface] WideMenus */
 #include "texture_log.inc"
@@ -2030,7 +2035,7 @@ void __cdecl hook_pre(DWORD* frame) {
     tl_hook(idx, frame);                                /* HD textures phase 0: measuring and dump (font slots and 0xF0 left alone) */
 
     en_hook(idx, a, caller);                            /* EAX notice: texture of its own, state of the game's EAX */
-    if (idx == IDX_EndFrame) { en_frame(); sm_frame(); }   /* the settings menu after the EAX message: drawn over it */
+    if (idx == IDX_EndFrame) { en_frame(); br_frame(); sm_frame(); }   /* the brightness band after the EAX message (ends it), the settings menu over both */
     wh_hook(idx, a);                                    /* widescreen bar: texture of its own */
     if (idx == IDX_EndFrame) { wh_frame(); wm_frame(); }
     process_pending();
@@ -2203,7 +2208,7 @@ BOOL WINAPI DllMain(HMODULE h, DWORD reason, void* r) {
        calling into this DLL after it's unloaded. At process exit (r != NULL)
        nothing runs any more and memory may already be gone: leave it. */
     if (reason == 0) di_unhook();   /* the vtable lives in dinput.dll: never leave it pointing at this DLL */
-    if (reason == 0 && r == 0) { mt_stop(); ch_stop(); te_stop_ex(0); wd_stop(); restore_widescreen(); af_restore(); sub_uninstall(); tx_uninstall(); bh_uninstall(); }
+    if (reason == 0 && r == 0) { mt_stop(); ch_stop(); te_stop_ex(0); wd_stop(); restore_widescreen(); af_restore(); sub_uninstall(); tx_uninstall(); bh_uninstall(); br_unhook(); }
     if (reason == 0 && g_inited) tl_unload();       /* texture counts, classes and memory; closes the dump index */
     if (reason == 0) { if (g_inited && g_cfgLog) { fp_summary(); tb_summary(); dump_window("unload"); LOG("\r\nunloading\r\n"); flush(); if (g_log != (HANDLE)-1) { CloseHandle(g_log); g_log = (HANDLE)-1; } } }
     return 1;
