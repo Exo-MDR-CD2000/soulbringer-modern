@@ -3799,7 +3799,7 @@ Session 32624 showed zero matches with the callback check enabled despite a 54-s
 ## 2026-12-25: 0.3.1 prepared
 
 - **User:** "push these changes to main. we will also bump up the version number and prepare for a new release"; version **0.3.1** chosen (0.4.0 offered).
-- `SBM_VERSION` 0.3.1, CHANGELOG `## 0.3.1 (2026-12-25)` (was Unreleased), `docs/release-notes/0.3.1.md`, README "Latest release", ROADMAP. `main` fast-forwarded to `launcher-exe`. **Not tagged**: pushing `v0.3.1` publishes the release (workflow); the user decides when.
+- `SBM_VERSION` 0.3.1, CHANGELOG `## 0.3.1 (2026-12-25)` (was Unreleased), `docs/release-notes/0.3.1.md`, README "Latest release", ROADMAP. `main` fast-forwarded to `launcher-exe`. User: "Tag and publish": after `main`'s build passed, tag `v0.3.1` on `d9757c0` pushed; the workflow published **Soulbringer Modern 0.3.1** as Latest (the zip and the DSOAL/OpenAL Soft source zips).
 
 ## 2026-12-25: the main menu's copyright line in other languages
 
