@@ -379,3 +379,10 @@ The ini is organised by area: `[Display]`, `[Interface]`, `[Text]` (one section 
 38. **World filtering update (2026-12-24).**
     - Supersedes the next focus in item 37. SharpMovementTrail is complete by maintainer confirmation in play, without new screenshots. No follow-up captures requested. Installed test renderer SHA-1 prefix 0736799233cf.
     - SharpPlayer and SharpNPCs were verified independently in session 19944. All three settings remain experimental and off by default. See docs/DEVLOG.md for the capture evidence and limits.
+
+39. **Save name entry text (2026-12-24).**
+    - Fixed and confirmed in game (user: "Yes, it matches"); committed and pushed on `launcher-exe` (`d5c9f61`). DEVLOG 2026-12-24 "the save name entry follows SaveList".
+    - Causes: the entry box (0x674ED0, made at 0x660071) takes magc from place `660017`, which was in no `[Text]` item (it followed Menus, 100 % in the test folder): now in `SaveList`. Its box is 1911 px wide at 4K, so `ts_long` treated it as a paragraph and WideTextLines squeezed it (pitch x0.75): a text entry is never a paragraph now. Replay checks both.
+    - The other magc entry box, place `6178B1` (kept at `[0x1E666B4]`), was never seen drawing: in no item until a session shows it.
+    - Test folder: `D3d7Lib.dll` `4d434f0e7ce3` (three places; backups `.bak-2026-12-24-before-savename` and `-before-savename-pitch`).
+    - Next (user, 2026-12-24): revisit the HUD fade (`docs/HUD_FADE_PLAN.md`, still plan only), in its own session.
