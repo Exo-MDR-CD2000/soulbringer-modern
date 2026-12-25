@@ -12,6 +12,11 @@
  * Not yet (step E2): the resolution list from the renderer's mode list; Device and GraphicsMode are
  * kept as the last start wrote them.
  *
+ * Saves page (2026-12-25, the user's request; the game itself cannot delete a save): the five rows of
+ * data\save\save.dat; Delete makes a row the game's own empty row and moves its slot's three files into
+ * SoulbringerModern\deleted_saves\<date> slot<N> <name>\ (with the record and save.dat as they were), only
+ * while the game is closed; the slot folder itself stays (the game cannot make it again). launcher_saves.inc.
+ *
  * --write-config: does Play's writes without starting the game, then exits (smoke test).
  * --detect: builds the renderers' device list as the game does at start, so that D3d7Lib.dll writes
  *   SoulbringerModern\devices.txt (run by the launcher itself in a child process when that file is missing).
@@ -92,6 +97,7 @@ IMP BOOL    WINAPI Process32Next(HANDLE, PROCESSENTRY32*);
 IMP int     WINAPI lstrcmpiA(const char*, const char*);
 IMP int     WINAPI MulDiv(int, int, int);
 IMP DWORD   WINAPI GetLastError(void);
+IMP DWORD   WINAPI GetTimeZoneInformation(void*);   /* TIME_ZONE_INFORMATION: 172 bytes, Bias (minutes) at 0, DaylightBias at 168 */
 
 IMP int     __cdecl wsprintfA(char*, const char*, ...);
 IMP WORD    WINAPI RegisterClassExA(const WNDCLASSEXA*);
@@ -115,6 +121,7 @@ IMP HDC     WINAPI BeginPaint(HWND, PAINTSTRUCT*);
 IMP BOOL    WINAPI EndPaint(HWND, const PAINTSTRUCT*);
 IMP BOOL    WINAPI InvalidateRect(HWND, const RECT*, BOOL);
 IMP int     WINAPI MessageBoxA(HWND, const char*, const char*, UINT);
+IMP int     WINAPI MessageBoxW(HWND, const WCHAR*, const WCHAR*, UINT);
 IMP BOOL    WINAPI EnumDisplayMonitors(HDC, const RECT*, BOOL (CALLBACK*)(HMONITOR, HDC, RECT*, LPARAM), LPARAM);
 IMP BOOL    WINAPI GetMonitorInfoA(HMONITOR, MONITORINFOEXA*);
 IMP HMONITOR WINAPI MonitorFromPoint(POINT, DWORD);
@@ -158,6 +165,7 @@ void *memcpy(void *d, const void *s, unsigned n) { unsigned char *p = d; const u
 int _fltused;   /* the one floating-point argument (WIC's alpha threshold, 0.0) makes the compiler ask for it */
 
 #include "launcher_core.inc"
+#include "launcher_saves.inc"  /* the game's save list (the Saves page) */
 
 #ifndef SBM_VERSION
 #define SBM_VERSION "?"
@@ -184,6 +192,10 @@ int _fltused;   /* the one floating-point argument (WIC's alpha threshold, 0.0) 
 #define IDC_VERSION  114
 #define IDC_DMON     115   /* the monitor row's description */
 #define IDC_DRES     116
+#define IDC_SHEAD    190   /* the Saves page: heading, list, note, Delete */
+#define IDC_SLIST    191
+#define IDC_SNOTE    192
+#define IDC_SDEL     193
 #define IDOK_PLAY    1     /* IDOK: Enter plays */
 #define IDCANCEL_CLOSE 2   /* IDCANCEL: Esc closes */
 
@@ -204,7 +216,7 @@ static Mon   g_mon[MAXMON];
 static int   g_nmon;
 static int   g_dpi = 96;
 static HFONT g_font, g_head;
-static int   g_page;              /* 0 Play, 1 About */
+static int   g_page;              /* 0 Play, 1..g_ntabs the settings tabs, g_ntabs + 1 Saves, g_ntabs + 2 About */
 static int   g_module;            /* the display module is installed (0f): scripts\sbm_display.asi + LoadPlugins = 1 */
 static int   g_hasMod;            /* Soulbringer Modern is installed (data\Stealth\Render\D3d7Lib_orig.dll) */
 static int   g_hasGame;           /* SoulbringeVCnoeax.exe is in the folder */
@@ -495,11 +507,13 @@ static HWND add(const char *cls, const char *text, DWORD style, int id) {
 
 static void set_fonts(void) {
     static const int ids[] = { IDC_NAV, IDC_LMON, IDC_MON, IDC_LRES, IDC_RES, IDC_LMODE, IDC_BORDERLESS, IDC_WINDOWED,
-                               IDC_EXCLUSIVE, IDC_MODENOTE, IDC_CHECKS, IDC_ABOUT, IDC_VERSION, IDC_DMON, IDC_DRES, IDC_SDESC, IDOK_PLAY, IDCANCEL_CLOSE };
+                               IDC_EXCLUSIVE, IDC_MODENOTE, IDC_CHECKS, IDC_ABOUT, IDC_VERSION, IDC_DMON, IDC_DRES, IDC_SDESC, IDC_SLIST, IDC_SNOTE, IDC_SDEL,
+                               IDOK_PLAY, IDCANCEL_CLOSE };
     unsigned i;
     for (i = 0; i < sizeof ids / sizeof ids[0]; i++) SendMessageA(item(ids[i]), 0x30 /*WM_SETFONT*/, (WPARAM)g_font, 1);
     SendMessageA(item(IDC_HSCREEN), 0x30, (WPARAM)g_head, 1);
     SendMessageA(item(IDC_HCHECKS), 0x30, (WPARAM)g_head, 1);
+    SendMessageA(item(IDC_SHEAD), 0x30, (WPARAM)g_head, 1);
     SendMessageA(item(IDC_NAV), 0x1A0 /*LB_SETITEMHEIGHT*/, 0, S(36));
     lp_refont();                                 /* the tabs' controls again in the new fonts */
 }
@@ -518,9 +532,13 @@ static void place(int id, int x, int y, int w, int h) {
     SetWindowPos(item(id), 0, x, y, w, h, f);
 }
 
+static void saves_columns(int w);   /* the Saves page (below) */
+static void saves_create(void);
+
 static void layout(void) {
     RECT c;
-    int top, cx, lx, vx, vw, mw, y, cw, ch, bar, play = g_page == 0, about = g_page == g_ntabs + 1, sets = !play && !about;
+    int top, cx, lx, vx, vw, mw, y, cw, ch, bar, play = g_page == 0, saves = g_page == g_ntabs + 1,
+        about = g_page == g_ntabs + 2, sets = !play && !saves && !about;
     static const int playIds[] = { IDC_HSCREEN, IDC_LMON, IDC_MON, IDC_DMON, IDC_LRES, IDC_RES, IDC_DRES, IDC_LMODE,
                                    IDC_BORDERLESS, IDC_WINDOWED, IDC_EXCLUSIVE, IDC_MODENOTE, IDC_HCHECKS, IDC_CHECKS };
     unsigned i;
@@ -552,12 +570,18 @@ static void layout(void) {
     place(IDC_CHECKS, lx, y, cw - lx - S(24), ch - bar - y - S(8));
     place(IDC_ABOUT, lx, top + S(16), cw - lx - S(24), ch - bar - top - S(24));
     place(IDC_SDESC, lx, ch - bar - S(112), cw - lx - S(24), S(104));
+    place(IDC_SHEAD, lx, top + S(16), cw - lx - S(24), S(30));
+    place(IDC_SLIST, lx, top + S(56), cw - lx - S(24), ch - bar - top - S(56 + 104));
+    place(IDC_SNOTE, lx, ch - bar - S(96), cw - lx - S(24 + 150), S(88));
+    place(IDC_SDEL, cw - S(24 + 140), ch - bar - S(94), S(140), S(32));
+    saves_columns(cw - lx - S(24));
     lp_tab(sets ? g_tabPage[g_page - 1] : -1, lx, top + S(12), cw - lx - S(12), ch - bar - top - S(12 + 120));
     place(IDC_VERSION, S(16), ch - bar + S(18), S(300), S(22));
     place(IDOK_PLAY, cw - S(16 + 110 + 10 + 110), ch - bar + S(12), S(110), S(32));
     place(IDCANCEL_CLOSE, cw - S(16 + 110), ch - bar + S(12), S(110), S(32));
     for (i = 0; i < sizeof playIds / sizeof playIds[0]; i++) show(playIds[i], play);
     show(IDC_ABOUT, about);
+    show(IDC_SHEAD, saves); show(IDC_SLIST, saves); show(IDC_SNOTE, saves); show(IDC_SDEL, saves);
     InvalidateRect(g_wnd, 0, 1);
 }
 
@@ -683,6 +707,7 @@ static void create_controls(void) {
     add("LISTBOX", "", vis | tab | grp | 0x1 /*LBS_NOTIFY*/ | 0x100 /*LBS_NOINTEGRALHEIGHT*/ | 0x10 /*LBS_OWNERDRAWFIXED*/ | 0x40 /*LBS_HASSTRINGS*/, IDC_NAV);
     SendMessageA(item(IDC_NAV), 0x180 /*LB_ADDSTRING*/, 0, (LPARAM)"Play");
     lp_init();                                   /* the settings tabs, from the settings table */
+    SendMessageA(item(IDC_NAV), 0x180, 0, (LPARAM)"Saves");
     SendMessageA(item(IDC_NAV), 0x180, 0, (LPARAM)"About");
     SetTimer(g_wnd, LP_TIMER, 150, 0);            /* the focused setting's description */
     SendMessageA(item(IDC_NAV), 0x186 /*LB_SETCURSEL*/, 0, 0);
@@ -710,6 +735,189 @@ static void create_controls(void) {
     add("STATIC", v, vis | 0x80, IDC_VERSION);
     add("BUTTON", "&Play", vis | tab | grp | 0x1 /*BS_DEFPUSHBUTTON*/, IDOK_PLAY);
     add("BUTTON", "Close", vis | tab, IDCANCEL_CLOSE);
+    saves_create();
+}
+
+/* ===================================================================== Saves */
+
+typedef struct { UINT mask; int fmt, cx; WCHAR *text; int textMax, sub, image, order, minW, defW, idealW; } LVCOLUMNW;
+typedef struct { UINT mask; int item, sub; UINT state, stateMask; WCHAR *text; int textMax, image; LPARAM param;
+                 int indent, groupId; UINT columns; UINT *pColumns; int *pColFmt; int group; } LVITEMW;
+typedef struct { HWND from; UINT id; UINT code; } NMHDR;
+typedef struct { NMHDR hdr; WORD vkey; UINT flags; } NMLVKEYDOWN;
+
+static LsSave g_saves[LS_N];      /* save.dat as last read */
+static int    g_saveOk;           /* it was read (the game's 680 bytes) */
+static int    g_saveRow[LS_N];    /* list row -> record */
+static int    g_nsaveRows;
+static int    g_tzBias;           /* seconds to add to UTC for local time */
+
+static void saves_path(char *p) { wsprintfA(p, "%sdata\\save\\save.dat", g_dir); }
+
+/* local time = UTC - Bias (minutes), the daylight part while it is in force */
+static void saves_tz(void) {
+    BYTE tz[172];
+    DWORD r;
+    memset(tz, 0, sizeof tz);
+    r = GetTimeZoneInformation(tz);
+    g_tzBias = -(*(LONG*)tz + (r == 2 /*TIME_ZONE_ID_DAYLIGHT*/ ? *(LONG*)(tz + 168) : 0)) * 60;
+}
+
+/* text into a WCHAR buffer: ANSI (ASCII) and UTF-16 pieces */
+static void wput(WCHAR *o, int *k, int cap, const char *a) { while (*a && *k < cap - 1) o[(*k)++] = (BYTE)*a++; o[*k] = 0; }
+static void wputw(WCHAR *o, int *k, int cap, const unsigned short *a) { while (*a && *k < cap - 1) o[(*k)++] = *a++; o[*k] = 0; }
+
+static void saves_columns(int w) {
+    HWND l = item(IDC_SLIST);
+    int date = S(150), slot = S(60), name = w - date - slot - S(24);
+    if (name < S(120)) name = S(120);
+    SendMessageA(l, 0x101E /*LVM_SETCOLUMNWIDTH*/, 0, name);
+    SendMessageA(l, 0x101E, 1, date);
+    SendMessageA(l, 0x101E, 2, slot);
+}
+
+static int saves_sel(void) {
+    int r = (int)SendMessageA(item(IDC_SLIST), 0x100C /*LVM_GETNEXTITEM*/, (WPARAM)-1, 2 /*LVNI_SELECTED*/);
+    return r >= 0 && r < g_nsaveRows ? g_saveRow[r] : -1;
+}
+
+static void saves_buttons(void) {
+    int run = game_running();
+    EnableWindow(item(IDC_SDEL), !run && g_saveOk && saves_sel() >= 0);
+    SetWindowTextA(item(IDC_SNOTE), run ? "Close the game to delete saves: it keeps the save list in memory and writes it back."
+        : !g_saveOk ? "No save list yet (data\\save\\save.dat): the game makes it at its first save."
+        : !g_nsaveRows ? "No saves."
+        : "Delete empties the row in the game's load and save lists. The save's files are moved to "
+          "SoulbringerModern\\deleted_saves\\, not erased. The autosave is not listed.");
+}
+
+/* save.dat read again and shown (each time the page is opened: the game may have saved meanwhile) */
+static void saves_fill(void) {
+    HWND l = item(IDC_SLIST);
+    char p[340], d[24], n[8];
+    WCHAR w[80];
+    unsigned char *b;
+    int len, i, k;
+    LVITEMW it;
+    saves_path(p);
+    b = (unsigned char*)file_read(p, &len, 0);
+    g_saveOk = ls_parse(b, len, g_saves);
+    heap_free(b);
+    SendMessageA(l, 0x1009 /*LVM_DELETEALLITEMS*/, 0, 0);
+    g_nsaveRows = 0;
+    for (i = 0; g_saveOk && i < LS_N; i++) {
+        if (!ls_has(&g_saves[i])) continue;
+        memset(&it, 0, sizeof it);
+        it.mask = 1 /*LVIF_TEXT*/; it.item = g_nsaveRows;
+        k = 0;
+        if (g_saves[i].name[0]) wputw(w, &k, 80, g_saves[i].name); else wput(w, &k, 80, "(no name)");
+        it.text = w;
+        if ((int)SendMessageA(l, 0x104D /*LVM_INSERTITEMW*/, 0, (LPARAM)&it) < 0) continue;
+        ls_date(g_saves[i].time, g_tzBias, 0, ':', d);
+        k = 0; wput(w, &k, 80, d);
+        it.sub = 1; it.text = w;
+        SendMessageA(l, 0x1074 /*LVM_SETITEMTEXTW*/, (WPARAM)g_nsaveRows, (LPARAM)&it);
+        wsprintfA(n, "%d", g_saves[i].slot);
+        k = 0; wput(w, &k, 80, n);
+        it.sub = 2; it.text = w;
+        SendMessageA(l, 0x1074, (WPARAM)g_nsaveRows, (LPARAM)&it);
+        g_saveRow[g_nsaveRows++] = i;
+    }
+    saves_buttons();
+}
+
+static const char *const g_slotFiles[3] = { "s_ai.sav", "s_main.sav", "s_script.sav" };
+
+/* Delete: the record made empty and the slot's files moved out, all or nothing. 0 and a message on failure. */
+static int saves_delete_row(int i, char *err) {
+    char sd[340], dd[340], f[120], a[400], b[400];
+    unsigned char *t;
+    LsSave now[LS_N];
+    int n, j, moved = 0, shared = 0, ok;
+    if (game_running()) { wsprintfA(err, "Close the game first."); return 0; }
+    saves_path(sd);
+    t = (unsigned char*)file_read(sd, &n, 0);
+    if (!ls_parse(t, n, now) || !ls_same(&now[i], &g_saves[i])) {
+        heap_free(t); wsprintfA(err, "The save list changed since it was shown. Nothing was deleted: look at the list again."); return 0; }
+    for (j = 0; j < LS_N; j++) if (j != i && ls_has(&now[j]) && now[j].slot == now[i].slot) shared = 1;
+    /* SoulbringerModern\deleted_saves\<date> slot<N> <name>[ (2)]\ */
+    wsprintfA(dd, "%sSoulbringerModern", g_dir); CreateDirectoryA(dd, 0);
+    wsprintfA(dd, "%sSoulbringerModern\\deleted_saves", g_dir); CreateDirectoryA(dd, 0);
+    ls_folder_name(&now[i], g_tzBias, f, sizeof f);
+    wsprintfA(dd, "%sSoulbringerModern\\deleted_saves\\%s", g_dir, f);
+    for (j = 2; exists(dd) && j < 100; j++) wsprintfA(dd, "%sSoulbringerModern\\deleted_saves\\%s (%d)", g_dir, f, j);
+    if (!CreateDirectoryA(dd, 0)) { heap_free(t); wsprintfA(err, "Could not create %s", dd); return 0; }
+    /* the list and the record as they were, for putting the save back */
+    wsprintfA(a, "%s\\save.dat.before", dd);
+    wsprintfA(b, "%s\\record.bin", dd);
+    if (!file_write(a, (const char*)t, n) || !file_write(b, (const char*)t + i * LS_REC, LS_REC)) {
+        heap_free(t); wsprintfA(err, "Could not write into %s", dd); return 0; }
+    /* the slot's files (not when another row names the same slot) */
+    for (j = 0; !shared && j < 3; j++) {
+        wsprintfA(a, "%sdata\\save\\save%d\\%s", g_dir, now[i].slot, g_slotFiles[j]);
+        wsprintfA(b, "%s\\%s", dd, g_slotFiles[j]);
+        if (!exists(a)) continue;
+        if (!MoveFileExA(a, b, 2 /*MOVEFILE_COPY_ALLOWED*/)) {
+            wsprintfA(err, "Could not move %s (error %u). Nothing was deleted.", a, GetLastError());
+            break;
+        }
+        moved |= 1 << j;
+    }
+    ok = shared || j == 3;
+    if (ok) {
+        ls_clear(t, i);
+        if (!file_write(sd, (const char*)t, n)) { wsprintfA(err, "Could not write %s. Nothing was deleted.", sd); ok = 0; }
+    }
+    if (!ok)                                     /* the files moved so far go back */
+        for (j = 0; j < 3; j++) if (moved & (1 << j)) {
+            wsprintfA(a, "%sdata\\save\\save%d\\%s", g_dir, now[i].slot, g_slotFiles[j]);
+            wsprintfA(b, "%s\\%s", dd, g_slotFiles[j]);
+            MoveFileExA(b, a, 2);
+        }
+    heap_free(t);
+    return ok;
+}
+
+static void saves_delete(void) {
+    WCHAR m[400];
+    char d[24], e[500];
+    int i = saves_sel(), k = 0;
+    if (i < 0 || !IsWindowEnabled(item(IDC_SDEL))) return;
+    ls_date(g_saves[i].time, g_tzBias, 0, ':', d);
+    wput(m, &k, 400, "Delete the save \"");
+    if (g_saves[i].name[0]) wputw(m, &k, 400, g_saves[i].name); else wput(m, &k, 400, "(no name)");
+    wput(m, &k, 400, "\", saved ");
+    wput(m, &k, 400, d);
+    wput(m, &k, 400, "?\r\n\r\nIts row in the game's lists becomes empty. Its files are moved to "
+                     "SoulbringerModern\\deleted_saves\\.");
+    {   WCHAR c[24]; int q = 0; wput(c, &q, 24, "Soulbringer Modern");
+        if (MessageBoxW(g_wnd, m, c, 4 /*MB_YESNO*/ | 0x30 /*MB_ICONWARNING*/ | 0x100 /*MB_DEFBUTTON2*/) != 6 /*IDYES*/) return; }
+    if (!saves_delete_row(i, e)) MessageBoxA(g_wnd, e, "Soulbringer Modern", 0x10);
+    saves_fill();
+    SetFocus(item(IDC_SLIST));
+}
+
+static void saves_create(void) {
+    const DWORD vis = 0x10000000, tab = 0x10000, grp = 0x20000;
+    LVCOLUMNW c;
+    WCHAR w[16];
+    static const char *const heads[3] = { "Name", "Saved", "Slot" };
+    int i, k;
+    HWND l;
+    saves_tz();
+    add("STATIC", "Saved games", 0x80, IDC_SHEAD);
+    l = CreateWindowExA(0x200 /*WS_EX_CLIENTEDGE*/, "SysListView32", "", 0x40000000 | tab | grp | 0x1 /*LVS_REPORT*/
+                        | 0x4 /*LVS_SINGLESEL*/ | 0x8 /*LVS_SHOWSELALWAYS*/, 0, 0, 10, 10, g_wnd, (HMENU)IDC_SLIST, g_inst, 0);
+    SendMessageA(l, 0x1036 /*LVM_SETEXTENDEDLISTVIEWSTYLE*/, 0x20, 0x20 /*LVS_EX_FULLROWSELECT*/);
+    for (i = 0; i < 3; i++) {
+        memset(&c, 0, sizeof c);
+        k = 0; wput(w, &k, 16, heads[i]);
+        c.mask = 1 | 2 | 4 | 8; c.cx = 100; c.text = w; c.sub = i;
+        SendMessageA(l, 0x1061 /*LVM_INSERTCOLUMNW*/, (WPARAM)i, (LPARAM)&c);
+    }
+    add("STATIC", "", 0x80, IDC_SNOTE);
+    add("BUTTON", "&Delete save...", tab, IDC_SDEL);
+    (void)vis;
 }
 
 /* ===================================================================== Play */
@@ -838,7 +1046,7 @@ static LRESULT CALLBACK wnd_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     {   int bar = (HWND)lp == item(IDC_VERSION);
         int col = bar ? 15 : 5;
         SetBkColor((HDC)wp, GetSysColor(col));
-        if ((HWND)lp == item(IDC_DMON) || (HWND)lp == item(IDC_DRES) || (HWND)lp == item(IDC_MODENOTE) || (HWND)lp == item(IDC_SDESC) || bar)
+        if ((HWND)lp == item(IDC_DMON) || (HWND)lp == item(IDC_DRES) || (HWND)lp == item(IDC_MODENOTE) || (HWND)lp == item(IDC_SDESC) || (HWND)lp == item(IDC_SNOTE) || bar)
             SetTextColor((HDC)wp, GetSysColor(17 /*COLOR_GRAYTEXT: descriptions*/));
         else SetTextColor((HDC)wp, GetSysColor(8 /*COLOR_WINDOWTEXT*/));
         return (LRESULT)GetSysColorBrush(col); }
@@ -872,9 +1080,10 @@ static LRESULT CALLBACK wnd_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         int id = (int)(wp & 0xFFFF), code = (int)(wp >> 16);
         if (id == IDOK_PLAY && IsWindowEnabled(item(IDOK_PLAY))) play();
         else if (id == IDCANCEL_CLOSE) DestroyWindow(w);
+        else if (id == IDC_SDEL) saves_delete();
         else if (id == IDC_NAV && code == 1 /*LBN_SELCHANGE*/) {
             int s = (int)SendMessageA(item(IDC_NAV), 0x188 /*LB_GETCURSEL*/, 0, 0);
-            if (s >= 0 && s != g_page) { g_page = s; layout(); }
+            if (s >= 0 && s != g_page) { g_page = s; if (g_page == g_ntabs + 1) saves_fill(); layout(); }
         } else if (id == IDC_BORDERLESS || id == IDC_WINDOWED || id == IDC_EXCLUSIVE) {
             g_mode = id - IDC_BORDERLESS;
             fill_res();                                /* exclusive on another monitor: only its sizes */
@@ -886,6 +1095,11 @@ static LRESULT CALLBACK wnd_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             int s = (int)SendMessageA(item(IDC_RES), 0x147, 0, 0);
             if (s >= 0 && s < g_nsizes) { g_resW = (int)(g_sizes[s] >> 16); g_resH = (int)(g_sizes[s] & 0xFFFF); }
         }
+        return 0; }
+    case 0x4E: { /* WM_NOTIFY: the save list's selection and its Delete key */
+        NMHDR *h = (NMHDR*)lp;
+        if (h->id == IDC_SLIST && h->code == (UINT)-101 /*LVN_ITEMCHANGED*/) saves_buttons();
+        else if (h->id == IDC_SLIST && h->code == (UINT)-155 /*LVN_KEYDOWN*/ && ((NMLVKEYDOWN*)lp)->vkey == 0x2E /*VK_DELETE*/) saves_delete();
         return 0; }
     case 0x113: /* WM_TIMER: the settings tabs (focus, saving, building) */
         if (wp == LP_TIMER) lp_tick(g_page > 0 && g_page <= g_ntabs);

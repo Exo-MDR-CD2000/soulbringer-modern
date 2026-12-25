@@ -22,6 +22,7 @@ BeginPaint@8
 EndPaint@8
 InvalidateRect@12
 MessageBoxA@16
+MessageBoxW@16
 EnumDisplayMonitors@16
 GetMonitorInfoA@8
 MonitorFromPoint@12

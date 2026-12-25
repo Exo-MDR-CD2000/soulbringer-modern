@@ -13,6 +13,7 @@ typedef unsigned long DWORD;
 #define SBM_VERSION "test"
 #include "../../src/settings_table.inc"
 #include "../../src/launcher/launcher_rows.inc"
+#include "../../src/launcher/launcher_saves.inc"
 
 /* every row of every tab read from a file (t), set to each other value and back: byte for byte the
    file; with def = 1 every row read must equal the table's default (the shipped files) */
@@ -53,6 +54,59 @@ static int set(char *t, const char *sec, const char *key, const char *val) {
     int ch, n = lc_ini_set(t, (int)strlen(t), 4096, sec, key, val, &ch);
     if (n >= 0) t[n] = 0;
     return ch;
+}
+
+/* the save list (launcher_saves.inc): a table like the test folder's (2026-12-25), row 2 deleted */
+static void put16(unsigned char *p, unsigned v) { p[0] = (unsigned char)v; p[1] = (unsigned char)(v >> 8); }
+static void saves_test(void) {
+    static unsigned char b[LS_SIZE], c[LS_SIZE];
+    static const char *names[LS_N] = { "new test save", "andrus letter test", "trade window test", "sdfgsdfg",
+                                       "another test save from boat, a name of sixty-four characters!!" };
+    static const unsigned times[LS_N] = { 0x6b19bb3c, 0x6b235fb0, 0x6b2366b0, 0x6b28790d, 0x6b2db5cb };
+    LsSave s[LS_N], e[LS_N];
+    char d[32], f[80];
+    int i, j, k;
+    memset(b, 0, sizeof b);
+    for (i = 0; i < LS_N; i++) {
+        unsigned char *r = b + i * LS_REC;
+        put16(r, (unsigned)i);
+        for (j = 0; names[i][j]; j++) put16(r + 2 + 2 * j, (unsigned char)names[i][j]);
+        put16(r + 0x82, 1);
+        put16(r + 0x84, times[i] & 0xFFFF); put16(r + 0x86, times[i] >> 16);
+    }
+    CHECK(!ls_parse(b, LS_SIZE - 1, s), "a short save.dat is refused");
+    CHECK(ls_parse(b, LS_SIZE, s), "save.dat read");
+    for (i = 0; i < LS_N; i++) {
+        CHECK(s[i].slot == i && ls_has(&s[i]) && s[i].used == 1 && s[i].time == times[i], "row %d: slot %d time %x", i, s[i].slot, s[i].time);
+        for (j = 0; names[i][j] && s[i].name[j] == (unsigned char)names[i][j]; j++) ;
+        CHECK(!names[i][j] && !s[i].name[j], "row %d: name", i);
+    }
+    /* times as the slot files' (UTC-7 on the test PC): 2026-12-24 17:16:11 */
+    ls_date(times[4], -7 * 3600, 0, ':', d);
+    CHECK(strcmp(d, "2026-12-24 17:16") == 0, "date: %s", d);
+    ls_date(times[0], -7 * 3600, 1, '.', d);
+    CHECK(strcmp(d, "2026-12-09 13.34.04") == 0, "date with seconds: %s", d);
+    ls_date(0, 0, 1, ':', d);
+    CHECK(strcmp(d, "1970-01-01 00:00:00") == 0, "epoch: %s", d);
+    ls_date(951782400u + 86399, 0, 1, ':', d);
+    CHECK(strcmp(d, "2000-02-29 23:59:59") == 0, "leap day: %s", d);
+    ls_date(10, -3600, 0, ':', d);
+    CHECK(strcmp(d, "1970-01-01 00:00") == 0, "before the epoch kept at it: %s", d);
+    /* folder names: no ':', other characters '_', 40 at most */
+    ls_folder_name(&s[4], -7 * 3600, f, sizeof f);
+    CHECK(strcmp(f, "2026-12-24 17.16.11 slot4 another test save from boat_ a name of s") == 0, "folder: %s", f);
+    ls_folder_name(&s[3], -7 * 3600, f, sizeof f);
+    CHECK(strcmp(f, "2026-12-20 17.55.41 slot3 sdfgsdfg") == 0, "folder: %s", f);
+    /* deleting row 2: only its 136 bytes change, to the game's own empty record */
+    memcpy(c, b, sizeof b);
+    ls_clear(c, 2);
+    for (k = 0; k < LS_SIZE; k++) {
+        int in = k >= 2 * LS_REC && k < 3 * LS_REC;
+        int want = !in ? b[k] : (k - 2 * LS_REC < 2 ? 0xFF : 0);
+        if (c[k] != want) { CHECK(0, "byte %d after deleting row 2: %02x", k, c[k]); break; }
+    }
+    CHECK(ls_parse(c, LS_SIZE, e) && e[2].slot == -1 && !ls_has(&e[2]) && !e[2].name[0] && !e[2].time, "row 2 empty");
+    CHECK(ls_same(&e[1], &s[1]) && ls_same(&e[3], &s[3]) && !ls_same(&e[2], &s[2]), "other rows the same");
 }
 
 int main(int argc, char **argv) {
@@ -203,6 +257,7 @@ int main(int argc, char **argv) {
         CHECK(f != 0, "open %s", argv[2]);
         if (f) { n = (int)fread(a, 1, sizeof a - 1, f); fclose(f); rows_round_trip(a, n, SM_DXW, 1, argv[2]); }
     }
+    saves_test();
     if (fails) { printf("%d FAILED\n", fails); return 1; }
     printf("ALL PASSED\n");
     return 0;
