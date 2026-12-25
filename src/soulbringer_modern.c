@@ -117,7 +117,8 @@ static int     g_cfgMenuButtons = 1;    /* [Fixes] MenuButtons (experimental): t
 static int     g_cfgItemNumbers = 1;    /* [Fixes] ItemNumbers (experimental): prices and counts in front of the 3D items (item_numbers.inc) */
 static int     g_cfgMenuHudOrbs = 1;    /* [Fixes] MenuHudOrbs (experimental): the bottom bar's orbs on menu screens unsmoothed (menu_orbs.inc) */
 static int     g_cfgTextBufferFlush = 1; /* [Fixes] LongText (experimental, 2026-12-07): the layout flushed before the renderer draws a full vertex buffer early, so long text (item descriptions at 4K) is placed whole (text_buffer.inc) */
-static int     g_cfgHudFade = 100;      /* [Interface] HudFade (experimental, live; 2026-12-24, HUD fade phase 2H): the HUD's opacity while the mouse is away (hud_fade.inc): 100 = always solid, 0 = hidden, 1-99 = see-through */
+static int     g_cfgHudFadeTime = 100;  /* [Interface] HudFadeTime (experimental, live; 2026-12-24, HUD fade phase 3): the fade's delay and length in percent of 0.3 s + 0.4 s (hud_fade.inc) */
+static int     g_cfgHudOpacity = 100;      /* [Interface] HudOpacity (experimental, live; 2026-12-24, HUD fade phase 2H; named HudFade until 2026-12-24, never released): the HUD's opacity while the mouse is away (hud_fade.inc): 100 = always solid, 0 = hidden, 1-99 = see-through */
 static int     g_cfgHudFadeLayers = 1;  /* [Debug] HudFadeLayers (developer only, not in the shipped ini; 2026-12-24, plan U4/4c (a)): 1 = the see-through HUD's overlapping layers blended once (depth pre-pass, hud_fade.inc); 0 = each layer on its own */
 static int     g_cfgHudFadeTest = 100;  /* [Debug] HudFadeTest (developer only, not in the shipped ini; 2026-12-24, HUD fade phase 1H): 0 = the HUD hidden in gameplay (hud_fade.inc); 100 = off */
 static int     g_cfgHudCompass = 0;     /* [Fixes] HudCompass (experimental, off by default: user 2026-12-07, the original look until all smoothing can go; docs/OPTIONS_SCREEN_SHARPNESS.md): the compass unsmoothed (hud_compass.inc) */
@@ -452,7 +453,8 @@ static void init(void) {
         g_cfgMenuTexels = (int)GetPrivateProfileIntA("Fixes", "MenuTexels", 1, ini);   /* experimental, on */
         g_cfgMenuButtons = (int)GetPrivateProfileIntA("Fixes", "MenuButtons", 1, ini); /* experimental, on */
         g_cfgChoiceHighlight = (int)GetPrivateProfileIntA("Interface", "ChoiceHighlight", 1, ini); /* experimental, on */
-        g_cfgHudFade = (int)GetPrivateProfileIntA("Interface", "HudFade", 100, ini);   /* experimental, off (100) */
+        g_cfgHudOpacity = (int)GetPrivateProfileIntA("Interface", "HudOpacity", 100, ini);   /* experimental, off (100) */
+        g_cfgHudFadeTime = (int)GetPrivateProfileIntA("Interface", "HudFadeTime", 100, ini);   /* percent of the fade's times */
         g_cfgItemNumbers = (int)GetPrivateProfileIntA("Fixes", "ItemNumbers", 1, ini); /* experimental, on */
         g_cfgMenuHudOrbs = (int)GetPrivateProfileIntA("Fixes", "MenuHudOrbs", 1, ini); /* experimental, on */
         g_cfgHudCompass = (int)GetPrivateProfileIntA("Fixes", "HudCompass", 0, ini);   /* experimental, off */
@@ -516,7 +518,7 @@ static void init(void) {
             g_cfgMouseSpeed = 100; g_cfgMouseFollow = 0; g_cfgCameraSpeed = 100;   /* the cursor and camera move by the mouse counts, as shipped */
             g_cfgWideBar = 0;          /* the widescreen bar is drawn from a texture of our own */
             g_cfgHudFadeTest = 100;    /* the HUD as the game draws it */
-            g_cfgHudFade = 100;        /* ... always shown */
+            g_cfgHudOpacity = 100;        /* ... always shown */
             g_cfgFullColor = 0;        /* the game's own compressed textures */
             g_cfgWideMenus = 0;        /* the menus' side strips too */
             g_cfgHudMouse = 0; g_cfgTextHook = 0; g_cfgFontPlaces = 0; g_cfgHideSpaceQuads = 0; g_cfgUiFont = 0; g_cfgNumFont = 0; g_cfgCredFont = 0; g_cfgMenuFont = 0; g_cfgNameFont = 0; g_cfgTipFont = 3; g_cfgJournalFont = 3;
@@ -1757,8 +1759,9 @@ static int hf_depth_ok(void) {
 }
 #define HF_DEPTH_OK() hf_depth_ok()
 #define HF_COMBAT_LOG(on, why) do { if (g_cfgLog) LOG("hud fade: %s\r\n", (on) ? ((why) == 1 ? "combat: the enemy's gauge is shown (HUD solid)" : (why) == 2 ? "combat: health went down (HUD solid)" : "combat: mana went down (HUD solid)") : "combat over (3 s without the enemy's gauge or a loss of health or mana)"); } while (0)   /* hud_fade.inc */
+#define HF_LOW_LOG(on) do { if (g_cfgLog) LOG("hud fade: %s\r\n", (on) ? "health below 30 % (HUD solid)" : "health at 30 % or more"); } while (0)   /* hud_fade.inc */
 #define HF_PRE_CALLER 0x005EF44Cu      /* RenderAllBuffers of the empty pass between the last world pass and the late one (session 22212 capture 1) */
-#define HF_LOG(over) do { if (g_cfgLog) LOG("hud fade: mouse %s the HUD\r\n", (over) ? "over" : "away from"); } while (0)   /* hud_fade.inc, HudFade=0 */
+#define HF_LOG(over) do { if (g_cfgLog) LOG("hud fade: mouse %s the HUD\r\n", (over) ? "over" : "away from"); } while (0)   /* hud_fade.inc, HudOpacity below 100 */
 static void sm_cursor(const float* e, DWORD bucket, DWORD mat, DWORD a3);   /* settings_menu.inc: the placed cursor, drawn again over the menu */
 #define UI_CURSOR_HOOK sm_cursor
 #define SC_AVAILABLE (g_fn[IDX_RenderAllBuffers] != 0)

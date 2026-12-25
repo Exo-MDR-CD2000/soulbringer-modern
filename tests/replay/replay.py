@@ -2386,7 +2386,7 @@ def hud_fade_test(exe):
     m += ['b 004A9195 4A 6'] + c(27.5, 405.938, 78.333, 420, 33/256, 177/256, 93/256, 191/256) + ['R', 'e']
     a, _ = run(0, 0, 0, m); b2, _ = run(100, 0, 0, m)
     if a != b2: errs.append('HudFadeTest=0: a menu frame changed')
-    # --- [Interface] HudFade (phases 2H, 2F): solid at once over the HUD; 300 ms after the mouse leaves it fades over 400 ms to HudFade (0 = hidden)
+    # --- [Interface] HudOpacity (phases 2H, 2F): solid at once over the HUD; 300 ms after the mouse leaves it fades over 400 ms to HudOpacity (0 = hidden)
     small = ['BC FF808080', 'b 004B686A 4A 6'] + c(0, 420, 213.333, 480, 0, 192/256, 1, 1) + ['b 004B686A 49 6'] + c(536.667, 0, 640, 240, 132/256, 0, 1, 1)
     def seq(hfd, steps, extra=()):
         """steps: (ms, ('C', x, y) | ('D', dx, dy) | None, 'g' gameplay | 'm' menu); one frame each (one late pass);
@@ -2434,6 +2434,12 @@ def hud_fade_test(exe):
     want50 = [127, 'S', 'S', 255 * cur(310, 50) // 100, 255 * cur(490, 50) // 100, 127, 'S', None, 'S', 127]
     if got != want50: errs.append(f'HudFade=50: per frame {got}, expected {want50} (half alpha away, solid over the HUD, never hidden)')
     if any(x and x != ('S', 'S') for x in seq(100, steps)): errs.append('HudFade=100: the HUD was not solid')
+    # [Interface] HudFadeTime scales the delay and the fade: 50 % = 150 ms + 200 ms, 200 % = 600 ms + 800 ms
+    for pct, d, f in ((50, 150, 200), (200, 600, 800)):
+        ts = [(1000, world, 'g'), (1010, column, 'g'), (1010 + d - 10, world, 'g'), (1010 + d + f // 2, None, 'g'), (1010 + d + f + 10, None, 'g')]
+        got = [x[0] for x in seq(0, ts, [f'HTM {pct}'])][1:]   # the first frame only starts the clock
+        wt = ['S', 'S', 255 * (100 - 100 * (f // 2) // f) // 100, 'H']
+        if got != wt: errs.append(f'HudFadeTime={pct}: per frame {got}, expected {wt}')
     # the real mouse of HudMouse: over the drawn column while the game's cursor is elsewhere
     r = seq(0, [(1000, ('C', 1000, 800), 'g'), (1500, ('D', 2700, -300), 'g')])
     if [x[0] for x in r] != ['H', 'S']: errs.append(f'HudFade=0 with HudMouse: {r} (expected hidden, then shown when the real mouse is over the column)')
@@ -2551,7 +2557,16 @@ def hud_fade_test(exe):
     got = seqc(0, steps[:4])
     if got != ['H', 'H', 'H', 'S']: errs.append(f'combat, HudFade=0: {got} (expected hidden, then shown when health goes down)')
     if any(x != 'S' for x in seqc(100, steps)): errs.append('combat, HudFade=100: the HUD was not solid')
-    print(f"{'ok  ' if not errs else 'FAIL'} hud fade: HudFadeTest=0 hides column, bar, orb tops, compass, fills, labels and models, and our own HUD quads (right and extended); cursor, quest message, world text and menus kept; 100 changes nothing; HudFade: solid at once over or near the HUD (game cursor and HudMouse) and after a menu, 300 ms after leaving it fades over 400 ms to HudFade (0 hidden, 50 half); 100 and Layout=0 always solid; HudFadeTest=50: early HUD quads copied, collapsed and drawn at half alpha in the late pass at their places (right and extended), the late pass's HUD text scaled in place, cursor and world text kept; overlapping layers: a depth pre-pass at alpha 4 in the pass before the late one, one depth per layer ranked by the game's depth (later on ties), late copies half a step nearer; none with HudFadeLayers=0, without the depth test, solid or hidden, or without that pass; combat: solid while the enemy's gauge is drawn and 3 s after it or after health or mana goes down, then the delay and fade (right and extended)")
+    # low health (phase 3): solid while the health fill is below 30 % of a full one (122.5 canvas units); one frame late, then the delay and fade
+    low = [(1000, 30, 140, 0), (1100, 30, 140, 0), (5000, 30, 140, 0), (5100, 60, 140, 0), (5150, 60, 140, 0), (5600, 60, 140, 0), (6200, 60, 140, 0), (7000, 36, 140, 0), (7050, 37, 140, 0), (8000, 37, 140, 0)]
+    # 7000: 36 < 36.75 is low and also a drop from 60 (the 3 s combat hold runs to 10000); 37 is not low
+    wantl = [127, 'S', 'S', 'S', 'S', fade(500), 127, 127, 'S', 'S']
+    for wide in (0, 1):
+        got = seqc(50, low, wide)
+        if got != wantl: errs.append(f'low health ({"extended" if wide else "right"}): per frame {got}, expected {wantl}')
+    got = seqc(50, [(1000, 40, 140, 0), (1100, 40, 140, 0), (2000, 40, 140, 0)])
+    if got != [127, 127, 127]: errs.append(f'low health: 40 of 122.5 (33 %) made the HUD solid: {got}')
+    print(f"{'ok  ' if not errs else 'FAIL'} hud fade: HudFadeTest=0 hides column, bar, orb tops, compass, fills, labels and models, and our own HUD quads (right and extended); cursor, quest message, world text and menus kept; 100 changes nothing; HudFade: solid at once over or near the HUD (game cursor and HudMouse) and after a menu, 300 ms after leaving it fades over 400 ms to HudFade (0 hidden, 50 half); 100 and Layout=0 always solid; HudFadeTest=50: early HUD quads copied, collapsed and drawn at half alpha in the late pass at their places (right and extended), the late pass's HUD text scaled in place, cursor and world text kept; overlapping layers: a depth pre-pass at alpha 4 in the pass before the late one, one depth per layer ranked by the game's depth (later on ties), late copies half a step nearer; none with HudFadeLayers=0, without the depth test, solid or hidden, or without that pass; combat: solid while the enemy's gauge is drawn and 3 s after it or after health or mana goes down, then the delay and fade (right and extended); low health: solid while the health fill is below 30 % of full")
     for e in errs: print('       ' + e)
     return 1 if errs else 0
 
@@ -4189,7 +4204,7 @@ def stock_lists():
     # switched off in the Stock block of init() (soulbringer_modern.c): setting -> the variable assigned there
     OFF = {('Display', 'Widescreen'): 'g_cfgWide', ('Display', 'MaxAspect'): 'g_cfgMaxAspect', ('Interface', 'Layout'): 'g_cfgLayout',
            ('Textures', 'FullColor'): 'g_cfgFullColor', ('Interface', 'WideMenus'): 'g_cfgWideMenus', ('Interface', 'CursorSize'): 'g_cfgCursor', ('Interface', 'MouseSpeed'): 'g_cfgMouseSpeed', ('Interface', 'MouseSpeedFollowsScreen'): 'g_cfgMouseFollow', ('Interface', 'CameraSpeed'): 'g_cfgCameraSpeed', ('Debug', 'HudMouse'): 'g_cfgHudMouse', ('Debug', 'TextHook'): 'g_cfgTextHook',
-           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('FontFixes', 'JournalSpacing'): 'g_cfgJournalSpacing', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuTexels'): 'g_cfgMenuTexels', ('Fixes', 'MenuButtons'): 'g_cfgMenuButtons', ('Interface', 'ChoiceHighlight'): 'g_cfgChoiceHighlight', ('Fixes', 'ItemNumbers'): 'g_cfgItemNumbers', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Debug', 'HudFadeTest'): 'g_cfgHudFadeTest', ('Interface', 'HudFade'): 'g_cfgHudFade', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('Fixes', 'SharpCursor'): 'g_cfgSharpCursor', ('Fixes', 'SharpMovementTrail'): 'g_cfgSharpMovementTrail', ('Fixes', 'SharpPlayer'): 'g_cfgSharpPlayer', ('Fixes', 'SharpNPCs'): 'g_cfgSharpNPCs', ('Fixes', 'TextureEdges'): 'g_cfgTextureEdges', ('Fixes', 'OptionsScreen'): 'g_cfgOptionsScreen', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Interface', 'MenuKey'): 'g_cfgMenuKey', ('Interface', 'Subtitles'): 'g_cfgSubtitles',
+           ('Debug', 'FontPlaces'): 'g_cfgFontPlaces', ('FontFixes', 'HideSpaceQuads'): 'g_cfgHideSpaceQuads', ('FontFixes', 'JournalSpacing'): 'g_cfgJournalSpacing', ('Fixes', 'HudOrbTops'): 'g_cfgHudOrbTops', ('Fixes', 'HudTexels'): 'g_cfgHudTexels', ('Fixes', 'MenuTexels'): 'g_cfgMenuTexels', ('Fixes', 'MenuButtons'): 'g_cfgMenuButtons', ('Interface', 'ChoiceHighlight'): 'g_cfgChoiceHighlight', ('Fixes', 'ItemNumbers'): 'g_cfgItemNumbers', ('Fixes', 'HudCompass'): 'g_cfgHudCompass', ('Debug', 'HudFadeTest'): 'g_cfgHudFadeTest', ('Interface', 'HudOpacity'): 'g_cfgHudOpacity', ('Fixes', 'LongText'): 'g_cfgTextBufferFlush', ('Fixes', 'DialogBoxes'): 'g_cfgDialogBoxes', ('Fixes', 'SharpCursor'): 'g_cfgSharpCursor', ('Fixes', 'SharpMovementTrail'): 'g_cfgSharpMovementTrail', ('Fixes', 'SharpPlayer'): 'g_cfgSharpPlayer', ('Fixes', 'SharpNPCs'): 'g_cfgSharpNPCs', ('Fixes', 'TextureEdges'): 'g_cfgTextureEdges', ('Fixes', 'OptionsScreen'): 'g_cfgOptionsScreen', ('FontFixes', 'WideTextLines'): 'g_cfgTextSpacing', ('FontFixes', 'DescriptionSpacing'): 'g_cfgDescSpacing', ('Interface', 'DragScrollBar'): 'g_cfgDragScroll', ('Fixes', 'ScrollThumbOnTop'): 'g_cfgThumbOnTop', ('FontFixes', 'MenuSpacing'): 'g_cfgMenuOverhang', ('FontFixes', 'InterfaceSpacing'): 'g_cfgUiSpacing', ('FontFixes', 'EvenLetterHeights'): 'g_cfgTextBaseline', ('FontFixes', 'NamesTooltipsSpacing'): 'g_cfgTextFontSpacing', ('Fixes', 'MenuHudOrbs'): 'g_cfgMenuHudOrbs', ('Sound', 'EaxNotice'): 'g_cfgEaxNotice', ('Interface', 'MenuKey'): 'g_cfgMenuKey', ('Interface', 'Subtitles'): 'g_cfgSubtitles',
            ('Fixes', 'PathfindingFix'): 'g_cfgPathFix', ('Fonts', 'Interface'): 'g_cfgUiFont', ('Fonts', 'Numbers'): 'g_cfgNumFont',
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
@@ -4199,7 +4214,7 @@ def stock_lists():
                    ('Display', 'Mode'): ('display/sbm_display.c', '"Stock", 0, ini) == 1) return;'),   # the display module does nothing under Stock
                    ('Display', 'Monitor'): ('display/sbm_display.c', '"Stock", 0, ini) == 1) return;')}   # read after that return (LAUNCHER_PLAN E5)
     # only matter while a feature Stock switches off is on
-    FOLLOW = {('Interface', 'Hud'), ('Debug', 'HudFadeLayers'), ('Interface', 'DragGrabMargin'), ('Text', 'Preset'), ('Fonts', 'All'), ('FontFixes', 'MenuQTail'), ('Debug', 'FontPageScale'), ('Textures', 'CacheMB'), ('Textures', 'Compress'), ('Textures', 'DiskCache'), ('Textures', 'MaxSize'),
+    FOLLOW = {('Interface', 'Hud'), ('Debug', 'HudFadeLayers'), ('Interface', 'HudFadeTime'), ('Interface', 'DragGrabMargin'), ('Text', 'Preset'), ('Fonts', 'All'), ('FontFixes', 'MenuQTail'), ('Debug', 'FontPageScale'), ('Textures', 'CacheMB'), ('Textures', 'Compress'), ('Textures', 'DiskCache'), ('Textures', 'MaxSize'),
               ('Textures', 'ReserveMB'), ('Textures', 'PackDir'),
               ('Launcher', 'Device'), ('Launcher', 'GraphicsMode')}   # [Launcher]: GOG's LauncherConfig.ini, read only in windowed mode (2c)
     # record or measure only: nothing on screen changes

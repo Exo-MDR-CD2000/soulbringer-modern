@@ -86,7 +86,8 @@ static int g_cfgWideMenus = 1;     /* "WM <cfg> <texture ready> <slot of the mai
 static int g_cfgHudTexels = 1;     /* "HT <0|1>": [Fixes] HudTexels (hud_texels.inc) */
 static unsigned g_hfNow;            /* "HFT <ms>": the clock hud_fade.inc reads */
 #define HF_TICKS() g_hfNow
-static int g_cfgHudFade = 100;     /* "HFD <percent>": [Interface] HudFade (hud_fade.inc); 0 = hidden while the mouse is away */
+static int g_cfgHudOpacity = 100;     /* "HFD <percent>": [Interface] HudOpacity (hud_fade.inc); 0 = hidden while the mouse is away */
+static int g_cfgHudFadeTime = 100;    /* "HTM <percent>": [Interface] HudFadeTime, the delay and fade in percent */
 static int g_cfgHudFadeTest = 100; /* "HF <percent>": [Debug] HudFadeTest (hud_fade.inc); 0 = the HUD hidden */
 static int g_cfgHudFadeLayers = 1; /* "HL <0|1>": [Debug] HudFadeLayers (hud_fade.inc): the depth pre-pass */
 static int g_hfDepthOk = 1;        /* "HZ <0|1>": the device's depth test as the pre-pass needs it (the DLL reads it) */
@@ -332,7 +333,8 @@ int main(void) {
         else if (!strcmp(t, "CL")) { if (scanf("%d", &g_cfgChoiceHighlight) != 1) return 1; }   /* [Interface] ChoiceHighlight */
         else if (!strcmp(t, "CU")) { unsigned m; if (scanf("%x %f %f %f %f", &m, &g_hCu[0], &g_hCu[1], &g_hCu[2], &g_hCu[3]) != 5) return 1; g_hCuMat = m; g_hCuOk = m != 0; }   /* the hyphen */
         else if (!strcmp(t, "MO")) { if (scanf("%d", &g_cfgMenuHudOrbs) != 1) return 1; }   /* [Fixes] MenuHudOrbs */
-        else if (!strcmp(t, "HFD")) { if (scanf("%d", &g_cfgHudFade) != 1) return 1; }   /* [Interface] HudFade */
+        else if (!strcmp(t, "HFD")) { if (scanf("%d", &g_cfgHudOpacity) != 1) return 1; }   /* [Interface] HudOpacity */
+        else if (!strcmp(t, "HTM")) { if (scanf("%d", &g_cfgHudFadeTime) != 1) return 1; }   /* [Interface] HudFadeTime */
         else if (!strcmp(t, "HFT")) { if (scanf("%u", &g_hfNow) != 1) return 1; }   /* the clock */
         else if (!strcmp(t, "HF")) { if (scanf("%d", &g_cfgHudFadeTest) != 1) return 1; }   /* [Debug] HudFadeTest */
         else if (!strcmp(t, "HL")) { if (scanf("%d", &g_cfgHudFadeLayers) != 1) return 1; }   /* [Debug] HudFadeLayers */

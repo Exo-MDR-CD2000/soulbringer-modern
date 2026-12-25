@@ -3762,3 +3762,18 @@ Session 32624 showed zero matches with the callback check enabled despite a 54-s
 - **Tests:** replay "hud fade" + combat (`HudFade=50`, right and extended): first fills (no sign), health down (solid from the next frame, held 3 s, then delay and fade), the enemy gauge (solid while drawn and 3 s after), mana down, health and mana up (no sign); `HudFade=0`: shown when health goes down; 100 always solid. Mutations caught (enemy gauge ignored; no hold; healing counted). Replay ALL PASSED.
 - **Installed:** `D3d7Lib.dll` `b751af8622b4` (three places; backups `.bak-2026-12-24-before-hudfade-combat` of `461743e57ff4`). Docs: shipped ini comment, SETTINGS.txt, README, CHANGELOG. Not yet seen in game.
 - **In game:** user: "I think that worked out nicely" (no screenshot or log reviewed).
+
+## 2026-12-24: HUD fade phase 3: solid at low health
+
+- **User:** "work on phase 3 of the HUD fade"; asked which rules: low health chosen; not chosen: a show-HUD key ("No key"), gauges that never fade, settings for the times.
+- **Code** (`hud_fade.inc`): `hf_fill` also notes whether the player's health fill is shorter than `HF_LOW_PCT` (30) % of a full one (`HF_FULL_C` = 122.5 canvas units: 147 texels at 640 canvas per 768 texels; the enemy's full fill measures 122.17); `hf_mouse` treats low health like the mouse over the HUD (solid; the usual delay and fade once health is back at 30 % or more). Log (`Log=1`): `hud fade: health below 30 % (HUD solid)` / `health at 30 % or more`. No setting.
+- **Tests:** replay "hud fade" + low health (right and extended): low from the first fill (solid from the next frame), held while low, delay and fade after it rises, 36 of 122.5 low and 37 not, 40 (33 %) never solid. Two mutations caught (the rule never applied; threshold 40 %). Replay ALL PASSED.
+- **Installed:** `D3d7Lib.dll` `952b3b04729e` (three places; backups `.bak-2026-12-24-before-hudfade-lowhealth` of `b751af8622b4`). Not yet seen in game.
+
+## 2026-12-24: HUD fade: HudFade renamed HudOpacity, HudFadeTime added
+
+- **Low health checked in game** (session 10572, screenshots `SBM_10572_001`-`003`): the log has `health below 30 % (HUD solid)` / `at 30 % or more` twice each and one fight by the enemy's gauge.
+- **User:** rename the setting and add a timing helper; chose "HUD opacity" and one overall speed (HUD_FADE_PLAN section 9).
+- **Rename** (old key not read, never released): `[Interface] HudFade` -> `[Interface] HudOpacity` ("HUD opacity"); `g_cfgHudFade` -> `g_cfgHudOpacity` in the DLL, harness and live-settings test; shipped ini, SETTINGS (and its live list), README, CHANGELOG, tests/README. The test folder's ini converted (`HudFade=50` -> `HudOpacity=50`, backup `.bak-2026-12-24-before-hudopacity`).
+- **`[Interface] HudFadeTime`** (25-400 %, default 100, live): `hf_mouse` scales `HF_DELAY_MS` and `HF_FADE_MS` by it. Replay: 50 % (150 + 200 ms) and 200 % (600 + 800 ms), harness `HTM` (`HFT` was already the clock); mutation (times not scaled) caught. Replay and launcher smoke ALL PASSED.
+- **Installed:** `D3d7Lib.dll` `afc280ec3bb1` (three places), `SoulbringerModern.exe` `7c6d66420cdf` (the new rows), `default_settings.ini` = the shipped ini; backups `.bak-2026-12-24-before-hudopacity`. **Checked in game** (user: "Checked, they work").

@@ -2,10 +2,11 @@
  * ui_layout.inc after ui_hud_aim and the HUD mouse). The game draws the HUD before the world and holds the world
  * back by depth (plan section 2c); a collapsed quad draws nothing and writes no depth, so the world (already drawn
  * there by the game) shows where the HUD was.
- * [Interface] HudFade (phases 2H, 2F; experimental, live, default 100, Stock off): the HUD's opacity in percent
+ * [Interface] HudOpacity (phases 2H, 2F; experimental, live, default 100, Stock off; named HudFade until 2026-12-24): the HUD's opacity in percent
  *   while the mouse is away from it: 100 = always solid, 0 = hidden, 1-99 = see-through. Solid at once when the
  *   real mouse (HudMouse's g_hmRX/RY, else the game's cursor) comes over a drawn HUD part (ui_hud_aim, a margin of
- *   HF_MARGIN canvas px to its left and above); HF_DELAY_MS after it leaves it fades to HudFade over HF_FADE_MS
+ *   HF_MARGIN canvas px to its left and above); HF_DELAY_MS after it leaves it fades to HudOpacity over HF_FADE_MS
+ *   (both times scaled by [Interface] HudFadeTime, 25-400 %, default 100; live)
  *   (to 0 through see-through, then hidden); solid again after a menu or a conversation.
  * [Debug] HudFadeTest (developer only, not in the shipped ini; default 100, Stock off): 0 = the HUD always
  *   hidden, no mouse logic (phase 1H); 1-99 = the HUD always see-through at that percent (phase 1F, below).
@@ -30,6 +31,8 @@
  * it" (solid; the delay and fade follow when the fight is over). hf_fill gets every gauge fill the game draws in
  * gameplay (wh_is_fill, before the layout moves it): enemy = left edge right of canvas x 300, else the player's
  * health (upper row) or mana (lower row), compared with its last width.
+ * Low health (phase 3, user's choice 2026-12-24): solid while the player's health fill is shorter than HF_LOW_PCT of
+ * a full one (HF_FULL_C canvas units = 147 texels at 640 canvas per 768 texels).
  * Hiding: every HUD quad of a gameplay frame collapsed to a point (as HideSpaceQuads), our own HUD quads
  * (wh_emit, ot_emit, hc_emit) dropped before they are drawn. The HUD = a quad whose place before the layout is in
  * the right column (x >= 536, bottom <= 421 in the 640 x 480 canvas, with the column seen) or on the bottom bar
@@ -40,7 +43,7 @@
 #define HF_TICKS() GetTickCount()
 #endif
 #define HF_DELAY_MS 300u               /* solid this long after the mouse leaves the HUD (user, 2026-12-24: instant in, slow out) */
-#define HF_FADE_MS  400u               /* then fades to HudFade over this long */
+#define HF_FADE_MS  400u               /* then fades to HudOpacity over this long (both at HudFadeTime 100 %) */
 #define HF_MARGIN   6.0f               /* canvas px: the HUD shows when the mouse is this near it (left of the column, above the bar) */
 #define HF_LATE_CALLER 0x005EFB36u     /* RenderAllBuffers of the pass after the last world pass (session 25768 capture 1) */
 #define HF_MAX 160                     /* HUD quads kept per frame (seen: about 40 quads and 30 model triangles) */
@@ -54,7 +57,7 @@ static int g_hfPct;                    /* the percent the copies are drawn at */
 static int g_hfLogged;                 /* log: 1 the late pass used, 2 EndFrame used */
 static unsigned g_hfHidden;            /* quads hidden (log) */
 
-static int g_hfCur = 100;              /* HudFade: the HUD's opacity now, percent (100 solid ... HudFade) */
+static int g_hfCur = 100;              /* the HUD's opacity now, percent (100 solid ... HudOpacity) */
 static unsigned g_hfLast;              /* when it last had reason to show (mouse over it, a menu, a conversation) */
 static int g_hfOverLog = -1;           /* the last "over the HUD" logged */
 #define HF_COMBAT_MS 3000u             /* solid this long after the enemy gauge was last seen or the player last lost health or mana */
@@ -63,6 +66,10 @@ static int g_hfEnemySeen, g_hfHitSeen; /* ... ever (the times are valid) */
 static float g_hfHpW = -1.0f, g_hfMpW = -1.0f;   /* the player's health and mana fill widths last seen (screen px), -1 = none yet */
 static int g_hfWhy;                    /* the last sign: 1 the enemy gauge, 2 health down, 3 mana down (log) */
 static int g_hfCombatLog = -1;         /* the last combat state logged */
+#define HF_LOW_PCT 30                  /* health below this percent of full: the HUD solid */
+#define HF_FULL_C  122.5f              /* a full health fill's width in canvas units (147 texels) */
+static int g_hfLow;                    /* the player's health fill last seen below HF_LOW_PCT */
+static int g_hfLowLog = -1;            /* the last low-health state logged */
 
 #define HF_Z0   2.4e-4f                /* depth of the bottom layer's copy (2D UI: at most 9.9 x 1.526e-5 = 1.51e-4; the world 0.02 and more) */
 #define HF_ZG   4.8e-7f                /* depth between two layers: 8 steps of the 24-bit depth buffer (D24S8, DXWrapper's log) */
@@ -79,7 +86,11 @@ static void hf_fill(float ax, float bx, float ay) {
     unsigned now = HF_TICKS();
     float w = bx - ax;
     if (ax / g_sx > 300.0f) { g_hfEnemyT = now; g_hfEnemySeen = 1; g_hfWhy = 1; return; }
-    if (ay / g_s < 443.0f) { if (g_hfHpW >= 0.0f && w < g_hfHpW - 0.5f) { g_hfHitT = now; g_hfHitSeen = 1; g_hfWhy = 2; } g_hfHpW = w; }
+    if (ay / g_s < 443.0f) {
+        if (g_hfHpW >= 0.0f && w < g_hfHpW - 0.5f) { g_hfHitT = now; g_hfHitSeen = 1; g_hfWhy = 2; }
+        g_hfHpW = w;
+        g_hfLow = w / g_sx < HF_FULL_C * (float)HF_LOW_PCT / 100.0f;
+    }
     else                   { if (g_hfMpW >= 0.0f && w < g_hfMpW - 0.5f) { g_hfHitT = now; g_hfHitSeen = 1; g_hfWhy = 3; } g_hfMpW = w; }
 }
 static int hf_combat(unsigned now) {
@@ -91,18 +102,21 @@ static int hf_over(int col, int bar) {
     if (g_hmHave) { X = (float)g_hmRX; Y = (float)g_hmRY; } else { X = (float)EXE_CURSOR[0]; Y = (float)EXE_CURSOR[1]; }
     return ui_hud_aim(X, Y, col, bar, &gx) || ui_hud_aim(X + m, Y, col, bar, &gx) || ui_hud_aim(X, Y + m, col, bar, &gx);
 }
-/* once per flush, before hf_begin: the HUD's opacity g_hfCur (HudFade 0-99): 100 at once while the mouse is over
-   the HUD (and in menus, conversations); HF_DELAY_MS after it leaves it goes down to HudFade over HF_FADE_MS.
+/* once per flush, before hf_begin: the HUD's opacity g_hfCur (HudOpacity 0-99): 100 at once while the mouse is over
+   the HUD (and in menus, conversations); HF_DELAY_MS after it leaves it goes down to HudOpacity over HF_FADE_MS (scaled by HudFadeTime).
    game = a gameplay frame outside conversations */
 static void hf_mouse(int game, int col, int bar) {
     unsigned now, t;
-    int target = g_cfgHudFade < 0 ? 0 : g_cfgHudFade;
+    int target = g_cfgHudOpacity < 0 ? 0 : g_cfgHudOpacity;
     if (target >= 100) { g_hfCur = 100; return; }
     now = HF_TICKS();
     if (!game) { g_hfCur = 100; g_hfLast = now; return; }
     {
         int over = hf_over(col, bar), combat = hf_combat(now);
-        if (over || combat) g_hfLast = now;   /* in a fight: solid, as with the mouse over it */
+        if (over || combat || g_hfLow) g_hfLast = now;   /* in a fight or at low health: solid, as with the mouse over it */
+#ifdef HF_LOW_LOG
+        if (g_hfLow != g_hfLowLog) { HF_LOW_LOG(g_hfLow); g_hfLowLog = g_hfLow; }
+#endif
 #ifdef HF_COMBAT_LOG
         if (combat != g_hfCombatLog) { HF_COMBAT_LOG(combat, g_hfWhy); g_hfCombatLog = combat; }
 #endif
@@ -110,10 +124,14 @@ static void hf_mouse(int game, int col, int bar) {
         if (over != g_hfOverLog) { HF_LOG(over); g_hfOverLog = over; }
 #endif
     }
-    t = now - g_hfLast;
-    if (t < HF_DELAY_MS) g_hfCur = 100;
-    else if (t >= HF_DELAY_MS + HF_FADE_MS) g_hfCur = target;
-    else g_hfCur = 100 - (int)((unsigned)(100 - target) * (t - HF_DELAY_MS) / HF_FADE_MS);
+    {
+        unsigned k = g_cfgHudFadeTime < 25 ? 25u : g_cfgHudFadeTime > 400 ? 400u : (unsigned)g_cfgHudFadeTime;
+        unsigned delay = HF_DELAY_MS * k / 100u, fade = HF_FADE_MS * k / 100u;   /* [Interface] HudFadeTime: both times in percent */
+        t = now - g_hfLast;
+        if (t < delay) g_hfCur = 100;
+        else if (t >= delay + fade) g_hfCur = target;
+        else g_hfCur = 100 - (int)((unsigned)(100 - target) * (t - delay) / fade);
+    }
 }
 static void hf_begin(int menu, int conv, int street) {
     int game = !menu && !conv && !street && g_uiOn && g_cfgLayout, pct;

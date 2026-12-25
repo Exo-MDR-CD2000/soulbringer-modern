@@ -239,7 +239,8 @@ static const SmRowDef sm_rows_interface[] = {
     SM_SW("Interface", "Layout",         "Menus at 4:3", 1, 0),
     SM_SW("Interface", "WideMenus",      "Widescreen menus", 1, SM_EXP),
     SM_CH("Interface", "Hud",            "HUD layout", 2, SM_EXP, "split=Split|right=Right|extended=Extended|center=Center|stretched=Stretched"),
-    SM_SL("Interface", "HudFade",        "HUD when mouse is away", 0, 100, 100, 10, '%', SM_EXP),   /* opacity: 100 solid, 0 hidden (HUD_FADE_PLAN 2H/2F) */
+    SM_SL("Interface", "HudOpacity",     "HUD opacity", 0, 100, 100, 10, '%', SM_EXP),   /* while the mouse is away: 100 solid, 0 hidden (HUD_FADE_PLAN 2H/2F) */
+    SM_SL("Interface", "HudFadeTime",    "HUD fade time", 25, 400, 100, 25, '%', SM_EXP),   /* the delay and fade, percent of 0.3 s + 0.4 s (HUD_FADE_PLAN phase 3) */
     SM_CH("Display", "MaxAspect",      "Widest shape", 0, 0, "0=No limit|16:9|16:10|21:9|32:9"),
     SM_HEAD("Mouse"),
     SM_SL("Interface", "CursorSize",     "Cursor size", 50, 600, 100, 10, '%', 0),
