@@ -2327,7 +2327,7 @@ def hud_fade_test(exe):
     in gameplay: every quad of the column and the bar (tiles, orb tops, compass, gauge fills, a column label,
     a column 3D model) collapsed, our own HUD quads (extended bar and fills, orb tops, sharp compass) not drawn.
     Kept: the cursor (also over the column), the quest message box and text, a glyph in the world, menus.
-    100 (and 1-99 for now) changes nothing; Hud=right and Hud=extended."""
+    100 changes nothing; 1-99 see-through (phase 1F, below); Hud=right and Hud=extended."""
     W, H = 3840, 2160
     sx, sy = W / 640, H / 480
     def q(x0, y0, x1, y1, u0=0.0, v0=0.0, u1=0.1, v1=0.1, rhw='0.99999'):
@@ -2374,8 +2374,6 @@ def hud_fade_test(exe):
         if hidq: errs.append(f'{name}, HudFadeTest=0: our HUD quads still drawn: {hidq}')
         if not onq: errs.append(f'{name}, HudFadeTest=100: our HUD quads (orb top, compass{", bar" if wide else ""}) missing: the test frame is wrong')
         if any(flat(b) for k, b in enumerate(on) if k in (0, 1, 6, 7, 8, 11)): errs.append(f'{name}, HudFadeTest=100: a quad was collapsed')
-        mid, midq = run(50, wide)
-        if mid != on or midq != onq: errs.append(f'{name}, HudFadeTest=50: changed (the fade test is not built: must be off)')
     # the cursor over the column stays
     over = ['F'] + hud + ['b 004A9195 54 6'] + q(3500, 300, 3532, 332) + ['R', 'e']
     b, _ = run(0, 1, 0, over)
@@ -2388,11 +2386,12 @@ def hud_fade_test(exe):
     m += ['b 004A9195 4A 6'] + c(27.5, 405.938, 78.333, 420, 33/256, 177/256, 93/256, 191/256) + ['R', 'e']
     a, _ = run(0, 0, 0, m); b2, _ = run(100, 0, 0, m)
     if a != b2: errs.append('HudFadeTest=0: a menu frame changed')
-    # --- [Interface] HudFade=0 (phase 2H): hidden while the mouse is away, shown at once over the HUD, hidden 300 ms after
-    small = ['b 004B686A 4A 6'] + c(0, 420, 213.333, 480, 0, 192/256, 1, 1) + ['b 004B686A 49 6'] + c(536.667, 0, 640, 240, 132/256, 0, 1, 1)
+    # --- [Interface] HudFade (phases 2H, 2F): solid at once over the HUD; 300 ms after the mouse leaves it fades over 400 ms to HudFade (0 = hidden)
+    small = ['BC FF808080', 'b 004B686A 4A 6'] + c(0, 420, 213.333, 480, 0, 192/256, 1, 1) + ['b 004B686A 49 6'] + c(536.667, 0, 640, 240, 132/256, 0, 1, 1)
     def seq(hfd, steps, extra=()):
-        """steps: (ms, ('C', x, y) | ('D', dx, dy) | None, 'g' gameplay | 'm' menu); one frame each; returns, per frame, (bar hidden, column hidden)"""
-        inp = [f'S {W} {H}', 'H 2', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', 'w 0', 'OT 1', 'HC 1', f'HFD {hfd}'] + list(extra)
+        """steps: (ms, ('C', x, y) | ('D', dx, dy) | None, 'g' gameplay | 'm' menu); one frame each (one late pass);
+        returns per gameplay frame ('H' hidden | 'S' solid | alpha byte as int, for bar, column)"""
+        inp = [f'S {W} {H}', 'H 2', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', 'w 0', 'OT 1', 'HC 1', 'UV 3', f'HFD {hfd}'] + list(extra)
         kinds = []
         for ms, mouse, kind in steps:
             inp.append(f'HFT {ms}')
@@ -2404,36 +2403,79 @@ def hud_fade_test(exe):
                     x0 = (k % 3) * 213.333; y0 = (k // 3) * 240
                     fr += [f'b 004B686A {mat} 6'] + c(x0, y0, x0 + 213.333, y0 + 240, 0, 0, 1, 1)
                 inp += fr + ['R']
-            else: inp += ['F'] + small + ['R']
+            else: inp += ['F'] + small + ['RL']
             kinds.append(kind)
         out = subprocess.run([exe], input='\n'.join(inp + ['e']) + '\n', capture_output=True, text=True).stdout.split('\n')
         blocks, i = [], 0
         while i < len(out):
             if out[i].startswith('B '):
-                n = int(out[i].split()[1]); blocks.append([tuple(map(float, l.split()[:2])) for l in out[i + 1:i + 1 + n]]); i += n + 1
+                n = int(out[i].split()[1]); blocks.append([l.split() for l in out[i + 1:i + 1 + n]]); i += n + 1
             else: i += 1
+        def state(b):
+            if len({(p[0], p[1]) for p in b}) == 1: return 'H'
+            a = int(b[0][2], 16) >> 24
+            return 'S' if a == 0xFF else a
         res, at = [], 0
         for kind in kinds:
             if kind == 'm': res.append(None); at += 6
-            else: res.append((flat(blocks[at]), flat(blocks[at + 1]))); at += 2
+            else: res.append((state(blocks[at]), state(blocks[at + 1]))); at += 2
         return res
     world, column, near_bar = ('C', 1000, 800), ('C', 3700, 500), ('C', 2000, 1805)
-    steps = [(1000, world, 'g'), (1010, column, 'g'), (1200, world, 'g'), (1320, None, 'g'), (1400, near_bar, 'g'), (1800, world, 'g'),
-             (2000, None, 'm'), (2100, world, 'g'), (2420, None, 'g')]
-    want = [True, False, False, True, False, True, None, False, True]
+    steps = [(1000, world, 'g'), (1010, column, 'g'), (1200, world, 'g'), (1320, None, 'g'), (1500, None, 'g'), (1720, None, 'g'),
+             (1800, near_bar, 'g'), (2000, None, 'm'), (2100, world, 'g'), (2800, None, 'g')]
+    cur = lambda t, target: 100 - (100 - target) * (t - 300) // 400   # the DLL's opacity t ms after the mouse left (300 < t < 700)
+    want = ['H', 'S', 'S', 255 * cur(310, 0) // 100, 255 * cur(490, 0) // 100, 'H', 'S', None, 'S', 'H']
     r = seq(0, steps)
     got = [None if x is None else x[0] for x in r]
-    if got != want: errs.append(f'HudFade=0: hidden per frame {got}, expected {want} (away, over the column, 190 ms after, 310 ms after, near the bar, away, menu, after the menu, 320 ms after)')
-    if any(x is not None and x[0] != x[1] for x in r): errs.append(f'HudFade=0: bar and column not hidden together: {r}')
-    for v in (100, 50):
-        if any(x and (x[0] or x[1]) for x in seq(v, steps)): errs.append(f'HudFade={v}: the HUD was hidden')
+    if got != want: errs.append(f'HudFade=0: per frame {got}, expected {want} (away, over the column, 190 ms after, 310 / 490 / 710 ms after, near the bar, menu, after the menu, 800 ms after)')
+    if any(x is not None and x[0] != x[1] for x in r): errs.append(f'HudFade=0: bar and column differ: {r}')
+    r = seq(50, steps)
+    got = [None if x is None else x[0] for x in r]
+    want50 = [127, 'S', 'S', 255 * cur(310, 50) // 100, 255 * cur(490, 50) // 100, 127, 'S', None, 'S', 127]
+    if got != want50: errs.append(f'HudFade=50: per frame {got}, expected {want50} (half alpha away, solid over the HUD, never hidden)')
+    if any(x and x != ('S', 'S') for x in seq(100, steps)): errs.append('HudFade=100: the HUD was not solid')
     # the real mouse of HudMouse: over the drawn column while the game's cursor is elsewhere
     r = seq(0, [(1000, ('C', 1000, 800), 'g'), (1500, ('D', 2700, -300), 'g')])
-    if [x[0] for x in r] != [True, False]: errs.append(f'HudFade=0 with HudMouse: {r} (expected hidden, then shown when the real mouse is over the column)')
+    if [x[0] for x in r] != ['H', 'S']: errs.append(f'HudFade=0 with HudMouse: {r} (expected hidden, then shown when the real mouse is over the column)')
     # Stock-like: Layout=0 never hides
     r = seq(0, [(1000, world, 'g')], ['L 0'])
-    if r[0][0]: errs.append('HudFade=0 with Layout=0: hidden')
-    print(f"{'ok  ' if not errs else 'FAIL'} hud fade: HudFadeTest=0 hides column, bar, orb tops, compass, fills, labels and models, and our own HUD quads (right and extended); cursor, quest message, world text and menus kept; 100 and 50 change nothing; HudFade=0 hides while the mouse is away, shows at once over or near the HUD (game cursor and HudMouse), hides 300 ms after, shows after a menu; 100/50 and Layout=0 never hide")
+    if r[0][0] != 'S': errs.append(f'HudFade=0 with Layout=0: {r[0][0]} (expected solid)')
+    # --- HudFadeTest=1-99 (phase 1F): the HUD's quads of the early passes copied, collapsed there and drawn again, their alpha scaled,
+    # in the late pass (after the world); the HUD's text of the late pass scaled where it is; cursor, tooltips, world text untouched
+    late = ['b 0042B0BC 50 6'] + c(560, 100, 566, 108) + ['b 0042B0BC 50 6'] + q(1500, 900, 1520, 930) + ['b 004A9195 54 6'] + q(1000, 800, 1032, 832)
+    ff = ['BC FF808080', 'F'] + hud + ['R'] + pass2 + ['R'] + late + ['RL', 'e']
+    def runf(hf, wide):
+        inp = [f'S {W} {H}', 'H 2', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', f'w {wide}', 'OT 1', 'HC 1', f'HF {hf}', 'HA 1', 'UV 3'] + ff
+        out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+        blocks, ha, i = [], [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); blocks.append([l.split() for l in out[i + 1:i + 1 + n]]); i += n + 1
+            else:
+                if out[i].startswith('HA '): ha.append(out[i].split()[1:])
+                i += 1
+        return blocks, ha
+    for wide in (0, 1):
+        name = 'extended' if wide else 'right'
+        b100, h100 = runf(100, wide)
+        b50, h50 = runf(50, wide)
+        if len(b50) != 13: errs.append(f'see-through {name}: {len(b50)} buffers'); continue
+        pos = lambda blk: sorted({(p[0], p[1]) for p in blk})
+        for k in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9):   # pass 1: 0-7 (tiles, orb top, label, model); pass 2: 8 compass, 9 fill
+            if len(pos(b50[k])) != 1: errs.append(f'see-through {name}: early HUD buffer {k} still drawn where it is')
+        copies = [h for h in h50 if h[1] == '7F808080']
+        others = [h for h in h50 if h[1] != '7F808080']
+        if others: errs.append(f'see-through {name}: our quads not at half alpha: {others}')
+        if len(copies) < 8: errs.append(f'see-through {name}: {len(copies)} copies drawn in the late pass, expected the column, bar, orb top, label, model, compass and fill')
+        if b50[10][0][2] != '7F808080': errs.append(f'see-through {name}: the late pass\'s column label not scaled in place: {b50[10][0][2]}')
+        if b50[11] != b100[11] or b50[12] != b100[12]: errs.append(f'see-through {name}: world text or cursor changed')
+        # the copies are where the game's quads are drawn at 100
+        def rng(blk): xs = [float(p[0]) for p in blk]; ys = [float(p[1]) for p in blk]; return (round(min(xs), 1), round(max(xs), 1), round(min(ys), 1), round(max(ys), 1))
+        got = {(round(float(h[2]), 1), round(float(h[3]), 1), round(float(h[4]), 1), round(float(h[5]), 1)) for h in copies}
+        for k in (0, 1, 6):
+            if rng(b100[k]) not in got: errs.append(f'see-through {name}: buffer {k} copied to another place ({rng(b100[k])} not in {sorted(got)[:4]}...)')
+        if any(h[1] != 'FF808080' for h in h100): errs.append(f'see-through {name}: HudFadeTest=100 changed our quads\' alpha')
+    print(f"{'ok  ' if not errs else 'FAIL'} hud fade: HudFadeTest=0 hides column, bar, orb tops, compass, fills, labels and models, and our own HUD quads (right and extended); cursor, quest message, world text and menus kept; 100 changes nothing; HudFade: solid at once over or near the HUD (game cursor and HudMouse) and after a menu, 300 ms after leaving it fades over 400 ms to HudFade (0 hidden, 50 half); 100 and Layout=0 always solid; HudFadeTest=50: early HUD quads copied, collapsed and drawn at half alpha in the late pass at their places (right and extended), the late pass's HUD text scaled in place, cursor and world text kept")
     for e in errs: print('       ' + e)
     return 1 if errs else 0
 

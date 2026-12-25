@@ -5,7 +5,7 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 ## Unreleased
 
 ### New features
-- **HUD that hides** (`[Interface] HudFade`, experimental, off by default, live; "HUD when mouse is away" on the Interface page of the launcher and F10 menu). Hidden: in play the bottom bar and action column hide while the mouse is away, so more of the world shows, and come back at once when the mouse moves over them; they hide again 0.3 s after it leaves. Tooltips, messages and the cursor stay. A see-through HUD is planned.
+- **HUD that fades or hides** (`[Interface] HudFade`, experimental, off by default, live; the "HUD when mouse is away" slider on the Interface page of the launcher and F10 menu). In play the bottom bar and action column turn see-through at the chosen opacity (0 = hidden) while the mouse is away, so more of the world shows, and solid at once when the mouse moves over them; 0.3 s after it leaves they fade back over 0.4 s. Tooltips, messages and the cursor stay solid. Known limit: where HUD pieces overlap (the compass on its orb) the see-through HUD is less transparent.
 - **Sharp movement trail**. SharpMovementTrail (experimental, off by default) sharpens newly created movement paths independently of the cursor and characters.
 - **Sharp player and NPC textures**. SharpPlayer and SharpNPCs independently remove smoothing when enlarging recognized character textures. Both experimental options default to off and apply live under Fixes.
 - **Sharp cursor** (SharpCursor, experimental, off by default). Draws the full animated cursor frames without smoothing.
@@ -21,7 +21,7 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 - **Sharp confirmation boxes** (DialogBoxes, experimental) are now on by default for Quit from the main menu or in-game options and for Load. The buttons align with the frame. Pressing a choice dims its blue light and lowers its label in proportion to screen height. Existing explicit settings are preserved.
 
 ### Developer tools
-- `[Debug] HudFadeTest=0` (developer test for the planned HUD fade, not in the shipped ini, off with Stock) hides the whole HUD in gameplay so the world shows where it was; the cursor, tooltips and messages stay. Capture code `H`.
+- `[Debug] HudFadeTest` (developer test for the HUD fade, not in the shipped ini, off with Stock): 0 hides the whole HUD in gameplay, 1-99 draws it see-through at that percent, without the mouse logic. Capture code `H`.
 - Frame captures now include particle callers, character batch geometry and Direct3D 7 filter readings for world buckets 1 and 2.
 
 ## 0.3.0 (2026-12-20)

@@ -51,6 +51,6 @@ static int hc_keep(float* e, const UiBuf* b) {
 }
 
 static void hc_emit(void) {
-    if (g_hcHave) ui_draw_quad(g_hcB, g_hcM, g_hcA3, g_hcV);
+    if (g_hcHave) hf_draw_quad(g_hcB, g_hcM, g_hcA3, g_hcV);   /* hud_fade.inc */
     g_hcHave = 0;
 }

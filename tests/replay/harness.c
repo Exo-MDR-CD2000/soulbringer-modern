@@ -108,6 +108,7 @@ static int g_hCuOk = 1; static DWORD g_hCuMat = 0x4F; static float g_hCu[4] = { 
 static int cu_rule(DWORD* mat, float* u, float* v, float* w, float* h) { if (!g_hCuOk) return 0; *mat = g_hCuMat; *u = g_hCu[0]; *v = g_hCu[1]; *w = g_hCu[2]; *h = g_hCu[3]; return 1; }
 static int g_hCsN, g_hCsHov = -1; static float g_hCsR[16 * 4];   /* "CS <n> <hovered> <x0 y0 x1 y1> x n": the game's replies */
 static int cu_game(int* hov, float* r) { int i; *hov = g_hCsHov; for (i = 0; i < g_hCsN * 4; i++) r[i] = g_hCsR[i]; return g_hCsN; }
+static int g_printHA;      /* "HA 1": our quads also as "HA <material> <colour of vertex 0> <x min> <x max> <y min> <y max>" */
 static int g_printHV;      /* "HV 1": our quads also as "HV <bucket> <material>" + 6 x "x y u v" (texels of 256) */
 static DWORD g_inColour;   /* "BC <hex>": the colour word of the vertices that follow */
 static int g_cfgMenuHudOrbs = 1;   /* "MO <0|1>": [Fixes] MenuHudOrbs (menu_orbs.inc) */    /* "OT <0|1>": [Fixes] HudOrbTops (orb_tops.inc) */
@@ -128,6 +129,8 @@ static void ui_draw_quad(DWORD bucket, DWORD mat, DWORD a3, const float* v6) {
     for (k = 0; k < 6; k++) for (j = 0; j < 4; j++) { float x = v6[k*8+f[j]]; if (x < m[j][0]) m[j][0] = x; if (x > m[j][1]) m[j][1] = x; }
     if (g_barsLen < (int)sizeof(g_barsOut) - 200) g_barsLen += sprintf(g_barsOut + g_barsLen, "HQ %X %.2f %.2f %.2f %.2f %.5f %.5f %.5f %.5f\n",
         (unsigned)mat, m[0][0], m[0][1], m[1][0], m[1][1], m[2][0], m[2][1], m[3][0], m[3][1]);
+    if (g_printHA && g_barsLen < (int)sizeof(g_barsOut) - 200)
+        g_barsLen += sprintf(g_barsOut + g_barsLen, "HA %X %08X %.2f %.2f %.2f %.2f\n", (unsigned)mat, (unsigned)((const DWORD*)v6)[4], m[0][0], m[0][1], m[1][0], m[1][1]);
     if (g_printHV && g_barsLen < (int)sizeof(g_barsOut) - 600) {
         g_barsLen += sprintf(g_barsOut + g_barsLen, "HV %u %X", (unsigned)bucket, (unsigned)mat);
         for (k = 0; k < 6; k++) g_barsLen += sprintf(g_barsOut + g_barsLen, " %.3f %.3f %.3f %.3f", v6[k*8], v6[k*8+1], v6[k*8+6] * 256.0f, v6[k*8+7] * 256.0f);
@@ -320,6 +323,7 @@ int main(void) {
         else if (!strcmp(t, "IN")) { if (scanf("%d", &g_cfgItemNumbers) != 1) return 1; }   /* [Fixes] ItemNumbers */
         else if (!strcmp(t, "BT")) { if (scanf("%d", &g_cfgMenuButtons) != 1) return 1; }   /* [Fixes] MenuButtons */
         else if (!strcmp(t, "CS")) { int i; if (scanf("%d %d", &g_hCsN, &g_hCsHov) != 2 || g_hCsN < 0 || g_hCsN > 16) return 1; for (i = 0; i < g_hCsN * 4; i++) if (scanf("%f", &g_hCsR[i]) != 1) return 1; }
+        else if (!strcmp(t, "HA")) { if (scanf("%d", &g_printHA) != 1) return 1; }
         else if (!strcmp(t, "HV")) { if (scanf("%d", &g_printHV) != 1) return 1; }
         else if (!strcmp(t, "BC")) { unsigned c; if (scanf("%x", &c) != 1) return 1; g_inColour = c; }
         else if (!strcmp(t, "CL")) { if (scanf("%d", &g_cfgChoiceHighlight) != 1) return 1; }   /* [Interface] ChoiceHighlight */
@@ -388,6 +392,7 @@ int main(void) {
         else if (t[0] == 'T') { if (scanf("%d", &g_cfgText) != 1) return 1; }
         else if (t[0] == 'L') { if (scanf("%d", &g_cfgLayout) != 1) return 1; }
         else if (t[0] == 'F') ui_frame_start();
+        else if (!strcmp(t, "RL")) { hf_late_begin(); ui_flush(); hf_late_emit(); sc_emit(); if (simSize) sim_draw_all(); else tbf_pass_end(); }   /* the late pass (hud_fade.inc) */
         else if (t[0] == 'R') { ui_flush(); sc_emit(); if (simSize) sim_draw_all(); else tbf_pass_end(); }
         else if (t[0] == 'e') { ui_flush(); sc_emit(); if (simSize) sim_draw_all(); else tbf_pass_end(); ui_conv_end(); ts_frame_end(); bx_frame_end(); sd_frame_end(); }   /* EndFrame (and EndScene: the glyph notes cleared) */
         else if (t[0] == 'P') {

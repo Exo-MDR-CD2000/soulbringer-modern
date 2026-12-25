@@ -115,14 +115,16 @@ Every setting can be left out: the game then uses the default shown here.
                           far left, longer gauges; narrower screens get
                           right),
                           center, stretched (the original).
-  HudFade = 100           EXPERIMENTAL: 0 = in play the HUD (bottom bar
-                          and action column) hides while the mouse is
-                          away from it, so more of the world shows; it
-                          comes back at once when the mouse moves over
-                          where it is and hides again 0.3 s after the
-                          mouse leaves. Tooltips, messages and the cursor
-                          stay. 100 = always shown. A see-through HUD
-                          (values between) is planned, not built yet.
+  HudFade = 100           EXPERIMENTAL: in play, the HUD's (bottom bar and
+                          action column) opacity in percent while the
+                          mouse is away from it, so more of the world
+                          shows: 0 = hidden, e.g. 50 = half see-through.
+                          It turns solid at once when the mouse moves
+                          over it; 0.3 s after the mouse leaves it fades
+                          back over 0.4 s. Tooltips, messages and the
+                          cursor stay solid. 100 = always solid.
+                          Where HUD pieces overlap (the compass on its
+                          orb) the see-through HUD is less transparent.
   WideMenus = 1           EXPERIMENTAL: full-screen menus fill a 16:9
                           screen instead of standing between black bars.
                           So far the main menu, the options, the loading

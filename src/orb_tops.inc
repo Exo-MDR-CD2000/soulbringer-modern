@@ -84,7 +84,7 @@ static int ot_keep(float* e) {
 /* the orb tops of this flush, drawn in the bar's bucket */
 static void ot_emit(void) {
     int i;
-    for (i = 0; i < g_otN; i++) ui_draw_quad(g_otB, g_otM[i], g_otA3, g_otV[i]);
+    for (i = 0; i < g_otN; i++) hf_draw_quad(g_otB, g_otM[i], g_otA3, g_otV[i]);   /* hud_fade.inc */
     g_otN = 0; g_otBarHave = 0;
 }
 

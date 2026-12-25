@@ -413,10 +413,11 @@ static void ui_models(int menu, int col, int bar) {
         if (g_ui[i].y0 < g_ui[r].y0) g_ui[r].y0 = g_ui[i].y0; if (g_ui[i].y1 > g_ui[r].y1) g_ui[r].y1 = g_ui[i].y1;
     }
     for (i = 0; i < g_nui; i++) {
-        UiBuf* r; int how; float dx;
+        UiBuf* r; int how, hud; float dx;
         if (g_ui[i].grp < 0) continue;
         r = &g_ui[ui_find(i)];
         if (!menu && hf_hide(g_ui[i].v, g_ui[i].n, r->x0, r->y0, r->y1, col, bar)) { ui_note(&g_ui[i], '-', 'H'); continue; }   /* hud_fade.inc */
+        hud = !menu && g_hfFade && hf_is_hud(r->x0, r->y0, r->y1, col, bar);   /* hud_fade.inc: see-through, after it is moved */
         how = ui_how(r->x0, r->x1, r->y0, r->y1, menu, col, bar);
         if (how && g_uiOn) {
             float cx = (r->x0 + r->x1) * 0.5f, cy = (r->y0 + r->y1) * 0.5f;
@@ -435,6 +436,7 @@ static void ui_models(int menu, int col, int bar) {
             }
         }
         else if (menu && r == &g_ui[i]) in_item(r->x0, r->y0, r->x1, r->y1);
+        if (hud) hf_take(g_ui[i].bucket, g_ui[i].mat, g_ui[i].a3, g_ui[i].v, g_ui[i].n);
         ui_note(&g_ui[i], how_char(how, menu), 'D');
     }
 }
@@ -494,7 +496,7 @@ static void wh_emit(void) {
             v6[k*8+6] = right ? 1.0f : 0.0f;
             v6[k*8+7] = (float)(WH_BAR_TEX_ROW0 + (low ? 80 : 16)) / WH_SIDE;   /* the bar body: rows 16-79 */
         }
-        ui_draw_quad(g_whBarB, WH_SLOT, g_whBarA3, v6);
+        hf_draw_quad(g_whBarB, WH_SLOT, g_whBarA3, v6);   /* hud_fade.inc: see-through when asked */
     }
     for (f = 0; f < g_whNFill; f++) {
         const float* g = g_whFillV[f];
@@ -515,7 +517,7 @@ static void wh_emit(void) {
             v6[k*8+6] = (right ? len : 0.0f) / WH_SIDE;
             v6[k*8+7] = (WH_FILL_TEX_ROW0 + g[k*8+7] * 256.0f) / WH_SIDE;   /* the game's rows of tpage77 */
         }
-        ui_draw_quad(g_whFillB[f], WH_SLOT, g_whFillA3[f], v6);
+        hf_draw_quad(g_whFillB[f], WH_SLOT, g_whFillA3[f], v6);
     }
     g_whBarHave = 0; g_whNFill = 0;
 }
@@ -873,21 +875,23 @@ static void ui_flush(void) {
         if (v[3] <= 0.99f) continue;               /* UI 3D model: done by ui_models */
         if (!g_uiOn) { ui_note(&g_ui[i], '-', '-'); continue; }   /* logging only */
         if (n % 6) {                               /* not quads: whole buffer is one element */
-            int how;
+            int how, hud;
             {   float x0 = 1e30f, y0 = 1e30f, y1 = -1e30f; int k;
                 for (k = 0; k < n; k++) { if (v[k*8] < x0) x0 = v[k*8]; if (v[k*8+1] < y0) y0 = v[k*8+1]; if (v[k*8+1] > y1) y1 = v[k*8+1]; }
                 if (hf_hide(v, n, x0, y0, y1, col, bar)) { ui_note(&g_ui[i], '-', 'H'); continue; }   /* hud_fade.inc */
+                hud = g_hfFade && hf_is_hud(x0, y0, y1, col, bar);
             }
             how = ui_place(v, n, 1, 0, menu, col, bar);
             if (wide && how == 2) wh_shift(&g_ui[i], v, n, 0);
             if (menu) wm_bar_shift(c, v, n);
+            if (hud) hf_take(g_ui[i].bucket, g_ui[i].mat, g_ui[i].a3, v, n);   /* hud_fade.inc: see-through */
             ui_note(&g_ui[i], how_char(how, menu), 'G');
             continue;
         }
         for (q = 0; q < n; q += 6) {               /* one quad per element */
             float* e = v + q * 8;
             float w = 0, h = 0; int k; float ax = 1e30f, bx = -1e30f, ay = 1e30f, by = -1e30f;
-            int rigid, cursor;
+            int rigid, cursor, hudq;
             for (k = 0; k < 6; k++) {
                 float x = e[k*8], y = e[k*8+1];
                 if (x < ax) ax = x; if (x > bx) bx = x; if (y < ay) ay = y; if (y > by) by = y;
@@ -953,6 +957,7 @@ static void ui_flush(void) {
                 }
             }
             if (!cursor && hf_hide(e, 6, ax, ay, by, col, bar)) { ui_note(&g_ui[i], '-', 'H'); continue; }   /* hud_fade.inc: tooltips and messages are kept above */
+            hudq = !cursor && g_hfFade && hf_is_hud(ax, ay, by, col, bar);   /* hud_fade.inc: see-through, once placed */
             /* gameplay cursor: never anchored, it follows the real mouse
                (the world is picked at the true mouse position) */
             {
@@ -984,6 +989,7 @@ static void ui_flush(void) {
                 if (tc_keep(e)) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }                     /* thumb_cover.inc */
                 if (!wide && ot_keep(e)) { ui_note(&g_ui[i], how_char(how, menu), 'O'); g_dMoved++; continue; }      /* orb_tops.inc: in the bar's bucket */
                 ui_note(&g_ui[i], how_char(how, menu), cursor ? 'C' : rigid ? 'G' : 'S');
+                if (hudq) hf_take(g_ui[i].bucket, g_ui[i].mat, g_ui[i].a3, e, 6);
                 if (cursor) {
                     int sharp = sc_take(&g_ui[i], e);
 #ifdef UI_CURSOR_HOOK
@@ -1142,6 +1148,7 @@ static void ui_conv_end(void) {
 #define UI_MOUSE_SPEED 0              /* the DLL: ms_wanted() (mouse_speed.inc); the harness has no mouse hook */
 #endif
 static void ui_frame_start(void) {
+    hf_frame_start();                              /* hud_fade.inc: no copies, the late pass not begun */
     if (g_cfgLog) ui_events();
     if ((g_cfgLog || (g_cfgHudMouse && g_uiOn) || g_cfgDragScroll || UI_MOUSE_SPEED) && !g_diDev && (g_sigFrame % 30) == 0) di_try_hook();
     {   /* this frame's tooltips become the fallback for the next frame */

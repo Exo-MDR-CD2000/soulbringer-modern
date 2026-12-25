@@ -117,7 +117,7 @@ static int     g_cfgMenuButtons = 1;    /* [Fixes] MenuButtons (experimental): t
 static int     g_cfgItemNumbers = 1;    /* [Fixes] ItemNumbers (experimental): prices and counts in front of the 3D items (item_numbers.inc) */
 static int     g_cfgMenuHudOrbs = 1;    /* [Fixes] MenuHudOrbs (experimental): the bottom bar's orbs on menu screens unsmoothed (menu_orbs.inc) */
 static int     g_cfgTextBufferFlush = 1; /* [Fixes] LongText (experimental, 2026-12-07): the layout flushed before the renderer draws a full vertex buffer early, so long text (item descriptions at 4K) is placed whole (text_buffer.inc) */
-static int     g_cfgHudFade = 100;      /* [Interface] HudFade (experimental, live; 2026-12-24, HUD fade phase 2H): 0 = the HUD hidden while the mouse is away (hud_fade.inc); 100 = always shown; 1-99 not built yet (as 100) */
+static int     g_cfgHudFade = 100;      /* [Interface] HudFade (experimental, live; 2026-12-24, HUD fade phase 2H): the HUD's opacity while the mouse is away (hud_fade.inc): 100 = always solid, 0 = hidden, 1-99 = see-through */
 static int     g_cfgHudFadeTest = 100;  /* [Debug] HudFadeTest (developer only, not in the shipped ini; 2026-12-24, HUD fade phase 1H): 0 = the HUD hidden in gameplay (hud_fade.inc); 100 = off */
 static int     g_cfgHudCompass = 0;     /* [Fixes] HudCompass (experimental, off by default: user 2026-12-07, the original look until all smoothing can go; docs/OPTIONS_SCREEN_SHARPNESS.md): the compass unsmoothed (hud_compass.inc) */
 static int     g_cfgThumbOnTop = 1;     /* [Fixes] ScrollThumbOnTop (experimental): the description's scroll thumb drawn over the game's black cover (thumb_cover.inc) */
@@ -2020,7 +2020,14 @@ void __cdecl hook_pre(DWORD* frame) {
     if (g_uiOn || g_cfgLog) {
         if (idx == IDX_StartScene) ui_frame_start();
         else if (idx == IDX_RenderAllBuffers || idx == IDX_EndFrame || idx == IDX_EndScene) {
+            int late = (idx == IDX_RenderAllBuffers && caller == HF_LATE_CALLER) || (idx == IDX_EndFrame && g_hfN);   /* hud_fade.inc: the pass after the world (EndFrame if it was not seen) */
+            if (late) hf_late_begin();
             ui_flush();
+            if (late) hf_late_emit();           /* hud_fade.inc: the see-through HUD's copies, drawn in this pass */
+            if (late && g_cfgLog && g_hfPct && !(g_hfLogged & (idx == IDX_EndFrame ? 2 : 1))) {
+                g_hfLogged |= idx == IDX_EndFrame ? 2 : 1;
+                LOG("hud fade: see-through HUD at %d%%, drawn again %s\r\n", g_hfPct, idx == IDX_EndFrame ? "at EndFrame (the late pass was not seen)" : "in the late pass (RenderAllBuffers from 005EFB36)");
+            }
             /* Only at a real draw boundary, never during an early text flush.
              * Finish the other buckets before submitting the sharp pointer. */
             if (g_scHave) {
