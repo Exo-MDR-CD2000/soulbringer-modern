@@ -157,7 +157,15 @@ static int ts_one_line(TsObj* o) {
 /* a one-line paragraph: wider than a third of the screen (labels are at most about an eighth). Never a text entry:
    the save name's box is 1911 px wide at 4K, and kept as a paragraph its letters were squeezed to x0.75 while
    typed (session 20908, 2026-12-24); an entry grows from its left edge and ts_fit keeps it inside its box */
-static int ts_long(const TsObj* o) { return !o->edit && (float)(o->r - o->l) * 3.0f > g_W; }
+static int ts_copyright(const TsObj* o);
+static int ts_long(const TsObj* o) { return !o->edit && !ts_copyright(o) && (float)(o->r - o->l) * 3.0f > g_W; }
+/* the main menu's copyright line (its rect where tx_copy_pos put it, text_scale.inc g_txCopy): one line however wide
+   (another language's notice, Spanish 1490 px at 4K), anchored at its right edge, where the 1024x768 game ends it, so a
+   longer line grows to the left (user, 2026-12-25) */
+static int ts_copyright(const TsObj* o) {
+    return g_txCopySet && !o->edit && o->l - g_txCopy[0] <= 1 && g_txCopy[0] - o->l <= 1 && o->r - g_txCopy[2] <= 1 && g_txCopy[2] - o->r <= 1
+        && o->b - g_txCopy[3] <= 1 && g_txCopy[3] - o->b <= 1;
+}
 /* a journal text inside its page moves as one block, wrapped or long too ([FontFixes] JournalSpacing) */
 static int ts_journal(const TsObj* o) { return jr_block(o->kind, o->r - o->l); }
 static int ts_enemy(const TsObj* o);
@@ -170,6 +178,7 @@ static int ts_anchor_kind(TsObj* o) {
     o->anch = 'c';
     if (ts_enemy(o)) return o->anch;                            /* the enemy's name: centred on its box */
     if (o->edit) return o->anch = 'l';                          /* a text entry: it grows to the right from the box's left edge */
+    if (ts_copyright(o)) return o->anch = 'r';                  /* the copyright line: it grows to the left from its right edge */
     if (ts_journal(o)) return o->anch = o->kind == JR_ENTRY ? 'l' : 'c';
     for (i = 0; i < g_tsNO; i++) {
         const TsObj* q = &g_tsO[i];
@@ -383,7 +392,7 @@ static void ts_report(int capturing) {
             o->how == 1 ? "menu" : o->how == 2 ? "HUD" : "capped", ts_one_line(o) ? "one line" : "wrapped", o->n,
             ftoa(o->y0, f[0]), ftoa(o->gx0, f[1]), ftoa(o->gx1, f[2]), ftoa(o->tx0, f[3]), ftoa(o->tx1, f[4]),
             ftoa((ui_map(o->how, 1000.0f) - ui_map(o->how, 0.0f)) / 1000.0f, f[5]), ftoa(o->fx0, f[6]), ftoa(o->fx1, f[7]),
-            ts_journal(o) && o->kind == JR_ENTRY ? "left edge (the journal's page)" : o->edit ? "left edge (a text entry)" : ts_anchor_kind(o) == 'l' ? "left edge (a list)" : ts_anchor_kind(o) == 'r' ? "right edge (a list)" : "centre",
+            ts_journal(o) && o->kind == JR_ENTRY ? "left edge (the journal's page)" : o->edit ? "left edge (a text entry)" : ts_anchor_kind(o) == 'l' ? "left edge (a list)" : ts_copyright(o) ? "right edge (the copyright line)" : ts_anchor_kind(o) == 'r' ? "right edge (a list)" : "centre",
             ftoa(ts_anchor(o), f[8]), ftoa(ui_map(o->how, ts_anchor(o)), f[9]),
             o->moved && ts_journal(o) ? "moved as one block (JournalSpacing=1)" : o->moved && ts_fit(o, o->how) < 1.0f ? "moved as one line, letters and gaps made smaller to fit its box (WideTextLines=1)" : o->moved ? "moved as one line (WideTextLines=1)" : !ts_one_line(o) ? "kept: wrapped text" : ts_long(o) ? "kept: one long line (a paragraph)"
             : !g_cfgTextSpacing ? "kept: WideTextLines=0" : "kept");

@@ -380,6 +380,10 @@ static int tx_autofit_choice(int mode, int target, int clipW, int boxW, int boxH
    of that size; with enlarged text at 4K (w*5) it runs off to the left edge. Instead the line
    keeps the place it has at 1024x768 (reference screenshot: ink 536..897 x 739..753): right
    edge at 897/1024 of the width, bottom at 756/768 of the height (rectangle bottom = ink + 3). */
+/* where tx_copy_pos put the line (left, top, right, bottom; g_txCopySet = 1 once placed): [FontFixes] WideTextLines
+   moves it as one line by its right edge, however wide (text_spacing.inc ts_copyright; 2026-12-25: the Spanish line,
+   1490 px at 4K, was wider than a third of the screen, kept as a paragraph and drawn squeezed to x0.75) */
+static int g_txCopy[4], g_txCopySet;
 static void tx_copyright_xy(int W, int H, int w, int h, int* x, int* y) {
     *x = W * 897 / 1024 - w;
     *y = H * 756 / 768 - h;

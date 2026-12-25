@@ -15,6 +15,7 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 - **Sharp options screen** (OptionsScreen, experimental, off by default). Redraws the controls with full texels, adjusts vertical alignment of the five values and scales press movement with resolution.
 
 ### Fixes
+- **The main menu's copyright line in other languages** is no longer squeezed: a longer notice (Spanish) keeps the normal letter spacing and extends to the left; every language ends where the original game ends it.
 - **The save name you type is the save list's size.** While naming a save the letters were drawn at the Menus size (often much smaller) and only took the `[Text] SaveList` size once the save showed in the list; the name entry now follows `SaveList` from the first visit, with the same letter spacing as in the list.
 - **Clean texture edges** (`TextureEdges`, experimental, off by default, live). Removes thin lines along world pictures that sit at the edge of their texture page, such as the grey line on the ropes beside the start bridge. The renderer's "repeat" texture mode is replaced with "stop at the edge"; no captured scene repeats a texture.
 - **Shorter setting descriptions.** Each setting's comment in `SoulbringerModern.ini` (which the F10 menu shows) is now one or two lines, so most menu pages are drawn at full size instead of blurring when a long description is selected. Full details stay in `SETTINGS.txt`.

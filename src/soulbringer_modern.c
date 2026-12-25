@@ -793,6 +793,7 @@ void __cdecl tx_copy_pos(const int* r, int* yx) {
     tx_copyright_xy(W, H, r[2] - r[0], r[3] - r[1], &x, &y);
     if (g_cfgLog && g_cpIn == 1) { LOG("copyright: game put it at %d,%d (%dx%d), moved to %d,%d\r\n", yx[1], yx[0], r[2] - r[0], r[3] - r[1], x, y); g_cpIn = 2; }
     yx[0] = y; yx[1] = x;
+    g_txCopy[0] = x; g_txCopy[1] = y; g_txCopy[2] = x + r[2] - r[0]; g_txCopy[3] = y + r[3] - r[1]; g_txCopySet = 1;   /* text_spacing.inc ts_copyright */
 }
 static int g_afIn, g_afFixed, g_afBusy;
 extern void tx_fit_thunk(void);

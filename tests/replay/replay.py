@@ -3115,6 +3115,7 @@ def text_spacing_log_test(exe):
     save1, save2 = run_of(964, 800, 25), run_of(964, 850, 19)                 # a list lined up on x 964
     entry = run_of(1389, 358, 6) + [(1513.969, 352.969, 12.063, 39.063)]      # a text entry ("Combo1" being renamed): letters, the taller cursor
     savename = run_of(964, 950, 10)                                           # the save name being typed: its box 1911 px wide (session 20908)
+    copyr = run_of(1873, 1100, 70)                                            # the Spanish copyright line: 1400 px, wider than a third, still one line
     ENTRIES = ('Combo1', 'savename')
     # (word, object, rect, glyphs, anchor or None = kept, verdict with WideTextLines=1)
     mobjs = [('Strength', '1E4B100', (300, 97, 467, 126), strength, 383.5, 'moved as one line'),
@@ -3124,8 +3125,9 @@ def text_spacing_log_test(exe):
              ('firstsave', '1E4B600', (964, 801, 1464, 827), save1, 964.0, 'moved as one line'),
              ('gotmessed', '1E4B700', (964, 851, 1344, 877), save2, 964.0, 'moved as one line'),
              ('Combo1', '1E4B800', (1389, 358, 1900, 400), entry, 1389.0, 'moved as one line'),   # its box's rect: by its left edge
-             ('savename', '1E4B900', (964, 950, 2875, 1035), savename, 964.0, 'moved as one line')]   # wider than a third of the screen, still no paragraph
-    menu = ['F']
+             ('savename', '1E4B900', (964, 950, 2875, 1035), savename, 964.0, 'moved as one line'),   # wider than a third of the screen, still no paragraph
+             ('Copyright', '1E4BA00', (1873, 1101, 3273, 1127), copyr, 3273.0, 'moved as one line')]   # by its right edge (TC)
+    menu = ['TC 1873 1101 3273 1127', 'F']
     for k, m in enumerate(('66', '67', '68', '69', '6A', '6B')):
         x0 = (k % 3) * 213.333; y0 = (k // 3) * 240
         menu += [f'b 004B686A {m} 6'] + tile(x0, y0, x0 + 213.333, y0 + 240)
@@ -3181,7 +3183,7 @@ def text_spacing_log_test(exe):
                 if f'{len(g)} glyph(s)' not in hit[0]: errs.append(f'{word}: not every glyph linked: {hit[0]}')
                 want_v = verdict if ts or A is None else 'kept: WideTextLines=0'
                 if want_v not in hit[0]: errs.append(f'{word}, WideTextLines={ts}: expected "{want_v}": {hit[0][-60:]}')
-                kind = 'left edge' if A is not None and rect and A == rect[0] else 'centre'
+                kind = 'left edge' if A is not None and rect and A == rect[0] else 'right edge' if A is not None and rect and A == rect[2] else 'centre'
                 if A is not None and f'anchor {kind}' not in hit[0]: errs.append(f'{word}: expected anchor {kind}: {hit[0][-120:]}')
             # the drawing: each glyph quad's left edge
             text = sum(blocks(out0)[-ntext:], [])
@@ -3191,7 +3193,7 @@ def text_spacing_log_test(exe):
                 bad = [(k, a, b) for k, (a, b) in enumerate(zip(got, want)) if abs(a - b) > 0.02][:6]
                 errs.append(f'{name}, WideTextLines={ts}: {len(got)} glyphs drawn, {len(want)} expected; first differences (glyph, got, expected) {bad}')
     print(f"{'ok  ' if not errs else 'FAIL'} text spacing (WideTextLines): one-line text moved as one line by its rect's centre (\"Strength\" menu, \"Bash\" HUD "
-          f"column on two font pages, a line with a low full stop) or by the left edge it shares with another text (a save list) or a text entry box's left edge (a combo being renamed, a save name in its wide box); kept as before: "
+          f"column on two font pages, a line with a low full stop) or by the left edge it shares with another text (a save list) or a text entry box's left edge (a combo being renamed, a save name in its wide box) or, the main menu's copyright line however wide, its right edge; kept as before: "
           f"WideTextLines=0, two-line text, one line wider than a third of the screen; log lines; drawing unchanged by the log"
           + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
     return 1 if errs else 0
