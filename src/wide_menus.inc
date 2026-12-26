@@ -126,6 +126,7 @@ static void wm_note(const UiBuf* b, const float* e) {
         g_wmSeen++; return;
     }
     if (!g_cfgWideMenus || !g_wmReady || !g_cfgMenuTexels || !g_cfgLayout || !g_wmScreen[b->mat - WM_TILE0]) return;
+    if (g_W * 3.0f <= g_H * 4.0f + 1.0f) return;   /* a 4:3 screen: the game's own menu (the flush also runs at 4:3 since 2026-12-25) */
     if (g_wmScreen[b->mat - WM_TILE0] != g_wmArt) { g_wmWant = g_wmScreen[b->mat - WM_TILE0]; return; }   /* normally written at its upload */
     for (k = 0; k < 6; k++) {
         float x = e[k*8], y = e[k*8+1];
@@ -177,7 +178,7 @@ static void wm_quad(float x0, float x1, float y0, float y1, float u, float v) { 
 static float g_wmBT, g_wmBL;      /* px per texel, the picture's left edge */
 static int wm_bar(void) {         /* such a screen is in the menu tiles and is drawn wide; needs ui_geom() */
     if (!g_cfgWideMenus || !g_wmReady || !g_cfgMenuTexels || !g_cfgLayout || !g_uiOn || !g_wmArt) return 0;
-    if (wm_screen[g_wmArt].frame != WM_BAR || g_wmScreen[0] != g_wmArt) return 0;
+    if (wm_screen[g_wmArt].frame != WM_BAR || g_wmScreen[0] != g_wmArt || g_W * 3.0f <= g_H * 4.0f + 1.0f) return 0;
     g_wmBT = 640.0f * g_s / 768.0f; g_wmBL = map_center(0.0f);
     return g_wmBL - g_capL >= (WM_STRIP - 0.5f) * g_wmBT;
 }

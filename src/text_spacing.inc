@@ -73,6 +73,7 @@ static int   g_tsBoxOn;
 static float g_tsRoom;                 /* set by the DLL before ts_note: the glyph is a HUD column label, in a slot this wide
                                           (canvas units, 640 = the screen); 0 = not one (2026-12-18: player-made combo names) */
 static int g_tsHud;                    /* set by ui_flush: this flush is gameplay with the bottom bar (not a menu) */
+static int g_tsChar;                   /* set by ui_flush: this flush is the character screen (a menu frame, its tiles' screen) */
 static float g_tsLineX;                /* set by ts_place: screen x of the anchor of the line it last moved (before the wide bar) */
 
 static unsigned tsp_key(int x, int y) { return ((unsigned)x * 73856093u ^ (unsigned)y * 19349663u) & (TS_HASH - 1); }
@@ -169,6 +170,7 @@ static int ts_copyright(const TsObj* o) {
 /* a journal text inside its page moves as one block, wrapped or long too ([FontFixes] JournalSpacing) */
 static int ts_journal(const TsObj* o) { return jr_block(o->kind, o->r - o->l); }
 static int ts_enemy(const TsObj* o);
+static int ts_char(const TsObj* o, float* c);
 static int ts_movable(TsObj* o) { return ts_journal(o) || (ts_one_line(o) && !ts_long(o)); }
 /* the anchor: the rect's left (right) edge when another text object of this frame shares it (a list
    lined up on that edge), else its centre; chosen once per flush */
@@ -177,6 +179,7 @@ static int ts_anchor_kind(TsObj* o) {
     if (o->anch) return o->anch;
     o->anch = 'c';
     if (ts_enemy(o)) return o->anch;                            /* the enemy's name: centred on its box */
+    { float c; if (ts_char(o, &c)) return o->anch; }            /* a character screen stat column's text: centred on its box */
     if (o->edit) return o->anch = 'l';                          /* a text entry: it grows to the right from the box's left edge */
     if (ts_copyright(o)) return o->anch = 'r';                  /* the copyright line: it grows to the left from its right edge */
     if (ts_journal(o)) return o->anch = o->kind == JR_ENTRY ? 'l' : 'c';
@@ -207,6 +210,32 @@ static int ts_enemy(const TsObj* o) {
     if (!g_tsHud || o->edit || o->room > 0.0f || o->kind) return 0;
     cx = (o->l + o->r) * 0.5f * 640.0f / g_W; cy = ts_mid(o) * 480.0f / g_H;
     return cx > 355.0f && cx < 477.5f && cy > 428.0f && cy < 448.0f;
+}
+/* the character screen's five stat columns (Strength ... Magic above, Hit Points ... Next Experience below; user,
+   2026-12-25: "centre them"): the game centres their labels and values about 1 canvas unit left of their boxes' centres,
+   the top labels 1.3 high, the bottom labels 0.3 high (session 4896 at 2880x2160, every one: 4-6.5 px left, 6 and 1.5 px
+   high; the same game x at 16:9, session 10312). Boxes' insides at 2880x2160: x 46-540 + 573.75 per column = canvas
+   65.111 + 127.5 per column; top labels y 81-151 (middle canvas 25.78), bottom labels y 1743-1814 (395.22). A text is
+   one of them when its centre is within 3 canvas units of a column's centre - 1 and its glyph cells' middle in a row:
+   1 = top label, 2 = bottom label (both centred across and up and down), 3 = a value (9/9 between the - and +, the
+   numbers above the bottom labels: across only). *c = the column's centre (canvas x) */
+#define TS_CHAR_C0   65.111f
+#define TS_CHAR_STEP 127.5f
+#define TS_CHAR_TOP  25.78f
+#define TS_CHAR_BOT  395.22f
+static int ts_char(const TsObj* o, float* c) {
+    float cx, cy, d; int k;
+    if (!g_tsChar || o->edit || o->room > 0.0f || o->kind) return 0;
+    cx = (o->l + o->r) * 0.5f * 640.0f / g_W; cy = ts_mid(o) * 480.0f / g_H;
+    k = (int)((cx - TS_CHAR_C0) / TS_CHAR_STEP + 0.5f + 8.0f) - 8;
+    if (k < 0 || k > 4) return 0;
+    *c = TS_CHAR_C0 + (float)k * TS_CHAR_STEP;
+    d = cx - (*c - 1.0f);
+    if (d < -3.0f || d > 3.0f) return 0;
+    if (cy > 18.0f && cy < 31.0f) return 1;
+    if (cy > 388.0f && cy < 401.0f) return 2;
+    if ((cy > 34.0f && cy < 48.0f) || (cy > 366.0f && cy < 384.0f)) return 3;
+    return 0;
 }
 /* the line's vertical middle (game y): an entry shrinks about it, so it stays in the middle of its box */
 static float ts_mid(const TsObj* o) {
@@ -244,6 +273,7 @@ static float ts_nudge_y(const TsObj* o) {
         return dy;
     }
     if (ts_enemy(o)) return TS_ENEMY_CY * g_H / 480.0f - ts_mid(o);
+    { float c; int r = ts_char(o, &c); if (r == 1 || r == 2) return (r == 1 ? TS_CHAR_TOP : TS_CHAR_BOT) * g_H / 480.0f - ts_mid(o); }
     return (o->room <= 0.0f ? 0.0f : o->slot == 1 ? 7.0f : 2.0f) * g_H / 2160.0f;
 }
 /* a glyph of a combo name in the name box or a HUD column slot is never a tooltip's own text: under the name's tooltip
@@ -300,6 +330,7 @@ static float ts_dx(const TsObj* o, int how, float A) {
         return (g_tsBoxL + g_tsBoxR) * 0.5f - w * 0.5f - A;
     }
     if (ts_enemy(o)) return ui_map(how, TS_ENEMY_CX * g_W / 640.0f) - A;   /* its centre (its anchor, ts_anchor_kind) on the box's centre */
+    { float c; if (ts_char(o, &c)) return ui_map(how, c * g_W / 640.0f) - A; }   /* a character screen stat column's text: on its box's centre */
     return ui_map(how, A) - A + ts_nudge(o);
 }
 /* an empty name in the sharp box (only the cursor, no letters to measure; it stayed at the box's left edge, session 15308

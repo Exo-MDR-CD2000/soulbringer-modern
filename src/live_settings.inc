@@ -24,6 +24,7 @@ static int ls_need(int need);
 typedef struct { const char* sec; const char* key; int def, lo, hi; int* var; int need; } LsInt;
 static const LsInt ls_ints[] = {
     { "Interface", "CursorSize",           100, 50, 600, &g_cfgCursor,          LS_UI    },
+    { "Interface", "CompassSize",          100, 50, 200, &g_cfgCompassSize,     LS_UI    },
     { "Interface", "MouseSpeed",           100, 10, 800, &g_cfgMouseSpeed,      LS_ANY   },
     { "Interface", "MouseSpeedFollowsScreen", 0, 0,   1, &g_cfgMouseFollow,     LS_ANY   },
     { "Interface", "CameraSpeed",     100, 10, 800, &g_cfgCameraSpeed,     LS_ANY   },

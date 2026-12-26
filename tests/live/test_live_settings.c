@@ -6,7 +6,7 @@
 #include <string.h>
 #include <stdarg.h>
 
-static int g_cfgCursor = 100, g_cfgMouseSpeed = 100, g_cfgMouseFollow = 0, g_cfgCameraSpeed = 100, g_cfgDragScroll = 1, g_cfgDragMargin = 8, g_cfgHideSpaceQuads = 1, g_cfgTextSpacing = 1,
+static int g_cfgCursor = 100, g_cfgCompassSize = 100, g_cfgMouseSpeed = 100, g_cfgMouseFollow = 0, g_cfgCameraSpeed = 100, g_cfgDragScroll = 1, g_cfgDragMargin = 8, g_cfgHideSpaceQuads = 1, g_cfgTextSpacing = 1,
            g_cfgDescSpacing = 1, g_cfgJournalSpacing = 1, g_cfgHudOrbTops = 1, g_cfgHudTexels = 1, g_cfgMenuTexels = 1, g_cfgWideMenus = 1, g_cfgMenuHudOrbs = 1, g_cfgMenuButtons = 1, g_cfgChoiceHighlight = 1, g_cfgHudOpacity = 100, g_cfgHudFadeTime = 100, g_cfgBrightness = 100, g_cfgItemNumbers = 1, g_cfgHudCompass = 0,
            g_cfgTextBufferFlush = 1, g_cfgSharpCursor = 0, g_cfgSharpMovementTrail = 0, g_cfgTextureEdges = 0, g_cfgSharpPlayer = 0, g_cfgSharpNPCs = 0, g_cfgOptionsScreen = 0, g_cfgDialogBoxes = 1, g_cfgThumbOnTop = 1, g_cfgHudMouse = 1,
            g_cfgHud = 2, g_cfgWideBar = 1, g_cfgStock = 0;

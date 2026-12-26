@@ -57,6 +57,7 @@ The defaults suit 16:9 screens. Press **F10** in the game, use the launcher's ta
 | `[Display] MaxAspect` | `0` | limit very wide screens, e.g. `16:9` |
 | `[Interface] Hud` | `extended` | `extended` (native 16:9), `split`, `right`, `center` or `stretched` |
 | `[Interface] CursorSize`, `MouseSpeed` | `100` | percent (200 suits 4K) |
+| `[Interface] CompassSize` | `100` | the compass in percent of its original size (135 = the larger one 16:9 had before) |
 | `[Text] Preset` | `Custom` | all text sizes at once: `FHD`, `QHD`, `UHD`, `Original` |
 | `[Fonts] All` | `Sharp` | `Original` = the game's own letters |
 

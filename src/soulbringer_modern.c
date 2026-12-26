@@ -117,6 +117,7 @@ static int     g_cfgMenuButtons = 1;    /* [Fixes] MenuButtons (experimental): t
 static int     g_cfgItemNumbers = 1;    /* [Fixes] ItemNumbers (experimental): prices and counts in front of the 3D items (item_numbers.inc) */
 static int     g_cfgMenuHudOrbs = 1;    /* [Fixes] MenuHudOrbs (experimental): the bottom bar's orbs on menu screens unsmoothed (menu_orbs.inc) */
 static int     g_cfgTextBufferFlush = 1; /* [Fixes] LongText (experimental, 2026-12-07): the layout flushed before the renderer draws a full vertex buffer early, so long text (item descriptions at 4K) is placed whole (text_buffer.inc) */
+static int     g_cfgCompassSize = 100;  /* [Interface] CompassSize (live; 2026-12-25, user): the compass in percent of its 4:3 size (ui_compass_size in ui_layout.inc) */
 static int     g_cfgHudFadeTime = 100;  /* [Interface] HudFadeTime (experimental, live; 2026-12-24, HUD fade phase 3): the fade's delay and length in percent of 0.3 s + 0.4 s (hud_fade.inc) */
 static int     g_cfgHudOpacity = 100;      /* [Interface] HudOpacity (experimental, live; 2026-12-24, HUD fade phase 2H; named HudFade until 2026-12-24, never released): the HUD's opacity while the mouse is away (hud_fade.inc): 100 = always solid, 0 = hidden, 1-99 = see-through */
 static int     g_cfgHudFadeLayers = 1;  /* [Debug] HudFadeLayers (developer only, not in the shipped ini; 2026-12-24, plan U4/4c (a)): 1 = the see-through HUD's overlapping layers blended once (depth pre-pass, hud_fade.inc); 0 = each layer on its own */
@@ -420,6 +421,7 @@ static void init(void) {
         g_cfgOldIni = t[0] != 0;
         g_cfgLayout = (int)GetPrivateProfileIntA("Interface", "Layout", 1, ini);
         g_cfgCursor = (int)GetPrivateProfileIntA("Interface", "CursorSize", 100, ini);
+        g_cfgCompassSize = (int)GetPrivateProfileIntA("Interface", "CompassSize", 100, ini);
         g_cfgMouseSpeed = (int)GetPrivateProfileIntA("Interface", "MouseSpeed", 100, ini);
         g_cfgMouseFollow = (int)GetPrivateProfileIntA("Interface", "MouseSpeedFollowsScreen", 0, ini) != 0;
         g_cfgCameraSpeed = (int)GetPrivateProfileIntA("Interface", "CameraSpeed", 100, ini);
@@ -522,6 +524,7 @@ static void init(void) {
                measuring stays: Log, AutoCapture, ScreenshotKey, TextureLog, TextureDump. The replay
                test "stock" fails when a setting is added without being listed as one or the other. */
             g_cfgWide = 0; g_cfgLayout = 0; g_cfgMaxAspect = 0; g_cfgCursor = 100;
+            g_cfgCompassSize = 100;    /* the compass as the game sizes it (with Layout=0 nothing re-sizes it anyway) */
             g_cfgMouseSpeed = 100; g_cfgMouseFollow = 0; g_cfgCameraSpeed = 100;   /* the cursor and camera move by the mouse counts, as shipped */
             g_cfgWideBar = 0;          /* the widescreen bar is drawn from a texture of our own */
             g_cfgHudFadeTest = 100;    /* the HUD as the game draws it */
@@ -563,6 +566,7 @@ static void init(void) {
         }
         g_cfgFontPages = g_cfgUiFont || g_cfgNumFont || g_cfgCredFont || g_cfgMenuFont || g_cfgNameFont || g_cfgTipFont < 3 || g_cfgJournalFont < 3;
         if (g_cfgCursor < 50) g_cfgCursor = 50; if (g_cfgCursor > 600) g_cfgCursor = 600;
+        if (g_cfgCompassSize < 50) g_cfgCompassSize = 50; if (g_cfgCompassSize > 200) g_cfgCompassSize = 200;
         if (g_cfgMouseSpeed < 10) g_cfgMouseSpeed = 10; if (g_cfgMouseSpeed > 800) g_cfgMouseSpeed = 800;
         {   /* text sizes: every font kind's size, and (text hook) the items' own sizes; any item that
                differs from its kind turns the font copies on */

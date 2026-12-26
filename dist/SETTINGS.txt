@@ -18,7 +18,7 @@ Files:
 Changes take effect the next time the game starts. Exception: while the
 game runs, SoulbringerModern.ini is checked once a second, and these
 change at once when you save it: [Display] MaxAspect, Brightness, [Interface] Hud,
-WideMenus, CursorSize, MouseSpeed, MouseSpeedFollowsScreen, CameraSpeed, DragScrollBar,
+WideMenus, CursorSize, CompassSize, MouseSpeed, MouseSpeedFollowsScreen, CameraSpeed, DragScrollBar,
 DragGrabMargin, ChoiceHighlight, HudOpacity, HudFadeTime, [FontFixes] HideSpaceQuads,
 WideTextLines, DescriptionSpacing, JournalSpacing, and the [Fixes] switches except
 PathfindingFix (only if the feature they belong to was on at start), and
@@ -71,12 +71,16 @@ Every setting can be left out: the game then uses the default shown here.
 
 [Display]
   Widescreen = 1          1 = native widescreen: correct proportions, more
-                          to see on the sides. 0 = the original stretched
-                          picture.
+                          to see on the sides. 0 = the original picture
+                          stretched to the screen. For the original 4:3
+                          shape without stretching use MaxAspect = 4:3.
   MaxAspect = 0           the widest shape shown; on a wider screen black
                           bars left and right. 0 = no limit, or 16:9, 16:10,
                           21:9, 32:9, 2.39 (not yet tried on a real
-                          ultrawide monitor).
+                          ultrawide monitor). 4:3 = the original shape,
+                          unstretched: the game as it was made, with black
+                          bars on a wide screen (the widescreen menus and
+                          Hud=extended then use the game's own 4:3 art).
   Mode = borderless       how the game is shown:
                             borderless  a frameless window over the whole
                                         monitor; the resolution never
@@ -135,6 +139,10 @@ Every setting can be left out: the game then uses the default shown here.
                           after the mouse leaves it, in percent of 0.3 s
                           + 0.4 s (25-400): 50 = twice as quick, 200 =
                           twice as slow. It always comes back at once.
+  CompassSize = 100       the compass in percent of its original 4:3 size
+                          (50-200), the same on every screen shape. 135 =
+                          about the size it had at 16:9 in 0.3.1 and
+                          earlier.
   WideMenus = 1           EXPERIMENTAL: full-screen menus fill a 16:9
                           screen instead of standing between black bars.
                           So far the main menu, the options, the loading

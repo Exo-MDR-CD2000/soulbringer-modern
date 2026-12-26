@@ -225,8 +225,13 @@ static int ui_hud_aim(float X, float Y, int col, int bar, float* gx) {
     float yc;
     *gx = X;
     ui_geom();
-    if (g_W * 3.0f <= g_H * 4.0f + 1.0f) return 0;          /* 4:3: nothing is moved */
     yc = Y / g_s;
+    if (g_W * 3.0f <= g_H * 4.0f + 1.0f) {                  /* 4:3: nothing is moved, the parts are where the game draws them
+                                                               (2026-12-25: returned 0 before, so HudOpacity never saw the mouse over the HUD) */
+        if (col && yc < 420.0f && X >= 536.667f * g_sx && X <= g_W) return 2;
+        if (bar && yc >= 405.0f && X >= 0.0f && X <= g_W) return 1;
+        return 0;
+    }
     if (col && yc < 420.0f) {                               /* same test order as ui_how: column first */
         int how = ui_how(536.667f * g_sx, g_W, 0.0f, 420.0f * g_s, 0, 1, 0);
         if (X >= ui_map(how, 536.667f * g_sx) && X <= ui_map(how, g_W)) { *gx = ui_unmap(how, X); return 2; }
@@ -682,6 +687,25 @@ static void sc_emit(void) {
     g_scHave = 0;
 }
 
+/* the compass (a turning 40 x 40 texel sprite of tpage89, centred on canvas (53.3, 442.5) in gameplay and on the
+   inventory screen): the game keeps it square by sizing it from the screen's width scale in both directions, so on a
+   screen wider than 4:3 it came out W/H x 3/4 too large in the unstretched orb (user, 2026-12-25: smaller at 2880x2160
+   than at 16:9; SBM_21624_001 vs SBM_3656_001, the same orb; captures: 46.5 canvas units down at 4:3, ~62 at 16:9).
+   Scaled about its centre by the height's scale over the width's (4.5 / 6 at 3840x2160), before it is placed;
+   4:3 unchanged. Then by [Interface] CompassSize (percent of that 4:3 size, 50-200; user, 2026-12-25: "I was getting
+   used to the larger compass": 133 % was its size at 16:9 before), at every shape. Returns 1 when it scaled the quad */
+static int ui_compass_size(const UiBuf* b, float* e) {
+    float cx = 0.0f, cy = 0.0f, k; int j;
+    if (b->caller != C_SPRITE || b->n != 6 || b->mat != 0x59u) return 0;
+    k = (g_W * 3.0f <= g_H * 4.0f + 1.0f ? 1.0f : g_s / g_sx) * (float)g_cfgCompassSize / 100.0f;
+    if (k > 0.9999f && k < 1.0001f) return 0;
+    for (j = 0; j < 6; j++) { cx += e[j*8]; cy += e[j*8+1]; }
+    cx /= 6.0f; cy /= 6.0f;
+    if (cx / g_sx < 49.0f || cx / g_sx > 58.0f || cy / g_s < 439.0f || cy / g_s > 446.0f) return 0;
+    for (j = 0; j < 6; j++) { e[j*8] = cx + (e[j*8] - cx) * k; e[j*8+1] = cy + (e[j*8+1] - cy) * k; }
+    return 1;
+}
+
 static void ui_flush(void) {
     int i, q, menu, col, bar, conv, street, wide;
     if (!g_nui) return;
@@ -690,7 +714,9 @@ static void ui_flush(void) {
         int t;
         for (t = 0; t < g_nui; t++) if (g_ui[t].caller == C_SPRITE && g_ui[t].mat == SD_MAT && g_ui[t].n == 6) sd_thumb(g_ui[t].v);
     }
-    if (g_W * 3.0f <= g_H * 4.0f + 1.0f && g_uiOn) { g_nui = 0; return; }   /* 4:3 or narrower: nothing to do */
+    /* 4:3 or narrower: nothing is re-placed (every mapping is the identity), but the flush still runs: the cursor size,
+       SharpCursor, the HUD fade, letter spacing and the hidden space quads all work here (2026-12-25, user at 2880x2160:
+       the cursor not enlarged, white lines on description text, HudOpacity doing nothing; the flush returned at 4:3) */
 
     /* Menu = the full-screen menu background was drawn in this frame. Menus
        always draw it before anything else; gameplay never draws it. (Do not
@@ -725,6 +751,7 @@ static void ui_flush(void) {
     street = !menu && g_cfgLayout && g_uiOn && g_strHave && g_sigFrame - g_strFrame <= CONV_HOLD_FRAMES;
     wide = !menu && wh_active();
     g_tsHud = !menu && bar;                         /* text_spacing.inc: the enemy's name on the bar */
+    g_tsChar = menu && g_wmScreen[0] == WM_CHARACTER;   /* text_spacing.inc: the stat columns' texts centred on their boxes */
     if (g_cfgLog && g_cfgWideBar && !menu && bar && wide != g_whState) {
         char f[4][32];
         if (wide) LOG("widehud: drawn: bar x %s..%s, %s px per texel (the game's bar began at %s)\r\n", ftoa(g_whLn, f[0]), ftoa(g_capR, f[1]), ftoa(g_whT, f[2]), ftoa(g_whL0, f[3]));
@@ -924,6 +951,11 @@ static void ui_flush(void) {
             mo_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* menu_orbs.inc: the bar's orbs on menu screens */
             so_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* spell_orbs.inc: the spell book's selected orb */
             mb_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* menu_buttons.inc: the character screen's - and + */
+            if (ui_compass_size(&g_ui[i], e)) {         /* the compass at its 4:3 size (below) */
+                ax = 1e30f; bx = -1e30f; ay = 1e30f; by = -1e30f;
+                for (k = 0; k < 6; k++) { float x = e[k*8], y = e[k*8+1]; if (x < ax) ax = x; if (x > bx) bx = x; if (y < ay) ay = y; if (y > by) by = y; }
+                w = bx - ax; h = by - ay;
+            }
             hc_fix(&g_ui[i], e, ax, bx, ay, by);         /* hud_compass.inc: the compass */
             if (!os_control(i)) db_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* dialog_boxes.inc: the quit/load dialog box */
             tc_fix(&g_ui[i], e, ax, bx, ay, by, menu); /* thumb_cover.inc: the black cover in the scroll track */

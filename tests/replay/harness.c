@@ -88,6 +88,7 @@ static unsigned g_hfNow;            /* "HFT <ms>": the clock hud_fade.inc reads 
 #define HF_TICKS() g_hfNow
 static int g_cfgHudOpacity = 100;     /* "HFD <percent>": [Interface] HudOpacity (hud_fade.inc); 0 = hidden while the mouse is away */
 static int g_cfgHudFadeTime = 100;    /* "HTM <percent>": [Interface] HudFadeTime, the delay and fade in percent */
+static int g_cfgCompassSize = 100;    /* "CMP <percent>": [Interface] CompassSize, the compass in percent of its 4:3 size */
 static int g_cfgHudFadeTest = 100; /* "HF <percent>": [Debug] HudFadeTest (hud_fade.inc); 0 = the HUD hidden */
 static int g_cfgHudFadeLayers = 1; /* "HL <0|1>": [Debug] HudFadeLayers (hud_fade.inc): the depth pre-pass */
 static int g_hfDepthOk = 1;        /* "HZ <0|1>": the device's depth test as the pre-pass needs it (the DLL reads it) */
@@ -335,6 +336,7 @@ int main(void) {
         else if (!strcmp(t, "MO")) { if (scanf("%d", &g_cfgMenuHudOrbs) != 1) return 1; }   /* [Fixes] MenuHudOrbs */
         else if (!strcmp(t, "HFD")) { if (scanf("%d", &g_cfgHudOpacity) != 1) return 1; }   /* [Interface] HudOpacity */
         else if (!strcmp(t, "HTM")) { if (scanf("%d", &g_cfgHudFadeTime) != 1) return 1; }   /* [Interface] HudFadeTime */
+        else if (!strcmp(t, "CMP")) { if (scanf("%d", &g_cfgCompassSize) != 1) return 1; }   /* [Interface] CompassSize */
         else if (!strcmp(t, "HFT")) { if (scanf("%u", &g_hfNow) != 1) return 1; }   /* the clock */
         else if (!strcmp(t, "HF")) { if (scanf("%d", &g_cfgHudFadeTest) != 1) return 1; }   /* [Debug] HudFadeTest */
         else if (!strcmp(t, "HL")) { if (scanf("%d", &g_cfgHudFadeLayers) != 1) return 1; }   /* [Debug] HudFadeLayers */

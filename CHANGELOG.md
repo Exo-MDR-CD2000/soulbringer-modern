@@ -2,6 +2,20 @@
 
 Each version lists its changes by category: **New features**, **Fixes**, **Changes** (behaviour or settings that work differently), **Bundled software**, **Developer tools**, **Build and tests**, and **Known issues**. Setting names are those of the current `SoulbringerModern.ini`; the names used by 0.2.0 development builds before 2026-11-28 are mapped in [docs/DEVLOG.md](docs/DEVLOG.md) (2026-11-28, "settings file simplified").
 
+## Next version (not released; branch `4x3-parity`)
+
+### New features
+- **Compass size** (`[Interface] CompassSize`, 50-200 %, default 100, live; the "Compass size" slider on the Interface page of the launcher and F10 menu): the compass in percent of its original 4:3 size, the same on every screen shape. 135 is about the larger compass 16:9 had in 0.3.1 and earlier. Back to the game's own sizing under `[Debug] Stock`.
+- **"4:3 (original)" in Widest shape** (`[Display] MaxAspect=4:3`): the picture limited to the 4:3 area with black bars at the sides. The game still draws and takes clicks behind the bars; for real 4:3, choose a 4:3 resolution (for example 2880x2160 on a 4K monitor) in the launcher.
+
+### Fixes
+- **Native 4:3 resolutions** (for example 2880x2160): the mod's interface work no longer stops at 4:3, so the cursor size (`CursorSize`), the HUD opacity (`HudOpacity`, which also turns the HUD solid with the mouse over it), the hidden white lines above and below text (`HideSpaceQuads`), the sharp cursor, prices and counts in front of the 3D items (`ItemNumbers`, shops) and the character screen's sharp, centred - and + (`MenuButtons`) now work there too. The layout itself moves nothing at 4:3, and the 16:9 menus and the extended bar stay off there.
+- **The compass is its original size on wide screens.** The game sizes it from the screen's width, so on 16:9 it came out a third larger than the orb it sits in was made for; it is now as large as at 4:3 (see `CompassSize` to make it larger).
+- **The character screen's stat labels and values are centred** in their boxes (Strength to Magic, Hit Points to Next Experience, the 9/9 values and the numbers): the game placed them about one texel left, the top labels also one texel high. At every screen shape, with `[FontFixes] WideTextLines`.
+
+### Build and tests
+- Replay tests "native 4:3" (the cursor enlarged at 2880x2160), "compass size", "character screen columns"; "hud fade", "item numbers" and "menu buttons" now also at native 4:3.
+
 ## 0.3.1 (2026-12-25)
 
 ### New features
