@@ -6,7 +6,6 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 
 ### New features
 - **Compass size** (`[Interface] CompassSize`, 50-200 %, default 100, live; the "Compass size" slider on the Interface page of the launcher and F10 menu): the compass in percent of its original 4:3 size, the same on every screen shape. 135 is about the larger compass 16:9 had in 0.3.1 and earlier. Back to the game's own sizing under `[Debug] Stock`.
-- **"4:3 (original)" in Widest shape** (`[Display] MaxAspect=4:3`): the picture limited to the 4:3 area with black bars at the sides. The game still draws and takes clicks behind the bars; for real 4:3, choose a 4:3 resolution (for example 2880x2160 on a 4K monitor) in the launcher.
 
 ### Fixes
 - **Native 4:3 resolutions** (for example 2880x2160): the mod's interface work no longer stops at 4:3, so the cursor size (`CursorSize`), the HUD opacity (`HudOpacity`, which also turns the HUD solid with the mouse over it), the hidden white lines above and below text (`HideSpaceQuads`), the sharp cursor, prices and counts in front of the 3D items (`ItemNumbers`, shops) and the character screen's sharp, centred - and + (`MenuButtons`) now work there too. The layout itself moves nothing at 4:3, and the 16:9 menus and the extended bar stay off there.
@@ -14,6 +13,9 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 - **The bottom bar on 4:3 menus matches the game's.** The inventory, character, item description, trade, journal and spell book screens paint their own copy of the bar into their background, a pixel or two off along the pipes, the big orbs' tops and the small orbs' rings; on menus at the original shape the bar is now drawn from the HUD's own texture, as in gameplay (part of `[Fixes] MenuHudOrbs`; the 16:9 menus already did this).
 - **Quest journal entries stay inside the page at 4:3.** The game's auto-fit widened an entry's text past the page's frame (1901 px at 2880x2160, the page's inside ends near 2400); with `[FontFixes] JournalSpacing` it is now wrapped at the game's own width (460/768 of the screen), as at 16:9.
 - **The character screen's stat labels and values are centred** in their boxes (Strength to Magic, Hit Points to Next Experience, the 9/9 values and the numbers): the game placed them about one texel left, the top labels also one texel high. At every screen shape, with `[FontFixes] WideTextLines`.
+
+### Changes
+- **"Widest shape" removed** (`[Display] MaxAspect`): no longer in the F10 menu, the launcher or the shipped ini, and an old `MaxAspect` line is not read. It only painted black bars; the game still drew and took clicks behind them. Supported screen shapes are 4:3 and 16:9: for 4:3 choose a 4:3 resolution (2880x2160 on a 4K monitor); on a 21:9 screen choose the 16:9 resolution of the same height (3440x1440 → 2560x1440), which borderless shows with real black bars. The code stays for a later look (a build with `-DSBM_MAXASPECT` reads the setting again).
 
 ### Build and tests
 - Replay tests "native 4:3" (the cursor enlarged at 2880x2160), "compass size", "character screen columns", "menu bar"; "hud fade", "item numbers" and "menu buttons" now also at native 4:3.

@@ -17,7 +17,7 @@ Files:
                           needed with SoulbringerModern.exe
 Changes take effect the next time the game starts. Exception: while the
 game runs, SoulbringerModern.ini is checked once a second, and these
-change at once when you save it: [Display] MaxAspect, Brightness, [Interface] Hud,
+change at once when you save it: [Display] Brightness, [Interface] Hud,
 WideMenus, CursorSize, CompassSize, MouseSpeed, MouseSpeedFollowsScreen, CameraSpeed, DragScrollBar,
 DragGrabMargin, ChoiceHighlight, HudOpacity, HudFadeTime, [FontFixes] HideSpaceQuads,
 WideTextLines, DescriptionSpacing, JournalSpacing, and the [Fixes] switches except
@@ -73,14 +73,12 @@ Every setting can be left out: the game then uses the default shown here.
   Widescreen = 1          1 = native widescreen: correct proportions, more
                           to see on the sides. 0 = the original picture
                           stretched to the screen. For the original 4:3
-                          shape without stretching use MaxAspect = 4:3.
-  MaxAspect = 0           the widest shape shown; on a wider screen black
-                          bars left and right. 0 = no limit, or 16:9, 16:10,
-                          21:9, 32:9, 2.39 (not yet tried on a real
-                          ultrawide monitor). 4:3 = the original shape,
-                          unstretched: the game as it was made, with black
-                          bars on a wide screen (the widescreen menus and
-                          Hud=extended then use the game's own 4:3 art).
+                          shape without stretching choose a 4:3 resolution
+                          in the launcher (2880x2160 on a 4K monitor).
+                          Supported shapes: 4:3 and 16:9. On a wider
+                          screen (21:9) choose the 16:9 resolution of the
+                          same height (3440x1440 -> 2560x1440): borderless
+                          shows it with black bars at the sides.
   Mode = borderless       how the game is shown:
                             borderless  a frameless window over the whole
                                         monitor; the resolution never

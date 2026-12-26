@@ -84,8 +84,7 @@ SETTINGS
   The Graphics tab also writes DXWrapper's anti-aliasing, anisotropic
   filtering, v-sync and FPS counter to dxwrapper.ini.
   Or edit SoulbringerModern.ini (each option is explained inside):
-    [Display]    Widescreen (1 = native widescreen), MaxAspect (0 = no limit,
-                 or a cap such as 16:9 / 21:9), Mode (borderless, windowed
+    [Display]    Widescreen (1 = native widescreen), Mode (borderless, windowed
                  or exclusive), Monitor (empty = the main monitor, or a
                  name such as DISPLAY2), Brightness (10-300 %; in the game
                  F2 darker, F3 brighter)
@@ -182,7 +181,9 @@ HD TEXTURES (in testing)
   [Textures] settings do nothing.
 
 KNOWN ISSUES
-  Development build, tested at 3840x2160 (16:9). Fixed panels such as the
+  Development build, tested at 3840x2160 (16:9). Supported screen shapes:
+  4:3 and 16:9; on a 21:9 screen choose the 16:9 resolution of the same
+  height (3440x1440 -> 2560x1440) in the launcher. Fixed panels such as the
   options menu can cut off text that is too large. Never delete the folders
   in data\save (save0 ... save6, save-1, save-2): the game cannot save
   without them.

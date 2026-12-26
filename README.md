@@ -54,7 +54,6 @@ The defaults suit 16:9 screens. Press **F10** in the game, use the launcher's ta
 |---|---|---|
 | `[Display] Mode` | `borderless` | `borderless`, `windowed` or `exclusive` |
 | `[Display] Monitor` | (empty) | e.g. `DISPLAY2`; empty = the main monitor |
-| `[Display] MaxAspect` | `0` | limit very wide screens, e.g. `16:9` |
 | `[Interface] Hud` | `extended` | `extended` (native 16:9), `split`, `right`, `center` or `stretched` |
 | `[Interface] CursorSize`, `MouseSpeed` | `100` | percent (200 suits 4K) |
 | `[Interface] CompassSize` | `100` | the compass in percent of its original size (135 = the larger one 16:9 had before) |
@@ -85,7 +84,7 @@ The defaults suit 16:9 screens. Press **F10** in the game, use the launcher's ta
 
 ## Known issues
 
-- Only 4K at 16:9 is play-tested; ultrawide is untested.
+- Supported screen shapes: 4:3 and 16:9 (play-tested at 4K). On a 21:9 screen, choose the 16:9 resolution of the same height (3440x1440 → 2560x1440); borderless shows it with black bars. Ultrawide is untested.
 - Very large text can be cut off in fixed panels such as the options menu.
 - HD textures are played only in the first areas.
 - **Exclusive fullscreen:** don't alt-tab or minimise, the game can crash ([KNOWN_CRASHES](docs/KNOWN_CRASHES.md) #3). Use borderless (the default) or windowed.

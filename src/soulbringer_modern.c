@@ -406,7 +406,7 @@ static void init(void) {
         wsprintfA(ini, "%sSoulbringerModern.ini", dir);
         /* The settings (layout of the ini, 2026-11-28: one section per area, text sizes by
            category, one switch for the fonts; the 0.2-dev keys of before are not read any more).
-           [Display]   Widescreen, MaxAspect
+           [Display]   Widescreen (MaxAspect: hidden since 2026-12-26, read only with -DSBM_MAXASPECT)
            [Interface] Layout, Hud, CursorSize, MouseSpeed, MouseSpeedFollowsScreen, CameraSpeed
            [Text]: text sizes (ts_key in font_places.inc)
            [Fonts]     All = Sharp | Original, and per font: Names, Tooltips, Journal, Menu,
@@ -487,8 +487,10 @@ static void init(void) {
         g_cfgEaxNotice = (int)GetPrivateProfileIntA("Sound", "EaxNotice", 5, ini);   /* seconds, 0 = off; 2026-12-08 (user): was 1 = 10 s */
         g_cfgPathFix = (int)GetPrivateProfileIntA("Fixes", "PathfindingFix", 1, ini);   /* experimental: on by default since 2026-12-08 (user); [Fixes] since 2026-12-05 ([Debug] no longer read since 2026-12-07) */
         tl_config(ini);            /* TextureLog, TextureDump */
+#ifdef SBM_MAXASPECT                   /* hidden since 2026-12-26 (user): read only in a build with -DSBM_MAXASPECT (live_settings.inc) */
         GetPrivateProfileStringA("Display", "MaxAspect", "0", t, 32, ini);   /* "0"/"off"/"none", "16:9", "21:9", "64/27", "2.39" ... */
         g_cfgMaxAspect = cfg_aspect_parse(t);   /* never below 4:3 */
+#endif
 
         /* [Fonts]: All = Sharp (default) or Original; each font: empty = follow All, a name, or
            (Names, Menu) the path of a .ttf / .otf file of your own, relative to the game folder */

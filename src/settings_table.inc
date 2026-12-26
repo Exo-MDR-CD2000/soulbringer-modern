@@ -242,7 +242,6 @@ static const SmRowDef sm_rows_interface[] = {
     SM_SL("Interface", "HudOpacity",     "HUD opacity", 0, 100, 100, 10, '%', SM_EXP),   /* while the mouse is away: 100 solid, 0 hidden (HUD_FADE_PLAN 2H/2F) */
     SM_SL("Interface", "HudFadeTime",    "HUD fade time", 25, 400, 100, 25, '%', SM_EXP),
     SM_SL("Interface", "CompassSize",    "Compass size", 50, 200, 100, 5, '%', 0),   /* percent of its 4:3 size; 135 is about the larger compass of 16:9 before 2026-12-25 */   /* the delay and fade, percent of 0.3 s + 0.4 s (HUD_FADE_PLAN phase 3) */
-    SM_CH("Display", "MaxAspect",      "Widest shape", 0, 0, "0=No limit|16:9|16:10|21:9|32:9|4:3=4:3 (original)"),   /* 4:3: the original shape, unstretched (user, 2026-12-25) */
     SM_SL("Display", "Brightness",     "Brightness", 10, 300, 100, 5, '%', 0),   /* also F2 / F3 in the game (brightness.inc) */
     SM_HEAD("Mouse"),
     SM_SL("Interface", "CursorSize",     "Cursor size", 50, 600, 100, 10, '%', 0),

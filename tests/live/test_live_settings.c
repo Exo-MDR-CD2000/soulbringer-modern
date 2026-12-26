@@ -79,10 +79,10 @@ int main(void) {
     /* live changes, clamped */
     ini("Interface.CursorSize=900", "Fixes.HudCompass=1", "Interface.Hud=center", "Display.MaxAspect=16:9");
     g_log[0] = 0; n = ls_apply(ri, rs);
-    CHECK(n == 4, "four changes applied (%d)", n);
+    CHECK(n == 3, "three changes applied, MaxAspect not read (%d)", n);
     CHECK(g_cfgCursor == 600, "CursorSize clamped to 600 (%d)", g_cfgCursor);
     CHECK(g_cfgHudCompass == 1 && g_cfgHud == 3 && g_cfgWideBar == 0, "compass on, HUD centre");
-    CHECK(g_cfgMaxAspect > 1.777f && g_cfgMaxAspect < 1.778f, "aspect cap 16:9");
+    CHECK(g_cfgMaxAspect == 0 && !ls_is_live("Display", "MaxAspect"), "MaxAspect hidden: not read, not live (2026-12-26; only with -DSBM_MAXASPECT)");
     CHECK(strstr(g_log, "[Fixes] HudCompass 0 -> 1 (live)") != 0, "logged: %s", g_log);
 
     g_keep = "Display.MaxAspect=16:9";

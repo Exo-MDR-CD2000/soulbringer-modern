@@ -4207,7 +4207,7 @@ def settings_menu_test(cc):
     named = {(s, k) for _, s, k, *_ in rows}
     for sec, key in live:
         if sec != 'Debug' and (sec, key) not in named: bad.append(f'[{sec}] {key} is live but has no row in the settings menu')
-    for sec, key in (('Interface', 'Hud'), ('Display', 'MaxAspect')):   # live through their own code in ls_apply
+    for sec, key in (('Interface', 'Hud'),):   # live through its own code in ls_apply ([Display] MaxAspect too, but hidden since 2026-12-26: only with -DSBM_MAXASPECT)
         if (sec, key) not in named: bad.append(f'[{sec}] {key} is live but has no row in the settings menu')
         elif 'ls_eq(key, "%s")' % key not in ls: bad.append(f'[{sec}] {key}: ls_is_live does not name it')
         else: nlive += 1

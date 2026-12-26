@@ -67,7 +67,10 @@ static int ls_is_live(const char* sec, const char* key) {
     int i;
     if (!sec || !key) return 0;
     for (i = 0; i < LS_N; i++) if (ls_eq(ls_ints[i].sec, sec) && ls_eq(ls_ints[i].key, key)) return ls_ints[i].need + 1;
-    if ((ls_eq(sec, "Interface") && ls_eq(key, "Hud")) || (ls_eq(sec, "Display") && ls_eq(key, "MaxAspect"))) return LS_UI + 1;
+    if (ls_eq(sec, "Interface") && ls_eq(key, "Hud")) return LS_UI + 1;
+#ifdef SBM_MAXASPECT
+    if (ls_eq(sec, "Display") && ls_eq(key, "MaxAspect")) return LS_UI + 1;
+#endif
     return 0;
 }
 
@@ -77,8 +80,11 @@ static void cfg_hud_parse(const char* t, int* hud, int* wide) {
     *wide = c0 == 'e';
     *hud = c0 == 'r' || c0 == 'e' ? 2 : c0 == 'c' ? 3 : (c0 == 's' && (t[1] | 0x20) == 't') ? 0 : 1;
 }
-/* [Display] MaxAspect: "0"/"off"/"none", "16:9", "21:9", "64/27", "2.39" ...; never below 4:3, 0 = no cap */
-static float cfg_aspect_parse(const char* t) {
+/* [Display] MaxAspect: "0"/"off"/"none", "16:9", "21:9", "64/27", "2.39" ...; never below 4:3, 0 = no cap.
+   Hidden since 2026-12-26 (user: the mod supports 4:3 and 16:9 by resolution; kept to revisit later):
+   the ini key is read only in a build with -DSBM_MAXASPECT. The cap itself (ui_geom) stays and the
+   replay harness still tests it by setting g_cfgMaxAspect directly. */
+static __attribute__((unused)) float cfg_aspect_parse(const char* t) {
     float a = 0, b = 0, frac = 0, r; int i, part = 0;
     for (i = 0; t[i]; i++) {
         char ch = t[i];
@@ -107,9 +113,12 @@ static int g_lsLater;   /* changes seen in the last ls_apply that wait for the n
 /* Reads every live setting again; the ones that changed and whose part is there take their new
    value. Returns how many changed now; g_lsLater counts the ones left for the next start. */
 static int ls_apply(LsReadInt ri, LsReadStr rs) {
-    char t[64], fa[16], fb[16];
+    char t[64];
     int i, n = 0, hud, wide;
+#ifdef SBM_MAXASPECT
+    char fa[16], fb[16];
     volatile float asp;   /* stored, not kept in an x87 register: else 16:10 never compared equal (session 13004: "1.600 -> 1.600" every reload) */
+#endif
     g_lsLater = 0;
     if (g_cfgStock) return 0;
     if (ls_text_hook) n += ls_text_hook(ri, rs);
@@ -128,12 +137,14 @@ static int ls_apply(LsReadInt ri, LsReadStr rs) {
         if (!ls_need(LS_UI)) { g_lsLater++; LOG("settings: [Interface] Hud=%s applies at the next start (the layout was off at start)\r\n", t); }
         else { LOG("settings: [Interface] Hud -> %s (live)\r\n", t); g_cfgHud = hud; g_cfgWideBar = wide; n++; }
     }
+#ifdef SBM_MAXASPECT
     rs("Display", "MaxAspect", "0", t, sizeof t);
     asp = cfg_aspect_parse(t);
     if (asp != g_cfgMaxAspect) {
         if (!ls_need(LS_UI)) { g_lsLater++; LOG("settings: [Display] MaxAspect=%s applies at the next start (the layout was off at start)\r\n", t); }
         else { LOG("settings: [Display] MaxAspect %s -> %s (live)\r\n", ftoa(g_cfgMaxAspect, fa), ftoa(asp, fb)); g_cfgMaxAspect = asp; n++; }
     }
+#endif
     return n;
 }
 
