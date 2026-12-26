@@ -2051,7 +2051,8 @@ void __cdecl hook_pre(DWORD* frame) {
     if (idx == IDX_EndFrame) { wh_frame(); wm_frame(); }
     process_pending();
     if (idx == IDX_Initialise && readable((const void*)a[0], 0x2C)) tbf_size(*(const DWORD*)(a[0] + 0x28));   /* text_buffer.inc: vertices per renderer buffer */
-    if (idx == IDX_AddTri && (g_uiOn || g_cfgLog)) tbf_before(caller, a[0], a[1], a[2]);   /* text_buffer.inc: flush the layout before the renderer draws a full buffer early */
+    if (idx == IDX_AddTri && (g_uiOn || g_cfgLog)) tbf_before(caller, a[0], a[1], a[2]);
+    if (idx == IDX_AddTri && g_uiOn) mo_before(a[0], a[1]);   /* menu_orbs.inc: on a 4:3 menu the gameplay bar, before the gauge fills' slot is first used */   /* text_buffer.inc: flush the layout before the renderer draws a full buffer early */
     if (idx == IDX_DestroyAllTextures) g_barHave = 0;    /* remembered HUD material is gone */
     if (g_cfgLog) fp_probe(idx, a);
     if (g_cfgLog && idx == IDX_AddTri) tbx_trace(frame, caller, a);   /* text_box_log.inc: the scroll bar's sprites traced */

@@ -1215,6 +1215,6 @@ static void ui_frame_start(void) {
     g_fMenu = g_fWorld = g_fCol = g_fBar = g_fConv = g_fPort = 0;
     if (g_mode >= 0) g_prevMode = g_mode;
     g_mode = -1;
-    g_nui = 0;
+    g_nui = 0; g_mbDone = 0;   /* menu_orbs.inc: the 4:3 menu's gameplay bar, per pass */
 }
 

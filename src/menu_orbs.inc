@@ -20,7 +20,7 @@
  *    sprite, smoothed as in gameplay) is left as the game draws it.
  *
  * Self-contained so it can be removed: delete this file, its #include and the three mo_ calls in
- * ui_layout.inc, and g_cfgMenuHudOrbs (soulbringer_modern.c: declared, read, Stock; tests/replay/harness.c).
+ * ui_layout.inc (and g_mbDone at the frame's end), mo_before in hook_pre (soulbringer_modern.c) and the harness, and g_cfgMenuHudOrbs (soulbringer_modern.c: declared, read, Stock; tests/replay/harness.c).
  * Plain C (shared with tests/replay/harness.c).
  */
 #define MO_MAX 6
@@ -67,10 +67,71 @@ static int mo_fix(const UiBuf* b, float* e, float ax, float bx, float ay, float 
     return 1;
 }
 
+/* ---- The gameplay bar on menus drawn at the original shape (4:3; user, 2026-12-25: the inventory orb looked
+   slightly different between a menu and the game). A menu's bar is a copy painted into its own background picture,
+   a texel or two off the gameplay bar (slot 4A, tpage74) along its pipes, its big orbs' tops and its small orbs'
+   rings. On screens with the bar (the WM_BAR screens of wide_menus.inc: inventory, character, item description,
+   trade, journal, spell book) that are not drawn wide, the gameplay bar is drawn over the picture's bar: its three
+   tiles (canvas y 420-480, their full 256 x 64 texels, as HudTexels) and the two big orbs' tops (61 x 15 texels, as
+   HudOrbTops), in the background's bucket; the game's orb sprites are hidden, as on the 16:9 menus.
+   Order: the renderer draws a bucket's materials in the order they were first used in the pass (D3d7Lib_orig
+   0x10008390: list at bucket +0x53C, count +0x93C), and the gauge fills (slot 4D) are in the same bucket. So the bar
+   is added from hook_pre at the game's first bucket-0 AddTri after the bottom tiles that is not a tile (mo_before):
+   slot 4A is then first used before the fills. A pass without one gets it at the end of the flush (mo_emit). */
+static int g_mbDone;                  /* drawn in this pass */
+static int g_mbLogged;
+static int mo_bar_screen(void) {      /* such a screen is in the menu tiles and not drawn wide */
+    int s = g_wmScreen[0];
+    return s > 0 && s <= WM_SCREENS && wm_screen[s].frame == WM_BAR && !wm_bar();
+}
+static const UiBuf* mo_bar_tile(void) {   /* this pass's bottom right background tile (the last of the six), else 0 */
+    int i, k;
+    for (i = 0; i < g_nui; i++) {
+        const UiBuf* t = &g_ui[i];
+        float x1 = -1e30f, y0 = 1e30f;
+        if (t->caller != C_TILES || t->n != 6 || t->bucket != 0 || t->mat < WM_TILE0 || t->mat >= WM_TILE0 + WM_TILES) continue;
+        for (k = 0; k < 6; k++) { if (t->v[k*8] > x1) x1 = t->v[k*8]; if (t->v[k*8+1] < y0) y0 = t->v[k*8+1]; }
+        if (y0 / g_s > 239.0f && y0 / g_s < 241.0f && x1 >= map_center(639.0f * g_sx)) return t;
+    }
+    return 0;
+}
+static void mo_bar_quad(const UiBuf* t, float cx0, float cx1, float cy0, float cy1, float u0, float u1, float v0, float v1) {
+    float v6[48], mx = 0.0f, my = 0.0f;
+    int k;
+    for (k = 0; k < 6; k++) { mx += t->v[k*8] / 6.0f; my += t->v[k*8+1] / 6.0f; }
+    for (k = 0; k < 48; k++) ((DWORD*)v6)[k] = ((const DWORD*)t->v)[k];   /* as words: the colour is a NaN as a float */
+    for (k = 0; k < 6; k++) {
+        int r = t->v[k*8] > mx, d = t->v[k*8+1] > my;        /* the tile's corner this vertex is */
+        v6[k*8]   = map_center((r ? cx1 : cx0) * g_sx);
+        v6[k*8+1] = (d ? cy1 : cy0) * g_s;
+        v6[k*8+6] = (r ? u1 : u0) / 256.0f;
+        v6[k*8+7] = (d ? v1 : v0) / 256.0f;
+    }
+    ui_draw_quad(t->bucket, 0x4A, t->a3, v6);
+}
+static int mo_bar_draw(void) {
+    static const float rows[3] = { 192.0f, 96.0f, 16.0f };   /* tpage74's rows of the bar's three tiles (WIDESCREEN_HUD_PLAN 3.6) */
+    const UiBuf* t;
+    int i;
+    if (g_mbDone || !g_cfgMenuHudOrbs || !g_uiOn || !mo_bar_screen() || !(t = mo_bar_tile())) return 0;
+    for (i = 0; i < 3; i++) mo_bar_quad(t, i * 640.0f / 3.0f, (i + 1) * 640.0f / 3.0f, 420.0f, 480.0f, 0.0f, 256.0f, rows[i], rows[i] + 64.0f);
+    mo_bar_quad(t, 27.5f, 78.333f, 405.9375f, 420.0f, 33.0f, 94.0f, 177.0f, 192.0f);     /* the compass orb's top */
+    mo_bar_quad(t, 560.833f, 611.667f, 405.9375f, 420.0f, 161.0f, 222.0f, 1.0f, 16.0f); /* the right orb's top */
+    g_mbDone = 1;
+    if (g_cfgLog && !g_mbLogged) { LOG("menu orbs: the gameplay bar drawn over the menu's own (%s)\r\n", wm_screen[g_wmScreen[0]].name); g_mbLogged = 1; }
+    return 1;
+}
+/* hook_pre at every AddTri of the game (its earlier buffers recorded): before the first bucket-0 one that is not a tile */
+static void mo_before(DWORD bucket, DWORD mat) {
+    if (bucket != 0 || (mat >= WM_TILE0 && mat < WM_TILE0 + WM_TILES) || g_mbDone || !g_nui) return;
+    ui_geom();                        /* the flush computes it; this runs before */
+    mo_bar_draw();
+}
+
 static int mo_keep(float* e, const UiBuf* b) {
     int k;
     if (!g_moLast || g_moN >= MO_MAX) return 0;
-    if (wm_bar()) { wh_collapse(e); g_moLast = 0; return 1; }   /* a 16:9 menu's extended bar has the same orbs, sharp (wide_menus.inc) */
+    if (wm_bar() || mo_bar_screen()) { wh_collapse(e); g_moLast = 0; return 1; }   /* a 16:9 menu's extended bar has the same orbs, sharp (wide_menus.inc); on a 4:3 one the gameplay bar's */
     for (k = 0; k < 48; k++) ((DWORD*)g_moV[g_moN])[k] = ((const DWORD*)e)[k];   /* as words: the colour is a NaN as a float */
     g_moM[g_moN] = b->mat; g_moN++;
     if (g_cfgLog && !g_moLogged) { LOG("menu orbs: drawn in the background's bucket %u, unsmoothed like the bar (MenuHudOrbs=1)\r\n", (unsigned)g_moB); g_moLogged = 1; }
@@ -81,6 +142,7 @@ static int mo_keep(float* e, const UiBuf* b) {
 
 static void mo_emit(void) {
     int i;
+    mo_bar_draw();                    /* a pass without gauge fills: nothing of the bucket after it */
     for (i = 0; i < g_moN; i++) ui_draw_quad(g_moB, g_moM[i], g_moA3, g_moV[i]);
-    g_moN = 0; g_moNTile = 0;
+    g_moN = 0; g_moNTile = 0; g_mbDone = 0;
 }

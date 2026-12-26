@@ -2188,6 +2188,66 @@ def menu_orbs_test(exe):
     return 1 if errs else 0
 
 
+def menu_bar_test(exe):
+    """[Fixes] MenuHudOrbs, menu_orbs.inc mo_bar_draw (user, 2026-12-25: the inventory orb looked slightly different
+    between a menu and the game at 2880x2160): on a screen with the bar (the inventory, WM_BAR) not drawn wide, the
+    gameplay bar from slot 4A is drawn over the menu picture's bar: three tiles (canvas y 420-480, full 256 x 64
+    texels of tpage74 rows 192 / 96 / 16) and the two big orbs' tops (61 x 15 texels), once a pass, and the game's
+    orb sprites hidden. It is added at the gauge fill's AddTri (hook_pre), so slot 4A is first used in the bucket
+    before the fills' 4D; also without a fill (at the flush's end). At 16:9 with the menus pillarboxed it follows
+    them (WideMenus 0); not on a wide menu, on another screen (options), in gameplay or with MO 0."""
+    def frame(W, H, fill=True):
+        sx, sy = W / 640, H / 480
+        def c(x0, y0, x1, y1, u0, v0, u1, v1):
+            pts = ((x0, y0, u0, v0), (x1, y0, u1, v0), (x1, y1, u1, v1), (x0, y0, u0, v0), (x1, y1, u1, v1), (x0, y1, u0, v1))
+            return [f'{x * sx} {y * sy} 0.0001 0.99999 {u / 256} {v / 256}' for x, y, u, v in pts]
+        f = ['F']
+        for k, m in enumerate(('66', '67', '68', '69', '6A', '6B')):
+            x0 = (k % 3) * 213.333; y0 = (k // 3) * 240
+            f += [f'b 004B686A {m} 6'] + c(x0, y0, x0 + 213.333, y0 + 240, 0, 0, 255, 255)
+        f += ['b 004A9195 69 6'] + c(93.167, 420, 143.167, 480, 112, 192, 171, 255)
+        f += ['b 004A9195 6A 6'] + c(293.333, 420, 346.667, 480, 96, 192, 159, 255)
+        f += ['b 004A9195 6B 6'] + c(496.667, 420, 550, 480, 84, 192, 147, 255)
+        if fill: f += ['b 004B686A 4D 6'] + c(162.667, 455.778, 286.5, 471.333, 0, 16.9, 146.9, 30)
+        return f + ['R', 'e']
+    def run(W, H, wm, screen=5, mo=1, fill=True, f=None):
+        inp = [f'S {W} {H}', 'H 1', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', 'w 0', f'MO {mo}', 'UV 1', wm, f'WA {screen} {screen if wm.split()[2] == "1" else 0}'] + (f or frame(W, H, fill))
+        out = subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout.split('\n')
+        blocks, hq, i = [], [], 0
+        while i < len(out):
+            if out[i].startswith('B '):
+                n = int(out[i].split()[1]); blocks.append([tuple(map(float, l.split())) for l in out[i + 1:i + 1 + n]]); i += n + 1
+            else:
+                if out[i].startswith('HQ '): hq.append([float(x) if k else x for k, x in enumerate(out[i].split()[1:])])
+                i += 1
+        return blocks, [h for h in hq if h[0] == '4A'], hq
+    def want(W, H, off=0.0, s=None):
+        s = s or H / 480
+        q = [(off + k * 640 / 3 * s, off + (k + 1) * 640 / 3 * s, 420 * s, 480 * s, 0, 1, r / 256, (r + 64) / 256) for k, r in enumerate((192, 96, 16))]
+        q.append((off + 27.5 * s, off + 78.333 * s, 405.9375 * s, 420 * s, 33 / 256, 94 / 256, 177 / 256, 192 / 256))
+        q.append((off + 560.833 * s, off + 611.667 * s, 405.9375 * s, 420 * s, 161 / 256, 222 / 256, 1 / 256, 16 / 256))
+        return q
+    def same(got, exp):
+        return len(got) == len(exp) and all(all(abs(a - b) <= 0.05 for a, b in zip(g[1:], e)) for g, e in zip(got, exp))
+    errs = []
+    for W, H, fill in ((2880, 2160, True), (2880, 2160, False), (1600, 1200, True)):
+        b, bar, hq = run(W, H, 'WM 1 0 66', fill=fill)
+        if not same(bar, want(W, H)): errs.append(f'{W}x{H}{"" if fill else " (no fill)"}: gameplay bar {[[round(x, 2) for x in h[1:]] for h in bar]}, expected {[[round(x, 3) for x in e] for e in want(W, H)]}')
+        if any(min(p[0] for p in b[k]) != max(p[0] for p in b[k]) for k in (6, 7, 8)): errs.append(f'{W}x{H}: the menu orbs not hidden')
+        if any(h[0] in ('69', '6A', '6B') for h in hq): errs.append(f'{W}x{H}: the menu orbs drawn again')
+    b, bar, _ = run(3840, 2160, 'WM 0 0 66')            # 16:9, menus pillarboxed: the bar follows them
+    if not same(bar, want(3840, 2160, off=480.0)): errs.append(f'3840x2160 pillarboxed: {[[round(x, 2) for x in h[1:]] for h in bar]}, expected {[[round(x, 3) for x in e] for e in want(3840, 2160, off=480.0)]}')
+    for what, args in (('MO 0', dict(W=2880, H=2160, wm='WM 1 0 66', mo=0)), ('options screen', dict(W=2880, H=2160, wm='WM 1 0 66', screen=2)),
+                       ('no screen recognised', dict(W=2880, H=2160, wm='WM 1 0 70'))):
+        _, bar, _ = run(**args)
+        if bar: errs.append(f'{what}: {len(bar)} gameplay bar quads drawn')
+    g = ['F', 'b 004B686A 4A 6'] + [f'{x} {y} 0.0001 0.99999 {u} {v}' for x, y, u, v in ((0, 1890, 0, 0.75), (960, 1890, 1, 0.75), (960, 2160, 1, 1), (0, 1890, 0, 0.75), (960, 2160, 1, 1), (0, 2160, 0, 1))] + ['b 004B686A 4D 6'] + ['800 2000 0 1 0 0'] * 6 + ['R', 'e']
+    _, bar, _ = run(2880, 2160, 'WM 1 0 66', f=g)
+    if bar: errs.append(f'gameplay: {len(bar)} quads drawn')
+    print(f"{'ok  ' if not errs else 'FAIL'} menu bar (MenuHudOrbs=1): on a 4:3 menu with the bar (2880x2160, 1600x1200, also without a fill; pillarboxed at 16:9) the gameplay bar's tiles and orb tops from slot 4A over the picture's, menu orbs hidden; "
+          f"not on a wide menu, another screen, in gameplay or with MO 0" + ('' if not errs else ':\n       ' + '\n       '.join(errs[:10])))
+    return 1 if errs else 0
+
 def spell_orb_test(exe):
     """[Fixes] MenuHudOrbs, spell_orbs.inc: the spell book as in session 16852's captures (4K): the six blue
     tiles (66-6B), the selected orb as the game draws it (a bucket 2 sprite from the red top-left tile 60,
@@ -4577,7 +4637,7 @@ def main():
     exe = os.path.join(tempfile.gettempdir(), 'sbm_harness' + ('.exe' if os.name == 'nt' else ''))
     cc = os.environ.get('CC', 'cc')
     subprocess.check_call([cc, '-O1', '-w', '-o', exe, os.path.join(HERE, 'harness.c')])
-    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + enemy_name_test(exe) + char_columns_test(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_journal_test(exe) + wide_spell_test(exe) + choice_highlight_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + spell_orb_test(exe) + menu_buttons_test(exe) + item_numbers_test(exe) + compass_dialog_tests(exe) + hud_fade_test(exe) + long_text_test(exe) + description_spacing_test(exe) + journal_text_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + entry_fit_test(exe) + entry_box_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + native_43_test(exe) + compass_size_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + brightness_test(cc) + mouse_speed_test(cc) + subtitles_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
+    total_fail = hud_mapping_tests(exe) + hud_mouse_tests(exe) + text_decode_tests(exe) + text_hook_tests(exe) + font_places_tests(exe) + place_sizes_tests(exe) + place_groups_tests(exe) + autofit_tests(exe) + menu_place_tests(exe) + conversation_tests(exe) + player_portrait_tests(exe) + space_quad_tests(exe) + street_talk_tests(exe) + quest_message_test(exe) + wide_bar_tests(exe) + enemy_name_test(exe) + char_columns_test(exe) + hud_texels_test(exe) + menu_texels_test(exe) + wide_menus_test(exe) + wide_journal_test(exe) + wide_spell_test(exe) + choice_highlight_test(exe) + wide_inventory_test(exe) + menu_orbs_test(exe) + menu_bar_test(exe) + spell_orb_test(exe) + menu_buttons_test(exe) + item_numbers_test(exe) + compass_dialog_tests(exe) + hud_fade_test(exe) + long_text_test(exe) + description_spacing_test(exe) + journal_text_test(exe) + scroll_drag_test(exe) + thumb_cover_test(exe) + text_spacing_log_test(exe) + entry_fit_test(exe) + entry_box_test(exe) + menu_font_tests() + number_font_tests() + credits_font_tests() + live_cursor_test(exe) + native_43_test(exe) + compass_size_test(exe) + font_overhang_test(cc) + ui_font_spacing_test() + text_baseline_test() + text_font_spacing_test() + eax_notice_test(cc) + brightness_test(cc) + mouse_speed_test(cc) + subtitles_test(cc) + release_version_test() + settings_menu_test(cc) + live_settings_test(cc) + sysinfo_test(cc) + ai_fix_test(cc) + display_core_test(cc) + texture_log_test(cc) + stock_tests() + dsoal_bundle_test()
     for log in logs:
         total_fail += click_replay(exe, log)
         _, caps = sbm_log.parse(log)

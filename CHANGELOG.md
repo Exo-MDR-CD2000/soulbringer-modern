@@ -11,10 +11,11 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 ### Fixes
 - **Native 4:3 resolutions** (for example 2880x2160): the mod's interface work no longer stops at 4:3, so the cursor size (`CursorSize`), the HUD opacity (`HudOpacity`, which also turns the HUD solid with the mouse over it), the hidden white lines above and below text (`HideSpaceQuads`), the sharp cursor, prices and counts in front of the 3D items (`ItemNumbers`, shops) and the character screen's sharp, centred - and + (`MenuButtons`) now work there too. The layout itself moves nothing at 4:3, and the 16:9 menus and the extended bar stay off there.
 - **The compass is its original size on wide screens.** The game sizes it from the screen's width, so on 16:9 it came out a third larger than the orb it sits in was made for; it is now as large as at 4:3 (see `CompassSize` to make it larger).
+- **The bottom bar on 4:3 menus matches the game's.** The inventory, character, item description, trade, journal and spell book screens paint their own copy of the bar into their background, a pixel or two off along the pipes, the big orbs' tops and the small orbs' rings; on menus at the original shape the bar is now drawn from the HUD's own texture, as in gameplay (part of `[Fixes] MenuHudOrbs`; the 16:9 menus already did this).
 - **The character screen's stat labels and values are centred** in their boxes (Strength to Magic, Hit Points to Next Experience, the 9/9 values and the numbers): the game placed them about one texel left, the top labels also one texel high. At every screen shape, with `[FontFixes] WideTextLines`.
 
 ### Build and tests
-- Replay tests "native 4:3" (the cursor enlarged at 2880x2160), "compass size", "character screen columns"; "hud fade", "item numbers" and "menu buttons" now also at native 4:3.
+- Replay tests "native 4:3" (the cursor enlarged at 2880x2160), "compass size", "character screen columns", "menu bar"; "hud fade", "item numbers" and "menu buttons" now also at native 4:3.
 
 ## 0.3.1 (2026-12-25)
 

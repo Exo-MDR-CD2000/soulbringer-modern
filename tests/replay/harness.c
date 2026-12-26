@@ -710,6 +710,7 @@ int main(void) {
                 ((DWORD*)vb[nv+k])[4] = g_inColour;
             }
             memset(&p, 0, sizeof p);
+            mo_before(c == C_SPRITE ? 2 : 0, m);                 /* hook_pre at AddTri, its earlier buffers recorded */
             p.v = vb[nv]; p.a0 = c == C_SPRITE ? 2 : 0; p.sprite = g_nextSprite; g_nextSprite = 0; p.n = n; p.caller = c; p.a1 = m; p.td = g_lastX; g_lastX = -1;
             ui_record(&p);
             bufs[nb] = vb[nv]; ns[nb] = n; nb++; nv += n;
