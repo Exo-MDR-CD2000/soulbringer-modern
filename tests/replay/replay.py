@@ -3500,7 +3500,8 @@ def entry_fit_test(exe):
 def journal_text_test(exe):
     """[FontFixes] JournalSpacing (journal_text.inc, 2026-12-16; session 12352 at 4K, journal at 300 %).
     JW: the entry's 2565 px box and a long title are laid out again at the page's width (2300 x 0.75 = 1725),
-    a row, a narrow title, 4:3 and JournalSpacing=0 are not. Frame: an entry of two lines (rect 700, moved by
+    a row, a narrow title and JournalSpacing=0 are not; at 4:3 an entry wider than the game's 460/768 of the screen
+    (its auto-fit made 1901 px at 2880x2160, past the page's frame; user, session 9748) is laid out at that width. Frame: an entry of two lines (rect 700, moved by
     its left edge 700 -> 1005), a title and a row wider than a third of the screen (by their centre), a row
     wider than the page and ordinary wrapped text (as before: each glyph by its centre)."""
     W, H = 3840, 2160
@@ -3539,7 +3540,8 @@ def journal_text_test(exe):
         return res
     errs = []
     for js, w, h, kind, box, want in ((1, W, H, 3, 2565, 1725), (1, W, H, 2, 2385, 1725), (1, W, H, 2, 800, 0), (1, W, H, 1, 2565, 0),
-                                      (1, W, H, 0, 2565, 0), (0, W, H, 3, 2565, 0), (1, 1440, 1080, 3, 1200, 0), (1, 1920, 1080, 3, 1282, 862)):
+                                      (1, W, H, 0, 2565, 0), (0, W, H, 3, 2565, 0), (1, 1440, 1080, 3, 1200, 862), (1, 2880, 2160, 3, 1901, 1725), (1, 2880, 2160, 3, 1700, 0), (0, 2880, 2160, 3, 1901, 0),
+                                      (1, 1920, 1080, 3, 1282, 862)):
         got = run(js, 1, [f'S {w} {h}', f'JW {kind} {box}']).split()
         if got[:2] != ['JW', str(want)]: errs.append(f'JournalSpacing={js} {w}x{h} kind {kind}, box {box}: {got[:2]}, expected {want}')
     for js, ts in ((1, 1), (1, 0), (0, 1), (0, 0)):

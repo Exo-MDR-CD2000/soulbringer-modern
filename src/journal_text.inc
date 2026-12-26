@@ -43,7 +43,13 @@ static int jr_page(void) {
     float s;
     if (!g_cfgJournalSpacing) return 0;
     s = jr_slope();
-    if (s >= 0.999f) return 0;
+    if (s >= 0.999f) {
+        /* 4:3 (2026-12-25, user's screenshots session 9748 at 2880x2160): nothing is squeezed, but the game's auto-fit
+           widened an entry's box to 1901 px (525..2426), past the page's frame (its inside ends near 2400); laid out at
+           the game's own 460/768 instead, as at 16:9 */
+        if (g_uiOn && g_W * 3.0f <= g_H * 4.0f + 1.0f) return (int)(g_W * (460.0f / 768.0f));
+        return 0;
+    }
     return (int)(g_W * ((wm_journal() ? 460.0f + 164.0f : 460.0f) / 768.0f) * s);
 }
 /* the width to lay this text out at again, 0 = its box is fine (w = the game's box) */
