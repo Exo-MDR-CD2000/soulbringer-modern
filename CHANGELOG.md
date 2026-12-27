@@ -2,7 +2,7 @@
 
 Each version lists its changes by category: **New features**, **Fixes**, **Changes** (behaviour or settings that work differently), **Bundled software**, **Developer tools**, **Build and tests**, and **Known issues**. Setting names are those of the current `SoulbringerModern.ini`; the names used by 0.2.0 development builds before 2026-11-28 are mapped in [docs/DEVLOG.md](docs/DEVLOG.md) (2026-11-28, "settings file simplified").
 
-## Next version (not released; branch `4x3-parity`)
+## 0.3.2 (2026-12-26)
 
 ### New features
 - **HD HUD on its own switch, and the extended HUD in HD** (`[Textures] Hud`, default 1 = as before, when the HUD followed `Interface`; the "HUD textures" switch on the Textures page of the launcher and F10 menu; next start): with an HD texture pack, the HUD's pages (tpage73-77: bottom bar, orbs, gauges, action column; list in `SoulbringerModern\textures_hud.txt`) follow this switch. With `Hud=extended` the extended bar is made in HD as the game starts: from an artist's own HD art in `HDTextures\hud\` (`wide_bar.raw`, `wide_fills.raw`, made with `tools/hud_art.py`; how to: `HDTextures\README.txt`), else rebuilt from the pack's own `tpage74`/`tpage77` in memory. 4x: one 2048 x 2048 texture, 2 MB compressed (16 MB with `Compress=0`). Off under `[Debug] Stock`.
