@@ -4,6 +4,9 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 
 ## Next version (not released)
 
+### Fixes
+- **Quest titles in the journal's list are no longer cut short** with enlarged text ("Drive Off Br..." is "Drive Off Brigand" again). The game cuts a title wider than a fixed 280 pixels and adds "..."; that limit now grows with the largest text size, as the save list's date limit already did.
+
 ### Changes
 - **Starting from Steam:** the docs now give a Steam launch option, `"<game folder>\SoulbringerModern.exe" %command%`, so Play starts our launcher and Steam still counts playtime (found by the user); "Add a Non-Steam Game" is no longer needed. Known issue: the Steam overlay (Shift+Tab) does not open in game this way.
 

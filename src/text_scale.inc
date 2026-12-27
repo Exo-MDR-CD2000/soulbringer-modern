@@ -399,3 +399,12 @@ static int tx_date_limit(int maxPct) {
     if (maxPct < 100) maxPct = 100;
     return TX_DATE_LIMIT * maxPct / 100;
 }
+/* Quest journal list (0x64E68C: mov dword [esp+4],0x118 before 0x621E44; 2026-12-27, user's
+   screenshots SBM_21984_001-004, "Drive Off Br..."): the same "..." cut with a fixed 280 px limit
+   for each quest's title in the list; at 4K with Journal 300% "Drive Off Brigand" measured about
+   320 px and was cut. It grows with the largest text size in use, as the date's. */
+#define TX_QUEST_LIMIT 280
+static int tx_quest_limit(int maxPct) {
+    if (maxPct < 100) maxPct = 100;
+    return TX_QUEST_LIMIT * maxPct / 100;
+}

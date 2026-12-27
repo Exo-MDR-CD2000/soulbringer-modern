@@ -1107,12 +1107,15 @@ def menu_place_tests(exe):
     left edge (session 24680: w 774 -> x -30); the fix keeps the 1024x768 place: right edge at
     897/1024 of W, bottom at 756/768 of H. At 1024x768 with the original width (365 x 15) it
     lands where the game puts it (x 532 vs the reference ink 536, y 741 vs 739).
-    Date: the 200 px "..." limit grows with the largest text size (200% -> 400, 100% stays 200)."""
-    cases = [  # (label, W, H, w, h, maxPct, expected x, y, limit)
-        ('4K, Eagle Lake at 200% (session 24680)', 3840, 2160, 774, 40, 200, 2589, 2086, 400),
-        ('4K, original letters at 200% (session 16048)', 3840, 2160, 720, 40, 200, 2643, 2086, 400),
-        ('1024x768, the game as is', 1024, 768, 365, 15, 100, 532, 741, 200),
-        ('wider than the screen', 1024, 768, 2000, 15, 300, 0, 741, 600),
+    Date: the 200 px "..." limit grows with the largest text size (200% -> 400, 100% stays 200).
+    Quest list titles (2026-12-27): the 280 px limit likewise (300% -> 840; session 21984 cut
+    "Drive Off Brigand" to "Drive Off Br..." at 280)."""
+    cases = [  # (label, W, H, w, h, maxPct, expected x, y, date limit, quest limit)
+        ('4K, Eagle Lake at 200% (session 24680)', 3840, 2160, 774, 40, 200, 2589, 2086, 400, 560),
+        ('4K, original letters at 200% (session 16048)', 3840, 2160, 720, 40, 200, 2643, 2086, 400, 560),
+        ('1024x768, the game as is', 1024, 768, 365, 15, 100, 532, 741, 200, 280),
+        ('wider than the screen', 1024, 768, 2000, 15, 300, 0, 741, 600, 840),
+        ('below 100% keeps the game\'s limits', 1024, 768, 365, 15, 50, 532, 741, 200, 280),
     ]
     errs = []
     for c in cases:
@@ -1120,11 +1123,11 @@ def menu_place_tests(exe):
         if got != c[6:]:
             errs.append(f'{c[0]}: {got}, expected {c[6:]}')
     # the 4K results put the line's right edge where the reference has it (897/1024 = 0.876 of the width)
-    x, _, _ = map(int, run_harness(exe, '', ['M 3840 2160 774 40 200'])[0][1:])
+    x, _, _, _ = map(int, run_harness(exe, '', ['M 3840 2160 774 40 200'])[0][1:])
     if abs((x + 774) / 3840 - 897 / 1024) > 0.002:
         errs.append(f'right edge at {(x + 774) / 3840:.3f} of the width, reference 0.876')
     print(f"{'ok  ' if not errs else 'FAIL'} menu places: copyright back at the bottom right (4K: x -30 -> 2589, right edge 0.876 W as at 1024x768); "
-          f"save-list date limit 200 px -> 400 at 200%"
+          f"save-list date limit 200 px -> 400 at 200%; quest list title limit 280 px -> 840 at 300%"
           + ('' if not errs else ':\n       ' + '\n       '.join(errs)))
     return 1 if errs else 0
 

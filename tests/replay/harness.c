@@ -657,12 +657,12 @@ int main(void) {
             printf("FN %d %s\n", w, face[0] ? face : "-");
         }
         else if (t[0] == 'M') {
-            /* M <W> <H> <w> <h> <maxPct>: copyright position and save-list date limit (text_scale.inc).
-               Prints "CP <x> <y> <limit>". */
+            /* M <W> <H> <w> <h> <maxPct>: copyright position, save-list date limit and quest list title
+               limit (text_scale.inc). Prints "CP <x> <y> <date limit> <quest limit>". */
             int W, H, w, h, mp, x, y;
             if (scanf("%d %d %d %d %d", &W, &H, &w, &h, &mp) != 5) return 1;
             tx_copyright_xy(W, H, w, h, &x, &y);
-            printf("CP %d %d %d\n", x, y, tx_date_limit(mp));
+            printf("CP %d %d %d %d\n", x, y, tx_date_limit(mp), tx_quest_limit(mp));
         }
         else if (t[0] == 'E') {
             /* E <mode> <target> <clipW> <boxW> <boxH> <pct> <step> <guard> <space> <n> <w1..wn>: the auto-fit fix

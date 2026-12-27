@@ -787,10 +787,12 @@ DWORD tx_fitBack = TX_AUTOFIT + 9;
 /* main-menu copyright and save-list date (text_scale.inc tx_copyright_xy / tx_date_limit) */
 #define TX_COPYPOS   0x666143          /* mov [edi+0x64],eax; mov edx,[ebp-0x12C]; add esp,-8; mov [edi+0x60],edx */
 #define TX_DATEMAX   0x645ED4          /* mov dword [esp+0xC],200: the date's "..." width limit */
+#define TX_QUESTMAX  0x64E68C          /* mov dword [esp+4],0x118: the quest list titles' "..." width limit */
 static const unsigned char tx_origCopy[15] = { 0x89, 0x47, 0x64, 0x8B, 0x95, 0xD4, 0xFE, 0xFF, 0xFF, 0x83, 0xC4, 0xF8, 0x89, 0x57, 0x60 };
 static const unsigned char tx_origDate[8] = { 0xC7, 0x44, 0x24, 0x0C, 0xC8, 0x00, 0x00, 0x00 };
+static const unsigned char tx_origQuest[8] = { 0xC7, 0x44, 0x24, 0x04, 0x18, 0x01, 0x00, 0x00 };
 DWORD tx_copyBack = TX_COPYPOS + 15;
-static int g_cpIn, g_dateIn;
+static int g_cpIn, g_dateIn, g_questIn;
 extern void tx_copy_thunk(void);
 /* called by tx_copy_thunk: r = the text rectangle (left, top, right, bottom) from 0x549FC4,
    yx = the game's y and x, replaced */
@@ -1469,6 +1471,17 @@ static int tx_date_apply(int* lim) {
     FlushInstructionCache(GetCurrentProcess(), p, 8);
     return 1;
 }
+/* the quest journal list's title limit for the largest text size now (at start and live); 0 = not the game's bytes.
+   The limit's own bytes may already be ours (the DLL loads twice), so only the opcode is checked. */
+static int tx_quest_apply(int* lim) {
+    unsigned char* p = (unsigned char*)TX_QUESTMAX; DWORD old;
+    *lim = tx_quest_limit(fp_max_pct() > g_txMaxKind() ? fp_max_pct() : g_txMaxKind());
+    if (!readable(p, 8) || p[0] != 0xC7 || p[1] != 0x44 || p[2] != 0x24 || p[3] != 0x04 || !VirtualProtect(p + 4, 4, 0x40, &old)) return 0;
+    *(int*)(p + 4) = *lim;
+    VirtualProtect(p + 4, 4, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), p, 8);
+    return 1;
+}
 static void tx_install(void) {
     int i;
     if (!g_cfgTextHook) return;
@@ -1524,6 +1537,13 @@ static void tx_install(void) {
             g_dateIn = 1;
             LOG("text hook: save-list date cut at %d px instead of 200\r\n", lim);
         } else LOG("text hook: save-list date limit: bytes did not match at %08X - not changed\r\n", TX_DATEMAX);
+    }
+    /* quest journal: the list's titles get the same room */
+    {   int lim;
+        if (tx_quest_apply(&lim)) {
+            g_questIn = 1;
+            LOG("text hook: quest list titles cut at %d px instead of 280\r\n", lim);
+        } else LOG("text hook: quest list title limit: bytes did not match at %08X - not changed\r\n", TX_QUESTMAX);
     }
     /* the tooltip rules in ui_layout.inc follow the tooltip font (hbut), or the largest size of the cursor-tooltip places */
     g_gts = (g_cfgFontPlaces ? fp_tip_pct(g_cfgTextKind[1]) : g_cfgTextKind[1]) / 100.0f;
@@ -1618,6 +1638,7 @@ static int tx_live(int (*ri)(const char* sec, const char* key, int def), void (*
     }
     g_gts = (g_cfgFontPlaces ? fp_tip_pct(g_cfgTextKind[1]) : g_cfgTextKind[1]) / 100.0f;
     if (g_dateIn) tx_date_apply(&i);
+    if (g_questIn) tx_quest_apply(&i);
     i = g_afIn ? tx_refit() : 0;
     if (i) LOG("settings: %d text box(es) the game sized at the old size emptied: the game sizes them again\r\n", i);
     k = g_fpgK ? g_fpgK * 100 : 0;
@@ -1643,6 +1664,7 @@ static void tx_uninstall(void) {
     }
     if (g_cpIn) { tx_restore(TX_COPYPOS, tx_origCopy, 15); g_cpIn = 0; }
     if (g_dateIn) { tx_restore(TX_DATEMAX, tx_origDate, 8); g_dateIn = 0; }
+    if (g_questIn) { tx_restore(TX_QUESTMAX, tx_origQuest, 8); g_questIn = 0; }
     if (g_txIn >= 3) tx_restore(TX_LOAD_CALL, tx_origLoad, 5);
     if (g_txIn >= 2) tx_restore(TX_SPACING, tx_origSp, 5);
     if (g_txIn >= 1) tx_restore(TX_ADD_GLYPH, tx_origAdd, 6);
