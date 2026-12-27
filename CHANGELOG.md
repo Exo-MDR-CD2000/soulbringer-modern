@@ -2,7 +2,7 @@
 
 Each version lists its changes by category: **New features**, **Fixes**, **Changes** (behaviour or settings that work differently), **Bundled software**, **Developer tools**, **Build and tests**, and **Known issues**. Setting names are those of the current `SoulbringerModern.ini`; the names used by 0.2.0 development builds before 2026-11-28 are mapped in [docs/DEVLOG.md](docs/DEVLOG.md) (2026-11-28, "settings file simplified").
 
-## Next version (not released)
+## 0.3.3 (2026-12-27)
 
 ### Fixes
 - **Quest titles in the journal's list are no longer cut short** with enlarged text ("Drive Off Br..." is "Drive Off Brigand" again). The game cuts a title wider than a fixed 280 pixels and adds "..."; that limit now grows with the largest text size, as the save list's date limit already did.
