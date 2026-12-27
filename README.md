@@ -23,8 +23,6 @@ A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run we
 - **Sharper HUD**, whole long item descriptions, a draggable description scroll bar and clearer conversation replies *(experimental)*
 - Fixes for bugs in the game itself, such as the ferryman Allis's path at the start
 - Bundled **[DXWrapper](https://github.com/elishacloud/dxwrapper)**, set up for Soulbringer
-
-**Next release** (in [CHANGELOG.md](CHANGELOG.md)):
 - **Brightness keys you can see**: F2/F3 show the level in a band at the top, step gently, stay within 10-300 % and are remembered (`[Display] Brightness`)
 - **HUD that fades or hides** while the mouse is away *(experimental, off)*: `HudOpacity`, `HudFadeTime`
 - **Sharp Quit and Load boxes** *(experimental, on)*: `[Fixes] DialogBoxes`
