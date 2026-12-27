@@ -2,6 +2,11 @@
 
 Each version lists its changes by category: **New features**, **Fixes**, **Changes** (behaviour or settings that work differently), **Bundled software**, **Developer tools**, **Build and tests**, and **Known issues**. Setting names are those of the current `SoulbringerModern.ini`; the names used by 0.2.0 development builds before 2026-11-28 are mapped in [docs/DEVLOG.md](docs/DEVLOG.md) (2026-11-28, "settings file simplified").
 
+## Next version (not released)
+
+### Changes
+- **Starting from Steam:** the docs now give a Steam launch option, `"<game folder>\SoulbringerModern.exe" %command%`, so Play starts our launcher and Steam still counts playtime (found by the user); "Add a Non-Steam Game" is no longer needed. Known issue: the Steam overlay (Shift+Tab) does not open in game this way.
+
 ## 0.3.2 (2026-12-26)
 
 ### New features

@@ -256,7 +256,7 @@ Reverse-engineered from `Soulbringer.exe` (image base 0x400000) and `SoulbringeV
 - `make_release.sh`: `SoulbringerModern.exe` in the zip's root (next to `install.bat`).
 - `install.bat`: copies it to the game folder; offers a desktop / Start menu shortcut "Soulbringer Modern" (PowerShell `WScript.Shell`, asked, never forced); never touches `Soulbringer.exe` or its shortcuts. `uninstall.bat` removes the exe and our shortcuts only.
 - Docs: README (install step "start the game with Soulbringer Modern.exe", troubleshooting), `dist/README.txt`, `SETTINGS.txt` (mentions the launcher), CHANGELOG, ROADMAP, DEVLOG, CLAUDE.md file table.
-- GOG Galaxy / Steam start `Soulbringer.exe`; players who start from them can add our exe (GOG Galaxy: "Manage installation > Configure > Add another executable"; Steam: "Add a non-Steam game"); written up in README (Q7, the exact steps checked when written).
+- GOG Galaxy / Steam start `Soulbringer.exe`; players who start from them can add our exe (GOG Galaxy: "Manage installation > Configure > Add another executable"; Steam: "Add a non-Steam game"); written up in README (Q7, the exact steps checked when written). **Steam, better (user's test, 2026-12-26):** Launch Options `"<game>\SoulbringerModern.exe" %command%`: Play starts our launcher (Steam's own command is passed after it and ignored), playtime is counted; the Steam overlay (Shift+Tab) does not open in game. Not known yet whether the overlay fails because of our launcher in between or because of DXWrapper's Direct3D 9 / borderless (test: Play without the option, the game's own launcher, mod installed).
 
 ### 6.7 Avoiding false positives (requirement, 2026-12-11)
 

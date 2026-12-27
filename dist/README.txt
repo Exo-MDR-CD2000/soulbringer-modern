@@ -24,10 +24,13 @@ INSTALL
      Play. Its Saves tab deletes saves, which the game cannot (the files
      are moved to SoulbringerModern\deleted_saves, not erased).
   4. With EAX working, "EAX 2.0 on" (tagged DSOAL) shows for 5 seconds.
-  5. GOG Galaxy and Steam start the game's own launcher: to start ours from
-     them, add SoulbringerModern.exe as another executable (GOG Galaxy: the
-     game's Manage installation, Configure) or as a non-Steam game (Steam:
-     Add a Non-Steam Game to My Library). The game's own launcher
+  5. GOG Galaxy and Steam start the game's own launcher. To start ours:
+     Steam: right-click the game, Properties, General, Launch Options, and
+     enter (with the quotes, your own game folder):
+       "D:\SteamLibrary\steamapps\common\Soulbringer\SoulbringerModern.exe" %command%
+     Play then starts our launcher, and Steam still counts your playtime.
+     GOG Galaxy: add SoulbringerModern.exe as another executable (the
+     game's Manage installation, Configure). The game's own launcher
      (Soulbringer.exe) still works with the mod: there, pick a renderer
      whose name starts with "Dx7:" (not "Dx6:"), your native resolution,
      and EAX off.
@@ -186,7 +189,8 @@ KNOWN ISSUES
   height (3440x1440 -> 2560x1440) in the launcher. Fixed panels such as the
   options menu can cut off text that is too large. Never delete the folders
   in data\save (save0 ... save6, save-1, save-2): the game cannot save
-  without them.
+  without them. The Steam overlay (Shift+Tab) does not open in game when
+  the game is started through SoulbringerModern.exe.
   Exclusive fullscreen ([Display] Mode=exclusive, or LoadPlugins = 0 in
   dxwrapper.ini): do not alt-tab, press the Windows key or minimise the
   game. It can crash when you return to it, also with DXWrapper's default

@@ -42,7 +42,7 @@ A mod that makes **Soulbringer** (Gremlin Interactive / Infogrames, 2000) run we
 2. Run **`install.bat`** (allow administrator rights if asked).
 3. Start the game with **`SoulbringerModern.exe`**, pick the monitor and display mode if you like, and press **Play**. With EAX working, an "EAX 2.0 on" banner shows for 5 seconds.
 
-GOG Galaxy and Steam start the game's own launcher: add `SoulbringerModern.exe` as another executable (GOG Galaxy: **Manage installation** → **Configure**) or as a non-Steam game. The game's own launcher still works: pick a **`Dx7:`** renderer, your native resolution and EAX **off**. Don't set a Windows compatibility mode on the game's exe.
+GOG Galaxy and Steam start the game's own launcher. **Steam:** in the game's **Properties** → **General** → **Launch Options**, enter `"<game folder>\SoulbringerModern.exe" %command%` (for example `"D:\SteamLibrary\steamapps\common\Soulbringer\SoulbringerModern.exe" %command%`): Play then starts our launcher, and Steam still counts your playtime. **GOG Galaxy:** add `SoulbringerModern.exe` as another executable (**Manage installation** → **Configure**). The game's own launcher still works: pick a **`Dx7:`** renderer, your native resolution and EAX **off**. Don't set a Windows compatibility mode on the game's exe.
 
 **Updating:** back up `SoulbringerModern.ini`, extract the new zip over the old one, run `install.bat` again. **Uninstall:** run `uninstall.bat`; files you had before are never touched.
 
@@ -87,6 +87,7 @@ The defaults suit 16:9 screens. Press **F10** in the game, use the launcher's ta
 - Supported screen shapes: 4:3 and 16:9 (play-tested at 4K). On a 21:9 screen, choose the 16:9 resolution of the same height (3440x1440 → 2560x1440); borderless shows it with black bars. Ultrawide is untested.
 - Very large text can be cut off in fixed panels such as the options menu.
 - HD textures are played only in the first areas.
+- The Steam overlay (Shift+Tab) does not open in game when the game is started through our launcher.
 - **Exclusive fullscreen:** don't alt-tab or minimise, the game can crash ([KNOWN_CRASHES](docs/KNOWN_CRASHES.md) #3). Use borderless (the default) or windowed.
 
 ## For developers
