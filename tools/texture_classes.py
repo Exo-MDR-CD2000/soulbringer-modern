@@ -4,7 +4,8 @@
 HD textures, phase 0 (docs/TEXTURE_LOADER_PLAN.md section 4.3a). Two steps:
 
 1. From the game's file names (no session needed):
-     python tools/texture_classes.py --game "C:\\...\\Soulbringer" --write dist/textures_interface.txt
+     python tools/texture_classes.py --game "C:\\...\\Soulbringer" --write dist/textures_interface.txt \
+         --write-portraits dist/textures_portraits.txt --write-hud dist/textures_hud.txt
    hashes every 256x256 texture file in data\\ (FNV-1a 64 over the file: the name the HD pack uses)
    and sorts it by name: six-tile screens (menus), the HUD pages (tpage73-77), item pictures -> interface;
    world texture pages -> world; the rest "unsure" (listed as comments, settled by step 2).
@@ -90,6 +91,8 @@ def main():
     ap.add_argument('--game', required=True, help='the game folder (the one with SoulbringeVCnoeax.exe)')
     ap.add_argument('--log', action='append', default=[], help='a session log with "texture class:" lines (any number)')
     ap.add_argument('--write', help='write the interface list here (e.g. dist/textures_interface.txt)')
+    ap.add_argument('--write-portraits', help='write the portrait list here (e.g. dist/textures_portraits.txt): every texture of data\\ports\\')
+    ap.add_argument('--write-hud', help='write the HUD list here (e.g. dist/textures_hud.txt): tpage73-77, both copies')
     ap.add_argument('--pack', help='an HD pack folder (with hd\\ and hd_b16\\) anywhere: how many of the logged textures it has')
     a = ap.parse_args()
 
@@ -159,6 +162,45 @@ def main():
         with open(a.write, 'w', encoding='utf-8', newline='\n') as f:
             f.write('\n'.join(lines) + '\n')
         print(f'written {a.write}: {sum(1 for c, _ in final.values() if c == "interface")} interface textures')
+
+    if a.write_portraits:
+        write_portraits(a.write_portraits, sorted((n, h) for n, (h, _) in tex.items() if n.startswith('ports/')))
+    if a.write_hud:
+        write_hud(a.write_hud, sorted((n, h) for n, (h, _) in tex.items() if is_hud_page(n)))
+
+
+HUD_HEAD = ['# Soulbringer Modern: textures that belong to [Textures] Hud (the HUD\'s pages tpage73-77: action column, bar, orbs, gauges).',
+            '# One FNV-1a 64 hash per line (the HD pack\'s file name); a HUD page follows Hud, never Interface.',
+            '# Made by tools/texture_classes.py (--write-hud); hashes and game file names only.']
+
+
+def is_hud_page(n):
+    t = re.fullmatch(r'tpage(\d+)\.(b16|bin)', n.rsplit('/', 1)[-1])
+    return bool(t) and int(t.group(1)) in HUD_PAGES
+
+
+def write_hud(path, items):
+    seen, lines = set(), list(HUD_HEAD)
+    for n, h in items:
+        if h not in seen: seen.add(h); lines.append(f'{h}  # {n}')
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('\n'.join(lines) + '\n')
+    print(f'written {path}: {len(seen)} HUD textures')
+
+
+PORTRAIT_HEAD = ['# Soulbringer Modern: textures that belong to [Textures] Portraits (data\\ports\\: the conversation and HUD portraits).',
+                 '# One FNV-1a 64 hash per line (the HD pack\'s file name); a portrait follows Portraits, never Interface.',
+                 '# Made by tools/texture_classes.py (--write-portraits); hashes and game file names only.']
+
+
+def write_portraits(path, items):
+    """items: (game file name, hash), the .b16 pictures and their 8-bit .bin copies"""
+    seen, lines = set(), list(PORTRAIT_HEAD)
+    for n, h in items:
+        if h not in seen: seen.add(h); lines.append(f'{h}  # {n}')
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('\n'.join(lines) + '\n')
+    print(f'written {path}: {len(seen)} portrait textures')
 
 
 if __name__ == '__main__':

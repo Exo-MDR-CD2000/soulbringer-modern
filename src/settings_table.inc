@@ -303,6 +303,8 @@ static const SmRowDef sm_rows_hudfixes[] = {
 static const SmRowDef sm_rows_textures[] = {
     SM_HEAD("HD texture pack"),
     SM_SW("Textures", "Interface",  "Interface textures", 1, 0),
+    SM_SW("Textures", "Hud",        "HUD textures", 1, 0),        /* tpage73-77 (textures_hud.txt) and the extended bar in HD; 2026-12-26 */
+    SM_SW("Textures", "Portraits",  "Portrait textures", 0, 0),   /* data\ports\ (textures_portraits.txt); user, 2026-12-26: off by default */
     SM_SW("Textures", "World",      "World textures", 1, 0),
     SM_HEAD("Quality"),
     SM_CH("Textures", "MaxSize",    "Largest size", 1, 0, "1024|2048|4096"),

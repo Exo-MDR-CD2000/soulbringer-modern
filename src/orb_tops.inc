@@ -55,8 +55,8 @@ static int ot_take(const UiBuf* b, float* e) {
     for (k = 0; k < 48; k++) ((DWORD*)g_otV[g_otN])[k] = ((const DWORD*)e)[k];   /* as words: the colour is a NaN as a float */
     for (k = 0; k < 6; k++) {
         float* d = g_otV[g_otN] + k*8;
-        d[6] = (d[0] - g_whLn) / g_whT / WH_SIDE;
-        d[7] = (WH_BAR_TEX_ROW0 + 16.0f + (d[1] - by0) * 64.0f / (by1 - by0)) / WH_SIDE;
+        d[6] = (d[0] - g_whLn) / g_whT;                                     /* atlas texels: wh_draw maps them (ot_emit) */
+        d[7] = WH_BAR_TEX_ROW0 + 16.0f + (d[1] - by0) * 64.0f / (by1 - by0);
     }
     g_otM[g_otN] = WH_SLOT; g_otB = g_whBarB; g_otA3 = g_whBarA3; g_otN++;
     if (g_cfgLog && !(g_otLogged & 1)) {
@@ -84,7 +84,9 @@ static int ot_keep(float* e) {
 /* the orb tops of this flush, drawn in the bar's bucket */
 static void ot_emit(void) {
     int i;
-    for (i = 0; i < g_otN; i++) hf_draw_quad(g_otB, g_otM[i], g_otA3, g_otV[i]);   /* hud_fade.inc */
+    for (i = 0; i < g_otN; i++)
+        if (g_otM[i] == WH_SLOT) wh_draw(g_otB, g_otA3, g_otV[i]);              /* ui_layout.inc: texels -> texture coordinates, split in the HD layout */
+        else hf_draw_quad(g_otB, g_otM[i], g_otA3, g_otV[i]);                   /* hud_fade.inc */
     g_otN = 0; g_otBarHave = 0;
 }
 

@@ -11,6 +11,8 @@
 #   HDTextures/README.txt          HD textures: extract an HD texture pack into this folder
 #   SoulbringerModern/default_settings.ini  the shipped ini again: descriptions an older player ini lacks (F10 menu, launcher)
 #   SoulbringerModern/textures_interface.txt  HD textures: the hashes of the menu/HUD textures ([Textures] Interface)
+#   SoulbringerModern/textures_portraits.txt  HD textures: the hashes of the portraits, data\ports\ ([Textures] Portraits)
+#   SoulbringerModern/textures_hud.txt        HD textures: the hashes of the HUD's pages tpage73-77 ([Textures] Hud)
 #   SoulbringerModern/hud/          the extended HUD's bar art ([Interface] Hud=extended): tpage_wide_A/B.b16, tpage77_wide.b16, README.txt
 #   SoulbringerModern/menus/        the widescreen menus' art ([Interface] WideMenus): every page in dist/menus, README.txt
 #   SoulbringerModern/fonts/        Cardo-Bold.ttf, Montserrat-ExtraBold.ttf, SoulbringerUncial-Regular.ttf (Eagle Lake, lining figures), MedievalSharp-Regular.ttf, SoulbringerText-Regular.ttf (names, tooltips, journal), SoulbringerCredits-Regular.ttf (credits, GAME OVER), with their OFL texts (HD fonts)
@@ -28,6 +30,8 @@ mkdir -p "$OUT/SoulbringerModern"
 cp build/D3d7Lib.dll "$OUT/SoulbringerModern/"
 cp build/sbm_display.asi "$OUT/SoulbringerModern/"   # the display module (docs/DISPLAY_MODE_PLAN.md), loaded by DXWrapper (LoadPlugins = 1)
 cp dist/textures_interface.txt "$OUT/SoulbringerModern/"   # HD textures: which hashes are menus/HUD ([Textures] Interface); hashes and game file names only
+cp dist/textures_portraits.txt "$OUT/SoulbringerModern/"   # HD textures: which hashes are portraits ([Textures] Portraits, 2026-12-26)
+cp dist/textures_hud.txt "$OUT/SoulbringerModern/"         # HD textures: which hashes are the HUD's pages ([Textures] Hud, 2026-12-26)
 mkdir -p "$OUT/SoulbringerModern/hud"
 cp dist/hud/tpage_wide_A.b16 dist/hud/tpage_wide_B.b16 dist/hud/tpage77_wide.b16 "$OUT/SoulbringerModern/hud/"   # the extended HUD's bar (user, 2026-12-06: the art ships with the mod)
 sed 's/\r*$/\r/' dist/hud/README.txt > "$OUT/SoulbringerModern/hud/README.txt"   # CRLF, like README.txt

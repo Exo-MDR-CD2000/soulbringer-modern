@@ -487,6 +487,33 @@ static int wh_take(const UiBuf* b, float* e, float ax, float bx, float ay, float
     return 0;
 }
 
+/* a quad from WH_SLOT whose u, v hold atlas texels (wide_hud.inc): mapped by wh_uv; in the HD layout a bar
+   quad crossing column 512 is drawn as two that meet there (the bar is drawn point-sampled: no seam) */
+static void wh_draw(DWORD bucket, DWORD a3, const float* t) {
+    float v6[48], cmin = 1e30f, cmax = -1e30f, xa = 0, xb = 0, xs;
+    int k, part;
+    for (k = 0; k < 6; k++) {
+        if (t[k*8+6] < cmin) { cmin = t[k*8+6]; xa = t[k*8]; }
+        if (t[k*8+6] > cmax) { cmax = t[k*8+6]; xb = t[k*8]; }
+    }
+    if (g_whK > 1 && t[7] < WH_FILL_TEX_ROW0 - 0.5f && cmin < WH_HALF - 0.01f && cmax > WH_HALF + 0.01f) {
+        xs = xa + (WH_HALF - cmin) * (xb - xa) / (cmax - cmin);       /* where column 512 is on screen */
+        for (part = 0; part < 2; part++) {
+            for (k = 0; k < 48; k++) ((DWORD*)v6)[k] = ((const DWORD*)t)[k];   /* as words: the colour is a NaN as a float */
+            for (k = 0; k < 6; k++) {
+                float* e = v6 + k*8;
+                if (part == 0 ? e[6] > WH_HALF : e[6] < WH_HALF) { e[6] = WH_HALF; e[0] = xs; }
+                wh_uv(e[6], e[7], part, &e[6], &e[7]);
+            }
+            hf_draw_quad(bucket, WH_SLOT, a3, v6);
+        }
+        return;
+    }
+    for (k = 0; k < 48; k++) ((DWORD*)v6)[k] = ((const DWORD*)t)[k];
+    for (k = 0; k < 6; k++) wh_uv(v6[k*8+6], v6[k*8+7], cmin >= WH_HALF - 0.01f && t[7] < WH_FILL_TEX_ROW0 - 0.5f, &v6[k*8+6], &v6[k*8+7]);
+    hf_draw_quad(bucket, WH_SLOT, a3, v6);   /* hud_fade.inc: see-through when asked */
+}
+
 /* the wide bar and the fills of this flush, drawn from WH_SLOT */
 static void wh_emit(void) {
     float v6[48];
@@ -498,10 +525,10 @@ static void wh_emit(void) {
         for (k = 0; k < 6; k++) {
             int right = g_whBarV[k*8] > xm, low = g_whBarV[k*8+1] > ym;
             v6[k*8]   = g_whLn + (right ? 1024.0f * g_whT : 0.0f);
-            v6[k*8+6] = right ? 1.0f : 0.0f;
-            v6[k*8+7] = (float)(WH_BAR_TEX_ROW0 + (low ? 80 : 16)) / WH_SIDE;   /* the bar body: rows 16-79 */
+            v6[k*8+6] = right ? 1024.0f : 0.0f;                                 /* atlas texels, wh_draw maps them */
+            v6[k*8+7] = (float)(WH_BAR_TEX_ROW0 + (low ? 80 : 16));             /* the bar body: rows 16-79 */
         }
-        hf_draw_quad(g_whBarB, WH_SLOT, g_whBarA3, v6);   /* hud_fade.inc: see-through when asked */
+        wh_draw(g_whBarB, g_whBarA3, v6);
     }
     for (f = 0; f < g_whNFill; f++) {
         const float* g = g_whFillV[f];
@@ -519,10 +546,10 @@ static void wh_emit(void) {
         for (k = 0; k < 6; k++) {
             int right = g[k*8] > xm;
             v6[k*8]   = g_whLn + (n0 + (right ? len : 0.0f)) * g_whT;
-            v6[k*8+6] = (right ? len : 0.0f) / WH_SIDE;
-            v6[k*8+7] = (WH_FILL_TEX_ROW0 + g[k*8+7] * 256.0f) / WH_SIDE;   /* the game's rows of tpage77 */
+            v6[k*8+6] = right ? len : 0.0f;                                     /* atlas texels, wh_draw maps them */
+            v6[k*8+7] = WH_FILL_TEX_ROW0 + g[k*8+7] * 256.0f;                   /* the game's rows of tpage77 */
         }
-        hf_draw_quad(g_whFillB[f], WH_SLOT, g_whFillA3[f], v6);
+        wh_draw(g_whFillB[f], g_whFillA3[f], v6);
     }
     g_whBarHave = 0; g_whNFill = 0;
 }

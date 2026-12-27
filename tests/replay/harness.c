@@ -339,6 +339,59 @@ int main(void) {
         else if (!strcmp(t, "CMP")) { if (scanf("%d", &g_cfgCompassSize) != 1) return 1; }   /* [Interface] CompassSize */
         else if (!strcmp(t, "HFT")) { if (scanf("%u", &g_hfNow) != 1) return 1; }   /* the clock */
         else if (!strcmp(t, "HF")) { if (scanf("%d", &g_cfgHudFadeTest) != 1) return 1; }   /* [Debug] HudFadeTest */
+        else if (!strcmp(t, "HK")) {
+            /* HK <k>: the HD extended bar (wide_hud.inc, 2026-12-26) from made-up pages: the 1x atlas from them
+               (wh_build_art, wh_build), then the HD texture from the same art k times larger (wh_build_hd_art)
+               and from the pages k times larger (wh_build_hd_pages); every bar and fill texel read back
+               through wh_uv at its k x k block must equal the atlas. Prints "HK <k> <art misses> <page misses>
+               <right-half misses>" (right half: bar columns 512-1023 read with right = 1) */
+            static unsigned short pa[65536], pb[65536], p77[65536], p74[65536];
+            static DWORD atlas[WH_SIDE * WH_SIDE], atl2[WH_SIDE * WH_SIDE];
+            static unsigned short big74[2048 * 2048], big77[2048 * 2048];
+            static DWORD bar[8192 * 640], fil[265 * 8 * 30 * 8], hd[4096 * 4096];
+            DWORD bf, ff, seed = 12345;
+            int k, i, r, c, y, x, side, missA = 0, missP = 0, missR = 0;
+            if (scanf("%d", &k) != 1) return 1;
+            if (k != 2 && k != 4 && k != 8) { printf("HK bad\n"); continue; }
+            for (i = 0; i < 65536; i++) {
+                seed = seed * 1103515245u + 12345u; pa[i] = (unsigned short)(seed >> 8);
+                seed = seed * 1103515245u + 12345u; pb[i] = (unsigned short)(seed >> 8);
+                seed = seed * 1103515245u + 12345u; p77[i] = (unsigned short)(seed >> 8);
+                seed = seed * 1103515245u + 12345u; p74[i] = (unsigned short)(seed >> 8);
+            }
+            side = WH_HALF * k;
+            g_whK = k;
+            wh_build_art(pa, pb, p77, atlas, &bf, &ff);
+            for (r = 0; r < 80; r++) for (c = 0; c < 1024; c++) for (y = 0; y < k; y++) for (x = 0; x < k; x++)
+                bar[(r * k + y) * 1024 * k + c * k + x] = atlas[(WH_BAR_TEX_ROW0 + r) * WH_SIDE + c];
+            for (r = 0; r < 30; r++) for (c = 0; c < WH_FILL_W; c++) for (y = 0; y < k; y++) for (x = 0; x < k; x++)
+                fil[(r * k + y) * WH_FILL_W * k + c * k + x] = atlas[(WH_FILL_TEX_ROW0 + (r < 15 ? r : r + 2)) * WH_SIDE + c];
+            if (g_noFix) bar[(40 * k) * 1024 * k + 700 * k] ^= 0xFF000000u;      /* mutation: one HD texel of the art made clear/solid */
+            wh_build_hd_art(bar, fil, k, hd);
+            #define K_AT(col, row, right) ({ float u_, v_; wh_uv((float)(col) + 0.5f, (float)(row) + 0.5f, right, &u_, &v_); \
+                                             hd[(int)(v_ * side - 0.5f) / k * k * side + (int)(u_ * side - 0.5f) / k * k]; })
+            #define K_SOLID(p) (((p) >> 24) >= 128 ? ((p) | 0xFF000000u) : 0u)
+            for (r = 0; r < 80; r++) for (c = 0; c < 1024; c++)
+                if (K_AT(c, WH_BAR_TEX_ROW0 + r, c >= WH_HALF) != K_SOLID(atlas[(WH_BAR_TEX_ROW0 + r) * WH_SIDE + c])) missA++;
+            for (r = 0; r < 32; r++) for (c = 0; c < WH_FILL_W; c++) {
+                if (r == 15 || r == 16) continue;
+                if (K_AT(c, WH_FILL_TEX_ROW0 + r, 0) != K_SOLID(atlas[(WH_FILL_TEX_ROW0 + r) * WH_SIDE + c])) missA++;
+            }
+            /* the pack's pages route: each texel of t74/t77 k x k */
+            for (y = 0; y < 256 * k; y++) for (x = 0; x < 256 * k; x++) { big74[y * 256 * k + x] = p74[(y / k) * 256 + x / k]; big77[y * 256 * k + x] = p77[(y / k) * 256 + x / k]; }
+            (void)wh_build(p74, p77, atl2, &bf, &ff);
+            wh_build_hd_pages(big74, big77, k, hd);
+            for (r = 0; r < 80; r++) for (c = 0; c < 1024; c++)
+                if (K_AT(c, WH_BAR_TEX_ROW0 + r, c >= WH_HALF) != atl2[(WH_BAR_TEX_ROW0 + r) * WH_SIDE + c]) { missP++; if (c >= WH_HALF) missR++; }
+            for (r = 0; r < 32; r++) for (c = 0; c < WH_FILL_W; c++) {
+                if (r == 15 || r == 16) continue;
+                if (K_AT(c, WH_FILL_TEX_ROW0 + r, 0) != atl2[(WH_FILL_TEX_ROW0 + r) * WH_SIDE + c]) missP++;
+            }
+            #undef K_AT
+            #undef K_SOLID
+            g_whK = 1;
+            printf("HK %d %d %d %d\n", k, missA, missP, missR);
+        }
         else if (!strcmp(t, "HL")) { if (scanf("%d", &g_cfgHudFadeLayers) != 1) return 1; }   /* [Debug] HudFadeLayers */
         else if (!strcmp(t, "HZ")) { if (scanf("%d", &g_hfDepthOk) != 1) return 1; }
         else if (!strcmp(t, "HC")) { if (scanf("%d", &g_cfgHudCompass) != 1) return 1; }    /* [Fixes] HudCompass */

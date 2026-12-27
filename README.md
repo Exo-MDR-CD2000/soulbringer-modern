@@ -62,7 +62,7 @@ The defaults suit 16:9 screens. Press **F10** in the game, use the launcher's ta
 
 **DXWrapper** is installed only if the game folder has no `ddraw.dll`; its `dxwrapper.ini` is set up for Soulbringer, so leave it as it is apart from the F10 Graphics tab.
 
-**HD textures** are not included. With the [HD Textures pack](https://www.nexusmods.com/soulbringer/mods/2) by HelloKittyDeathMachine, copy its `hd` and `hd_b16` folders (not its DLLs) into `HDTextures` in the game folder. The first visit to an area is slower while textures are cached. Options are under `[Textures]`; to make your own pack, see [docs/OWN_TEXTURE_PACK_PLAN.md](docs/OWN_TEXTURE_PACK_PLAN.md).
+**HD textures** are not included. With the [HD Textures pack](https://www.nexusmods.com/soulbringer/mods/2) by HelloKittyDeathMachine, copy its `hd` and `hd_b16` folders (not its DLLs) into `HDTextures` in the game folder. The first visit to an area is slower while textures are cached. Character portraits keep the game's own look unless you turn on `[Textures] Portraits`; the HUD has its own switch, `[Textures] Hud`, and the extended HUD is made in HD from the pack (artists can supply their own, see `HDTextures\README.txt`). Options are under `[Textures]`; to make your own pack, see [docs/OWN_TEXTURE_PACK_PLAN.md](docs/OWN_TEXTURE_PACK_PLAN.md).
 
 ## Languages
 

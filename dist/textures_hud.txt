@@ -1,0 +1,13 @@
+# Soulbringer Modern: textures that belong to [Textures] Hud (the HUD's pages tpage73-77: action column, bar, orbs, gauges).
+# One FNV-1a 64 hash per line (the HD pack's file name); a HUD page follows Hud, never Interface.
+# Made by tools/texture_classes.py (--write-hud); hashes and game file names only.
+e15b771e74dc3b7c  # tpage73.b16
+eb7967bc250f2ac0  # tpage73.bin
+c0f8c4cf84e6b0fb  # tpage74.b16
+8553a978ca7fd8b8  # tpage74.bin
+08bf1dd3ec5eb08e  # tpage75.b16
+d1b7cae1c552bd6d  # tpage75.bin
+1c8122f91562092e  # tpage76.b16
+4c98ab4dff5c08d3  # tpage76.bin
+85de1e1f68edcc64  # tpage77.b16
+f1221ba40fd81bc9  # tpage77.bin

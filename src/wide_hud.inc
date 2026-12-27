@@ -32,6 +32,80 @@
 
 static int g_whReady;            /* WH_SLOT holds the wide bar (DLL: built and uploaded; harness: "w 1") */
 
+/* The HD extended bar ([Textures] Hud=1 with an HD pack, 2026-12-26; DLL part in wide_hud_hd.inc).
+   g_whK = 1: WH_SLOT is the 1024 x 1024 atlas above. g_whK = 2, 4 or 8: WH_SLOT is a square of
+   WH_HALF * g_whK texels (the renderer makes every surface square: a 4x copy of the 1024-wide atlas
+   would be 4096 x 4096, 64 MB), the art g_whK times larger and laid out in halves:
+     rows   0- 79  the bar's columns   0-511
+     rows  80-159  the bar's columns 512-1023
+     rows 160-191  the fill strips (tpage77 rows 0-31), 265 texels long
+   (rows in the art's own texels; times g_whK in the texture). Drawing code keeps the 1024-wide atlas's
+   texel coordinates and maps them with wh_uv; a bar quad that crosses column 512 is drawn as two. */
+static int g_whK = 1;
+static DWORD wh_argb(unsigned t);
+#define WH_HALF        512       /* the HD layout's side in the art's texels */
+#define WH_HD_FILL_ROW 160       /* the HD layout's row of the fill strips */
+/* the atlas texel (col, row) -> texture coordinates; right = the bar's right half (columns >= 512) */
+static void wh_uv(float col, float row, int right, float* u, float* v) {
+    if (g_whK <= 1) { *u = col / WH_SIDE; *v = row / WH_SIDE; return; }
+    if (row < WH_FILL_TEX_ROW0 - 0.5f) {
+        if (right) { *u = (col - WH_HALF) / WH_HALF; *v = (row + 80.0f) / WH_HALF; }
+        else       { *u = col / WH_HALF;             *v = row / WH_HALF; }
+    } else { *u = col / WH_HALF; *v = (row - WH_FILL_TEX_ROW0 + WH_HD_FILL_ROW) / WH_HALF; }
+}
+/* where the art's bar texel (col 0-1023, row 0-79) / fill texel (col 0-264, tpage77 row 0-31) starts in
+   the HD texture (k texels per art texel, side WH_HALF * k): the index of its top-left texture texel */
+static unsigned wh_hd_bar_at(int col, int row, int k) {
+    unsigned side = WH_HALF * (unsigned)k;
+    return col < WH_HALF ? (unsigned)row * k * side + (unsigned)col * k : (unsigned)(row + 80) * k * side + (unsigned)(col - WH_HALF) * k;
+}
+static unsigned wh_hd_fill_at(int col, int row, int k) {
+    unsigned side = WH_HALF * (unsigned)k;
+    return (unsigned)(WH_HD_FILL_ROW + row) * k * side + (unsigned)col * k;
+}
+/* one k x k block of the HD texture from a k x k block of a source of sw texels a row (A1R5G5B5 or ARGB) */
+static void wh_hd_block16(DWORD* dst, unsigned side, const unsigned short* src, unsigned sw, int k) {
+    int y, x;
+    for (y = 0; y < k; y++) for (x = 0; x < k; x++) dst[y * side + x] = wh_argb(src[y * sw + x]);
+}
+static void wh_hd_block32(DWORD* dst, unsigned side, const DWORD* src, unsigned sw, int k) {   /* alpha cut at half: the HUD is opaque or clear */
+    int y, x;
+    for (y = 0; y < k; y++) for (x = 0; x < k; x++) { DWORD p = src[y * sw + x]; dst[y * side + x] = (p >> 24) >= 128 ? (p | 0xFF000000u) : 0u; }
+}
+
+/* HD atlas (side WH_HALF*k, cleared) from HD copies of the game's pages (t74, t77: 256k x 256k A1R5G5B5,
+   e.g. the HD pack's), with the copy runs of wh_build at k x k texels each (no checksums: any pack) */
+static void wh_build_hd_pages(const unsigned short* t74, const unsigned short* t77, int k, DWORD* out) {
+    static const int row0[3] = { 176, 80, 0 };
+    unsigned side = WH_HALF * (unsigned)k, sw = 256u * (unsigned)k, i;
+    int j;
+    for (i = 0; i < side * side; i++) out[i] = 0;
+    for (i = 0; i < WH_BAR_RUNS_N; i++) {
+        const unsigned short* q = wh_bar_runs[i];
+        for (j = 0; j < q[2]; j++) {
+            int c = q[3] + j;
+            wh_hd_block16(out + wh_hd_bar_at(q[1] + j, q[0], k), side, t74 + ((unsigned)(row0[c >> 8] + q[0]) * k) * sw + (unsigned)(c & 255) * k, sw, k);
+        }
+    }
+    for (i = 0; i < WH_FILL_RUNS_N; i++) {
+        const unsigned short* q = wh_fill_runs[i];
+        if (q[0] == 15 || q[0] == 16) continue;
+        for (j = 0; j < q[2]; j++)
+            wh_hd_block16(out + wh_hd_fill_at(q[1] + j, q[0], k), side, t77 + ((unsigned)q[0] * k) * sw + (unsigned)(q[3] + j) * k, sw, k);
+    }
+}
+/* HD atlas from a creator's HD art (2026-12-26, tools/hud_art.py): bar = 1024k x 80k ARGB, fills = 265k x 30k
+   ARGB (health = tpage77 rows 0-14, then mana = rows 17-31) */
+static void wh_build_hd_art(const DWORD* bar, const DWORD* fills, int k, DWORD* out) {
+    unsigned side = WH_HALF * (unsigned)k, bw = 1024u * (unsigned)k, fw = (unsigned)WH_FILL_W * (unsigned)k, i;
+    int r, c;
+    for (i = 0; i < side * side; i++) out[i] = 0;
+    for (r = 0; r < 80; r++) for (c = 0; c < 1024; c++)
+        wh_hd_block32(out + wh_hd_bar_at(c, r, k), side, bar + (unsigned)r * k * bw + (unsigned)c * k, bw, k);
+    for (r = 0; r < 30; r++) for (c = 0; c < WH_FILL_W; c++)
+        wh_hd_block32(out + wh_hd_fill_at(c, r < 15 ? r : r + 2, k), side, fills + (unsigned)r * k * fw + (unsigned)c * k, fw, k);
+}
+
 /* Bar map: original bar texel (0..768, Hud=right) -> wide bar texel (0..1024). Knots (tools: the
    prototype's copy runs and its fill strips): left part (compass, inventory) unchanged 0-173; left
    joint 173-195 -> 173-206 (longer pipe); player fill 195-342 -> 206-471 (147 -> 265); the centre orb

@@ -289,7 +289,14 @@ Every setting can be left out: the game then uses the default shown here.
 [Textures]  HD textures; they need an HD texture pack in HDTextures\
             (see HDTextures\README.txt). Without a pack they do nothing,
             except FullColor.
-  Interface = 1           HD menus, HUD and item pictures
+  Interface = 1           HD menus and item pictures
+  Hud = 1                 HD HUD: bottom bar, orbs, gauges, action column;
+                          with Hud=extended the extended bar in HD too
+                          (your art in HDTextures\hud\, else made from
+                          the pack's HUD textures). 0 = the game's own
+  Portraits = 0           HD character portraits (conversations and the
+                          HUD), on their own switch. 0 = the game's own,
+                          1 = the pack's
   World = 1               HD world, characters and effects
   CacheMB = 64            memory for recently used HD textures
   Compress = 1            keep them compressed: far less memory, short

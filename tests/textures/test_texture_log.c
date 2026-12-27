@@ -129,6 +129,15 @@ static int hd_tests(void) {
         CHECK(!th_is_interface(1) && !th_is_interface(0x8d83fb2c51dd497ull) && !th_is_interface(0), "others are World");
         CHECK(th_list_line("ffffffffffffffff", &h) && h == 0xffffffffffffffffull, "a line ending at the end");
     }
+    /* the portrait list (2026-12-26): its own list, the interface list untouched */
+    {
+        static const char t[] = "# portraits\nfd0a8bd8f7f1f81e  # ports/abhol.b16\n306c76e350c8af94  # ports/abhol.bin\n";
+        int before = g_thListN;
+        g_thPortN = 0;
+        CHECK(th_port_parse(t, sizeof t - 1) == 2 && g_thPortN == 2, "2 portrait hashes read (%d)", g_thPortN);
+        CHECK(th_is_portrait(0xfd0a8bd8f7f1f81eull) && th_is_portrait(0x306c76e350c8af94ull) && !th_is_portrait(0x41e2cf4324d9487aull), "portraits found, others not");
+        CHECK(g_thListN == before && th_is_interface(0x41e2cf4324d9487aull) && !th_is_interface(0xfd0a8bd8f7f1f81eull), "the interface list untouched");
+    }
     /* the pool: found again, least recently used replaced, never more blocks than given */
     g_thBlkN = 3; g_thClock = 0; memset(g_thBlk, 0, sizeof g_thBlk);
     {

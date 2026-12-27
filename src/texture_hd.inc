@@ -8,6 +8,12 @@
  *
  *   [Textures] Interface=1   HD for menus, HUD, item pictures (the hashes in
  *                            SoulbringerModern\textures_interface.txt)
+ *              Portraits=0   HD for the conversation and HUD portraits (data\ports\: the hashes in
+ *                            SoulbringerModern\textures_portraits.txt; they follow this switch,
+ *                            not Interface; user, 2026-12-26: off by default)
+ *              Hud=1         HD for the HUD's pages (tpage73-77: the action column, the bar, orbs and gauges;
+ *                            the hashes in SoulbringerModern\textures_hud.txt; 2026-12-26), and with
+ *                            Hud=extended the extended bar in HD (wide_hud_hd.inc)
  *              World=1       HD for everything else
  *              CacheMB=64    HD files kept in memory between uploads (0 = one block, read each time)
  *              Compress=1    HD textures kept compressed (DXT1), written by us (texture_dxt.inc)
@@ -105,31 +111,45 @@ static int th_list_line(const char* s, tl_u64* out) {
     *out = h;
     return 1;
 }
-/* every line of a text (the file's contents) into the list; returns the hashes read */
-static int th_list_parse(const char* t, unsigned n) {
+/* every line of a text (the file's contents) into list L (*N used, at most max); returns the hashes read */
+static int th_list_parse_into(tl_u64* L, int* N, int max, const char* t, unsigned n) {
     unsigned i = 0; int got = 0, gap, a, b;
     while (i < n) {
         tl_u64 h;
-        if (th_list_line(t + i, &h) && g_thListN < TH_LIST_MAX) { g_thList[g_thListN++] = h; got++; }
+        if (th_list_line(t + i, &h) && *N < max) { L[(*N)++] = h; got++; }
         while (i < n && t[i] != '\n') i++;
         i++;
     }
-    for (gap = g_thListN / 2; gap > 0; gap /= 2)          /* sorted for the binary search */
-        for (a = gap; a < g_thListN; a++) {
-            tl_u64 v = g_thList[a];
-            for (b = a; b >= gap && g_thList[b - gap] > v; b -= gap) g_thList[b] = g_thList[b - gap];
-            g_thList[b] = v;
+    for (gap = *N / 2; gap > 0; gap /= 2)                 /* sorted for the binary search */
+        for (a = gap; a < *N; a++) {
+            tl_u64 v = L[a];
+            for (b = a; b >= gap && L[b - gap] > v; b -= gap) L[b] = L[b - gap];
+            L[b] = v;
         }
     return got;
 }
-static int th_is_interface(tl_u64 h) {
-    int lo = 0, hi = g_thListN - 1;
+static int th_list_has(const tl_u64* L, int N, tl_u64 h) {
+    int lo = 0, hi = N - 1;
     while (lo <= hi) {
         int m = (lo + hi) / 2;
-        if (g_thList[m] < h) lo = m + 1; else if (g_thList[m] > h) hi = m - 1; else return 1;
+        if (L[m] < h) lo = m + 1; else if (L[m] > h) hi = m - 1; else return 1;
     }
     return 0;
 }
+static int th_list_parse(const char* t, unsigned n) { return th_list_parse_into(g_thList, &g_thListN, TH_LIST_MAX, t, n); }
+static int th_is_interface(tl_u64 h) { return th_list_has(g_thList, g_thListN, h); }
+/* the portrait list (2026-12-26): data\ports\ (both the .b16 and the 8-bit .bin copies); checked before the interface list */
+#define TH_PORT_MAX 1024
+static tl_u64 g_thPort[TH_PORT_MAX];
+static int    g_thPortN;
+static int th_port_parse(const char* t, unsigned n) { return th_list_parse_into(g_thPort, &g_thPortN, TH_PORT_MAX, t, n); }
+static int th_is_portrait(tl_u64 h) { return th_list_has(g_thPort, g_thPortN, h); }
+/* the HUD list (2026-12-26): tpage73-77 (both copies); checked after the portraits, before the interface list */
+#define TH_HUD_MAX 64
+static tl_u64 g_thHud[TH_HUD_MAX];
+static int    g_thHudN;
+static int th_hud_parse(const char* t, unsigned n) { return th_list_parse_into(g_thHud, &g_thHudN, TH_HUD_MAX, t, n); }
+static int th_is_hud(tl_u64 h) { return th_list_has(g_thHud, g_thHudN, h); }
 
 /* the file pool: fixed blocks, least recently used replaced */
 #define TH_POOL_MAX 512
@@ -192,7 +212,7 @@ static int th_budget(unsigned freeMB, unsigned reserveMB, unsigned perSlotKB) {
 
 __declspec(dllimport) BOOL WINAPI VirtualFree(void*, DWORD, DWORD);
 
-static int      g_cfgThIface = 1, g_cfgThWorld = 1, g_cfgThCacheMB = 64, g_cfgThReserve = 384, g_cfgThDisk = 1;
+static int      g_cfgThIface = 1, g_cfgThWorld = 1, g_cfgThPort = 0, g_cfgThHud = 1, g_cfgThCacheMB = 64, g_cfgThReserve = 384, g_cfgThDisk = 1;
 static int      g_thWanted, g_thActive, g_thBudget, g_thEnlarged, g_thLimited, g_thBegun;
 static unsigned char g_thK[TL_SLOTS];               /* g_thKs = the slot was created enlarged */
 static DWORD    g_thDesc[TL_SLOTS][16];              /* the enlarged descriptors handed to the renderer */
@@ -228,6 +248,8 @@ static void th_config(const char* ini, int stock) {
     g_cfgThCompress = (int)GetPrivateProfileIntA("Textures", "Compress", 1, ini);
     g_cfgThIface = (int)GetPrivateProfileIntA("Textures", "Interface", 1, ini);
     g_cfgThWorld = (int)GetPrivateProfileIntA("Textures", "World", 1, ini);
+    g_cfgThPort = (int)GetPrivateProfileIntA("Textures", "Portraits", 0, ini);   /* user, 2026-12-26: off by default */
+    g_cfgThHud = (int)GetPrivateProfileIntA("Textures", "Hud", 1, ini);          /* 2026-12-26: on, as when the HUD followed Interface */
     g_cfgThCacheMB = (int)GetPrivateProfileIntA("Textures", "CacheMB", 64, ini);
     g_cfgThDisk = (int)GetPrivateProfileIntA("Textures", "DiskCache", 1, ini);
     g_cfgThMaxSize = th_max_size((int)GetPrivateProfileIntA("Textures", "MaxSize", 2048, ini));
@@ -242,20 +264,36 @@ static void th_config(const char* ini, int stock) {
     if (!n) g_tlPackDir[0] = 0;                      /* the default, HDTextures\ (tl_find_pack, texture_log.inc) */
     else if (t[0] == '\\' || t[1] == ':') wsprintfA(g_tlPackDir, "%s%s", t, t[n - 1] == '\\' ? "" : "\\");
     else wsprintfA(g_tlPackDir, "%s%s%s", g_dir, t, t[n - 1] == '\\' ? "" : "\\");
-    g_thWanted = (g_cfgThIface || g_cfgThWorld) && !stock;
+    g_thWanted = (g_cfgThIface || g_cfgThWorld || g_cfgThPort || g_cfgThHud) && !stock;
+}
+/* is this texture's class switched on: Portraits, Hud, Interface or World (portraits and HUD pages are never Interface) */
+static int th_class_on(tl_u64 h) {
+    return th_is_portrait(h) ? g_cfgThPort : th_is_hud(h) ? g_cfgThHud : th_is_interface(h) ? g_cfgThIface : g_cfgThWorld;
 }
 
-/* SoulbringerModern\textures_interface.txt into the list */
-static void th_list_load(void) {
-    static char buf[1 << 20];
+/* a list file of SoulbringerModern\ into buf; returns the bytes read, -1 when it is missing */
+static int th_list_read(const char* name, char* buf, DWORD cap) {
     char path[700]; HANDLE f; DWORD got = 0;
-    wsprintfA(path, "%sSoulbringerModern\\textures_interface.txt", g_dir);
+    wsprintfA(path, "%sSoulbringerModern\\%s", g_dir, name);
     f = CreateFileA(path, 0x80000000 /*GENERIC_READ*/, 1, 0, 3 /*OPEN_EXISTING*/, 0x80, 0);
-    if (f == (HANDLE)-1) { LOG("hd textures: %s not found: every texture counts as World\r\n", path); return; }
-    ReadFile(f, buf, sizeof buf - 1, &got, 0);
+    if (f == (HANDLE)-1) return -1;
+    ReadFile(f, buf, cap - 1, &got, 0);
     CloseHandle(f);
     buf[got] = 0;
-    LOG("hd textures: interface list: %d textures\r\n", th_list_parse(buf, got));
+    return (int)got;
+}
+/* SoulbringerModern\textures_interface.txt and textures_portraits.txt into the lists */
+static void th_list_load(void) {
+    static char buf[1 << 20];
+    int got = th_list_read("textures_interface.txt", buf, sizeof buf);
+    if (got < 0) LOG("hd textures: SoulbringerModern\\textures_interface.txt not found: every texture counts as World\r\n");
+    else LOG("hd textures: interface list: %d textures\r\n", th_list_parse(buf, (unsigned)got));
+    got = th_list_read("textures_portraits.txt", buf, sizeof buf);
+    if (got < 0) LOG("hd textures: SoulbringerModern\\textures_portraits.txt not found: portraits follow Interface\r\n");
+    else LOG("hd textures: portrait list: %d textures\r\n", th_port_parse(buf, (unsigned)got));
+    got = th_list_read("textures_hud.txt", buf, sizeof buf);
+    if (got < 0) LOG("hd textures: SoulbringerModern\\textures_hud.txt not found: the HUD follows Interface\r\n");
+    else LOG("hd textures: HUD list: %d textures\r\n", th_hud_parse(buf, (unsigned)got));
 }
 
 /* start-up, at the game's BeginTextureCreation */
@@ -301,8 +339,8 @@ static __attribute__((noinline)) void th_begin(void) {
        DXT1 measured at ~0.5 MB and counted as 1 MB; 8x and 16x four and sixteen times that */
     g_thBudget = th_budget(m.freeT >> 20, (unsigned)g_cfgThReserve, (g_thBlkSize >> 10) * 2);
     g_thEnlarged = 0; g_thLimited = 0;
-    LOG("hd textures: on (Interface %s, World %s, %s), pack %s; pool %d x %u KB; free %u MB, reserve %d MB: up to %d slots enlarged %ux\r\n",
-        g_cfgThIface ? "on" : "off", g_cfgThWorld ? "on" : "off", g_cfgThCompress ? "compressed DXT1" : "uncompressed",
+    LOG("hd textures: on (Interface %s, Portraits %s, Hud %s, World %s, %s), pack %s; pool %d x %u KB; free %u MB, reserve %d MB: up to %d slots enlarged %ux\r\n",
+        g_cfgThIface ? "on" : "off", g_cfgThPort ? "on" : "off", g_cfgThHud ? "on" : "off", g_cfgThWorld ? "on" : "off", g_cfgThCompress ? "compressed DXT1" : "uncompressed",
         g_tlPackDir, g_thBlkN, g_thBlkSize >> 10, m.freeT >> 20, g_cfgThReserve, g_thBudget, g_thKs);
 }
 
@@ -412,7 +450,7 @@ static __attribute__((noinline)) void th_upload(unsigned slot, const TlSlot* s, 
         const unsigned char* pal = s->bpp == 1 && readable((const void*)s->pal, 768) ? (const unsigned char*)s->pal : 0;
         unsigned t0;
         unsigned kf = th_file_scale(tl_pack_side(h, s->bpp == 1 ? 1 : 2), s->w, s->h);   /* the pack file: 4x, 8x, 16x, 0 = none */
-        if (hd && (th_is_interface(h) ? g_cfgThIface : g_cfgThWorld) && kf && (s->bpp == 2 || pal)) {
+        if (hd && th_class_on(h) && kf && (s->bpp == 2 || pal)) {
             unsigned sw = s->w * kf, sh = s->h * kf;
             i = th_pool_find(h);
             if (i >= 0) { g_thHits++; blocks = g_thPool + (unsigned)i * g_thBlkSize; }
@@ -439,7 +477,7 @@ static __attribute__((noinline)) void th_upload(unsigned slot, const TlSlot* s, 
                 } else g_thErr++;
             }
             if (blocks) g_thHD++;
-        } else if (hd && (th_is_interface(h) ? g_cfgThIface : g_cfgThWorld)) g_thAsIs++;
+        } else if (hd && th_class_on(h)) g_thAsIs++;
         else if (hd) g_thOff++;
         if (!blocks) {                           /* the original, enlarged and compressed: each 4x4 block is one pixel */
             t0 = tl_now();
@@ -454,7 +492,7 @@ static __attribute__((noinline)) void th_upload(unsigned slot, const TlSlot* s, 
         frame[0] = (DWORD)th_skip;               /* the renderer cannot convert into DXT1: never forward */
         return;
     }
-    if (hd && (th_is_interface(h) ? g_cfgThIface : g_cfgThWorld)) {
+    if (hd && th_class_on(h)) {
         unsigned kf = th_file_scale(tl_pack_side(h, s->bpp == 1 ? 1 : 2), s->w, s->h);
         if (kf) {
             unsigned t0, sw = s->w * kf, sh = s->h * kf;

@@ -16,6 +16,10 @@ static unsigned short g_whP74[65536], g_whP77[65536], g_whPB[65536];
 static DWORD g_whPix[WH_SIDE * WH_SIDE];
 static DWORD g_whDesc[16];
 static int   g_whHaveDesc, g_whCreated, g_whFilled, g_whBuilt;   /* g_whBuilt: 0 not yet, 1 built, -1 failed */
+/* the HD bar (wide_hud_hd.inc, included after texture_log.inc: it needs the HD loader's state) */
+static void wh_hd_prepare(void);
+static void wh_hd_desc(DWORD* d);
+static int  wh_hd_write(void);
 
 /* one 256 x 256 16-bit page (131072 bytes) from <game>\<sub>\<name>; why not, in the log */
 static int wh_read_page(const char* sub, const char* name, unsigned short* dst, const char* then) {
@@ -75,7 +79,12 @@ static void wh_hook(int idx, const DWORD* a) {
     if (idx == IDX_DestroyAllTextures) { g_whCreated = 0; g_whFilled = 0; g_whReady = 0; }
     if (idx == IDX_EndTextureCreation && !g_whCreated && g_whHaveDesc && fpg_renderer_ok() && !fp_slot(WH_SLOT) && wh_ready_pixels()) {
         typedef long (__cdecl *CreateFn)(DWORD, DWORD*);
-        long r = ((CreateFn)g_fn[IDX_CreateTexture])(WH_SLOT, g_whDesc);   /* inside the game's texture creation */
+        long r;
+        DWORD d[16]; int i;
+        wh_hd_prepare();                                                    /* [Textures] Hud with an HD pack: g_whK > 1 */
+        for (i = 0; i < 16; i++) d[i] = g_whDesc[i];
+        if (g_whK > 1) wh_hd_desc(d);
+        r = ((CreateFn)g_fn[IDX_CreateTexture])(WH_SLOT, d);               /* inside the game's texture creation */
         g_whCreated = 1;
         LOG("widehud: texture slot %02X created (%ld)\r\n", WH_SLOT, r);
     }
@@ -88,6 +97,7 @@ static __attribute__((noinline)) void wh_frame(void) {
     if (!g_whCreated || g_whFilled) return;
     rec = fp_slot(WH_SLOT);
     if (!rec || *(const int*)(rec + 0x60) < 0) return;                      /* no cached copy yet */
+    if (g_whK > 1) { g_whFilled = 1; g_whReady = wh_hd_write(); flush(); return; }
     ((OverFn)g_fn[IDX_OverWriteTexture])(WH_SLOT, 0, g_enZero);              /* the renderer's own upload first (transparent) */
     fpg_write_pixels(WH_SLOT, g_whPix, WH_SIDE);
     g_whFilled = 1; g_whReady = 1;

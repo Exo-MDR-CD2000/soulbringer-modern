@@ -1346,6 +1346,25 @@ def wide_bar_tests(exe):
         if f'dist/hud/{f}' not in open(os.path.join(ROOT, 'make_release.sh')).read():
             errs.append(f'make_release.sh does not pack dist/hud/{f}')
     note = ', shipped art = the rebuilt bar'
+    # the HD extended bar ([Textures] Hud, 2026-12-26): the split layout, from HD art and from HD pages
+    for kk in (2, 4, 8):
+        kr = subprocess.run([exe], input=f'HK {kk}\n', capture_output=True, text=True).stdout.split()
+        if kr != ['HK', str(kk), '0', '0', '0']: errs.append(f'HD extended bar at {kk}x: {kr}, expected HK {kk} 0 0 0 (every texel read back through wh_uv)')
+    km = subprocess.run([exe], input='N 1\nHK 4\n', capture_output=True, text=True).stdout.split()
+    if km[:3] == ['HK', '4', '0']: errs.append('mutation not caught: a changed HD art texel was not found through wh_uv')
+    if 'dist/textures_hud.txt' not in open(os.path.join(ROOT, 'make_release.sh')).read():
+        errs.append('make_release.sh does not pack dist/textures_hud.txt')
+    hl = [l.split('#')[1].strip() for l in open(os.path.join(ROOT, 'dist', 'textures_hud.txt'), encoding='utf-8') if re.match(r'[0-9a-f]{16}\s', l)]
+    if sorted(hl) != sorted(f'tpage{n}.{e}' for n in range(73, 78) for e in ('b16', 'bin')):
+        errs.append(f'dist/textures_hud.txt: {hl}, expected tpage73-77 .b16 and .bin')
+    th = open(os.path.join(ROOT, 'src', 'texture_hd.inc'), encoding='utf-8').read()
+    hh = dict((l.split('#')[1].strip(), l[:16]) for l in open(os.path.join(ROOT, 'dist', 'textures_hud.txt'), encoding='utf-8') if re.match(r'[0-9a-f]{16}\s', l))
+    wd = open(os.path.join(ROOT, 'src', 'wide_hud_hd.inc'), encoding='utf-8').read()
+    for n, d in (('tpage74.b16', 'WH_HD_T74'), ('tpage77.b16', 'WH_HD_T77')):
+        if not re.search(rf'#define {d} 0x{hh.get(n, "?")}ull', wd): errs.append(f'wide_hud_hd.inc: {d} is not the hash of {n} in textures_hud.txt')
+    if subprocess.run([sys.executable, '-B', os.path.join(ROOT, 'tools', 'hud_art.py'), 'selftest'], capture_output=True, text=True).returncode:
+        errs.append('tools/hud_art.py selftest failed')
+    note += ', HD bar layout at 2x/4x/8x (art and pages)'
     # the texture from the game's own pages (the fallback)
     gdir = os.environ.get('SBM_GAME_DIR')
     if gdir:
@@ -4438,6 +4457,25 @@ def texture_log_test(cc):
         if len(hs) < 100: errs.append(f'textures_interface.txt has only {len(hs)} hashes')
     if 'dist/textures_interface.txt' not in open(os.path.join(ROOT, 'make_release.sh'), encoding='utf-8').read():
         errs.append('make_release.sh does not pack dist/textures_interface.txt')
+    # the portrait list ([Textures] Portraits, 2026-12-26): hashes of data\ports\ only, each one a portrait of the interface list's names
+    pl = os.path.join(ROOT, 'dist', 'textures_portraits.txt')
+    if not os.path.exists(pl): errs.append('dist/textures_portraits.txt missing')
+    else:
+        import re as _re
+        ph = []
+        for i, l in enumerate(open(pl, encoding='utf-8').read().splitlines(), 1):
+            if not l.strip() or l.startswith('#'): continue
+            m = _re.fullmatch(r'([0-9a-f]{16})\s+#\s+(\S+)', l)
+            if not m: errs.append(f'textures_portraits.txt line {i} is not "<hash>  # <file>": {l[:40]!r}'); continue
+            if not m.group(2).startswith('ports/'): errs.append(f'textures_portraits.txt line {i}: {m.group(2)} is not in data\\ports\\')
+            ph.append(m.group(1))
+        if len(ph) != len(set(ph)): errs.append('textures_portraits.txt has a hash twice')
+        if len(ph) < 100: errs.append(f'textures_portraits.txt has only {len(ph)} hashes')
+        il = open(lst, encoding='utf-8').read() if os.path.exists(lst) else ''
+        miss = [h for h in ph if h not in il]
+        if miss: errs.append(f'textures_portraits.txt: {len(miss)} hash(es) not named in textures_interface.txt, e.g. {miss[0]}')
+    if 'dist/textures_portraits.txt' not in open(os.path.join(ROOT, 'make_release.sh'), encoding='utf-8').read():
+        errs.append('make_release.sh does not pack dist/textures_portraits.txt')
     # the HDTextures folder (2026-12-01): the default place for a pack, shipped with its README
     mk = open(os.path.join(ROOT, 'make_release.sh'), encoding='utf-8').read()
     if not os.path.exists(os.path.join(ROOT, 'dist', 'HDTextures', 'README.txt')): errs.append('dist/HDTextures/README.txt missing')
@@ -4471,7 +4509,7 @@ def stock_lists():
            ('Fonts', 'Credits'): 'g_cfgCredFont', ('Fonts', 'Menu'): 'g_cfgMenuFont', ('Fonts', 'Names'): 'g_cfgNameFont',
            ('Fonts', 'Tooltips'): 'g_cfgTipFont', ('Fonts', 'Journal'): 'g_cfgJournalFont'}
     # switched off where they are read: setting -> (file, the text that does it)
-    OFF_AT_READ = {('Textures', 'Interface'): ('texture_hd.inc', '&& !stock'), ('Textures', 'World'): ('texture_hd.inc', '&& !stock'),
+    OFF_AT_READ = {('Textures', 'Interface'): ('texture_hd.inc', '&& !stock'), ('Textures', 'World'): ('texture_hd.inc', '&& !stock'), ('Textures', 'Portraits'): ('texture_hd.inc', '&& !stock'), ('Textures', 'Hud'): ('texture_hd.inc', '&& !stock'),
                    ('Debug', 'TextureDxtTest'): ('texture_dxt.inc', 'g_cfgStock ? 0'),
                    ('Display', 'Mode'): ('display/sbm_display.c', '"Stock", 0, ini) == 1) return;'),   # the display module does nothing under Stock
                    ('Display', 'Monitor'): ('display/sbm_display.c', '"Stock", 0, ini) == 1) return;')}   # read after that return (LAUNCHER_PLAN E5)

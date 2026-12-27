@@ -2011,6 +2011,7 @@ static int g_tdCur = -1;     /* decoded batch of the AddTri being called */
 #include "wide_hud_dll.inc"
 #include "wide_menus_dll.inc"  /* [Interface] WideMenus */
 #include "texture_log.inc"
+#include "wide_hud_hd.inc"    /* [Textures] Hud: the extended bar in HD (needs texture_hd.inc) */
 #include "texture_color.inc"  /* [Textures] FullColor */
 
 void __cdecl hook_pre(DWORD* frame) {

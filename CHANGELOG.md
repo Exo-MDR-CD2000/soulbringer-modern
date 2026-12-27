@@ -5,6 +5,8 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 ## Next version (not released; branch `4x3-parity`)
 
 ### New features
+- **HD HUD on its own switch, and the extended HUD in HD** (`[Textures] Hud`, default 1 = as before, when the HUD followed `Interface`; the "HUD textures" switch on the Textures page of the launcher and F10 menu; next start): with an HD texture pack, the HUD's pages (tpage73-77: bottom bar, orbs, gauges, action column; list in `SoulbringerModern\textures_hud.txt`) follow this switch. With `Hud=extended` the extended bar is made in HD as the game starts: from an artist's own HD art in `HDTextures\hud\` (`wide_bar.raw`, `wide_fills.raw`, made with `tools/hud_art.py`; how to: `HDTextures\README.txt`), else rebuilt from the pack's own `tpage74`/`tpage77` in memory. 4x: one 2048 x 2048 texture, 2 MB compressed (16 MB with `Compress=0`). Off under `[Debug] Stock`.
+- **HD portraits on their own switch** (`[Textures] Portraits`, default 0 = the game's own portraits; the "Portrait textures" switch on the Textures page of the launcher and F10 menu; next start): with an HD texture pack, the character portraits of conversations and the HUD (every texture of the game's `data\ports\`) follow this switch instead of `Interface`. The list ships as `SoulbringerModern\textures_portraits.txt`. Off under `[Debug] Stock`.
 - **Compass size** (`[Interface] CompassSize`, 50-200 %, default 100, live; the "Compass size" slider on the Interface page of the launcher and F10 menu): the compass in percent of its original 4:3 size, the same on every screen shape. 135 is about the larger compass 16:9 had in 0.3.1 and earlier. Back to the game's own sizing under `[Debug] Stock`.
 
 ### Fixes
