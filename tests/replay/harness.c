@@ -434,7 +434,7 @@ int main(void) {
         else if (!strcmp(t, "TC")) { int k; for (k = 0; k < 4; k++) if (scanf("%d", &g_txCopy[k]) != 1) return 1; g_txCopySet = 1; }   /* the copyright line's rect (text_scale.inc g_txCopy) */
         else if (!strcmp(t, "TE")) { if (scanf("%d", &g_tsEdit) != 1) return 1; }   /* the following TG glyphs come from a text entry box (1) or not (0) */
         else if (!strcmp(t, "JK")) { if (scanf("%d", &g_jrKind) != 1) return 1; }   /* the following TG glyphs are journal text of this kind (JR_*) */
-        else if (!strcmp(t, "JW")) { int k, w; if (scanf("%d %d", &k, &w) != 2) return 1; printf("JW %d\n", jr_wrap_width(k, w)); }   /* the width a text of kind k and width w is laid out at again */
+        else if (!strcmp(t, "JW")) { int k, w, n; if (scanf("%d %d %d", &k, &w, &n) != 3) return 1; printf("JW %d\n", jr_wrap_width(k, w, n)); }   /* the width a text of kind k, width w and n lines is laid out at again */
         else if (!strcmp(t, "TG")) {
             /* TG <obj hex> <l> <t> <r> <b> <align> <x> <y> <h> <word>: one glyph as the add-glyph hook notes it
                (text_spacing.inc ts_note); its text object's rectangle, alignment and string (one word), the

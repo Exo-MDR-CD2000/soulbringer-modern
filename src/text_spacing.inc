@@ -182,7 +182,20 @@ static int ts_anchor_kind(TsObj* o) {
     { float c; if (ts_char(o, &c)) return o->anch; }            /* a character screen stat column's text: centred on its box */
     if (o->edit) return o->anch = 'l';                          /* a text entry: it grows to the right from the box's left edge */
     if (ts_copyright(o)) return o->anch = 'r';                  /* the copyright line: it grows to the left from its right edge */
-    if (ts_journal(o)) return o->anch = o->kind == JR_ENTRY ? 'l' : 'c';
+    if (ts_journal(o)) {
+        /* a left-aligned journal row lined up with another on its left edge (the spell page's labels at 750 px at 4K
+           and its values at 1400), or a paragraph (a spell's description): by that edge, so the column stays lined up
+           (by its centre, at slope 0.75 a wider text started further left: "Mana Points" 20 px left of "Level", the
+           description 18 px from one spell to the next; user, 2026-12-27, session 14780); else by its centre (titles,
+           the quest list's rows) */
+        if (o->kind == JR_ENTRY) return o->anch = 'l';
+        if (o->kind == JR_ROW && o->align == 0) {
+            if (ts_long(o) || !ts_one_line(o)) return o->anch = 'l';
+            for (i = 0; i < g_tsNO; i++)
+                if (&g_tsO[i] != o && g_tsO[i].kind == JR_ROW && g_tsO[i].align == 0 && g_tsO[i].l == o->l) return o->anch = 'l';
+        }
+        return o->anch = 'c';
+    }
     for (i = 0; i < g_tsNO; i++) {
         const TsObj* q = &g_tsO[i];
         if (q == o) continue;

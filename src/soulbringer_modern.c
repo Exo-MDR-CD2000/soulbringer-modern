@@ -791,8 +791,14 @@ DWORD tx_fitBack = TX_AUTOFIT + 9;
 static const unsigned char tx_origCopy[15] = { 0x89, 0x47, 0x64, 0x8B, 0x95, 0xD4, 0xFE, 0xFF, 0xFF, 0x83, 0xC4, 0xF8, 0x89, 0x57, 0x60 };
 static const unsigned char tx_origDate[8] = { 0xC7, 0x44, 0x24, 0x0C, 0xC8, 0x00, 0x00, 0x00 };
 static const unsigned char tx_origQuest[8] = { 0xC7, 0x44, 0x24, 0x04, 0x18, 0x01, 0x00, 0x00 };
+/* the spell page's element (2026-12-27, user's screenshots session 14780): Air is put at x 280/768 of the screen's width
+   (0x649ECD), Water, Fire, Earth and Spirit at (esi + 290)/768 (esi = what is already on that row, 0 for the first):
+   10 units right of the other values ("Water" at 1450 px at 4K, "Air", "1", "Yes" at 1400). 290 -> 280 at the four
+   sites: lea eax,[esi+0x122] (8D 86) x3, add esi,0x122 (81 C6) */
+#define TX_NELEM 4
+static const DWORD tx_elemSites[TX_NELEM] = { 0x649FF4, 0x64A154, 0x64A2B4, 0x64A414 };
 DWORD tx_copyBack = TX_COPYPOS + 15;
-static int g_cpIn, g_dateIn, g_questIn;
+static int g_cpIn, g_dateIn, g_questIn, g_elemIn;
 extern void tx_copy_thunk(void);
 /* called by tx_copy_thunk: r = the text rectangle (left, top, right, bottom) from 0x549FC4,
    yx = the game's y and x, replaced */
@@ -1178,7 +1184,7 @@ static int g_jrKind, g_jrFits;
 static int g_tsEdit, g_tsRight;  /* text_spacing.inc: the glyph being noted comes from a text entry box; its right edge */
 static float g_tsRoom;           /* text_spacing.inc: a HUD column label's slot width (canvas units) */
 static int g_tsSlot;             /* text_spacing.inc: 1 a move label, 2 a combo's name */
-static int jr_wrap_width(int kind, int w);
+static int jr_wrap_width(int kind, int w, int lines);
 static int jr_kind(DWORD obj, DWORD font) {
     static int site = -2; DWORD phil;
     if (!readable((const void*)0x1E4B06C, 4) || !(phil = *(const DWORD*)0x1E4B06C) || !font) return 0;
@@ -1308,8 +1314,10 @@ void __cdecl tx_after_fit(unsigned char* text) {
         }
         g_afFixed++;
     }
-    /* [FontFixes] JournalSpacing: an entry or title wider than the journal's page on screen, laid out again at the page's width */
-    {   int jw = jr_wrap_width(jr_kind((DWORD)text, (DWORD)font), *(int*)(text + 0x24) - *(int*)(text + 0x1C)), ow = 0, oh;
+    /* [FontFixes] JournalSpacing: an entry, a title or a wrapped row (a spell's description) wider than the journal's page
+       on screen, laid out again at the page's width */
+    {   int h = *(int*)(text + 0x28) - *(int*)(text + 0x20), lines = step > 0 ? (h + step / 2) / step : 1;
+        int jw = jr_wrap_width(jr_kind((DWORD)text, (DWORD)font), *(int*)(text + 0x24) - *(int*)(text + 0x1C), lines), ow = 0, oh;
         if (jw > 0 && (oh = tx_lay_game(text, jw, &ow)) > 0 && ow > 0 && ow <= jw) {
             typedef void (__thiscall *Fn)(void*);
             if (g_cfgLog && g_jrFits < 200)
@@ -1482,6 +1490,26 @@ static int tx_quest_apply(int* lim) {
     FlushInstructionCache(GetCurrentProcess(), p, 8);
     return 1;
 }
+/* the element's column: v = 0x118 (ours) or 0x122 (the game's) at the four sites; the number of sites set (all or none:
+   the opcodes and either value are checked first; the DLL loads twice, so ours may already be there) */
+static int tx_elem_set(int v) {
+    int i; DWORD old;
+    for (i = 0; i < TX_NELEM; i++) {
+        const unsigned char* p = (const unsigned char*)tx_elemSites[i]; int c;
+        if (!readable(p, 6)) return 0;
+        if (!((p[0] == 0x8D && p[1] == 0x86) || (p[0] == 0x81 && p[1] == 0xC6))) return 0;
+        c = *(const int*)(p + 2);
+        if (c != 0x122 && c != 0x118) return 0;
+    }
+    for (i = 0; i < TX_NELEM; i++) {
+        unsigned char* p = (unsigned char*)tx_elemSites[i];
+        if (!VirtualProtect(p + 2, 4, 0x40, &old)) return i;
+        *(int*)(p + 2) = v;
+        VirtualProtect(p + 2, 4, old, &old);
+        FlushInstructionCache(GetCurrentProcess(), p, 6);
+    }
+    return TX_NELEM;
+}
 static void tx_install(void) {
     int i;
     if (!g_cfgTextHook) return;
@@ -1544,6 +1572,12 @@ static void tx_install(void) {
             g_questIn = 1;
             LOG("text hook: quest list titles cut at %d px instead of 280\r\n", lim);
         } else LOG("text hook: quest list title limit: bytes did not match at %08X - not changed\r\n", TX_QUESTMAX);
+    }
+    /* spell page: the element lined up with the other values */
+    if (g_cfgJournalSpacing) {
+        int n = tx_elem_set(0x118);
+        if (n == TX_NELEM) { g_elemIn = 1; LOG("text hook: spell page element at x 280/768 like the other values, instead of 290 (%d sites)\r\n", n); }
+        else { if (n > 0) tx_elem_set(0x122); LOG("text hook: spell page element: bytes did not match at %08X - not changed\r\n", tx_elemSites[n]); }
     }
     /* the tooltip rules in ui_layout.inc follow the tooltip font (hbut), or the largest size of the cursor-tooltip places */
     g_gts = (g_cfgFontPlaces ? fp_tip_pct(g_cfgTextKind[1]) : g_cfgTextKind[1]) / 100.0f;
@@ -1665,6 +1699,7 @@ static void tx_uninstall(void) {
     if (g_cpIn) { tx_restore(TX_COPYPOS, tx_origCopy, 15); g_cpIn = 0; }
     if (g_dateIn) { tx_restore(TX_DATEMAX, tx_origDate, 8); g_dateIn = 0; }
     if (g_questIn) { tx_restore(TX_QUESTMAX, tx_origQuest, 8); g_questIn = 0; }
+    if (g_elemIn) { tx_elem_set(0x122); g_elemIn = 0; }
     if (g_txIn >= 3) tx_restore(TX_LOAD_CALL, tx_origLoad, 5);
     if (g_txIn >= 2) tx_restore(TX_SPACING, tx_origSp, 5);
     if (g_txIn >= 1) tx_restore(TX_ADD_GLYPH, tx_origAdd, 6);

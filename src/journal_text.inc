@@ -6,7 +6,11 @@
  *
  *  1. Wrap (jr_after_fit, DLL): after the game's auto-fit 0x411634 an entry's text or a title wider than the
  *     page on screen (jr_page) is laid out again at that width with the game's own layout 0x413A64, and the
- *     result becomes its box. More lines, none past the page.
+ *     result becomes its box. More lines, none past the page. So is a row the game already wrapped (two lines or
+ *     more): a spell's description, drawn on the same page (2026-12-27, user's screenshots session 19212: "Minor
+ *     Heal" 2524 px and "Flare" 2563 px wide on the 2340 px page were kept, so each letter was squeezed by its own
+ *     centre and each of the page's pieces moved its part, leaving gaps mid-word; "Death's Recollection", 2177 px,
+ *     fit and was fine). One-line rows (the quest list's) are never wrapped: they have room for one line.
  *  2. Place: text_spacing.inc moves such a text as one block, at the game's own letter spacing: the entry by its
  *     left edge, titles and the quest list's rows by their centre. A text wider than the page (a long quest
  *     name in the list at a large size: its rows have room for one line) is kept as before.
@@ -52,9 +56,9 @@ static int jr_page(void) {
     }
     return (int)(g_W * ((wm_journal() ? 460.0f + 164.0f : 460.0f) / 768.0f) * s);
 }
-/* the width to lay this text out at again, 0 = its box is fine (w = the game's box) */
-static int jr_wrap_width(int kind, int w) {
-    int p = kind == JR_ENTRY || kind == JR_TITLE ? jr_page() : 0;
+/* the width to lay this text out at again, 0 = its box is fine (w = the game's box, lines = its lines) */
+static int jr_wrap_width(int kind, int w, int lines) {
+    int p = kind == JR_ENTRY || kind == JR_TITLE || (kind == JR_ROW && lines >= 2) ? jr_page() : 0;
     return p > 0 && w > p ? p : 0;
 }
 /* is a text of this kind and width moved as one block? */

@@ -1841,7 +1841,7 @@ def wide_journal_test(exe):
         if len(b2) > 6 and 'S' not in kw and kw.get('layout', 1) and abs(b2[6][0] - (LL + 600 * tt)) > 0.2: errs.append(f'{what}: the page sprite moved to {b2[6]}')
     # the entry wrapped wider: 460 + 164 texels at the page's slope 0.75 (the 4:3 journal: 1725)
     for wm, w in (('1 1 66\nWA 9 9', 2340), ('0 1 66\nWA 9 9', 1725), ('1 1 66\nWA 5 5', 1725)):
-        got = run([f'JW 3 2565'], wm=wm, pre=['JS 1'])[2]
+        got = run([f'JW 3 2565 1'], wm=wm, pre=['JS 1'])[2]
         got = [l for l in got if l.startswith('JW ')]
         if not got or got[0].split()[1] != str(w): errs.append(f'entry wrap with WM {wm!r}: {got[:1]}, expected {w}')
     # the mouse: the real point -> the game's (canvas x 0..640 = the screen)
@@ -3533,12 +3533,20 @@ def journal_text_test(exe):
         return [f'{a} {b} 0 1 0.5 0.5' for a, b in ((x, y), (x + w, y), (x + w, y + h), (x, y), (x + w, y + h), (x, y + h))]
     def line(x, y, n): return [(x + 20 * k, y) for k in range(n)]
     m = lambda x: 480 + 0.75 * x
-    # (kind, rect l..r, glyphs, anchor or None = as before)
-    objs = [(3, 700, 2420, line(700, 548, 86) + line(700, 602, 30), 700),
-            (2, 1099, 2699, line(1099, 316, 80), 1899),
-            (1, 1212, 2612, line(1212, 396, 70), 1912),
-            (1, 912, 2912, line(912, 481, 100), None),
-            (0, 900, 1300, line(900, 800, 20) + line(900, 850, 9), None)]
+    # (kind, rect l..r, glyphs, anchor or None = as before, align: 0 left, 2 centre). The quest list's rows are centred
+    # (0x64E6B2): by their centre. The spell page's rows are left-aligned: its labels and values, lined up on a shared
+    # left edge, and its description (wrapped) by their left edge; a lone left-aligned line (the spell's name) by its centre
+    objs = [(3, 700, 2420, line(700, 548, 86) + line(700, 602, 30), 700, 0),
+            (2, 1099, 2699, line(1099, 316, 80), 1899, 0),
+            (1, 1212, 2612, line(1212, 396, 70), 1912, 2),
+            (1, 912, 2912, line(912, 481, 100), None, 2),
+            (0, 900, 1300, line(900, 800, 20) + line(900, 850, 9), None, 0),
+            (1, 750, 850, line(750, 1000, 5), 750, 0),
+            (1, 750, 980, line(750, 1060, 11), 750, 0),
+            (1, 700, 2300, line(700, 1120, 80) + line(700, 1170, 20), 700, 0),
+            (1, 1800, 2040, line(1800, 1250, 12), 1920, 0)]
+    # without JournalSpacing, WideTextLines alone moves short one-line text (the labels by their shared edge, the name by its centre)
+    ts_only = {5: 750, 6: 750, 8: 1920}
     def run(js, ts, body):
         inp = [f'S {W} {H}', 'H 1', 'A 0', 'L 1', 'T 100', 'Q 0 1 1', 'w 0', 'G 0', f'TS {ts}', f'JS {js}'] + body
         return subprocess.run([exe], input='\n'.join(inp) + '\n', capture_output=True, text=True).stdout
@@ -3547,10 +3555,10 @@ def journal_text_test(exe):
         x0 = (k % 3) * W / 3; y0 = (k // 3) * H / 2
         frame += [f'b 004B686A {mat} 6'] + tile(x0, y0, x0 + W / 3, y0 + H / 2)
     allg = []
-    for i, (kind, l, r, g, a) in enumerate(objs):
+    for i, (kind, l, r, g, a, al) in enumerate(objs):
         t, b = min(y for _, y in g), max(y for _, y in g) + 25
-        frame += [f'JK {kind}'] + [f'TG {0x2000000 + i * 0x1000:X} {l} {t} {r} {b} 0 {x} {y} 25 word{i}' for x, y in g]
-        allg += [(x, y, a, kind) for x, y in g]
+        frame += [f'JK {kind}'] + [f'TG {0x2000000 + i * 0x1000:X} {l} {t} {r} {b} {al} {x} {y} 25 word{i}' for x, y in g]
+        allg += [(x, y, a, kind, i) for x, y in g]
     frame += [f'b 0042B0BC 50 {6 * len(allg)}'] + sum((quad(x, y) for x, y, *_ in allg), []) + ['R', 'e']
     def lefts(out):
         out, res, i = out.split('\n'), [], 0
@@ -3561,14 +3569,18 @@ def journal_text_test(exe):
             else: i += 1
         return res
     errs = []
-    for js, w, h, kind, box, want in ((1, W, H, 3, 2565, 1725), (1, W, H, 2, 2385, 1725), (1, W, H, 2, 800, 0), (1, W, H, 1, 2565, 0),
-                                      (1, W, H, 0, 2565, 0), (0, W, H, 3, 2565, 0), (1, 1440, 1080, 3, 1200, 862), (1, 2880, 2160, 3, 1901, 1725), (1, 2880, 2160, 3, 1700, 0), (0, 2880, 2160, 3, 1901, 0),
-                                      (1, 1920, 1080, 3, 1282, 862)):
-        got = run(js, 1, [f'S {w} {h}', f'JW {kind} {box}']).split()
-        if got[:2] != ['JW', str(want)]: errs.append(f'JournalSpacing={js} {w}x{h} kind {kind}, box {box}: {got[:2]}, expected {want}')
+    # a row the game wrapped (two lines or more: a spell's description, drawn on the journal's page) is laid out again
+    # too; a one-line row (the quest list's) never (session 19212: "Minor Heal" 2524 px, "Flare" 2563 px)
+    for js, w, h, kind, box, n, want in ((1, W, H, 3, 2565, 1, 1725), (1, W, H, 2, 2385, 1, 1725), (1, W, H, 2, 800, 1, 0), (1, W, H, 1, 2565, 1, 0),
+                                         (1, W, H, 0, 2565, 1, 0), (0, W, H, 3, 2565, 1, 0), (1, 1440, 1080, 3, 1200, 1, 862), (1, 2880, 2160, 3, 1901, 1, 1725), (1, 2880, 2160, 3, 1700, 1, 0), (0, 2880, 2160, 3, 1901, 1, 0),
+                                         (1, 1920, 1080, 3, 1282, 1, 862), (1, W, H, 1, 2563, 2, 1725), (1, W, H, 1, 2524, 3, 1725), (1, W, H, 1, 1700, 2, 0),
+                                         (0, W, H, 1, 2563, 2, 0), (1, W, H, 0, 2563, 2, 0)):
+        got = run(js, 1, [f'S {w} {h}', f'JW {kind} {box} {n}']).split()
+        if got[:2] != ['JW', str(want)]: errs.append(f'JournalSpacing={js} {w}x{h} kind {kind}, box {box}, {n} line(s): {got[:2]}, expected {want}')
     for js, ts in ((1, 1), (1, 0), (0, 1), (0, 0)):
         got = lefts(run(js, ts, frame))
-        want = [x + m(a) - a if js and a is not None else m(x + 9) - 9 for x, y, a, kind in allg]
+        want = [x + m(a) - a if js and a is not None else x + m(ts_only[i]) - ts_only[i] if not js and ts and i in ts_only else m(x + 9) - 9
+                for x, y, a, kind, i in allg]
         if len(got) != len(want) or any(abs(p - q) > 0.02 for p, q in zip(got, want)):
             errs.append(f'JournalSpacing={js}, WideTextLines={ts}: first differences {[(k, round(p, 2), round(q, 2)) for k, (p, q) in enumerate(zip(got, want)) if abs(p - q) > 0.02][:4]} ({len(got)} glyphs)')
     # the heading drawn larger than the list (JournalTitles): raised by what it grew, its height x (1 - Journal /
@@ -3600,7 +3612,7 @@ def journal_text_test(exe):
         if len(got) != nt + nr or any(abs(y - (300 + dy)) > 0.02 for y in got[:nt]) or any(abs(y - 380) > 0.02 for y in got[nt:]):
             errs.append(f'JournalSpacing={js}, sizes {jt}, align {al}: heading tops {sorted(set(round(y, 2) for y in got[:nt]))}, rows {sorted(set(round(y, 2) for y in got[nt:]))}; expected {300 + dy}, 380')
     print(f"{'ok  ' if not errs else 'FAIL'} journal text (JournalSpacing): entry and long title laid out at the page's 1725 px at 4K 16:9; entry moved by its left edge, "
-          f"titles and rows by their centre, at the game's letter pitch; a row wider than the page, other wrapped text and JournalSpacing=0 as before; "
+          f"titles and centred rows by their centre, left-aligned rows lined up on an edge or wrapped by their left edge, at the game's letter pitch; a wrapped row (a spell's description) laid out at the page too; a one-line row wider than the page, other wrapped text and JournalSpacing=0 as before; "
           f"the larger heading raised by what it grew over the list's letters")
     for e in errs: print('     ' + e)
     return 1 if errs else 0

@@ -2,6 +2,12 @@
 
 Each version lists its changes by category: **New features**, **Fixes**, **Changes** (behaviour or settings that work differently), **Bundled software**, **Developer tools**, **Build and tests**, and **Known issues**. Setting names are those of the current `SoulbringerModern.ini`; the names used by 0.2.0 development builds before 2026-11-28 are mapped in [docs/DEVLOG.md](docs/DEVLOG.md) (2026-11-28, "settings file simplified").
 
+## Next version (not released)
+
+### Fixes
+- **Spell descriptions are no longer squeezed or broken mid-word** (the spell book's page for a spell, at 16:9 with enlarged text): a description the game wraps onto two or more lines wider than the page on screen ("Minor Heal", "Flare" at 4K) is now laid out again at the page's width, as quest journal entries already were. Before, its letters crowded together and the page's pieces left gaps inside words ("dan ... gerous"). With `[FontFixes] JournalSpacing`.
+- **The spell page's columns line up:** the element (Water, Fire, Earth, Spirit) now starts where the other values do, as Air already did (the game put them 10 of its 768 units further right), and the labels, values and description each keep one left edge from row to row and spell to spell. With `[FontFixes] JournalSpacing`.
+
 ## 0.3.3 (2026-12-27)
 
 ### Fixes
