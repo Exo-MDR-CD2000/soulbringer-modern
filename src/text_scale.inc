@@ -126,6 +126,8 @@ static int tx_glyph_font(int mat, int u, int v) {
 
 /* round(x * pct / 100), symmetric */
 static int tx_mul(int x, int pct) { return x >= 0 ? (x * pct + 50) / 100 : -((-x * pct + 50) / 100); }
+/* a scaled record's size back in texels (tx_scale_rec scales a glyph's w and h by pct, its texels stay): at least 1 */
+static int tx_unmul(int x, int pct) { int t; if (pct <= 0 || pct == 100) return x; t = (x * 100 + pct / 2) / pct; return t > 0 ? t : 1; }
 
 /* font +0 -> index into td_file, or -1 */
 static int tx_font_file(const unsigned char* font) {

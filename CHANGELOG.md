@@ -7,6 +7,7 @@ Each version lists its changes by category: **New features**, **Fixes**, **Chang
 ### Fixes
 - **Spell descriptions are no longer squeezed or broken mid-word** (the spell book's page for a spell, at 16:9 with enlarged text): a description the game wraps onto two or more lines wider than the page on screen ("Minor Heal", "Flare" at 4K) is now laid out again at the page's width, as quest journal entries already were. Before, its letters crowded together and the page's pieces left gaps inside words ("dan ... gerous"). With `[FontFixes] JournalSpacing`.
 - **The spell page's columns line up:** the element (Water, Fire, Earth, Spirit) now starts where the other values do, as Air already did (the game put them 10 of its 768 units further right), and the labels, values and description each keep one left edge from row to row and spell to spell. With `[FontFixes] JournalSpacing`.
+- **The conversation reply underline is a solid line again with enlarged menu text** (`[Interface] ChoiceHighlight`): at larger text sizes (300 % with the UHD preset) the underline took three times the menu font hyphen's height on its font page, so it showed as a thin brown line over a white bar, three times too thick. It now uses the hyphen's own size.
 
 ## 0.3.3 (2026-12-27)
 

@@ -721,7 +721,7 @@ typedef struct { const float* v; int n; Stat* s; DWORD caller; int idx; DWORD a0
 #include "font_places.inc"
 static float jr_title_ratio(void) { return (float)ts_pct(8) / (float)ts_pct(TS_JTITLES); }   /* journal_text.inc: Journal / JournalTitles */
 /* choice_highlight.inc: the menu font's hyphen (the game's magc font object at 0x213F3D8, the global its places are
-   copied from; the copies keep the texels): its slot and texels; w and h by size (the draw code pairs them crosswise) */
+   copied from; the copies keep the texels): its slot and texels, w and h in texels (the draw code pairs them crosswise) */
 static int cu_rule(DWORD* mat, float* u, float* v, float* w, float* h) {
     const unsigned char *font, *r = 0;
     int n, i, a, b;
@@ -736,6 +736,12 @@ static int cu_rule(DWORD* mat, float* u, float* v, float* w, float* h) {
     if (!r || *(const int*)(r + 4) <= 0) return 0;
     a = *(const int*)(r + 0x10); b = *(const int*)(r + 0x14);
     if (a <= 0 || b <= 0) return 0;
+    {   /* the text hook scales a record's w and h to the drawn size (300 % menus: 3x), its texels stay: at that size the
+           underline took three times the hyphen's rows, its outline and what lies below it on the page (a white bar),
+           three times too thick (user, 2026-12-28, session 7956: "a white line instead of the solid yellow line") */
+        int e = tx_entry(font), pct = e >= 0 && g_txFont[e].pct ? g_txFont[e].pct : 100;
+        a = tx_unmul(a, pct); b = tx_unmul(b, pct);
+    }
     *mat = (DWORD)*(const int*)(r + 4); *u = (float)*(const int*)(r + 8); *v = (float)*(const int*)(r + 0xC);
     *w = (float)(a > b ? a : b); *h = (float)(a > b ? b : a);   /* a hyphen is wider than tall */
     return 1;

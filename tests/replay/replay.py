@@ -2010,6 +2010,11 @@ def choice_highlight_test(exe):
         hv, cols = run(f, pre)
         if len(hv) != n or (n and hand_ok(hv[0])): errs.append(f'{what}: {len(hv)} quads {[(q[0], q[1]) for q in hv]}, expected {"only the hand" if n else "none"}')
         if n == 0 and cols != ['80808080'] * 54: errs.append(f'{what}: letters dimmed')
+    # the hyphen's record is scaled to the drawn size by the text hook (w, h x pct), its texels stay: cu_rule takes its
+    # size back in texels (tx_unmul), else at 300 % the line took 3x the hyphen's rows (session 7956: a white bar under it)
+    for x, p, want in ((15, 300, 5), (6, 300, 2), (5, 300, 2), (1, 300, 1), (8, 100, 8), (9, 330, 3), (4, 0, 4)):
+        got = subprocess.run([exe], input=f'UM {x} {p}\n', capture_output=True, text=True).stdout.split()
+        if got[:2] != ['UM', str(want)]: errs.append(f'tx_unmul({x}, {p}): {got[:2]}, expected {want}')
     print(f"{'ok  ' if not errs else 'FAIL'} choice highlight (ChoiceHighlight=1): the reply the game's table names underlined (the menu font's hyphen), the game's pointing "
           f"hand (slot 54) turned to point left beside it in the tiles' bucket, the other replies dimmed to 45 %; nothing with 0, outside a conversation, with none chosen or no "
           f"replies; without the hyphen only the hand" + ('' if not errs else ':\n       ' + '\n       '.join(errs)))
